@@ -1,0 +1,33 @@
+# Funkloch Karte – Kartenfarben, die design/theme.toml nicht hergibt.
+#
+# Alles andere kommt aus design/theme.toml und ändert sich mit dem Design:
+#   Land = bg, Beschriftung = text, Nebenbeschriftung und Grenzen = muted,
+#   Rahmen des Kartenpakets = line, Schriftumrandung = bg.
+# Hier stehen nur Farben für Dinge, die es nur auf der Karte gibt.
+# Werte als #RRGGBB.
+
+[hell]
+leer          = "#DCE1DE"  # Fläche ohne Kartendaten
+wasser        = "#AECAD8"
+wasser_text   = "#2D5A73"  # Namen von Flüssen und Seen
+wald          = "#CEDDC6"
+gruen         = "#DDE7D3"  # Parks, Wiesen, Friedhöfe
+gebaeude      = "#DADDD9"
+strasse       = "#FFFFFF"  # Haupt- und Nebenstraßen
+strasse_rand  = "#A2AEAC"
+autobahn      = "#E9C77F"
+autobahn_rand = "#B08A45"
+bahn          = "#6E7B7E"
+
+[dunkel]
+leer          = "#0A1012"
+wasser        = "#1A3240"
+wasser_text   = "#8DB3C9"
+wald          = "#172A21"
+gruen         = "#1A2C24"
+gebaeude      = "#1F2B2F"
+strasse       = "#3B4F56"
+strasse_rand  = "#0C1315"
+autobahn      = "#7C6436"
+autobahn_rand = "#3A2F1B"
+bahn          = "#7B8D91"

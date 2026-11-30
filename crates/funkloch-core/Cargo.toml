@@ -1,0 +1,31 @@
+[package]
+name = "funkloch-core"
+description = "Gemeinsame Bausteine von Funkloch: Katalog, Signaturen, Installation, Pfade"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+ed25519-dalek.workspace = true
+sha2.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+tar.workspace = true
+flate2.workspace = true
+zip.workspace = true
+directories.workspace = true
+url.workspace = true
+thiserror.workspace = true
+fluent-bundle.workspace = true
+unic-langid.workspace = true
+fs4.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+jsonschema.workspace = true

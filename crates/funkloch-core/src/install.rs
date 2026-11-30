@@ -1,0 +1,624 @@
+//! Installation von Modulen und Paketen (derzeit aus lokalen Ordnern).
+//!
+//! Ablauf – immer atomar:
+//! 1. Datei(en) nach `downloads/` kopieren und dabei SHA-256 berechnen
+//!    (in Blöcken, nie die ganze Datei im Arbeitsspeicher).
+//! 2. Größe und Prüfsumme vergleichen. Bei Abweichung: löschen, Fehler.
+//! 3. Module: Archiv in einen Arbeitsordner in `downloads/` entpacken,
+//!    `module.toml` prüfen.
+//! 4. Fertigen Ordner per `rename` an den Zielort verschieben.
+//! 5. Erst danach `state.json` (atomar) aktualisieren.
+//!
+//! Bricht etwas ab, bleibt höchstens Müll in `downloads/`, der beim nächsten
+//! Versuch entfernt wird – aber nie ein halb installiertes Modul in `state.json`.
+
+use std::fs::File;
+use std::io::{BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
+
+use crate::catalog::{CatalogLocation, FileRef, ModuleEntry, PackEntry, Resolved};
+use crate::error::{Error, Result};
+use crate::manifest::{ModuleManifest, MANIFEST_FILE};
+use crate::names::{compare_versions, validate_id, validate_version};
+use crate::paths::DataDir;
+use crate::platform::{current_platform_label, executable_file_name, select_build};
+use crate::state::{now_unix, InstalledModule, InstalledPack, State};
+
+/// Blockgröße beim Kopieren und Prüfen.
+const BUF_SIZE: usize = 256 * 1024;
+
+/// Rückmeldung über den Fortschritt und Möglichkeit zum Abbrechen.
+pub trait Progress {
+    /// `done` von `total` Bytes sind verarbeitet.
+    fn update(&mut self, done: u64, total: u64) {
+        let _ = (done, total);
+    }
+    /// Soll abgebrochen werden?
+    fn is_cancelled(&self) -> bool {
+        false
+    }
+}
+
+/// Fortschritt ohne Rückmeldung.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoProgress;
+impl Progress for NoProgress {}
+
+/// Zählt den Gesamtfortschritt über mehrere Dateien.
+struct Tracker<'a> {
+    sink: &'a mut dyn Progress,
+    done: u64,
+    total: u64,
+}
+
+/// Berechnet SHA-256 und Größe einer Datei (gestreamt).
+pub fn hash_file(path: &Path) -> Result<(String, u64)> {
+    let mut f = File::open(path).map_err(|e| Error::io(path, e))?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; BUF_SIZE];
+    let mut size = 0u64;
+    loop {
+        let n = f.read(&mut buf).map_err(|e| Error::io(path, e))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        size += n as u64;
+    }
+    Ok((hex::encode(hasher.finalize()), size))
+}
+
+/// Kopiert `src` nach `dst` und prüft dabei Größe und SHA-256.
+/// Bei jedem Fehler wird `dst` wieder gelöscht.
+fn copy_verified(
+    src: &Path,
+    dst: &Path,
+    expected: &FileRef,
+    label: &str,
+    tracker: &mut Tracker<'_>,
+) -> Result<()> {
+    let result = copy_verified_inner(src, dst, expected, label, tracker);
+    if result.is_err() {
+        let _ = std::fs::remove_file(dst);
+    }
+    result
+}
+
+fn copy_verified_inner(
+    src: &Path,
+    dst: &Path,
+    expected: &FileRef,
+    label: &str,
+    tracker: &mut Tracker<'_>,
+) -> Result<()> {
+    let input = File::open(src).map_err(|e| Error::io(src, e))?;
+    let len = input.metadata().map_err(|e| Error::io(src, e))?.len();
+    if len != expected.size {
+        return Err(Error::SizeMismatch {
+            file: label.to_string(),
+            expected: expected.size,
+            actual: len,
+        });
+    }
+    let mut input = BufReader::with_capacity(BUF_SIZE, input);
+    let mut out = File::create(dst).map_err(|e| Error::io(dst, e))?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; BUF_SIZE];
+    let mut copied = 0u64;
+    loop {
+        if tracker.sink.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let n = input.read(&mut buf).map_err(|e| Error::io(src, e))?;
+        if n == 0 {
+            break;
+        }
+        copied += n as u64;
+        if copied > expected.size {
+            return Err(Error::SizeMismatch {
+                file: label.to_string(),
+                expected: expected.size,
+                actual: copied,
+            });
+        }
+        hasher.update(&buf[..n]);
+        out.write_all(&buf[..n]).map_err(|e| Error::io(dst, e))?;
+        tracker.done += n as u64;
+        tracker.sink.update(tracker.done, tracker.total);
+    }
+    if copied != expected.size {
+        return Err(Error::SizeMismatch {
+            file: label.to_string(),
+            expected: expected.size,
+            actual: copied,
+        });
+    }
+    out.sync_all().map_err(|e| Error::io(dst, e))?;
+    let actual = hex::encode(hasher.finalize());
+    if !actual.eq_ignore_ascii_case(expected.sha256.trim()) {
+        return Err(Error::HashMismatch {
+            file: label.to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Entfernt Arbeitsdateien/-ordner beim Verlassen des Gültigkeitsbereichs.
+struct Cleanup(Vec<PathBuf>);
+
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        for p in &self.0 {
+            remove_path(p);
+        }
+    }
+}
+
+fn remove_path(p: &Path) {
+    match std::fs::symlink_metadata(p) {
+        Ok(m) if m.is_dir() => {
+            let _ = std::fs::remove_dir_all(p);
+        }
+        Ok(_) => {
+            let _ = std::fs::remove_file(p);
+        }
+        Err(_) => {}
+    }
+}
+
+fn local_source(location: &CatalogLocation, file: &FileRef) -> Result<PathBuf> {
+    match location.resolve(&file.url)? {
+        Resolved::Local(p) => Ok(p),
+        Resolved::Remote(url) => Err(Error::RemoteNotSupported {
+            url: url.to_string(),
+        }),
+    }
+}
+
+/// Ersetzt `target` atomar durch `new_dir`. Ein vorhandener Zielordner wird
+/// erst nach `backup` verschoben und bei Erfolg gelöscht, bei Misserfolg
+/// zurückgeholt.
+fn replace_dir(new_dir: &Path, target: &Path, backup: &Path) -> Result<()> {
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+    }
+    remove_path(backup);
+    let had_old = target.exists();
+    if had_old {
+        std::fs::rename(target, backup).map_err(|e| Error::io(target, e))?;
+    }
+    match std::fs::rename(new_dir, target) {
+        Ok(()) => {
+            remove_path(backup);
+            Ok(())
+        }
+        Err(e) => {
+            if had_old {
+                let _ = std::fs::rename(backup, target);
+            }
+            Err(Error::io(target, e))
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArchiveKind {
+    TarGz,
+    Zip,
+}
+
+fn archive_kind(url: &str) -> Result<ArchiveKind> {
+    let path = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if path.ends_with(".tar.gz") || path.ends_with(".tgz") {
+        Ok(ArchiveKind::TarGz)
+    } else if path.ends_with(".zip") {
+        Ok(ArchiveKind::Zip)
+    } else {
+        Err(Error::ArchiveUnsupported {
+            file: url.to_string(),
+        })
+    }
+}
+
+fn archive_err(detail: impl std::fmt::Display) -> Error {
+    Error::ArchiveInvalid {
+        detail: detail.to_string(),
+    }
+}
+
+/// Entpackt ein tar.gz. Nur normale Dateien und Ordner sind erlaubt
+/// (keine Links), und nichts darf außerhalb von `dest` landen.
+fn extract_tar_gz(archive: &Path, dest: &Path) -> Result<()> {
+    let f = File::open(archive).map_err(|e| Error::io(archive, e))?;
+    let gz = flate2::read::GzDecoder::new(BufReader::with_capacity(BUF_SIZE, f));
+    let mut ar = tar::Archive::new(gz);
+    for entry in ar.entries().map_err(archive_err)? {
+        let mut entry = entry.map_err(archive_err)?;
+        use tar::EntryType as T;
+        match entry.header().entry_type() {
+            T::Regular | T::Continuous | T::Directory => {}
+            T::XGlobalHeader | T::XHeader => continue,
+            other => return Err(archive_err(format!("unsupported entry type {other:?}"))),
+        }
+        let unpacked = entry.unpack_in(dest).map_err(archive_err)?;
+        if !unpacked {
+            return Err(archive_err("entry outside of target directory"));
+        }
+    }
+    Ok(())
+}
+
+/// Entpackt ein ZIP. Keine Links, nichts außerhalb von `dest`.
+fn extract_zip(archive: &Path, dest: &Path) -> Result<()> {
+    let f = File::open(archive).map_err(|e| Error::io(archive, e))?;
+    let mut zip =
+        zip::ZipArchive::new(BufReader::with_capacity(BUF_SIZE, f)).map_err(archive_err)?;
+    for i in 0..zip.len() {
+        let mut file = zip.by_index(i).map_err(archive_err)?;
+        if file.is_symlink() {
+            return Err(archive_err("symbolic links are not allowed"));
+        }
+        let rel = file
+            .enclosed_name()
+            .ok_or_else(|| archive_err("entry outside of target directory"))?;
+        let out_path = dest.join(rel);
+        if file.is_dir() {
+            std::fs::create_dir_all(&out_path).map_err(|e| Error::io(&out_path, e))?;
+            continue;
+        }
+        if let Some(parent) = out_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        }
+        let mut out = File::create(&out_path).map_err(|e| Error::io(&out_path, e))?;
+        std::io::copy(&mut file, &mut out).map_err(archive_err)?;
+        #[cfg(unix)]
+        if let Some(mode) = file.unix_mode() {
+            use std::os::unix::fs::PermissionsExt;
+            let perms = std::fs::Permissions::from_mode(mode & 0o777);
+            std::fs::set_permissions(&out_path, perms).map_err(|e| Error::io(&out_path, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// Findet den Ordner mit `module.toml`: direkt im Archiv oder in genau
+/// einem Unterordner.
+fn manifest_root(dir: &Path) -> Result<PathBuf> {
+    if dir.join(MANIFEST_FILE).is_file() {
+        return Ok(dir.to_path_buf());
+    }
+    let entries: Vec<_> = std::fs::read_dir(dir)
+        .map_err(|e| Error::io(dir, e))?
+        .flatten()
+        .collect();
+    if let [only] = entries.as_slice() {
+        let p = only.path();
+        if p.is_dir() && p.join(MANIFEST_FILE).is_file() {
+            return Ok(p);
+        }
+    }
+    Err(Error::ManifestMissing)
+}
+
+/// Stellt sicher, dass das Modulprogramm ausführbar ist.
+fn ensure_executable(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let meta = std::fs::metadata(path).map_err(|e| Error::io(path, e))?;
+        let mode = meta.permissions().mode();
+        if mode & 0o111 != 0o111 {
+            let perms = std::fs::Permissions::from_mode((mode & 0o777) | 0o755);
+            std::fs::set_permissions(path, perms).map_err(|e| Error::io(path, e))?;
+        }
+    }
+    #[cfg(windows)]
+    {
+        // Unter Windows entscheidet die Endung `.exe`, nicht ein Dateirecht.
+        let _ = path;
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = path;
+    }
+    Ok(())
+}
+
+/// Führt Installationen in einem Datenverzeichnis durch.
+#[derive(Debug, Clone)]
+pub struct Installer {
+    data: DataDir,
+    launcher_version: String,
+}
+
+impl Installer {
+    /// Neuer Installer. `launcher_version` wird mit `min_launcher` verglichen.
+    pub fn new(data: DataDir, launcher_version: impl Into<String>) -> Self {
+        Self {
+            data,
+            launcher_version: launcher_version.into(),
+        }
+    }
+
+    /// Das Datenverzeichnis.
+    pub fn data(&self) -> &DataDir {
+        &self.data
+    }
+
+    /// Räumt Reste abgebrochener Installationen in `downloads/` auf.
+    ///
+    /// Nur aufrufen, wenn gerade keine Installation läuft. (Ab M4 bleiben
+    /// `.part`-Dateien für das Fortsetzen von Downloads erhalten.)
+    pub fn clean_downloads(&self) {
+        if let Ok(rd) = std::fs::read_dir(self.data.downloads_dir()) {
+            for entry in rd.flatten() {
+                remove_path(&entry.path());
+            }
+        }
+    }
+
+    /// Prüft, ob das Modul auf dieser Plattform und mit diesem Launcher installiert werden kann.
+    pub fn check_module(&self, entry: &ModuleEntry) -> Result<()> {
+        if let Some(min) = &entry.min_launcher {
+            if compare_versions(&self.launcher_version, min).is_lt() {
+                return Err(Error::LauncherTooOld {
+                    module: entry.id.clone(),
+                    required: min.clone(),
+                });
+            }
+        }
+        if select_build(&entry.builds).is_none() {
+            return Err(Error::NoBuildForPlatform {
+                module: entry.id.clone(),
+                platform: current_platform_label().to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Größe des Downloads für ein Modul auf dieser Plattform.
+    pub fn module_download_size(entry: &ModuleEntry) -> Option<u64> {
+        select_build(&entry.builds).map(|(_, f)| f.size)
+    }
+
+    /// Installiert (oder aktualisiert) ein Modul.
+    pub fn install_module(
+        &self,
+        location: &CatalogLocation,
+        entry: &ModuleEntry,
+        progress: &mut dyn Progress,
+    ) -> Result<InstalledModule> {
+        validate_id(&entry.id)?;
+        validate_version(&entry.version)?;
+        self.check_module(entry)?;
+        let (platform, file) =
+            select_build(&entry.builds).ok_or_else(|| Error::NoBuildForPlatform {
+                module: entry.id.clone(),
+                platform: current_platform_label().to_string(),
+            })?;
+        let kind = archive_kind(&file.url)?;
+        let src = local_source(location, file)?;
+
+        let downloads = self.data.downloads_dir();
+        let job = format!("module-{}-{}", entry.id, entry.version);
+        let archive = downloads.join(format!("{job}.part"));
+        let staging = downloads.join(format!("{job}.staging"));
+        let backup = downloads.join(format!("{job}.old"));
+        let _cleanup = Cleanup(vec![archive.clone(), staging.clone(), backup.clone()]);
+        remove_path(&archive);
+        remove_path(&staging);
+
+        let mut tracker = Tracker {
+            sink: progress,
+            done: 0,
+            total: file.size,
+        };
+        tracker.sink.update(0, file.size);
+        let label = file.file_name().unwrap_or_else(|_| file.url.clone());
+        copy_verified(&src, &archive, file, &label, &mut tracker)?;
+
+        std::fs::create_dir_all(&staging).map_err(|e| Error::io(&staging, e))?;
+        match kind {
+            ArchiveKind::TarGz => extract_tar_gz(&archive, &staging)?,
+            ArchiveKind::Zip => extract_zip(&archive, &staging)?,
+        }
+        remove_path(&archive);
+
+        let root = manifest_root(&staging)?;
+        let manifest = ModuleManifest::load(&root)?;
+        if manifest.id != entry.id {
+            return Err(Error::ManifestMismatch {
+                field: "id".into(),
+                expected: entry.id.clone(),
+                found: manifest.id,
+            });
+        }
+        if manifest.version != entry.version {
+            return Err(Error::ManifestMismatch {
+                field: "version".into(),
+                expected: entry.version.clone(),
+                found: manifest.version,
+            });
+        }
+        let exe_name = executable_file_name(&manifest.executable);
+        let exe_path = root.join(&exe_name);
+        if !exe_path.is_file() {
+            return Err(Error::ExecutableMissing { name: exe_name });
+        }
+        ensure_executable(&exe_path)?;
+
+        if tracker.sink.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let target = self.data.module_dir(&entry.id, &entry.version)?;
+        replace_dir(&root, &target, &backup)?;
+
+        let installed = InstalledModule {
+            id: entry.id.clone(),
+            version: entry.version.clone(),
+            name: entry.name.clone(),
+            platform: platform.to_string(),
+            executable: manifest.executable,
+            accepts_packs: manifest.accepts_packs,
+            installed_at: now_unix(),
+        };
+        let mut previous = None;
+        State::update(&self.data, |s| {
+            previous = s.modules.insert(installed.id.clone(), installed.clone());
+        })?;
+        if let Some(prev) = previous.filter(|p| p.version != installed.version) {
+            if let Ok(old) = self.data.module_dir(&prev.id, &prev.version) {
+                remove_path(&old);
+            }
+        }
+        Ok(installed)
+    }
+
+    /// Installiert (oder aktualisiert) ein Inhaltspaket.
+    pub fn install_pack(
+        &self,
+        location: &CatalogLocation,
+        entry: &PackEntry,
+        progress: &mut dyn Progress,
+    ) -> Result<InstalledPack> {
+        validate_id(&entry.id)?;
+        validate_version(&entry.version)?;
+        // Erst alle Quellen auflösen, damit Fehler früh auffallen.
+        let mut sources = Vec::with_capacity(entry.files.len());
+        for f in &entry.files {
+            sources.push((f, f.file_name()?, local_source(location, f)?));
+        }
+
+        let downloads = self.data.downloads_dir();
+        let job = format!("pack-{}-{}", entry.id, entry.version);
+        let staging = downloads.join(format!("{job}.staging"));
+        let backup = downloads.join(format!("{job}.old"));
+        let _cleanup = Cleanup(vec![staging.clone(), backup.clone()]);
+        remove_path(&staging);
+        std::fs::create_dir_all(&staging).map_err(|e| Error::io(&staging, e))?;
+
+        let mut tracker = Tracker {
+            sink: progress,
+            done: 0,
+            total: entry.total_size(),
+        };
+        tracker.sink.update(0, tracker.total);
+        let mut names = Vec::with_capacity(sources.len());
+        for (file, name, src) in &sources {
+            copy_verified(src, &staging.join(name), file, name, &mut tracker)?;
+            names.push(name.clone());
+        }
+        if tracker.sink.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+
+        let target = self.data.pack_dir(&entry.id, &entry.version)?;
+        replace_dir(&staging, &target, &backup)?;
+
+        let installed = InstalledPack {
+            id: entry.id.clone(),
+            version: entry.version.clone(),
+            module: entry.module.clone(),
+            name: entry.name.clone(),
+            files: names,
+            language: entry.language.clone(),
+            license: entry.license.clone(),
+            source: entry.source.clone(),
+            attribution: entry.attribution.clone(),
+            installed_at: now_unix(),
+        };
+        let mut previous = None;
+        State::update(&self.data, |s| {
+            previous = s.packs.insert(installed.id.clone(), installed.clone());
+        })?;
+        if let Some(prev) = previous.filter(|p| p.version != installed.version) {
+            if let Ok(old) = self.data.pack_dir(&prev.id, &prev.version) {
+                remove_path(&old);
+            }
+        }
+        Ok(installed)
+    }
+
+    /// Entfernt ein Modul (alle Versionen). Erst aus `state.json`, dann die Dateien.
+    pub fn uninstall_module(&self, id: &str) -> Result<()> {
+        validate_id(id)?;
+        let mut found = false;
+        State::update(&self.data, |s| found = s.modules.remove(id).is_some())?;
+        if !found {
+            return Err(Error::NotInstalled { id: id.to_string() });
+        }
+        remove_path(&self.data.modules_dir().join(id));
+        Ok(())
+    }
+
+    /// Entfernt ein Paket (alle Versionen). Erst aus `state.json`, dann die Dateien.
+    pub fn uninstall_pack(&self, id: &str) -> Result<()> {
+        validate_id(id)?;
+        let mut found = false;
+        State::update(&self.data, |s| found = s.packs.remove(id).is_some())?;
+        if !found {
+            return Err(Error::NotInstalled { id: id.to_string() });
+        }
+        remove_path(&self.data.packs_dir().join(id));
+        Ok(())
+    }
+
+    /// Ordner eines installierten Moduls.
+    pub fn module_path(&self, m: &InstalledModule) -> Result<PathBuf> {
+        self.data.module_dir(&m.id, &m.version)
+    }
+
+    /// Ordner eines installierten Pakets.
+    pub fn pack_path(&self, p: &InstalledPack) -> Result<PathBuf> {
+        self.data.pack_dir(&p.id, &p.version)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn archive_kinds() {
+        assert_eq!(archive_kind("a/b.tar.gz").unwrap(), ArchiveKind::TarGz);
+        assert_eq!(archive_kind("a/b.TGZ?x").unwrap(), ArchiveKind::TarGz);
+        assert_eq!(archive_kind("b.zip").unwrap(), ArchiveKind::Zip);
+        assert!(archive_kind("b.rar").is_err());
+    }
+
+    #[test]
+    fn hash_known_value() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("abc");
+        std::fs::write(&p, b"abc").unwrap();
+        let (h, s) = hash_file(&p).unwrap();
+        assert_eq!(
+            h,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(s, 3);
+    }
+
+    #[test]
+    fn replace_dir_swaps_existing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let new_dir = tmp.path().join("new");
+        let target = tmp.path().join("t/target");
+        let backup = tmp.path().join("bak");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("alt"), b"1").unwrap();
+        std::fs::create_dir_all(&new_dir).unwrap();
+        std::fs::write(new_dir.join("neu"), b"2").unwrap();
+        replace_dir(&new_dir, &target, &backup).unwrap();
+        assert!(target.join("neu").exists());
+        assert!(!target.join("alt").exists());
+        assert!(!backup.exists());
+        assert!(!new_dir.exists());
+    }
+}

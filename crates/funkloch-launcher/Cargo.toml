@@ -1,0 +1,18 @@
+[package]
+name = "funkloch-launcher"
+description = "Funkloch – der Launcher (grafische Oberfläche)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "funkloch"
+path = "src/main.rs"
+
+[dependencies]
+funkloch-core.workspace = true
+eframe.workspace = true
+

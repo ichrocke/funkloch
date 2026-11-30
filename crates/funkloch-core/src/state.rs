@@ -1,0 +1,219 @@
+//! `state.json`: Was ist installiert, in welcher Version, welche Quellen gibt es.
+//!
+//! Die Datei wird immer atomar geschrieben (temporäre Datei → `rename`).
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::catalog::LocalizedText;
+use crate::error::{Error, Result};
+use crate::paths::DataDir;
+
+/// Aktuelle Formatversion von `state.json`.
+pub const STATE_FORMAT: u32 = 1;
+
+/// Verhindert, dass zwei Threads gleichzeitig `state.json` lesen-ändern-schreiben.
+static STATE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Inhalt von `state.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct State {
+    /// Formatversion.
+    pub format: u32,
+    /// Installierte Module nach ID.
+    #[serde(default)]
+    pub modules: BTreeMap<String, InstalledModule>,
+    /// Installierte Pakete nach ID.
+    #[serde(default)]
+    pub packs: BTreeMap<String, InstalledPack>,
+    /// Eingetragene Quellen.
+    #[serde(default)]
+    pub sources: Vec<Source>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            format: STATE_FORMAT,
+            modules: BTreeMap::new(),
+            packs: BTreeMap::new(),
+            sources: Vec::new(),
+        }
+    }
+}
+
+/// Ein installiertes Modul.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstalledModule {
+    /// Modul-ID.
+    pub id: String,
+    /// Installierte Version.
+    pub version: String,
+    /// Anzeigename (aus dem Katalog).
+    #[serde(default)]
+    pub name: LocalizedText,
+    /// Plattform-Kennung des installierten Programms.
+    pub platform: String,
+    /// Programmname aus `module.toml` (ohne `.exe`).
+    pub executable: String,
+    /// Dateitypen, die das Modul verarbeitet.
+    #[serde(default)]
+    pub accepts_packs: Vec<String>,
+    /// Zeitpunkt der Installation (Sekunden seit 1970, UTC).
+    #[serde(default)]
+    pub installed_at: u64,
+}
+
+/// Ein installiertes Inhaltspaket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstalledPack {
+    /// Paket-ID.
+    pub id: String,
+    /// Installierte Version.
+    pub version: String,
+    /// Zugehöriges Modul.
+    pub module: String,
+    /// Anzeigename.
+    #[serde(default)]
+    pub name: LocalizedText,
+    /// Dateinamen im Paketordner.
+    #[serde(default)]
+    pub files: Vec<String>,
+    /// Sprache des Inhalts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// Lizenz.
+    pub license: String,
+    /// Herkunft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Namensnennung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attribution: Option<String>,
+    /// Zeitpunkt der Installation (Sekunden seit 1970, UTC).
+    #[serde(default)]
+    pub installed_at: u64,
+}
+
+/// Eine Katalogquelle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Source {
+    /// Lokaler Ordner (z. B. USB-Stick) mit `catalog.json` und `catalog.json.sig`.
+    LocalFolder {
+        /// Pfad des Ordners.
+        path: PathBuf,
+    },
+    /// Katalog-Adresse im Netz (wird ab Meilenstein M4 genutzt).
+    Url {
+        /// Adresse von `catalog.json`.
+        url: String,
+    },
+}
+
+impl State {
+    /// Lädt `state.json`. Fehlt die Datei, gibt es einen leeren Zustand.
+    /// Ist sie beschädigt, wird ein Fehler gemeldet (und nichts überschrieben).
+    pub fn load(data: &DataDir) -> Result<Self> {
+        let path = data.state_file();
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                let state: State =
+                    serde_json::from_slice(&bytes).map_err(|e| Error::StateInvalid {
+                        detail: e.to_string(),
+                    })?;
+                if state.format > STATE_FORMAT {
+                    return Err(Error::StateInvalid {
+                        detail: format!("unknown format {}", state.format),
+                    });
+                }
+                Ok(state)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
+            Err(e) => Err(Error::io(&path, e)),
+        }
+    }
+
+    /// Speichert `state.json` atomar.
+    pub fn save(&self, data: &DataDir) -> Result<()> {
+        let json = serde_json::to_vec_pretty(self).map_err(|e| Error::StateInvalid {
+            detail: e.to_string(),
+        })?;
+        write_atomic(&data.state_file(), &json)
+    }
+
+    /// Lesen → ändern → atomar speichern, gegen parallele Zugriffe im selben
+    /// Prozess abgesichert. Liefert den neuen Zustand.
+    pub fn update<F>(data: &DataDir, change: F) -> Result<State>
+    where
+        F: FnOnce(&mut State),
+    {
+        let _guard = STATE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = State::load(data)?;
+        change(&mut state);
+        state.save(data)?;
+        Ok(state)
+    }
+}
+
+/// Schreibt eine Datei atomar: erst `<name>.tmp`, dann auf die Platte
+/// zwingen, dann umbenennen.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
+    tmp_name.push(".tmp");
+    let tmp = path.with_file_name(tmp_name);
+    {
+        let mut f = std::fs::File::create(&tmp).map_err(|e| Error::io(&tmp, e))?;
+        f.write_all(bytes).map_err(|e| Error::io(&tmp, e))?;
+        f.sync_all().map_err(|e| Error::io(&tmp, e))?;
+    }
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        Error::io(path, e)
+    })
+}
+
+/// Aktuelle Zeit in Sekunden seit 1970.
+pub fn now_unix() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_state_is_empty_and_roundtrips() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = DataDir::open(tmp.path()).unwrap();
+        assert_eq!(State::load(&data).unwrap(), State::default());
+        let s = State::update(&data, |s| {
+            s.sources.push(Source::LocalFolder {
+                path: PathBuf::from("/media/stick"),
+            })
+        })
+        .unwrap();
+        assert_eq!(State::load(&data).unwrap(), s);
+        assert!(!data.root().join("state.json.tmp").exists());
+    }
+
+    #[test]
+    fn corrupt_state_is_an_error_and_not_overwritten() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = DataDir::open(tmp.path()).unwrap();
+        std::fs::write(data.state_file(), b"{kaputt").unwrap();
+        assert!(matches!(
+            State::load(&data),
+            Err(Error::StateInvalid { .. })
+        ));
+        assert!(State::update(&data, |_| {}).is_err());
+        assert_eq!(std::fs::read(data.state_file()).unwrap(), b"{kaputt");
+    }
+}

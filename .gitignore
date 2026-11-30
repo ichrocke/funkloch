@@ -1,0 +1,27 @@
+# Rust
+target/
+*.part
+
+# macOS
+.DS_Store
+
+# Editoren
+.idea/
+.vscode/
+.fleet/
+*.swp
+*.swo
+*~
+
+# Private Schluessel und Zugangsdaten
+*.key
+*.secret
+*.pem
+.env
+.env.*
+
+# FTP-Zugangsdaten
+.ftp*
+ftp*.json
+*.netrc
+.netrc

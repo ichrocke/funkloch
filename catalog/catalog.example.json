@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "generated": "2026-12-01T12:00:00Z",
+  "name": "Funkloch Hauptkatalog",
+  "modules": [
+    {
+      "id": "funkloch-wiki",
+      "name": { "de": "Funkloch Wiki", "en": "Funkloch Wiki" },
+      "description": { "de": "Liest Wikipedia und andere ZIM-Archive offline." },
+      "version": "0.1.0",
+      "min_launcher": "0.1.0",
+      "builds": {
+        "linux-x86_64": { "url": "modules/funkloch-wiki-0.1.0-linux-x86_64.tar.gz", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "size": 4200000 },
+        "linux-aarch64": { "url": "modules/funkloch-wiki-0.1.0-linux-aarch64.tar.gz", "sha256": "2222222222222222222222222222222222222222222222222222222222222222", "size": 4100000 },
+        "macos-universal": { "url": "modules/funkloch-wiki-0.1.0-macos-universal.tar.gz", "sha256": "3333333333333333333333333333333333333333333333333333333333333333", "size": 8100000 },
+        "windows-x86_64": { "url": "modules/funkloch-wiki-0.1.0-windows-x86_64.zip", "sha256": "4444444444444444444444444444444444444444444444444444444444444444", "size": 4500000 }
+      }
+    },
+    {
+      "id": "funkloch-karte",
+      "name": { "de": "Funkloch Karte", "en": "Funkloch Map" },
+      "description": { "de": "Zeigt Landkarten offline an." },
+      "version": "0.1.0",
+      "min_launcher": "0.1.0",
+      "builds": {
+        "linux-x86_64": { "url": "https://example.org/funkloch/modules/funkloch-karte-0.1.0-linux-x86_64.tar.gz", "sha256": "5555555555555555555555555555555555555555555555555555555555555555", "size": 6300000 },
+        "macos-universal": { "url": "modules/funkloch-karte-0.1.0-macos-universal.tar.gz", "sha256": "6666666666666666666666666666666666666666666666666666666666666666", "size": 12400000 },
+        "windows-x86_64": { "url": "modules/funkloch-karte-0.1.0-windows-x86_64.zip", "sha256": "7777777777777777777777777777777777777777777777777777777777777777", "size": 6800000 }
+      }
+    }
+  ],
+  "packs": [
+    {
+      "id": "wikipedia-de-mini",
+      "module": "funkloch-wiki",
+      "name": { "de": "Wikipedia Deutsch (Mini)" },
+      "description": { "de": "Die Einleitungen der wichtigsten deutschen Wikipedia-Artikel." },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        { "url": "packs/wikipedia_de_all_mini_2026-11.zim", "sha256": "8888888888888888888888888888888888888888888888888888888888888888", "size": 1800000000 }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/",
+      "attribution": "Inhalte: Wikipedia-Autorinnen und -Autoren"
+    },
+    {
+      "id": "karte-deutschland",
+      "module": "funkloch-karte",
+      "name": { "de": "Karte Deutschland" },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        { "url": "packs/deutschland-2026-11.pmtiles", "sha256": "9999999999999999999999999999999999999999999999999999999999999999", "size": 9500000000 }
+      ],
+      "license": "ODbL 1.0",
+      "source": "https://protomaps.com / OpenStreetMap",
+      "attribution": "© OpenStreetMap-Mitwirkende"
+    }
+  ]
+}

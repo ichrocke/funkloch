@@ -1,0 +1,295 @@
+# Funkloch – Offline-Wissensstation mit Launcher
+
+> Ein Projekt des **Chaosinstituts** (https://chaosinstitut.de).
+> Geplante Projektseite: https://funkloch.chaosinstitut.de
+>
+> Diese Datei ist das Projekt-Briefing für Claude Code.
+> Start z. B. mit: `Lies FUNKLOCH.md und setze Meilenstein 0 und 1 um.`
+
+**Funkloch** – Wissen, das auch dort funktioniert, wo nichts mehr geht.
+
+## 1. Vision
+
+Eine plattformübergreifende Offline-Wissensstation, inspiriert von Project NOMAD
+(https://www.projectnomad.us), aber:
+
+- **ohne Docker**, läuft nativ auf **Windows, macOS (Intel + Apple Silicon) und Linux**
+- **deutschsprachig zuerst** (Oberfläche und Inhalte), später mehrsprachig
+- aufgebaut als **Launcher** nach dem Vorbild des ArtCraft Launchers:
+  Man installiert einen kleinen Launcher und lädt darüber **Module** (Programme)
+  und **Pakete** (Inhalte) nach.
+- **Offline-first, aber online-freundlich:** Ist Internet da, lädt man darüber bequem
+  Inhalte und Updates. Fällt es weg, läuft alles Installierte weiter.
+  Installation und Weitergabe zusätzlich per USB-Stick und im lokalen Netz.
+
+### Namensschema
+
+| Teil | Name | Binary |
+|---|---|---|
+| Launcher | Funkloch | `funkloch` |
+| Wikipedia/ZIM-Leser | Funkloch Wiki | `funkloch-wiki` |
+| Kartenviewer | Funkloch Karte | `funkloch-karte` |
+| später: KI-Chat | Funkloch KI | `funkloch-ki` |
+| später: Notizen | Funkloch Notizen | `funkloch-notizen` |
+| Paket-Werkzeug (CLI) | – | `funkloch-pack` |
+
+Im Stil der anderen Chaosinstitut-Projekte: kostenlos, werbefrei, ohne Account, offline-fähig.
+
+## 2. Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **Launcher** | Native Rust-App. Zeigt den Katalog, installiert/aktualisiert/startet Module, verwaltet Pakete. Enthält selbst keine Inhalte. |
+| **Modul** | Eigenständiges Programm (ein Binary pro Plattform), z. B. Wikipedia-Leser, Kartenviewer. |
+| **Paket** | Inhaltsdatei(en) für ein Modul, z. B. `wikipedia-de` (ZIM), `karte-deutschland` (PMTiles). |
+| **Katalog** | Signierte JSON-Datei, die alle verfügbaren Module und Pakete beschreibt. |
+| **Quelle** | Ort, von dem der Katalog kommt: HTTPS-URL, lokaler Ordner (USB-Stick) oder später ein Gerät im LAN. |
+
+## 3. Harte Regeln (nicht verhandelbar)
+
+1. **Kein Docker, kein Node.js/Python zur Laufzeit.** Alles sind native Rust-Binaries.
+2. **Online nutzen, aber nie davon abhängen.** Solange Internet da ist, soll der Launcher es
+   ausdrücklich nutzen: Katalog aktualisieren, neue Module/Pakete laden, Updates installieren,
+   automatisch nach neuen Versionen schauen (abschaltbar). Aber: Alles, was **einmal installiert**
+   ist, muss mit gezogenem Netzwerkkabel vollständig funktionieren. Deshalb gilt für die
+   Programme selbst: keine CDNs, keine externen Fonts/Skripte — jede Web-Ressource
+   (JS, CSS, Fonts, Karten-Glyphs/Sprites) wird mitgeliefert. Fällt das Netz während eines
+   Downloads aus, wird später fortgesetzt; nichts darf dabei kaputtgehen.
+3. **Keine Telemetrie.** Netzwerkzugriffe dienen nur Katalog, Downloads und Updates.
+   Die Oberfläche zeigt jederzeit an, ob online oder offline.
+4. **Jeder Download wird per SHA-256 geprüft**, der Katalog per Signatur (Ed25519).
+   Unvollständige oder falsche Dateien werden nie als „installiert“ markiert.
+5. **Oberfläche auf Deutsch**, Texte aber von Anfang an aus Sprachdateien laden
+   (nicht hart im Code), damit später weitere Sprachen leicht ergänzt werden können.
+6. Code-Qualität: `cargo fmt`, `cargo clippy -- -D warnings` und `cargo test` müssen
+   nach jedem Meilenstein grün sein.
+
+## 4. Architektur
+
+```
+┌──────────────────────────────┐
+│ Launcher (Rust, egui/eframe) │  ← native GUI, verwaltet alles
+└──────────────┬───────────────┘
+               │ startet als Prozess, übergibt Port + Pfade
+   ┌───────────┼─────────────────┐
+   ▼           ▼                 ▼
+ Modul       Modul             Modul (später)
+ funkloch-wiki  funkloch-karte        ki-chat, notizen, …
+ (lokaler    (lokaler
+  HTTP-       HTTP-
+  Server)     Server)
+   │           │
+   └──── Browser/Webview zeigt die Oberfläche (localhost oder LAN)
+```
+
+**Warum Module als lokale HTTP-Server?**
+- ZIM-Inhalte sind HTML, Karten laufen mit MapLibre GL JS → beides braucht ohnehin einen Browser.
+- Andere Geräte im WLAN (Handy, Tablet) können dann ohne Installation mitlesen.
+- Module bleiben unabhängig voneinander und vom Launcher (eigene Versionen, eigene Releases).
+
+### 4.1 Cargo-Workspace (Vorschlag)
+
+```
+funkloch/
+├── Cargo.toml              # Workspace
+├── crates/
+│   ├── funkloch-core/      # Gemeinsame Typen: Katalog, Manifest, Signaturprüfung,
+│   │                       # Download mit Resume + SHA-256, Pfade, Plattform-Erkennung
+│   ├── funkloch-launcher/  # GUI (egui/eframe), Binary-Name: `funkloch`
+│   ├── funkloch-wiki/      # Modul: ZIM-Dateien ausliefern + Suche
+│   └── funkloch-karte/     # Modul: PMTiles ausliefern + MapLibre-Oberfläche
+├── i18n/
+│   └── de.ftl              # Sprachdateien (Fluent-Format)
+├── catalog/
+│   ├── catalog.example.json
+│   └── schema.json         # JSON-Schema für den Katalog
+├── tools/
+│   └── funkloch-pack/      # CLI: Pakete bauen, Prüfsummen berechnen, Katalog signieren,
+│                           # USB-Stick-Ordner erzeugen
+└── .github/workflows/      # CI + Release-Builds für alle Plattformen
+```
+
+### 4.2 Plattform-Kennungen
+
+`linux-x86_64`, `linux-aarch64`, `macos-universal` (oder `macos-x86_64`/`macos-aarch64`),
+`windows-x86_64`. Der Launcher erkennt die eigene Plattform automatisch und wählt das passende Binary.
+
+### 4.3 Datenverzeichnis
+
+Über das Crate `directories` plattformgerecht ermitteln, vom Nutzer änderbar
+(Inhalte können sehr groß werden → z. B. externe Festplatte):
+
+```
+<datenverzeichnis>/
+├── state.json                     # Was ist installiert, welche Version, welche Quellen
+├── catalog/                       # Zuletzt geladener, verifizierter Katalog
+├── modules/<modul-id>/<version>/  # Binaries + module.toml
+├── packs/<paket-id>/<version>/    # Inhaltsdateien
+└── downloads/                     # Temporär, mit .part-Dateien für Resume
+```
+
+Installation immer **atomar**: in `downloads/` laden → prüfen → per Rename an den Zielort verschieben.
+
+## 5. Katalogformat
+
+`catalog.json` plus Signaturdatei `catalog.json.sig` (Ed25519, z. B. per `ed25519-dalek`
+oder kompatibel zu minisign). Der öffentliche Schlüssel ist im Launcher eingebaut.
+
+**URLs dürfen relativ sein.** Relativ zur Katalogdatei aufgelöst → derselbe Katalog
+funktioniert auf GitHub und auf einem USB-Stick.
+
+```json
+{
+  "schema": 1,
+  "generated": "2026-12-01T12:00:00Z",
+  "name": "Funkloch Hauptkatalog",
+  "modules": [
+    {
+      "id": "funkloch-wiki",
+      "name": { "de": "Funkloch Wiki", "en": "Funkloch Wiki" },
+      "description": { "de": "Liest Wikipedia und andere ZIM-Archive offline." },
+      "version": "0.1.0",
+      "min_launcher": "0.1.0",
+      "builds": {
+        "linux-x86_64":    { "url": "modules/funkloch-wiki-0.1.0-linux-x86_64.tar.gz", "sha256": "…", "size": 4200000 },
+        "macos-universal": { "url": "modules/funkloch-wiki-0.1.0-macos-universal.tar.gz", "sha256": "…", "size": 8100000 },
+        "windows-x86_64":  { "url": "modules/funkloch-wiki-0.1.0-windows-x86_64.zip", "sha256": "…", "size": 4500000 }
+      }
+    }
+  ],
+  "packs": [
+    {
+      "id": "wikipedia-de-mini",
+      "module": "funkloch-wiki",
+      "name": { "de": "Wikipedia Deutsch (Mini)" },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        { "url": "packs/wikipedia_de_all_mini_2026-11.zim", "sha256": "…", "size": 0 }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/",
+      "attribution": "Inhalte: Wikipedia-Autorinnen und -Autoren"
+    },
+    {
+      "id": "karte-deutschland",
+      "module": "funkloch-karte",
+      "name": { "de": "Karte Deutschland" },
+      "version": "2026-11",
+      "files": [
+        { "url": "packs/deutschland-2026-11.pmtiles", "sha256": "…", "size": 0 }
+      ],
+      "license": "ODbL 1.0",
+      "source": "https://protomaps.com / OpenStreetMap",
+      "attribution": "© OpenStreetMap-Mitwirkende"
+    }
+  ]
+}
+```
+
+Bitte dazu ein **JSON-Schema** (`catalog/schema.json`) und Tests anlegen, die das Beispiel validieren.
+Lizenz- und Namensnennungsangaben werden im Launcher und in den Modulen angezeigt (Pflicht bei CC BY-SA und ODbL).
+
+## 6. Modul-Schnittstelle
+
+Jedes Modulpaket enthält eine `module.toml`:
+
+```toml
+id = "funkloch-wiki"
+version = "0.1.0"
+executable = "funkloch-wiki"          # unter Windows automatisch .exe
+accepts_packs = ["zim"]            # Dateitypen, die das Modul verarbeitet
+```
+
+**Start durch den Launcher:**
+
+```
+funkloch-wiki --bind 127.0.0.1 --port 0 \
+           --pack <pfad/zu/paket1> --pack <pfad/zu/paket2> \
+           --lang de
+```
+
+- `--port 0` = Modul sucht sich einen freien Port.
+- Sobald das Modul bereit ist, schreibt es **genau eine Zeile JSON auf stdout**:
+  `{"event":"ready","url":"http://127.0.0.1:53412/"}`
+- Der Launcher öffnet diese URL im Standardbrowser.
+- Pflicht-Endpunkt `GET /health` → `200 {"status":"ok","version":"0.1.0"}`.
+- Optional (für spätere übergreifende Suche): `GET /api/search?q=…` → einheitliches JSON
+  `[{ "title": "…", "snippet": "…", "url": "…" }]`.
+- Beenden: Launcher beendet den Prozess sauber (SIGTERM bzw. unter Windows Prozess-Beenden);
+  das Modul darf keine Daten verlieren.
+- Option „Im lokalen Netz freigeben“ im Launcher → Modul wird mit `--bind 0.0.0.0` gestartet
+  (nur nach ausdrücklicher Zustimmung des Nutzers, mit Hinweis in der Oberfläche).
+
+## 7. Module im Detail
+
+### 7.1 `funkloch-wiki`
+- Liest ZIM-Dateien (Kiwix-Format) und liefert Artikel per HTTP aus.
+- **Erste Aufgabe:** Rust-Optionen für ZIM evaluieren und kurz dokumentieren
+  (reine Rust-Crates vs. FFI-Anbindung an `libzim`). Kriterien: Unterstützung von
+  zstd-komprimierten Clustern (aktuelle ZIMs), Volltextsuche (Xapian-Index in der ZIM)
+  oder Titelsuche als Minimum, Cross-Compiling für alle Zielplattformen.
+- Startseite: Liste aller geladenen Pakete, Titelsuche, Zufallsartikel.
+- Für Tests eine kleine ZIM-Datei verwenden (z. B. eine der kleinen Test-ZIMs von Kiwix),
+  nicht die komplette Wikipedia.
+
+### 7.2 `funkloch-karte`
+- Liefert PMTiles-Dateien per HTTP-Range aus (Crate `pmtiles` prüfen) oder als Tile-Endpunkt.
+- Frontend: **MapLibre GL JS, lokal eingebettet** (z. B. via `include_bytes!`/`rust-embed`),
+  inklusive Style, Glyphs (Schriften) und Sprites → **nichts aus dem Internet laden**.
+- Funktionen MVP: Karte anzeigen, zoomen, Ortssuche ist optional/später.
+- Für Entwicklung: kleinen Kartenausschnitt (z. B. eine Stadt) per `pmtiles extract` erzeugen.
+
+### 7.3 Später (nicht im MVP)
+- `funkloch-ki`: llama.cpp über Rust-Bindings (Metal auf macOS, CUDA/Vulkan/CPU sonst)
+  **oder** Anbindung an ein vorhandenes Ollama/LM Studio (OpenAI-kompatible API).
+  Später RAG über die installierten Pakete.
+- `funkloch-notizen`: einfache Markdown-Notizen, lokal gespeichert.
+- Paket `notfallvorsorge-de`: deutschsprachige Notfall- und Erste-Hilfe-Infos
+  (Lizenzen vorher prüfen!).
+
+## 8. Launcher (GUI)
+
+Technik: `eframe`/`egui`, ein natives Fenster, kein Web-View.
+
+Ansichten:
+1. **Bibliothek:** installierte Module + Pakete, Button „Starten“, Speicherverbrauch.
+2. **Katalog:** verfügbare Module/Pakete mit Größe, Lizenz, Sprache; „Installieren“/„Aktualisieren“.
+   Vor dem Download: Gesamtgröße und freien Speicherplatz anzeigen.
+3. **Downloads:** Fortschritt, Pausieren/Fortsetzen (HTTP-Range-Resume), Fehler verständlich auf Deutsch.
+4. **Quellen:** Katalog-URL(s) und lokale Ordner (USB-Stick) hinzufügen/entfernen.
+5. **Einstellungen:** Datenverzeichnis, Sprache, LAN-Freigabe an/aus.
+
+## 9. Meilensteine
+
+Jeden Meilenstein vollständig abschließen (Build + Tests grün), dann kurz zusammenfassen, was erledigt ist und was offen bleibt.
+
+- **M0 – Gerüst:** Workspace, Crates, CI (fmt, clippy, test auf Linux/macOS/Windows), README, Lizenz (MIT OR Apache-2.0).
+- **M1 – Katalog & Installation aus lokalem Ordner:** Katalog-Typen + Schema, Signatur erzeugen/prüfen
+  (`funkloch-pack sign`), Installation von Modulen und Paketen aus einem lokalen Ordner, SHA-256-Prüfung,
+  atomare Installation, `state.json`. Launcher-GUI mit Bibliothek + Katalog.
+- **M2 – Wissensleser:** `funkloch-wiki` mit Titelsuche und Artikelanzeige; Start aus dem Launcher.
+- **M3 – Kartenviewer:** `funkloch-karte` mit eingebettetem MapLibre, vollständig offline.
+- **M4 – Online-Downloads:** Katalog von HTTPS-URL, Downloads mit Resume, Fortschritt, Speicherplatzprüfung.
+- **M5 – Releases:** GitHub-Actions-Releases für alle Plattformen, `funkloch-pack` erzeugt fertigen
+  USB-Stick-Ordner (Launcher für alle Plattformen + Katalog + ausgewählte Pakete).
+- **M6 – LAN-Weitergabe:** Launcher kann seinen Katalog + Dateien im LAN anbieten,
+  Erkennung per mDNS (Crate `mdns-sd` prüfen); andere Launcher können davon installieren.
+- **Danach:** KI-Modul, Notizen, übergreifende Suche, Notfallpaket, weitere Sprachen.
+
+## 10. Bekannte Stolpersteine
+
+- **macOS:** Binaries müssen signiert/notarisiert sein, sonst blockiert Gatekeeper.
+  Für den Anfang dokumentieren, wie man unsignierte Builds öffnet; Signierung später in CI.
+  Vom Launcher heruntergeladene Module können das Quarantäne-Attribut bekommen → behandeln.
+- **Windows:** SmartScreen-Warnungen bei unsignierten Binaries; Pfadlängen; `.exe`-Endung.
+- **Große Dateien:** Wikipedia-ZIMs haben zig GB → Streaming-Hash beim Download,
+  nie komplett in den RAM laden; Dateisysteme wie FAT32 (4-GB-Grenze) auf USB-Sticks erkennen und warnen.
+- **Lizenzen:** Wikipedia (CC BY-SA), OpenStreetMap (ODbL) → Namensnennung anzeigen.
+  Keine Inhalte ins Repo aufnehmen, deren Weitergabe nicht erlaubt ist.
+
+## 11. Offene Fragen (bei Bedarf beim Nutzer nachfragen)
+
+- Wo wird der Katalog gehostet (GitHub Releases, eigener Server)?
+- Soll der Launcher selbst sich auch aktualisieren können (Self-Update)?
+- Welche deutschen Inhaltspakete kommen in die erste Version?

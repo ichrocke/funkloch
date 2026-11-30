@@ -1,0 +1,158 @@
+//! Prüft `catalog/catalog.example.json` gegen `catalog/schema.json` und gegen
+//! die Rust-Typen, außerdem die Auflösung relativer Adressen.
+
+use std::path::Path;
+
+use funkloch_core::catalog::{Catalog, CatalogLocation, Resolved};
+use funkloch_core::Error;
+use serde_json::Value;
+
+fn repo_file(rel: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(rel);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+fn schema_validator() -> jsonschema::Validator {
+    let schema: Value = serde_json::from_str(&repo_file("catalog/schema.json")).unwrap();
+    jsonschema::validator_for(&schema).expect("schema.json ist ein gültiges JSON-Schema")
+}
+
+fn example() -> Value {
+    serde_json::from_str(&repo_file("catalog/catalog.example.json")).unwrap()
+}
+
+fn schema_errors(instance: &Value) -> Vec<String> {
+    schema_validator()
+        .iter_errors(instance)
+        .map(|e| format!("{e} at {}", e.instance_path()))
+        .collect()
+}
+
+#[test]
+fn example_matches_schema() {
+    let errors = schema_errors(&example());
+    assert!(errors.is_empty(), "Schema-Fehler: {errors:#?}");
+}
+
+#[test]
+fn example_parses_into_rust_types() {
+    let raw = repo_file("catalog/catalog.example.json");
+    let cat = Catalog::from_json(raw.as_bytes()).expect("Beispielkatalog ist gültig");
+    assert_eq!(cat.schema, 1);
+    assert!(cat.module("funkloch-wiki").is_some());
+    let wiki = cat.pack("wikipedia-de-mini").unwrap();
+    assert_eq!(wiki.license, "CC BY-SA 4.0");
+    assert!(wiki.attribution.is_some());
+}
+
+#[test]
+fn schema_rejects_bad_catalogs() {
+    let mut no_license = example();
+    no_license["packs"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("license");
+    assert!(!schema_errors(&no_license).is_empty());
+
+    let mut bad_hash = example();
+    bad_hash["packs"][0]["files"][0]["sha256"] = "…".into();
+    assert!(!schema_errors(&bad_hash).is_empty());
+
+    let mut bad_id = example();
+    bad_id["modules"][0]["id"] = "../../etc".into();
+    assert!(!schema_errors(&bad_id).is_empty());
+
+    let mut bad_platform = example();
+    let builds = bad_platform["modules"][0]["builds"]
+        .as_object_mut()
+        .unwrap();
+    let b = builds.remove("linux-x86_64").unwrap();
+    builds.insert("amiga-68k".into(), b);
+    assert!(!schema_errors(&bad_platform).is_empty());
+
+    let mut wrong_schema = example();
+    wrong_schema["schema"] = 2.into();
+    assert!(!schema_errors(&wrong_schema).is_empty());
+}
+
+#[test]
+fn rust_validation_rejects_bad_catalogs() {
+    let check = |v: &Value| Catalog::from_json(serde_json::to_string(v).unwrap().as_bytes());
+
+    let mut bad_hash = example();
+    bad_hash["packs"][0]["files"][0]["sha256"] = "…".into();
+    assert!(matches!(
+        check(&bad_hash),
+        Err(Error::CatalogInvalid { .. })
+    ));
+
+    let mut bad_id = example();
+    bad_id["packs"][0]["id"] = "../x".into();
+    assert!(matches!(check(&bad_id), Err(Error::CatalogInvalid { .. })));
+
+    let mut dup = example();
+    let first = dup["packs"][0].clone();
+    dup["packs"].as_array_mut().unwrap().push(first);
+    assert!(matches!(check(&dup), Err(Error::CatalogInvalid { .. })));
+
+    let mut newer = example();
+    newer["schema"] = 2.into();
+    assert!(matches!(
+        check(&newer),
+        Err(Error::CatalogSchemaUnsupported { found: 2, .. })
+    ));
+
+    assert!(matches!(
+        Catalog::from_json(b"not json"),
+        Err(Error::CatalogInvalid { .. })
+    ));
+}
+
+#[test]
+fn relative_urls_resolve_against_local_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let stick = tmp.path().join("USB Stick").join("funkloch");
+    let loc = CatalogLocation::local_dir(&stick).unwrap();
+    assert!(loc.is_local());
+
+    match loc.resolve("packs/wikipedia_de.zim").unwrap() {
+        Resolved::Local(p) => {
+            assert_eq!(p, stick.join("packs").join("wikipedia_de.zim"));
+        }
+        other => panic!("{other:?}"),
+    }
+    // Leerzeichen werden korrekt kodiert/dekodiert.
+    match loc.resolve("packs/mit%20leerzeichen.zim").unwrap() {
+        Resolved::Local(p) => assert!(p.ends_with("mit leerzeichen.zim")),
+        other => panic!("{other:?}"),
+    }
+    // Absolute Adressen bleiben absolut.
+    match loc.resolve("https://example.org/a.zim").unwrap() {
+        Resolved::Remote(u) => assert_eq!(u.as_str(), "https://example.org/a.zim"),
+        other => panic!("{other:?}"),
+    }
+    // Nicht unterstützte Schemata werden abgelehnt.
+    assert!(matches!(
+        loc.resolve("ftp://example.org/a.zim"),
+        Err(Error::UrlUnsupported { .. })
+    ));
+}
+
+#[test]
+fn relative_urls_resolve_against_remote_catalog() {
+    let loc = CatalogLocation::url("https://example.org/funkloch/catalog.json").unwrap();
+    assert!(!loc.is_local());
+    match loc.resolve("packs/a.zim").unwrap() {
+        Resolved::Remote(u) => assert_eq!(u.as_str(), "https://example.org/funkloch/packs/a.zim"),
+        other => panic!("{other:?}"),
+    }
+    match loc.resolve("../other/b.zim").unwrap() {
+        Resolved::Remote(u) => assert_eq!(u.as_str(), "https://example.org/other/b.zim"),
+        other => panic!("{other:?}"),
+    }
+    // Ein Katalog aus dem Netz darf nicht auf lokale Dateien zeigen.
+    assert!(loc.resolve("file:///etc/passwd").is_err());
+    assert!(CatalogLocation::url("ftp://example.org/catalog.json").is_err());
+}

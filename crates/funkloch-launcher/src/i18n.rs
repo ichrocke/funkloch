@@ -1,0 +1,74 @@
+//! Eingebettete Sprachdateien.
+
+use funkloch_core::i18n::Localizer;
+
+/// Deutsche Sprachdatei (ins Programm eingebettet).
+pub const FTL_DE: &str = include_str!("../../../i18n/de.ftl");
+
+/// Lädt die Oberflächensprache. Die Sprachdatei wird in den Tests geprüft,
+/// daher kann das Laden hier nicht fehlschlagen.
+pub fn load() -> Localizer {
+    Localizer::new("de", FTL_DE).expect("i18n/de.ftl ist gültig (siehe Tests)")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sucht alle Schlüssel, die im Code mit `tr("…")` / `tr_args("…"` benutzt werden.
+    fn used_keys(src: &str) -> Vec<String> {
+        let mut keys = Vec::new();
+        for pat in ["tr(", "tr_args("] {
+            let mut rest = src;
+            while let Some(pos) = rest.find(pat) {
+                rest = &rest[pos + pat.len()..];
+                let trimmed = rest.trim_start();
+                if let Some(after) = trimmed.strip_prefix('"') {
+                    if let Some(end) = after.find('"') {
+                        keys.push(after[..end].to_string());
+                    }
+                }
+            }
+        }
+        keys
+    }
+
+    #[test]
+    fn ftl_parses() {
+        load();
+    }
+
+    #[test]
+    fn all_used_keys_exist() {
+        let loc = load();
+        let sources = [
+            include_str!("main.rs"),
+            include_str!("app.rs"),
+            include_str!("format.rs"),
+            include_str!("worker.rs"),
+        ];
+        let mut count = 0;
+        for src in sources {
+            for key in used_keys(src) {
+                count += 1;
+                assert!(loc.has(&key), "Schlüssel `{key}` fehlt in i18n/de.ftl");
+            }
+        }
+        assert!(count > 30, "zu wenige Schlüssel gefunden: {count}");
+    }
+
+    #[test]
+    fn all_error_keys_exist() {
+        let loc = load();
+        for key in funkloch_core::Error::ALL_KEYS {
+            assert!(loc.has(key), "Fehlerschlüssel `{key}` fehlt in i18n/de.ftl");
+        }
+    }
+
+    #[test]
+    fn no_isolation_marks() {
+        let loc = load();
+        let s = loc.tr_args("size-mb", &[("value", "1,5".into())]);
+        assert!(!s.contains('\u{2068}') && !s.contains('\u{2069}'));
+    }
+}

@@ -1,0 +1,59 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/funkloch-core",
+    "crates/funkloch-launcher",
+    "crates/funkloch-wiki",
+    "crates/funkloch-karte",
+    "tools/funkloch-pack",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Chaosinstitut <https://chaosinstitut.de>"]
+homepage = "https://funkloch.chaosinstitut.de"
+publish = false
+
+[workspace.dependencies]
+funkloch-core = { path = "crates/funkloch-core" }
+
+# Serialisierung
+serde = { version = "1.0.228", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "1.0.145", default-features = false, features = ["std"] }
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
+
+# Kryptografie / Prüfsummen (reines Rust)
+ed25519-dalek = { version = "3.0", default-features = false, features = ["fast", "zeroize"] }
+sha2 = { version = "0.11", default-features = false }
+getrandom = { version = "0.4", default-features = false, features = ["std"] }
+hex = { version = "0.4.3", default-features = false, features = ["std"] }
+
+# Archive (reines Rust, keine C-Abhängigkeiten)
+tar = { version = "0.4.44", default-features = false }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+# Sonstiges
+directories = "6"
+url = { version = "2.5.7", default-features = false, features = ["std"] }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+fluent-bundle = "0.16"
+unic-langid = { version = "0.9.6", default-features = false }
+fs4 = { version = "1", default-features = false }
+
+# Werkzeuge / GUI
+clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "clipboard", "wayland", "x11"] }
+
+# Nur für Tests
+tempfile = "3.20"
+jsonschema = { version = "0.63", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

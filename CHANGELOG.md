@@ -27,6 +27,12 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - Entwicklung: `--debug-screenshot` kennt `--suche`, `--aufklappen`,
   `--zuklappen` und `--info <kennung>`.
 
+### Geändert
+
+- Funkloch Wiki: Die Vorschlagsliste unter dem Suchfeld schließt sich jetzt zuverlässig
+  (Esc, Klick daneben, Absenden, Zurück) und scrollt ab etwa 8 Einträgen. Trefferliste
+  und Archivliste sind kompakte Textzeilen statt Kästen.
+
 ## [0.2.0] – 2026-11-30
 
 ### Hinzugefügt

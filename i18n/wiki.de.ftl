@@ -22,6 +22,7 @@ size-tb = { $value } TB
 search-label = Titel suchen
 search-placeholder = Titel suchen, z. B. Berlin
 search-button = Suchen
+search-suggestions = Vorschläge
 nav-overview = Übersicht
 nav-overview-hint = Zurück zur Übersicht
 
@@ -55,6 +56,7 @@ search-more = Gib mehr Buchstaben ein, dann wird die Liste kürzer.
 search-hint = Gesucht wird in den Anfängen der Artikeltitel. Eine Suche im ganzen Text gibt es noch nicht.
 search-empty-query = Gib oben einen Titel ein.
 search-redirect = weiter zu „{ $target }“
+search-redirect-short = → { $target }
 random-none = In diesem Archiv wurde kein Artikel gefunden.
 
 ## Artikelansicht

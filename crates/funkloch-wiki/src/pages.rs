@@ -62,9 +62,9 @@ fn top_bar(loc: &Localizer, base: &str, query: &str) -> String {
         "<header class=\"bar\"><div class=\"ticks\"></div><div class=\"bar-inner\">\
 <a class=\"brand\" href=\"{b}/\" target=\"_top\">{name}</a>\
 <form class=\"search\" action=\"{b}/suche\" method=\"get\" role=\"search\" target=\"_top\">\
-<input type=\"search\" name=\"q\" value=\"{q}\" placeholder=\"{ph}\" aria-label=\"{label}\" \
-list=\"vorschlaege\" autocomplete=\"off\" enterkeyhint=\"search\">\
-<datalist id=\"vorschlaege\"></datalist>\
+<span class=\"field\"><input type=\"search\" name=\"q\" value=\"{q}\" placeholder=\"{ph}\" aria-label=\"{label}\" \
+autocomplete=\"off\" enterkeyhint=\"search\">\
+<ul id=\"vorschlaege\" class=\"suggest\" role=\"listbox\" aria-label=\"{sug}\" hidden></ul></span>\
 <button type=\"submit\">{button}</button></form>\
 <a class=\"back\" href=\"{b}/\" target=\"_top\" title=\"{back_hint}\">{back}</a>\
 </div></header>",
@@ -72,6 +72,7 @@ list=\"vorschlaege\" autocomplete=\"off\" enterkeyhint=\"search\">\
         q = esc(query),
         ph = esc(&loc.tr("search-placeholder")),
         label = esc(&loc.tr("search-label")),
+        sug = esc(&loc.tr("search-suggestions")),
         button = esc(&loc.tr("search-button")),
         back = esc(&loc.tr("nav-overview")),
         back_hint = esc(&loc.tr("nav-overview-hint")),
@@ -148,9 +149,9 @@ pub fn home(loc: &Localizer, base: &str, lib: &Library) -> String {
         let id = encode_path(&b.id);
         main.push_str(&format!(
             "<li class=\"book\"><h2><a href=\"{b}/lesen/{id}/\">{title}</a></h2>{desc}\
-<p class=\"facts\">{facts}</p><p class=\"license\">{license}{attr}</p>\
-<p class=\"actions\"><a class=\"button primary\" href=\"{b}/lesen/{id}/\">{open}</a> \
-<a class=\"button\" href=\"{b}/zufall?archiv={qid}\">{random}</a></p></li>",
+<p class=\"facts\">{facts}</p><p class=\"facts\">{license}{attr}</p>\
+<p class=\"actions\"><a href=\"{b}/lesen/{id}/\">{open}</a> \
+<a href=\"{b}/zufall?archiv={qid}\">{random}</a></p></li>",
             title = esc(&b.title),
             desc = b
                 .description
@@ -242,7 +243,7 @@ pub fn results(
         for h in hits {
             let mut meta = Vec::new();
             if let Some(t) = &h.hit.redirect_to {
-                meta.push(loc.tr_args("search-redirect", &[("target", Arg::from(t))]));
+                meta.push(loc.tr_args("search-redirect-short", &[("target", Arg::from(t))]));
             }
             if multi {
                 meta.push(h.book.title.clone());

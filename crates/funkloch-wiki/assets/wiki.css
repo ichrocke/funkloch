@@ -46,9 +46,10 @@ p { margin: 0 0 var(--space); }
 }
 .brand:hover { color: var(--accent); }
 .search { display: flex; flex: 1; gap: var(--space); min-width: 0; }
+.field { position: relative; flex: 1 1 0; min-width: 0; display: block; }
 .search input {
-  flex: 1 1 0;
-  width: 0;
+  display: block;
+  width: 100%;
   min-width: 0;
   font: inherit;
   color: var(--text);
@@ -58,6 +59,37 @@ p { margin: 0 0 var(--space); }
   padding: calc(var(--space) * 0.75) var(--space);
 }
 .search input:focus { border-color: var(--text); }
+
+/* Vorschlagsliste: schwebt unter dem Feld (über dem Artikelrahmen), nur Textzeilen,
+   höchstens gut 8 Zeilen, darüber mit Scrollbalken. */
+.bar { position: relative; z-index: 10; }
+.suggest {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: calc(var(--space) * 0.5) 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: calc(8.5 * (1.5em + var(--space) * 1.5));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: var(--line-width) solid var(--text);
+  border-radius: var(--radius);
+  z-index: 20;
+}
+.suggest[hidden] { display: none; }
+.suggest li {
+  padding: calc(var(--space) * 0.75) var(--space);
+  border-bottom: var(--line-width) solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.suggest li:last-child { border-bottom: 0; }
+.suggest li[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 button, .button {
   display: inline-block;
   font: inherit;
@@ -94,23 +126,16 @@ button:hover, .button:hover { border-color: var(--text); }
 .scale span { flex: 1; }
 .scale span:nth-child(odd) { background: var(--text); }
 
-/* Archive: Zeilen mit feinem Rahmen. */
+/* Archive: schlichte Zeilen, feine Linie dazwischen. */
 .books, .failures { list-style: none; padding: 0; margin: 0; }
-.book {
-  background: var(--surface);
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius);
-  padding: calc(var(--space) * 2);
-  margin-bottom: var(--space);
-}
+.books { border-top: var(--line-width) solid var(--line); }
+.book { padding: var(--space) 0; border-bottom: var(--line-width) solid var(--line); }
+.book h2 { margin: 0; font-size: var(--size-body); }
 .book h2 a { color: var(--text); text-decoration: none; }
-.book h2 a:hover { color: var(--accent); }
-.facts, .license {
-  font-family: var(--font-mono);
-  font-size: var(--size-small);
-  color: var(--muted);
-}
-.actions { margin: calc(var(--space) * 2) 0 0; display: flex; gap: var(--space); flex-wrap: wrap; }
+.book h2 a:hover { color: var(--accent); text-decoration: underline; }
+.book p { margin: 0; }
+.facts { font-size: var(--size-small); color: var(--muted); }
+.actions { margin: calc(var(--space) * 0.5) 0 0; display: flex; gap: calc(var(--space) * 2); flex-wrap: wrap; font-size: var(--size-small); }
 .notice {
   background: var(--surface);
   border: var(--line-width) solid var(--line);
@@ -121,12 +146,19 @@ button:hover, .button:hover { border-color: var(--text); }
 }
 .warn { color: var(--warn); }
 
-/* Trefferliste. */
-.hits { list-style: none; padding: 0; margin: calc(var(--space) * 2) 0; border-top: var(--line-width) solid var(--line); }
-.hits li { padding: var(--space) 0; border-bottom: var(--line-width) solid var(--line); }
-.hits a { text-decoration: none; }
+/* Trefferliste: eine Zeile je Treffer, feine Linie dazwischen. */
+.hits { list-style: none; padding: 0; margin: var(--space) 0 calc(var(--space) * 2); border-top: var(--line-width) solid var(--line); }
+.hits li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space);
+  padding: calc(var(--space) * 0.5) 0;
+  border-bottom: var(--line-width) solid var(--line);
+  min-width: 0;
+}
+.hits a { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .hits a:hover { text-decoration: underline; }
-.hits .meta { display: block; color: var(--muted); font-size: var(--size-small); }
+.hits .meta { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--size-small); }
 
 .foot {
   max-width: calc(var(--content-max) + var(--space) * 4);

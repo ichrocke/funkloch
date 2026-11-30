@@ -34,6 +34,20 @@ cargo build --release
 
 Die fertigen Programme liegen danach in `target/release/`. Unter Linux brauchst Du für die Oberfläche eventuell zusätzliche Systempakete (z. B. `libxkbcommon-dev`, `libwayland-dev`, `libgtk-3-dev`).
 
+## Design anpassen
+
+Das Aussehen von Launcher und Webseite steht nur in `design/theme.toml`
+(Farben für hell und dunkel, Schriftgrößen, Abstände). Zum Ändern:
+
+1. `design/theme.toml` bearbeiten (oder gegen ein anderes Design austauschen).
+2. Webseiten-Variablen neu erzeugen:
+   `cargo run -p funkloch-pack -- theme-css design/theme.toml > site/theme.css`
+3. Launcher neu bauen (`cargo build --release -p funkloch-launcher`).
+
+`cargo test` prüft, dass die Datei gültig ist, die Textfarben genug Kontrast haben
+(WCAG AA, 4,5:1) und `site/theme.css` zur Datei passt. Bilder der Oberfläche ohne
+Bildschirm: `cargo run -p funkloch-launcher --features screenshot -- --debug-screenshot bild.png --theme dunkel --ansicht katalog`.
+
 ## Installieren und aktualisieren
 
 Du installierst Funkloch **einmal von Hand**. Danach aktualisiert es sich mit einem Klick selbst.

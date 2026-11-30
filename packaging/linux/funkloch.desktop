@@ -6,6 +6,7 @@ Name=Funkloch
 GenericName=Offline-Wissensstation
 Comment=Wissen, das auch dort funktioniert, wo nichts mehr geht
 Exec=funkloch
+Icon=funkloch
 Terminal=false
 Categories=Education;Utility;
 Keywords=Wikipedia;Karte;Offline;

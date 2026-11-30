@@ -12,6 +12,8 @@
 	<string>de.chaosinstitut.funkloch</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleIconFile</key>
+	<string>funkloch</string>
 	<key>CFBundleName</key>
 	<string>Funkloch</string>
 	<key>CFBundlePackageType</key>

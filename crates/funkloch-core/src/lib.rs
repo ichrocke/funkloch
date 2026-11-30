@@ -13,6 +13,7 @@
 //! - [`selfupdate`] – Selbstaktualisierung des Launchers
 //! - [`manifest`] – `module.toml`
 //! - [`i18n`] – Übersetzungen (Fluent)
+//! - [`theme`] – Design aus `design/theme.toml`
 //!
 //! Der Kern enthält keine Oberflächentexte; Fehler sind typisiert und tragen
 //! einen Übersetzungsschlüssel ([`Error::key`]).
@@ -33,6 +34,7 @@ pub mod platform;
 pub mod selfupdate;
 pub mod signature;
 pub mod state;
+pub mod theme;
 pub mod trusted_keys;
 
 pub use error::{Error, Result};

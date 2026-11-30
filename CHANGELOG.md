@@ -7,6 +7,33 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
 
+## [0.1.1] – 2026-11-30
+
+### Hinzugefügt
+
+- Launcher im Design „Kartenblatt“ (wie die Webseite): helle und dunkle Oberfläche,
+  Teilstriche am Fensterrand, Maßstabsbalken als Trenner, Akzentfarbe nur für
+  Hauptaktion, aktiven Reiter und Links.
+- Einstellung „Aussehen“: wie das System, hell oder dunkel (wird in `state.json` gespeichert).
+- `funkloch-pack theme-css <theme.toml>` erzeugt `site/theme.css` aus `design/theme.toml`;
+  ein Test prüft, dass beide übereinstimmen, und rechnet den Kontrast (WCAG AA) nach.
+- App-Symbol für macOS, Windows und Linux (Fenster-Symbol, Symbol und Versionsinfo der Windows-.exe).
+- Nur für Entwicklung: Cargo-Feature `screenshot` mit `--debug-screenshot <datei.png>`
+  zum Rendern der Oberfläche in eine PNG-Datei.
+
+### Geändert
+
+- Alle Farben, Rundungen, Abstände und Schriftgrößen des Launchers kommen aus
+  `design/theme.toml`; das Design lässt sich durch Tausch dieser einen Datei ändern.
+- Listeneinträge sind Zeilen mit feinem Rahmen statt Schatten; Online-/Offline-Status
+  und Update-Hinweis sind deutlicher; Leerzustände sind kürzer formuliert.
+
+### Behoben
+
+- Windows: Die Selbstaktualisierung scheiterte in 0.1.0 immer mit „Zugriff
+  verweigert“, weil die neue Programmdatei nur lesend geöffnet wurde. Wer 0.1.0
+  unter Windows installiert hat, muss diese Version einmal von Hand laden.
+
 ## [0.1.0] – 2026-11-30
 
 ### Hinzugefügt

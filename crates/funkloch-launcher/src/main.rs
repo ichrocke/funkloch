@@ -8,6 +8,8 @@
 //! - `--version`: Version ausgeben und beenden (wird auch beim Probestart
 //!   einer neuen Version während der Selbstaktualisierung benutzt).
 //! - `--data-dir <ordner>`: anderes Datenverzeichnis.
+//! - nur mit Feature `screenshot`: `--debug-screenshot <datei.png> [--theme hell|dunkel]
+//!   [--ansicht bibliothek|katalog|quellen|einstellungen]` rendert die Oberfläche in ein PNG.
 //! - nur Debug-Builds: `--debug-self-update` aktualisiert ohne Oberfläche
 //!   (für lokale Ende-zu-Ende-Tests, siehe `FUNKLOCH_CATALOG_URL`).
 
@@ -19,6 +21,9 @@ mod format;
 mod i18n;
 mod online;
 mod restart;
+#[cfg(feature = "screenshot")]
+mod shot;
+mod style;
 mod worker;
 
 use std::path::PathBuf;
@@ -36,6 +41,15 @@ fn data_dir_arg(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<Pa
         }
     }
     None
+}
+
+/// Fenster-Symbol: rohes RGBA (64×64), erzeugt mit `packaging/icon/make-rgba.py`.
+fn window_icon() -> eframe::egui::IconData {
+    eframe::egui::IconData {
+        rgba: include_bytes!("../../../packaging/icon/funkloch-64.rgba").to_vec(),
+        width: 64,
+        height: 64,
+    }
 }
 
 fn main() -> ExitCode {
@@ -56,6 +70,7 @@ fn main() -> ExitCode {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(loc.tr("app-title"))
             .with_app_id("funkloch")
+            .with_icon(window_icon())
             .with_inner_size([1040.0, 740.0])
             .with_min_inner_size([640.0, 480.0]),
         ..Default::default()
@@ -63,7 +78,15 @@ fn main() -> ExitCode {
     match eframe::run_native(
         "funkloch",
         options,
-        Box::new(move |cc| Ok(Box::new(app::FunklochApp::new(cc, loc, data_dir)))),
+        Box::new(move |cc| {
+            #[allow(unused_mut)]
+            let mut app = app::FunklochApp::new(cc, loc, data_dir);
+            #[cfg(feature = "screenshot")]
+            if let Some(a) = shot::parse(&args) {
+                app.debug_screenshot(&cc.egui_ctx, a);
+            }
+            Ok(Box::new(app))
+        }),
     ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

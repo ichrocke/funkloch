@@ -419,7 +419,11 @@ pub fn replace_binary(new: &Path, target: &Path) -> Result<()> {
         std::fs::copy(new, &tmp).map_err(|e| map_write_err(dir, &tmp, e))?;
         make_executable(&tmp)?;
         clear_quarantine(&tmp);
-        std::fs::File::open(&tmp)
+        // Schreibend öffnen: Windows verweigert das Synchronisieren über ein
+        // reines Lese-Handle („Access is denied“).
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&tmp)
             .and_then(|f| f.sync_all())
             .map_err(|e| Error::io(&tmp, e))?;
         swap_file_into_place(&tmp, target, dir, &name)

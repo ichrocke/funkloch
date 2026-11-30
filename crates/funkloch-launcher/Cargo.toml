@@ -15,4 +15,14 @@ path = "src/main.rs"
 [dependencies]
 funkloch-core.workspace = true
 eframe.workspace = true
+# Nur für `--debug-screenshot` (Feature `screenshot`); nicht im Release-Binary.
+flate2 = { workspace = true, optional = true }
 
+[features]
+# Ermöglicht `--debug-screenshot <datei.png>`: rendert die Oberfläche in eine PNG-Datei.
+screenshot = ["dep:flate2"]
+
+
+# Nur unter Windows: Symbol und Versionsinfo in die .exe einbetten (build.rs).
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<!-- Funkloch-Symbol: durchgestrichenes Funksignal auf einem Kartenblatt. Eigene Zeichnung, Farben aus design/theme.toml. -->
+<rect x="100" y="100" width="824" height="824" rx="186" fill="#EEF1EE" stroke="#B9C4C2" stroke-width="8"/>
+<g fill="none" stroke="#4C5E63" stroke-width="8"><path d="M288 100v44"/><path d="M320 100v24"/><path d="M352 100v24"/><path d="M384 100v24"/><path d="M416 100v44"/><path d="M448 100v24"/><path d="M480 100v24"/><path d="M512 100v24"/><path d="M544 100v44"/><path d="M576 100v24"/><path d="M608 100v24"/><path d="M640 100v24"/><path d="M672 100v44"/><path d="M704 100v24"/><path d="M736 100v24"/></g>
+<g fill="none" stroke="#0A5A8C" stroke-width="56" stroke-linecap="round">
+<path d="M321 469A270 270 0 0 1 703 469"/>
+<path d="M406 554A150 150 0 0 1 618 554"/>
+</g>
+<circle cx="512" cy="660" r="46" fill="#0A5A8C"/>
+<path d="M306 790L718 300" fill="none" stroke="#EEF1EE" stroke-width="104" stroke-linecap="round"/>
+<path d="M306 790L718 300" fill="none" stroke="#1A2629" stroke-width="52" stroke-linecap="round"/>
+</svg>

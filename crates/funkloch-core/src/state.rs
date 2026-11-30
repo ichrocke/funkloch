@@ -61,6 +61,22 @@ pub struct Settings {
     /// Die eingebaute Standardquelle (GitHub Releases) benutzen.
     #[serde(default = "yes")]
     pub default_source: bool,
+    /// Aussehen: dem System folgen, hell oder dunkel.
+    #[serde(default)]
+    pub theme: ThemeChoice,
+}
+
+/// Wahl des Farbmodus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeChoice {
+    /// Dem System folgen.
+    #[default]
+    System,
+    /// Immer hell.
+    Light,
+    /// Immer dunkel.
+    Dark,
 }
 
 fn yes() -> bool {
@@ -72,6 +88,7 @@ impl Default for Settings {
         Self {
             auto_update_check: true,
             default_source: true,
+            theme: ThemeChoice::System,
         }
     }
 }

@@ -24,15 +24,15 @@ nav-library = Bibliothek
 nav-catalog = Katalog
 nav-sources = Quellen
 nav-settings = Einstellungen
-status-offline-local = ● Nur lokale Quellen
+status-offline-local = Nur lokale Quellen
 status-offline-local-hint = Funkloch nutzt gerade nur Ordner auf deinem Gerät oder USB-Stick und geht nicht ins Internet.
-status-unknown = ● Noch nicht geprüft
+status-unknown = Noch nicht geprüft
 status-unknown-hint = Funkloch hat noch nicht im Internet nachgesehen. Unter „Einstellungen“ kannst du nach Updates suchen.
-status-checking = ● Verbinde …
+status-checking = Verbinde …
 status-checking-hint = Funkloch lädt gerade den Katalog aus dem Internet.
-status-online = ● Online
+status-online = Online
 status-online-hint = Der letzte Abruf aus dem Internet hat geklappt.
-status-offline = ● Offline
+status-offline = Offline
 status-offline-hint = Gerade gibt es keine Verbindung zum Internet. Alles, was du installiert hast, funktioniert trotzdem.
 
 ## Bibliothek
@@ -40,7 +40,7 @@ status-offline-hint = Gerade gibt es keine Verbindung zum Internet. Alles, was d
 library-title = Deine Bibliothek
 library-storage = Belegt: { $used } · Speicherort: { $path }
 library-free = Noch frei auf dem Laufwerk: { $free }
-library-empty = Hier ist noch nichts. Im Katalog findest du Programme und Inhalte zum Installieren.
+library-empty = Noch nichts installiert. Schau in den Katalog.
 library-go-catalog = Zum Katalog
 library-modules = Programme
 library-no-modules = Noch keine Programme installiert.
@@ -74,7 +74,8 @@ label-source = Herkunft: { $source }
 
 action-install = Installieren
 action-update = Aktualisieren
-action-installed = Installiert ✔
+action-installed = Installiert
+action-unavailable = Nicht verfügbar
 action-busy = Bitte warten …
 action-start = Starten
 action-start-later = Das Starten kommt in der nächsten Version.
@@ -92,7 +93,7 @@ sources-path-placeholder = z. B. /Volumes/USB-STICK/funkloch, E:\funkloch oder h
 sources-add-button = Hinzufügen
 sources-list-title = Deine Quellen
 sources-none = Du hast noch keine Quelle hinzugefügt.
-sources-status-ok = ✔ „{ $name }“ – { $modules ->
+sources-status-ok = „{ $name }“ – { $modules ->
         [one] ein Programm
        *[other] { $modules } Programme
     }, { $packs ->
@@ -136,7 +137,7 @@ job-installed = „{ $name }“ ist jetzt installiert.
 job-removed = „{ $name }“ wurde entfernt.
 job-cancelled = „{ $name }“ wurde abgebrochen. Es wurde nichts verändert.
 job-failed = „{ $name }“ hat nicht geklappt. { $reason }
-notice-dismiss = ✕
+notice-dismiss = Schließen
 notice-detail = Technische Einzelheiten: { $detail }
 
 ## Einstellungen
@@ -149,9 +150,15 @@ settings-privacy = Funkloch lädt dabei nur den Katalog. Es werden keine Daten �
 settings-storage-title = Speicherort
 settings-storage-path = Deine Daten liegen hier: { $path }
 
+settings-look-title = Aussehen
+settings-look-system = Wie das System
+settings-look-light = Hell
+settings-look-dark = Dunkel
+
 ## Selbstaktualisierung
 
 update-available = Neue Version { $version } ist da
+update-hint = Du hast Version { $current }. Ein Klick genügt, danach startet Funkloch neu.
 update-now = Jetzt aktualisieren
 update-busy = Wird aktualisiert …
 update-check = Nach Updates suchen
@@ -223,3 +230,4 @@ pack-sign-done = Signatur geschrieben: { $path }
 pack-sign-not-builtin = Hinweis: Dieser Schlüssel ist nicht im Launcher eingebaut. Der Launcher wird den Katalog ablehnen.
 pack-verify-ok = Die Signatur ist gültig und der Katalog ist in Ordnung.
 pack-launcher-done = Katalog geschrieben: { $path } – Launcher { $version } für { $platforms }
+pack-theme-invalid = Die Design-Datei „{ $path }“ ist fehlerhaft: { $detail }

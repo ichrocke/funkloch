@@ -99,8 +99,9 @@ jobs:
           mkdir -p stage dist
           cp target/${{ matrix.target }}/release/funkloch stage/
           cp LICENSE-MIT LICENSE-APACHE packaging/linux/funkloch.desktop stage/
+          cp packaging/icon/funkloch-256.png stage/funkloch.png
           tar -czf dist/funkloch-${{ matrix.platform }}.tar.gz -C stage \
-            funkloch LICENSE-MIT LICENSE-APACHE funkloch.desktop
+            funkloch LICENSE-MIT LICENSE-APACHE funkloch.desktop funkloch.png
           echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
           objdump -T stage/funkloch | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
 

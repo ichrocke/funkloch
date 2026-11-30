@@ -4,6 +4,7 @@
 //! - `sign`:   `catalog.json` signieren → `catalog.json.sig`
 //! - `verify`: Signatur prüfen
 //! - `hash`:   SHA-256 und Größe einer Datei ausgeben
+//! - `theme-css`: aus `design/theme.toml` den Inhalt von `site/theme.css` ausgeben
 //! - `launcher`: aus fertigen Launcher-Archiven (`funkloch-<plattform>.tar.gz|zip`)
 //!   einen Katalog erzeugen bzw. dessen `launcher`-Eintrag aktualisieren
 //!
@@ -85,6 +86,13 @@ enum Command {
         /// Die Datei.
         file: PathBuf,
     },
+    /// Gibt aus design/theme.toml den Inhalt von site/theme.css aus.
+    ///
+    /// Neu erzeugen: cargo run -p funkloch-pack -- theme-css design/theme.toml > site/theme.css
+    ThemeCss {
+        /// Die Design-Datei (design/theme.toml).
+        file: PathBuf,
+    },
     /// Erzeugt aus fertigen Launcher-Archiven einen Katalog (oder aktualisiert
     /// den launcher-Eintrag eines bestehenden Katalogs).
     ///
@@ -159,6 +167,28 @@ fn write_new(path: &Path, content: &str, secret: bool) -> funkloch_core::Result<
 
 fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
     match cmd {
+        Command::ThemeCss { file } => {
+            let text = read_text(&file)?;
+            match funkloch_core::theme::Theme::parse(&text) {
+                Ok(t) => {
+                    print!("{}", funkloch_core::theme::css(&t));
+                    Ok(())
+                }
+                Err(detail) => {
+                    eprintln!(
+                        "{}",
+                        loc.tr_args(
+                            "pack-theme-invalid",
+                            &[
+                                ("path", Arg::from(file.display().to_string())),
+                                ("detail", Arg::from(detail)),
+                            ]
+                        )
+                    );
+                    std::process::exit(1);
+                }
+            }
+        }
         Command::Keygen { secret, public } => {
             let key = signature::generate_signing_key()?;
             let public_text = signature::encode_public_key(&key.verifying_key());

@@ -4,7 +4,9 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-use eframe::egui::{self, Color32, RichText};
+use std::cmp::Ordering;
+
+use eframe::egui::{self, RichText};
 use funkloch_core::catalog::{
     load_local_catalog, localized, CatalogLocation, ModuleEntry, PackEntry, VerifiedCatalog,
 };
@@ -13,20 +15,13 @@ use funkloch_core::install::Installer;
 use funkloch_core::names::compare_versions;
 use funkloch_core::paths::{available_space, dir_size, resolve_data_dir, DataDir};
 use funkloch_core::selfupdate::{self, Target, UpdateOffer};
-use funkloch_core::state::{Source, State};
+use funkloch_core::state::{Source, State, ThemeChoice};
 use funkloch_core::{cache, Error, VerifyingKey};
 
 use crate::format;
 use crate::online::{self, Fetched, NetConfig};
+use crate::style;
 use crate::worker::{Event, Job, Task, Worker, UPDATE_JOB_ID, VERSION};
-
-/// Farben für Hinweise.
-const GREEN: Color32 = Color32::from_rgb(60, 160, 80);
-const ORANGE: Color32 = Color32::from_rgb(200, 140, 40);
-const RED: Color32 = Color32::from_rgb(220, 70, 60);
-
-/// Größe für wichtige Schaltflächen.
-const BIG_BUTTON: egui::Vec2 = egui::vec2(170.0, 44.0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum View {
@@ -170,6 +165,8 @@ pub struct FunklochApp {
     update_blocker: Option<Message>,
     restarting: bool,
     ctx: Option<egui::Context>,
+    #[cfg(feature = "screenshot")]
+    shot: Option<crate::shot::Shot>,
 }
 
 impl FunklochApp {
@@ -178,7 +175,7 @@ impl FunklochApp {
         loc: Localizer,
         data_dir: Option<PathBuf>,
     ) -> Self {
-        setup_style(&cc.egui_ctx);
+        style::install(&cc.egui_ctx);
         let net_cfg = NetConfig::from_env();
         let (fetch_tx, fetch_rx) = channel();
         let mut app = Self {
@@ -210,6 +207,8 @@ impl FunklochApp {
             update_blocker: None,
             restarting: false,
             ctx: Some(cc.egui_ctx.clone()),
+            #[cfg(feature = "screenshot")]
+            shot: None,
         };
         let root = match resolve_data_dir(data_dir) {
             Ok(r) => r,
@@ -238,6 +237,7 @@ impl FunklochApp {
         app.installer = Some(installer);
         app.setup_self_update();
         app.reload_state();
+        style::apply_choice(&cc.egui_ctx, app.state.settings.theme);
         // Beim Start im Hintergrund nachsehen – außer, das ist ausgeschaltet.
         app.reload_sources(app.state.settings.auto_update_check);
         if !app.state.modules.is_empty() || !app.state.packs.is_empty() {
@@ -248,6 +248,22 @@ impl FunklochApp {
             app.view = View::Catalog;
         }
         app
+    }
+
+    /// Nur mit Feature `screenshot`: Ansicht und Farbmodus vorgeben, dann ein Bild aufnehmen.
+    #[cfg(feature = "screenshot")]
+    pub fn debug_screenshot(&mut self, ctx: &egui::Context, a: crate::shot::Args) {
+        if let Some(t) = a.theme {
+            style::apply_choice(ctx, t);
+        }
+        self.view = match a.view.as_deref() {
+            Some("bibliothek") => View::Library,
+            Some("katalog") => View::Catalog,
+            Some("quellen") => View::Sources,
+            Some("einstellungen") => View::Settings,
+            _ => self.view,
+        };
+        self.shot = Some(crate::shot::Shot::new(a.path));
     }
 
     /// Ermittelt das laufende Programm, räumt Reste früherer Updates auf und
@@ -729,40 +745,36 @@ impl FunklochApp {
     // Oberfläche
 
     fn top_bar(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            ui.heading(RichText::new(self.loc.tr("app-name")).strong());
-            ui.add_space(12.0);
-            for (view, key) in [
-                (View::Library, "nav-library"),
-                (View::Catalog, "nav-catalog"),
-                (View::Sources, "nav-sources"),
-                (View::Settings, "nav-settings"),
-            ] {
-                let selected = self.view == view;
-                let text = RichText::new(self.loc.tr(key)).size(20.0);
-                if ui
-                    .add(egui::Button::selectable(selected, text).min_size(egui::vec2(130.0, 40.0)))
-                    .clicked()
-                {
-                    self.view = view;
+        style::ticks(ui);
+        style::bar_frame(ui).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(style::h2(self.loc.tr("app-name")).strong());
+                ui.add_space(style::space(2.0));
+                ui.spacing_mut().item_spacing.x = 0.0;
+                for (view, key) in [
+                    (View::Library, "nav-library"),
+                    (View::Catalog, "nav-catalog"),
+                    (View::Sources, "nav-sources"),
+                    (View::Settings, "nav-settings"),
+                ] {
+                    if style::tab(ui, self.view == view, &self.loc.tr(key)).clicked() {
+                        self.view = view;
+                    }
                 }
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Zeigt das Ergebnis des letzten Katalogabrufs aus dem Netz.
-                let (key, color) = match self.net_status {
-                    NetStatus::LocalOnly => ("status-offline-local", ORANGE),
-                    NetStatus::Unknown => ("status-unknown", ui.visuals().weak_text_color()),
-                    NetStatus::Checking => ("status-checking", ui.visuals().weak_text_color()),
-                    NetStatus::Online => ("status-online", GREEN),
-                    NetStatus::Offline => ("status-offline", ORANGE),
-                };
-                ui.label(RichText::new(self.loc.tr(key)).color(color))
-                    .on_hover_text(self.loc.tr(&format!("{key}-hint")));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Zeigt das Ergebnis des letzten Katalogabrufs aus dem Netz.
+                    let (key, filled, muted) = match self.net_status {
+                        NetStatus::LocalOnly => ("status-offline-local", false, false),
+                        NetStatus::Unknown => ("status-unknown", false, true),
+                        NetStatus::Checking => ("status-checking", false, true),
+                        NetStatus::Online => ("status-online", true, false),
+                        NetStatus::Offline => ("status-offline", false, false),
+                    };
+                    style::status_badge(ui, filled, muted, &self.loc.tr(key))
+                        .on_hover_text(self.loc.tr(&format!("{key}-hint")));
+                });
             });
         });
-        ui.add_space(6.0);
-        self.update_banner(ui);
     }
 
     /// Gut sichtbarer Hinweis auf eine neue Version mit EINER Schaltfläche.
@@ -773,23 +785,31 @@ impl FunklochApp {
         let version = offer.version.clone();
         let busy = self.is_busy_with(UPDATE_JOB_ID);
         let mut clicked = false;
-        egui::Frame::group(ui.style())
-            .fill(ui.visuals().selection.bg_fill.gamma_multiply(0.35))
-            .inner_margin(egui::Margin::same(10))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(
+        {
+            style::notice(ui, style::Tone::Normal, |ui| {
+                style::row(
+                    ui,
+                    style::one_action(),
+                    |ui| {
+                        ui.label(
+                            style::h2(
+                                self.loc.tr_args(
+                                    "update-available",
+                                    &[("version", Arg::from(&version))],
+                                ),
+                            )
+                            .strong(),
+                        );
+                        ui.label(style::value(
                             self.loc
-                                .tr_args("update-available", &[("version", Arg::from(&version))]),
-                        )
-                        .size(20.0)
-                        .strong(),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                .tr_args("update-hint", &[("current", Arg::from(VERSION))]),
+                        ));
                         if let Some(block) = &self.update_blocker {
                             error_label(ui, &self.loc, block);
+                        }
+                    },
+                    |ui| {
+                        if self.update_blocker.is_some() {
                             return;
                         }
                         let text = if busy || self.restarting {
@@ -797,93 +817,102 @@ impl FunklochApp {
                         } else {
                             "update-now"
                         };
-                        let button = egui::Button::new(RichText::new(self.loc.tr(text)).size(20.0))
-                            .min_size(BIG_BUTTON);
-                        if ui.add_enabled(!busy && !self.restarting, button).clicked() {
+                        if style::primary(ui, !busy && !self.restarting, &self.loc.tr(text))
+                            .clicked()
+                        {
                             clicked = true;
                         }
-                    });
-                });
+                    },
+                );
             });
-        ui.add_space(6.0);
+        }
         if clicked {
             self.start_update();
         }
     }
 
     fn bottom_bar(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(4.0);
-        if let Some(r) = &mut self.running {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(
-                        self.loc
-                            .tr_args("job-running", &[("name", Arg::from(&r.job.label))]),
-                    )
-                    .strong(),
-                );
-                if matches!(r.job.task, Task::InstallModule(..) | Task::InstallPack(..)) {
-                    let cancel = egui::Button::new(self.loc.tr("job-cancel"));
-                    if ui.add_enabled(!r.cancel_requested, cancel).clicked() {
-                        r.cancel_requested = true;
-                        if let Some(w) = &self.worker {
-                            w.cancel_current();
+        style::bar_frame(ui).show(ui, |ui| {
+            if let Some(r) = &mut self.running {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        style::h2(
+                            self.loc
+                                .tr_args("job-running", &[("name", Arg::from(&r.job.label))]),
+                        )
+                        .strong(),
+                    );
+                    if matches!(r.job.task, Task::InstallModule(..) | Task::InstallPack(..)) {
+                        let cancel = self.loc.tr("job-cancel");
+                        if style::secondary(ui, !r.cancel_requested, &cancel).clicked() {
+                            r.cancel_requested = true;
+                            if let Some(w) = &self.worker {
+                                w.cancel_current();
+                            }
                         }
                     }
+                });
+                if r.total > 0 {
+                    let frac = r.done as f32 / r.total as f32;
+                    let text = self.loc.tr_args(
+                        "job-progress",
+                        &[
+                            ("done", Arg::from(format::size(&self.loc, r.done))),
+                            ("total", Arg::from(format::size(&self.loc, r.total))),
+                        ],
+                    );
+                    style::progress(ui, frac, Some(text), false);
+                } else {
+                    style::progress(ui, 0.0, None, true);
                 }
-            });
-            if r.total > 0 {
-                let frac = r.done as f32 / r.total as f32;
-                let text = self.loc.tr_args(
-                    "job-progress",
-                    &[
-                        ("done", Arg::from(format::size(&self.loc, r.done))),
-                        ("total", Arg::from(format::size(&self.loc, r.total))),
-                    ],
-                );
-                ui.add(egui::ProgressBar::new(frac).text(text).desired_height(26.0));
-            } else {
-                ui.add(
-                    egui::ProgressBar::new(0.0)
-                        .animate(true)
-                        .desired_height(26.0),
-                );
+                if !self.queue.is_empty() {
+                    ui.label(style::value(self.loc.tr_args(
+                        "job-queued",
+                        &[("count", Arg::from(self.queue.len()))],
+                    )));
+                }
+                ui.add_space(style::space(1.0));
             }
-            if !self.queue.is_empty() {
-                ui.label(
-                    self.loc
-                        .tr_args("job-queued", &[("count", Arg::from(self.queue.len()))]),
-                );
-            }
-        }
-        let mut dismiss = None;
-        for (i, n) in self.notices.iter().enumerate().rev().take(3) {
-            ui.horizontal(|ui| {
-                let (text, color, detail) = match n {
-                    Notice::Success(t) => (t.as_str(), Color32::from_rgb(60, 160, 80), None),
-                    Notice::Info(t) => (t.as_str(), ui.visuals().text_color(), None),
+            let mut dismiss = None;
+            for (i, n) in self.notices.iter().enumerate().rev().take(3) {
+                let (text, tone, detail) = match n {
+                    Notice::Success(t) | Notice::Info(t) => (t.as_str(), style::Tone::Normal, None),
                     Notice::Error(m) => (
                         m.text.as_str(),
-                        if m.offline { ORANGE } else { RED },
+                        if m.offline {
+                            style::Tone::Quiet
+                        } else {
+                            style::Tone::Error
+                        },
                         m.detail.as_deref(),
                     ),
                 };
-                if ui.button(self.loc.tr("notice-dismiss")).clicked() {
-                    dismiss = Some(i);
-                }
-                let label = ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
-                if let Some(d) = detail {
-                    label.on_hover_text(
-                        self.loc
-                            .tr_args("notice-detail", &[("detail", Arg::from(d))]),
+                style::notice(ui, tone, |ui| {
+                    style::row(
+                        ui,
+                        style::space(13.0),
+                        |ui| {
+                            let label = ui.add(egui::Label::new(text).wrap());
+                            if let Some(d) = detail {
+                                label.on_hover_text(
+                                    self.loc
+                                        .tr_args("notice-detail", &[("detail", Arg::from(d))]),
+                                );
+                            }
+                        },
+                        |ui| {
+                            if style::secondary(ui, true, &self.loc.tr("notice-dismiss")).clicked()
+                            {
+                                dismiss = Some(i);
+                            }
+                        },
                     );
-                }
-            });
-        }
-        if let Some(i) = dismiss {
-            self.notices.remove(i);
-        }
-        ui.add_space(4.0);
+                });
+            }
+            if let Some(i) = dismiss {
+                self.notices.remove(i);
+            }
+        });
     }
 
     fn library_view(&mut self, ui: &mut egui::Ui) {
@@ -892,127 +921,104 @@ impl FunklochApp {
         };
         ui.heading(self.loc.tr("library-title"));
         let total: u64 = self.sizes.values().sum();
-        ui.label(self.loc.tr_args(
-            "library-storage",
-            &[
-                ("used", Arg::from(format::size(&self.loc, total))),
-                (
-                    "path",
-                    Arg::from(installer.data().root().display().to_string()),
-                ),
-            ],
-        ));
+        ui.add(
+            egui::Label::new(style::value(self.loc.tr_args(
+                "library-storage",
+                &[
+                    ("used", Arg::from(format::size(&self.loc, total))),
+                    (
+                        "path",
+                        Arg::from(installer.data().root().display().to_string()),
+                    ),
+                ],
+            )))
+            .wrap(),
+        );
         if let Some(free) = available_space(installer.data().root()) {
-            ui.label(self.loc.tr_args(
+            ui.label(style::value(self.loc.tr_args(
                 "library-free",
                 &[("free", Arg::from(format::size(&self.loc, free)))],
-            ));
+            )));
         }
-        ui.add_space(8.0);
+        style::scale_bar(ui);
 
         if self.state.modules.is_empty() && self.state.packs.is_empty() {
-            ui.add_space(20.0);
-            ui.label(RichText::new(self.loc.tr("library-empty")).size(20.0));
-            ui.add_space(8.0);
-            if ui
-                .add(
-                    egui::Button::new(RichText::new(self.loc.tr("library-go-catalog")).size(20.0))
-                        .min_size(BIG_BUTTON),
-                )
-                .clicked()
-            {
+            ui.label(style::h2(self.loc.tr("library-empty")));
+            ui.add_space(style::space(1.0));
+            if style::primary(ui, true, &self.loc.tr("library-go-catalog")).clicked() {
                 self.view = View::Catalog;
             }
             return;
         }
 
         let mut remove = None;
-        ui.label(
-            RichText::new(self.loc.tr("library-modules"))
-                .size(22.0)
-                .strong(),
-        );
+        ui.label(style::h2(self.loc.tr("library-modules")).strong());
         if self.state.modules.is_empty() {
             ui.label(self.loc.tr("library-no-modules"));
         }
         for m in self.state.modules.values() {
-            card(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(
-                            RichText::new(display_name(&m.name, &m.id, self.loc.lang()))
-                                .size(20.0)
-                                .strong(),
-                        );
-                        ui.label(
+            style::card(ui, |ui| {
+                style::row(
+                    ui,
+                    style::two_actions(),
+                    |ui| {
+                        ui.label(style::h2(display_name(&m.name, &m.id, self.loc.lang())));
+                        let size = self.sizes.get(&format!("m:{}", m.id)).copied().unwrap_or(0);
+                        ui.label(style::value(format!(
+                            "{} · {}",
                             self.loc
                                 .tr_args("label-version", &[("version", Arg::from(&m.version))]),
-                        );
-                        let size = self.sizes.get(&format!("m:{}", m.id)).copied().unwrap_or(0);
-                        ui.label(self.loc.tr_args(
-                            "label-disk-usage",
-                            &[("size", Arg::from(format::size(&self.loc, size)))],
-                        ));
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            self.loc.tr_args(
+                                "label-disk-usage",
+                                &[("size", Arg::from(format::size(&self.loc, size)))],
+                            )
+                        )));
+                    },
+                    |ui| {
                         let busy = self.is_busy_with(&m.id);
-                        if ui
-                            .add_enabled(!busy, egui::Button::new(self.loc.tr("action-remove")))
-                            .clicked()
-                        {
+                        if style::secondary(ui, !busy, &self.loc.tr("action-remove")).clicked() {
                             remove = Some(Confirm::Remove {
                                 label: display_name(&m.name, &m.id, self.loc.lang()),
                                 task: Task::RemoveModule(m.id.clone()),
                             });
                         }
                         // Starten folgt in Meilenstein M2.
-                        ui.add_enabled(
-                            false,
-                            egui::Button::new(
-                                RichText::new(self.loc.tr("action-start")).size(20.0),
-                            )
-                            .min_size(BIG_BUTTON),
-                        )
-                        .on_disabled_hover_text(self.loc.tr("action-start-later"));
-                    });
-                });
+                        style::primary(ui, false, &self.loc.tr("action-start"))
+                            .on_disabled_hover_text(self.loc.tr("action-start-later"));
+                    },
+                );
             });
         }
 
-        ui.add_space(12.0);
-        ui.label(
-            RichText::new(self.loc.tr("library-packs"))
-                .size(22.0)
-                .strong(),
-        );
+        style::scale_bar(ui);
+        ui.label(style::h2(self.loc.tr("library-packs")).strong());
         if self.state.packs.is_empty() {
             ui.label(self.loc.tr("library-no-packs"));
         }
         for p in self.state.packs.values() {
-            card(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(
-                            RichText::new(display_name(&p.name, &p.id, self.loc.lang()))
-                                .size(20.0)
-                                .strong(),
-                        );
-                        ui.label(
+            style::card(ui, |ui| {
+                style::row(
+                    ui,
+                    style::one_action(),
+                    |ui| {
+                        ui.label(style::h2(display_name(&p.name, &p.id, self.loc.lang())));
+                        let size = self.sizes.get(&format!("p:{}", p.id)).copied().unwrap_or(0);
+                        ui.label(style::value(format!(
+                            "{} · {}",
                             self.loc
                                 .tr_args("label-version", &[("version", Arg::from(&p.version))]),
-                        );
-                        let size = self.sizes.get(&format!("p:{}", p.id)).copied().unwrap_or(0);
-                        ui.label(self.loc.tr_args(
-                            "label-disk-usage",
-                            &[("size", Arg::from(format::size(&self.loc, size)))],
-                        ));
+                            self.loc.tr_args(
+                                "label-disk-usage",
+                                &[("size", Arg::from(format::size(&self.loc, size)))],
+                            )
+                        )));
                         if !self.state.modules.contains_key(&p.module) {
-                            ui.label(
-                                RichText::new(self.loc.tr_args(
+                            ui.add(
+                                egui::Label::new(self.loc.tr_args(
                                     "label-needs-module",
                                     &[("module", Arg::from(&p.module))],
                                 ))
-                                .italics(),
+                                .wrap(),
                             );
                         }
                         license_block(
@@ -1022,20 +1028,17 @@ impl FunklochApp {
                             p.attribution.as_deref(),
                             p.source.as_deref(),
                         );
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    },
+                    |ui| {
                         let busy = self.is_busy_with(&p.id);
-                        if ui
-                            .add_enabled(!busy, egui::Button::new(self.loc.tr("action-remove")))
-                            .clicked()
-                        {
+                        if style::secondary(ui, !busy, &self.loc.tr("action-remove")).clicked() {
                             remove = Some(Confirm::Remove {
                                 label: display_name(&p.name, &p.id, self.loc.lang()),
                                 task: Task::RemovePack(p.id.clone()),
                             });
                         }
-                    });
-                });
+                    },
+                );
             });
         }
         if remove.is_some() {
@@ -1047,71 +1050,65 @@ impl FunklochApp {
         ui.horizontal(|ui| {
             ui.heading(self.loc.tr("catalog-title"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(self.loc.tr("action-reload")).clicked() {
+                if style::secondary(ui, true, &self.loc.tr("action-reload")).clicked() {
                     self.reload_sources(true);
                 }
             });
         });
         if let Some(installer) = &self.installer {
             if let Some(free) = available_space(installer.data().root()) {
-                ui.label(self.loc.tr_args(
+                ui.label(style::value(self.loc.tr_args(
                     "library-free",
                     &[("free", Arg::from(format::size(&self.loc, free)))],
-                ));
+                )));
             }
         }
-        if self
+        let loading = self
             .sources
             .iter()
-            .any(|s| matches!(s.status, SourceStatus::Loading))
-        {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(self.loc.tr("catalog-loading"));
-            });
+            .any(|s| matches!(s.status, SourceStatus::Loading));
+        if loading {
+            ui.add_space(style::space(1.0));
+            ui.label(self.loc.tr("catalog-loading"));
         }
+        style::scale_bar(ui);
         if self.sources.iter().all(|s| s.status.catalog().is_none()) {
-            if self
-                .sources
-                .iter()
-                .any(|s| matches!(s.status, SourceStatus::Loading))
-            {
+            if loading {
                 return;
             }
-            ui.add_space(20.0);
-            ui.label(RichText::new(self.loc.tr("catalog-empty")).size(20.0));
-            ui.add_space(8.0);
-            if ui
-                .add(
-                    egui::Button::new(RichText::new(self.loc.tr("catalog-go-sources")).size(20.0))
-                        .min_size(BIG_BUTTON),
-                )
-                .clicked()
-            {
+            ui.label(style::h2(self.loc.tr("catalog-empty")));
+            ui.add_space(style::space(1.0));
+            if style::primary(ui, true, &self.loc.tr("catalog-go-sources")).clicked() {
                 self.view = View::Sources;
             }
             return;
         }
 
         let mut action: Option<Confirm> = None;
+        let mut first = true;
         for sv in &self.sources {
             let Some(vc) = sv.status.catalog() else {
                 continue;
             };
-            ui.add_space(10.0);
-            ui.label(RichText::new(&vc.catalog.name).size(22.0).strong());
-            ui.label(RichText::new(source_label(&sv.source)).small());
+            if !first {
+                style::scale_bar(ui);
+            }
+            first = false;
+            ui.label(style::h2(&vc.catalog.name).strong());
+            ui.add(egui::Label::new(style::value(source_label(&sv.source))).wrap());
             if let SourceStatus::Cached(_, msg) = &sv.status {
-                ui.label(
-                    RichText::new(
+                ui.add(
+                    egui::Label::new(style::warn(
+                        ui,
                         self.loc
                             .tr_args("catalog-cached", &[("reason", Arg::from(&msg.text))]),
-                    )
-                    .color(ORANGE),
+                    ))
+                    .wrap(),
                 );
             }
+            ui.add_space(style::space(1.0));
             if vc.catalog.modules.is_empty() && vc.catalog.packs.is_empty() {
-                ui.label(RichText::new(self.loc.tr("catalog-no-entries")).italics());
+                ui.label(self.loc.tr("catalog-no-entries"));
             }
             let offers = vc
                 .catalog
@@ -1125,7 +1122,7 @@ impl FunklochApp {
                         .map(|p| Offer::Pack(p, &vc.location)),
                 );
             for offer in offers {
-                card(ui, |ui| {
+                style::card(ui, |ui| {
                     if let Some(c) = self.offer_row(ui, offer) {
                         action = Some(c);
                     }
@@ -1149,91 +1146,103 @@ impl FunklochApp {
             Offer::Pack(..) => self.state.packs.get(id).map(|p| p.version.as_str()),
         };
         let label = display_name(name, id, lang);
+        // Module, die es für dieses System nicht gibt: Fehlertext statt Schaltfläche.
+        let unavailable = match (&offer, &self.installer) {
+            (Offer::Module(m, _), Some(installer)) => installer.check_module(m).err(),
+            _ => None,
+        };
         let mut result = None;
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
+        style::row(
+            ui,
+            style::one_action(),
+            |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&label).size(20.0).strong());
-                    ui.label(RichText::new(self.loc.tr(kind_key)).small());
+                    ui.label(style::h2(&label));
+                    ui.label(RichText::new(self.loc.tr(kind_key)).small().weak());
                 });
                 let desc = localized(description, lang);
                 if !desc.is_empty() {
                     ui.add(egui::Label::new(desc).wrap());
                 }
-                ui.label(
-                    self.loc
-                        .tr_args("label-version", &[("version", Arg::from(version))]),
-                );
+                let mut facts = vec![self
+                    .loc
+                    .tr_args("label-version", &[("version", Arg::from(version))])];
                 match &offer {
                     Offer::Module(m, _) => {
                         if let Some(size) = Installer::module_download_size(m) {
-                            ui.label(self.loc.tr_args(
+                            facts.push(self.loc.tr_args(
                                 "label-download-size",
                                 &[("size", Arg::from(format::size(&self.loc, size)))],
                             ));
                         }
                     }
                     Offer::Pack(p, _) => {
-                        ui.label(self.loc.tr_args(
+                        facts.push(self.loc.tr_args(
                             "label-download-size",
                             &[("size", Arg::from(format::size(&self.loc, p.total_size())))],
                         ));
                         if let Some(l) = &p.language {
-                            ui.label(
+                            facts.push(
                                 self.loc
                                     .tr_args("label-language", &[("language", Arg::from(l))]),
                             );
                         }
-                        if !self.state.modules.contains_key(&p.module) {
-                            ui.label(
-                                RichText::new(self.loc.tr_args(
-                                    "label-needs-module",
-                                    &[("module", Arg::from(&p.module))],
-                                ))
-                                .italics(),
-                            );
-                        }
-                        license_block(
-                            ui,
-                            &self.loc,
-                            &p.license,
-                            p.attribution.as_deref(),
-                            p.source.as_deref(),
+                    }
+                }
+                if let (Some(v), Some(Ordering::Greater)) = (
+                    installed_version,
+                    installed_version.map(|v| compare_versions(version, v)),
+                ) {
+                    facts.push(
+                        self.loc
+                            .tr_args("label-installed-version", &[("version", Arg::from(v))]),
+                    );
+                }
+                ui.add(egui::Label::new(style::value(facts.join(" · "))).wrap());
+                if let Offer::Pack(p, _) = &offer {
+                    if !self.state.modules.contains_key(&p.module) {
+                        ui.add(
+                            egui::Label::new(self.loc.tr_args(
+                                "label-needs-module",
+                                &[("module", Arg::from(&p.module))],
+                            ))
+                            .wrap(),
                         );
                     }
-                }
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if self.is_busy_with(id) {
-                    ui.add_enabled(
-                        false,
-                        egui::Button::new(RichText::new(self.loc.tr("action-busy")).size(20.0))
-                            .min_size(BIG_BUTTON),
+                    license_block(
+                        ui,
+                        &self.loc,
+                        &p.license,
+                        p.attribution.as_deref(),
+                        p.source.as_deref(),
                     );
+                }
+                if let Some(e) = &unavailable {
+                    ui.add(egui::Label::new(style::warn(ui, self.loc.error(e))).wrap());
+                }
+            },
+            |ui| {
+                if self.is_busy_with(id) {
+                    style::secondary(ui, false, &self.loc.tr("action-busy"));
                     return;
                 }
-                if let Offer::Module(m, _) = &offer {
-                    if let Some(installer) = &self.installer {
-                        if let Err(e) = installer.check_module(m) {
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(self.loc.error(&e))
-                                        .color(Color32::from_rgb(220, 70, 60)),
-                                )
-                                .wrap(),
-                            );
-                            return;
-                        }
-                    }
+                if unavailable.is_some() {
+                    style::secondary(ui, false, &self.loc.tr("action-unavailable"));
+                    return;
                 }
                 let (key, newer) = match installed_version {
                     None => ("action-install", true),
                     Some(v) if compare_versions(version, v).is_gt() => ("action-update", true),
                     Some(_) => ("action-installed", false),
                 };
-                let button = egui::Button::new(RichText::new(self.loc.tr(key)).size(20.0))
-                    .min_size(BIG_BUTTON);
-                if ui.add_enabled(newer, button).clicked() {
+                let text = self.loc.tr(key);
+                let clicked = if newer {
+                    style::primary(ui, true, &text).clicked()
+                } else {
+                    style::secondary(ui, false, &text);
+                    false
+                };
+                if clicked {
                     result = Some(match offer {
                         Offer::Module(m, loc) => Confirm::Install {
                             label: label.clone(),
@@ -1247,44 +1256,28 @@ impl FunklochApp {
                         },
                     });
                 }
-                if let (Some(v), true) = (installed_version, newer) {
-                    ui.label(
-                        self.loc
-                            .tr_args("label-installed-version", &[("version", Arg::from(v))]),
-                    );
-                }
-            });
-        });
+            },
+        );
         result
     }
 
     fn sources_view(&mut self, ui: &mut egui::Ui) {
         ui.heading(self.loc.tr("sources-title"));
+        ui.add_space(style::space(1.0));
         ui.add(egui::Label::new(self.loc.tr("sources-intro")).wrap());
-        ui.add_space(8.0);
+        style::scale_bar(ui);
 
-        card(ui, |ui| {
-            ui.label(
-                RichText::new(self.loc.tr("sources-add-title"))
-                    .size(20.0)
-                    .strong(),
-            );
-            ui.label(self.loc.tr("sources-add-hint"));
+        style::card(ui, |ui| {
+            ui.label(style::h2(self.loc.tr("sources-add-title")).strong());
+            ui.add(egui::Label::new(self.loc.tr("sources-add-hint")).wrap());
             ui.horizontal(|ui| {
                 let edit = egui::TextEdit::singleline(&mut self.path_input)
                     .hint_text(self.loc.tr("sources-path-placeholder"))
-                    .desired_width(ui.available_width() - BIG_BUTTON.x - 20.0)
-                    .min_size(egui::vec2(0.0, 40.0));
+                    .desired_width(ui.available_width() - style::big_button().x - style::space(2.0))
+                    .min_size(egui::vec2(0.0, style::big_button().y));
                 let resp = ui.add(edit);
                 let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                let add = ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new(self.loc.tr("sources-add-button")).size(20.0),
-                        )
-                        .min_size(BIG_BUTTON),
-                    )
-                    .clicked();
+                let add = style::primary(ui, true, &self.loc.tr("sources-add-button")).clicked();
                 if (add || enter) && !self.path_input.trim().is_empty() {
                     let input = self.path_input.clone();
                     self.add_source_input(&input);
@@ -1292,34 +1285,34 @@ impl FunklochApp {
             });
         });
 
-        ui.add_space(8.0);
+        style::scale_bar(ui);
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(self.loc.tr("sources-list-title"))
-                    .size(20.0)
-                    .strong(),
-            );
+            ui.label(style::h2(self.loc.tr("sources-list-title")).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(self.loc.tr("action-reload")).clicked() {
+                if style::secondary(ui, true, &self.loc.tr("action-reload")).clicked() {
                     self.reload_sources(true);
                 }
             });
         });
         let mut toggle_builtin = None;
         if !self.state.settings.default_source {
-            card(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(self.loc.tr("sources-builtin-name")).strong());
-                        ui.label(RichText::new(&self.net_cfg.default_url).small());
-                        ui.label(self.loc.tr("sources-builtin-off"));
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(self.loc.tr("sources-builtin-enable")).clicked() {
+            style::card(ui, |ui| {
+                style::row(
+                    ui,
+                    style::space(13.0),
+                    |ui| {
+                        ui.label(style::h2(self.loc.tr("sources-builtin-name")));
+                        ui.add(egui::Label::new(style::value(&self.net_cfg.default_url)).wrap());
+                        ui.add(egui::Label::new(self.loc.tr("sources-builtin-off")).wrap());
+                    },
+                    |ui| {
+                        if style::secondary(ui, true, &self.loc.tr("sources-builtin-enable"))
+                            .clicked()
+                        {
                             toggle_builtin = Some(true);
                         }
-                    });
-                });
+                    },
+                );
             });
         }
         if self.sources.is_empty() && self.state.settings.default_source {
@@ -1327,19 +1320,19 @@ impl FunklochApp {
         }
         let mut to_remove = None;
         for sv in &self.sources {
-            card(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
+            style::card(ui, |ui| {
+                style::row(
+                    ui,
+                    style::space(17.0),
+                    |ui| {
                         if sv.builtin {
-                            ui.label(RichText::new(self.loc.tr("sources-builtin-name")).strong());
-                            ui.label(RichText::new(source_label(&sv.source)).small());
-                        } else {
-                            ui.label(RichText::new(source_label(&sv.source)).strong());
+                            ui.label(style::h2(self.loc.tr("sources-builtin-name")));
                         }
+                        ui.add(egui::Label::new(style::value(source_label(&sv.source))).wrap());
                         match &sv.status {
                             SourceStatus::Ok(vc) => {
-                                ui.label(
-                                    RichText::new(self.loc.tr_args(
+                                ui.add(
+                                    egui::Label::new(self.loc.tr_args(
                                         "sources-status-ok",
                                         &[
                                             ("name", Arg::from(&vc.catalog.name)),
@@ -1347,32 +1340,35 @@ impl FunklochApp {
                                             ("packs", Arg::from(vc.catalog.packs.len())),
                                         ],
                                     ))
-                                    .color(Color32::from_rgb(60, 160, 80)),
+                                    .wrap(),
                                 );
                             }
                             SourceStatus::Cached(_, msg) => {
                                 error_label(ui, &self.loc, msg);
-                                ui.label(self.loc.tr("sources-status-cached"));
+                                ui.add(
+                                    egui::Label::new(self.loc.tr("sources-status-cached")).wrap(),
+                                );
                             }
                             SourceStatus::Failed(msg) => error_label(ui, &self.loc, msg),
                             SourceStatus::Loading => {
-                                ui.horizontal(|ui| {
-                                    ui.spinner();
-                                    ui.label(self.loc.tr("sources-status-loading"));
-                                });
+                                ui.label(self.loc.tr("sources-status-loading"));
                             }
                         }
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    },
+                    |ui| {
                         if sv.builtin {
-                            if ui.button(self.loc.tr("sources-builtin-disable")).clicked() {
+                            if style::secondary(ui, true, &self.loc.tr("sources-builtin-disable"))
+                                .clicked()
+                            {
                                 toggle_builtin = Some(false);
                             }
-                        } else if ui.button(self.loc.tr("action-remove-source")).clicked() {
+                        } else if style::secondary(ui, true, &self.loc.tr("action-remove-source"))
+                            .clicked()
+                        {
                             to_remove = Some(sv.source.clone());
                         }
-                    });
-                });
+                    },
+                );
             });
         }
         if let Some(s) = to_remove {
@@ -1386,32 +1382,24 @@ impl FunklochApp {
 
     fn settings_view(&mut self, ui: &mut egui::Ui) {
         ui.heading(self.loc.tr("settings-title"));
-        ui.add_space(8.0);
-        card(ui, |ui| {
-            ui.label(
-                RichText::new(self.loc.tr("settings-updates-title"))
-                    .size(20.0)
-                    .strong(),
-            );
-            ui.label(
+        style::scale_bar(ui);
+        style::card(ui, |ui| {
+            ui.label(style::h2(self.loc.tr("settings-updates-title")).strong());
+            ui.label(style::value(
                 self.loc
                     .tr_args("settings-version", &[("version", Arg::from(VERSION))]),
-            );
-            ui.add_space(4.0);
+            ));
+            ui.add_space(style::space(1.0));
             let checking = self.net_status == NetStatus::Checking;
-            let button = egui::Button::new(
-                RichText::new(self.loc.tr(if checking {
-                    "update-checking"
-                } else {
-                    "update-check"
-                }))
-                .size(20.0),
-            )
-            .min_size(egui::vec2(260.0, 44.0));
-            if ui.add_enabled(!checking, button).clicked() {
+            let text = self.loc.tr(if checking {
+                "update-checking"
+            } else {
+                "update-check"
+            });
+            if style::primary(ui, !checking, &text).clicked() {
                 self.check_for_updates();
             }
-            ui.add_space(4.0);
+            ui.add_space(style::space(1.0));
             let mut auto = self.state.settings.auto_update_check;
             if ui
                 .checkbox(&mut auto, self.loc.tr("settings-auto-check"))
@@ -1419,26 +1407,50 @@ impl FunklochApp {
             {
                 self.set_settings(|s| s.auto_update_check = auto);
             }
-            ui.add(egui::Label::new(RichText::new(self.loc.tr("settings-privacy")).small()).wrap());
+            ui.add(
+                egui::Label::new(
+                    RichText::new(self.loc.tr("settings-privacy"))
+                        .small()
+                        .weak(),
+                )
+                .wrap(),
+            );
             if let Some(block) = &self.update_blocker {
-                ui.add_space(4.0);
+                ui.add_space(style::space(1.0));
                 error_label(ui, &self.loc, block);
             }
         });
+        style::card(ui, |ui| {
+            ui.label(style::h2(self.loc.tr("settings-look-title")).strong());
+            let mut choice = self.state.settings.theme;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = style::space(3.0);
+                for (c, key) in [
+                    (ThemeChoice::System, "settings-look-system"),
+                    (ThemeChoice::Light, "settings-look-light"),
+                    (ThemeChoice::Dark, "settings-look-dark"),
+                ] {
+                    ui.radio_value(&mut choice, c, self.loc.tr(key));
+                }
+            });
+            if choice != self.state.settings.theme {
+                self.set_settings(|s| s.theme = choice);
+                style::apply_choice(ui.ctx(), choice);
+            }
+        });
         if let Some(installer) = &self.installer {
-            card(ui, |ui| {
-                ui.label(
-                    RichText::new(self.loc.tr("settings-storage-title"))
-                        .size(20.0)
-                        .strong(),
+            style::card(ui, |ui| {
+                ui.label(style::h2(self.loc.tr("settings-storage-title")).strong());
+                ui.add(
+                    egui::Label::new(style::value(self.loc.tr_args(
+                        "settings-storage-path",
+                        &[(
+                            "path",
+                            Arg::from(installer.data().root().display().to_string()),
+                        )],
+                    )))
+                    .wrap(),
                 );
-                ui.label(self.loc.tr_args(
-                    "settings-storage-path",
-                    &[(
-                        "path",
-                        Arg::from(installer.data().root().display().to_string()),
-                    )],
-                ));
                 ui.add(egui::Label::new(self.loc.tr("startup-error-hint")).wrap());
             });
         }
@@ -1454,24 +1466,27 @@ impl FunklochApp {
             .as_ref()
             .and_then(|i| available_space(i.data().root()));
         egui::Modal::new(egui::Id::unique("funkloch-confirm")).show(ctx, |ui| {
-            ui.set_max_width(520.0);
-            match confirm {
+            ui.set_max_width(style::space(65.0));
+            let (yes_key, enough) = match confirm {
                 Confirm::Install { label, size, .. } => {
-                    ui.heading(
-                        self.loc
-                            .tr_args("confirm-install-title", &[("name", Arg::from(label))]),
+                    ui.label(
+                        style::h2(
+                            self.loc
+                                .tr_args("confirm-install-title", &[("name", Arg::from(label))]),
+                        )
+                        .strong(),
                     );
-                    ui.add_space(6.0);
-                    ui.label(self.loc.tr_args(
+                    ui.add_space(style::space(1.0));
+                    ui.label(style::value(self.loc.tr_args(
                         "confirm-size",
                         &[("size", Arg::from(format::size(&self.loc, *size)))],
-                    ));
+                    )));
                     let enough = match free {
                         Some(f) => {
-                            ui.label(self.loc.tr_args(
+                            ui.label(style::value(self.loc.tr_args(
                                 "confirm-free",
                                 &[("free", Arg::from(format::size(&self.loc, f)))],
-                            ));
+                            )));
                             f >= *size
                         }
                         None => {
@@ -1480,67 +1495,38 @@ impl FunklochApp {
                         }
                     };
                     if !enough {
-                        ui.label(
-                            RichText::new(self.loc.tr("confirm-not-enough-space"))
-                                .color(Color32::from_rgb(220, 70, 60)),
+                        ui.add(
+                            egui::Label::new(style::warn(
+                                ui,
+                                self.loc.tr("confirm-not-enough-space"),
+                            ))
+                            .wrap(),
                         );
                     }
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        let ok = egui::Button::new(
-                            RichText::new(self.loc.tr("confirm-install-yes")).size(20.0),
-                        )
-                        .min_size(BIG_BUTTON);
-                        if ui.add_enabled(enough, ok).clicked() {
-                            decision = Some(true);
-                        }
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new(self.loc.tr("confirm-cancel")).size(20.0),
-                                )
-                                .min_size(BIG_BUTTON),
-                            )
-                            .clicked()
-                        {
-                            decision = Some(false);
-                        }
-                    });
+                    ("confirm-install-yes", enough)
                 }
                 Confirm::Remove { label, .. } => {
-                    ui.heading(
-                        self.loc
-                            .tr_args("confirm-remove-title", &[("name", Arg::from(label))]),
+                    ui.label(
+                        style::h2(
+                            self.loc
+                                .tr_args("confirm-remove-title", &[("name", Arg::from(label))]),
+                        )
+                        .strong(),
                     );
-                    ui.add_space(6.0);
-                    ui.label(self.loc.tr("confirm-remove-text"));
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new(self.loc.tr("confirm-remove-yes")).size(20.0),
-                                )
-                                .min_size(BIG_BUTTON),
-                            )
-                            .clicked()
-                        {
-                            decision = Some(true);
-                        }
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new(self.loc.tr("confirm-cancel")).size(20.0),
-                                )
-                                .min_size(BIG_BUTTON),
-                            )
-                            .clicked()
-                        {
-                            decision = Some(false);
-                        }
-                    });
+                    ui.add_space(style::space(1.0));
+                    ui.add(egui::Label::new(self.loc.tr("confirm-remove-text")).wrap());
+                    ("confirm-remove-yes", true)
                 }
-            }
+            };
+            ui.add_space(style::space(2.0));
+            ui.horizontal(|ui| {
+                if style::primary(ui, enough, &self.loc.tr(yes_key)).clicked() {
+                    decision = Some(true);
+                }
+                if style::secondary(ui, true, &self.loc.tr("confirm-cancel")).clicked() {
+                    decision = Some(false);
+                }
+            });
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 decision = Some(false);
             }
@@ -1560,17 +1546,16 @@ impl FunklochApp {
     }
 
     fn startup_error_view(&self, ui: &mut egui::Ui, msg: &Message, path: Option<&Path>) {
-        ui.add_space(30.0);
         ui.heading(self.loc.tr("startup-error-title"));
-        ui.add_space(10.0);
+        ui.add_space(style::space(1.0));
         error_label(ui, &self.loc, msg);
         if let Some(p) = path {
-            ui.label(self.loc.tr_args(
+            ui.label(style::value(self.loc.tr_args(
                 "startup-error-path",
                 &[("path", Arg::from(p.display().to_string()))],
-            ));
+            )));
         }
-        ui.add_space(10.0);
+        ui.add_space(style::space(1.0));
         ui.add(egui::Label::new(self.loc.tr("startup-error-hint")).wrap());
     }
 
@@ -1601,6 +1586,7 @@ impl eframe::App for FunklochApp {
         let ctx = ui.ctx().clone();
         if let Some((msg, path)) = self.startup_error.clone() {
             egui::CentralPanel::default()
+                .frame(style::central_frame(ui))
                 .show(ui, |ui| self.startup_error_view(ui, &msg, path.as_deref()));
             return;
         }
@@ -1608,19 +1594,33 @@ impl eframe::App for FunklochApp {
         self.poll_worker();
         self.handle_dropped_folders(&ctx);
 
-        egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
-        egui::Panel::bottom("bottom").show(ui, |ui| self.bottom_bar(ui));
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| match self.view {
-                    View::Library => self.library_view(ui),
-                    View::Catalog => self.catalog_view(ui),
-                    View::Sources => self.sources_view(ui),
-                    View::Settings => self.settings_view(ui),
-                });
-        });
+        egui::Panel::top("top")
+            .frame(style::panel_frame(ui))
+            .show(ui, |ui| self.top_bar(ui));
+        if self.running.is_some() || !self.notices.is_empty() {
+            egui::Panel::bottom("bottom")
+                .frame(style::panel_frame(ui))
+                .show(ui, |ui| self.bottom_bar(ui));
+        }
+        egui::CentralPanel::default()
+            .frame(style::central_frame(ui))
+            .show(ui, |ui| {
+                self.update_banner(ui);
+                ui.add_space(style::space(1.0));
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| match self.view {
+                        View::Library => self.library_view(ui),
+                        View::Catalog => self.catalog_view(ui),
+                        View::Sources => self.sources_view(ui),
+                        View::Settings => self.settings_view(ui),
+                    });
+            });
         self.confirm_dialog(&ctx);
+        #[cfg(feature = "screenshot")]
+        if let Some(s) = &mut self.shot {
+            s.step(&ctx);
+        }
     }
 }
 
@@ -1670,19 +1670,14 @@ fn display_name(name: &funkloch_core::catalog::LocalizedText, id: &str, lang: &s
     }
 }
 
-fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::group(ui.style())
-        .inner_margin(egui::Margin::same(12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui);
-        });
-    ui.add_space(4.0);
-}
-
 fn error_label(ui: &mut egui::Ui, loc: &Localizer, msg: &Message) {
-    let color = if msg.offline { ORANGE } else { RED };
-    let label = ui.add(egui::Label::new(RichText::new(&msg.text).color(color)).wrap());
+    // Nur „keine Verbindung“: leise (gedämpft), alles andere als Fehler.
+    let text = if msg.offline {
+        RichText::new(&msg.text).weak()
+    } else {
+        style::warn(ui, &msg.text)
+    };
+    let label = ui.add(egui::Label::new(text).wrap());
     if let Some(d) = &msg.detail {
         label.on_hover_text(loc.tr_args("notice-detail", &[("detail", Arg::from(d))]));
     }
@@ -1696,44 +1691,23 @@ fn license_block(
     attribution: Option<&str>,
     source: Option<&str>,
 ) {
-    ui.label(loc.tr_args("label-license", &[("license", Arg::from(license))]));
+    ui.label(style::value(
+        loc.tr_args("label-license", &[("license", Arg::from(license))]),
+    ));
     if let Some(a) = attribution {
         ui.add(
-            egui::Label::new(loc.tr_args("label-attribution", &[("attribution", Arg::from(a))]))
-                .wrap(),
+            egui::Label::new(style::value(
+                loc.tr_args("label-attribution", &[("attribution", Arg::from(a))]),
+            ))
+            .wrap(),
         );
     }
     if let Some(s) = source {
-        ui.add(egui::Label::new(loc.tr_args("label-source", &[("source", Arg::from(s))])).wrap());
+        ui.add(
+            egui::Label::new(style::value(
+                loc.tr_args("label-source", &[("source", Arg::from(s))]),
+            ))
+            .wrap(),
+        );
     }
-}
-
-/// Große, gut lesbare Schrift und großzügige Abstände.
-fn setup_style(ctx: &egui::Context) {
-    use egui::{FontFamily, FontId, TextStyle};
-    ctx.all_styles_mut(|style| {
-        style.text_styles = [
-            (
-                TextStyle::Heading,
-                FontId::new(28.0, FontFamily::Proportional),
-            ),
-            (TextStyle::Body, FontId::new(17.0, FontFamily::Proportional)),
-            (
-                TextStyle::Button,
-                FontId::new(17.0, FontFamily::Proportional),
-            ),
-            (
-                TextStyle::Small,
-                FontId::new(14.0, FontFamily::Proportional),
-            ),
-            (
-                TextStyle::Monospace,
-                FontId::new(15.0, FontFamily::Monospace),
-            ),
-        ]
-        .into();
-        style.spacing.button_padding = egui::vec2(14.0, 8.0);
-        style.spacing.item_spacing = egui::vec2(10.0, 8.0);
-        style.spacing.interact_size.y = 32.0;
-    });
 }

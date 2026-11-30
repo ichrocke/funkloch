@@ -21,6 +21,7 @@ chmod 755 "$app/Contents/MacOS/funkloch"
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$app/Contents/Resources/"
+cp "$root/packaging/icon/funkloch.icns" "$app/Contents/Resources/funkloch.icns"
 
 # lipo und das Kopieren machen eine vorhandene Signatur ungültig → neu (ad hoc) signieren.
 codesign --force --deep -s - "$app"

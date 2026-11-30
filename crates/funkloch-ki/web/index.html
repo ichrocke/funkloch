@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<base href="{{base}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ki-titel}}</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="static/app.css">
+<script id="texte" type="application/json">{{texte}}</script>
+<script src="static/app.js" defer></script>
+</head>
+<body class="chatseite">
+<header class="kopf">
+<span class="marke"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M12 28a28 28 0 0 1 40 0"/><path d="M20 37a16 16 0 0 1 24 0"/><path class="halo" d="M10 56L54 8" stroke-width="10"/><path d="M10 56L54 8"/></g><circle cx="32" cy="46" r="3" fill="currentColor"/></svg>{{ki-titel}}</span>
+<label class="wahl" id="modell-wahl" hidden><span class="beschriftung">{{ki-modell-wahl}}</span><select id="modell"></select></label>
+<label class="wahl"><span class="beschriftung">{{ki-stil-wahl}}</span><select id="stil">
+<option value="knapp">{{stil-knapp}}</option>
+<option value="normal" selected>{{stil-normal}}</option>
+<option value="kreativ">{{stil-kreativ}}</option>
+</select></label>
+<button type="button" class="knopf" id="neu">{{ki-neu}}</button>
+</header>
+<p class="hinweisleiste">{{ki-hinweis}}</p>
+<main class="verlauf" id="verlauf">
+<div class="spalte" id="spalte" aria-live="polite">
+<p class="leer" id="leer">{{ki-bereit}}</p>
+</div>
+</main>
+<form class="eingabe" id="form" autocomplete="off">
+<div class="spalte">
+<div class="zustand" id="zustand" role="status" hidden></div>
+<label for="frage" class="unsichtbar">{{ki-eingabe-label}}</label>
+<textarea id="frage" rows="2" placeholder="{{ki-eingabe-platzhalter}}" enterkeyhint="send"></textarea>
+<div class="aktionen">
+<span class="neben enter">{{ki-enter-hinweis}}</span>
+<button type="button" class="knopf" id="abbrechen" hidden>{{ki-abbrechen}}</button>
+<button type="submit" class="knopf haupt" id="senden">{{ki-senden}}</button>
+</div>
+</div>
+</form>
+<footer class="fuss">
+<span>{{ki-nicht-gespeichert}}</span>
+<span class="fuss-links"><button type="button" class="verweis" id="speichern">{{ki-speichern}}</button> · <a href="lizenzen">{{ki-lizenzen}}</a></span>
+</footer>
+</body>
+</html>

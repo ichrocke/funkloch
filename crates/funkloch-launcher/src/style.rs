@@ -44,7 +44,7 @@ fn margin(n: f32) -> i8 {
 
 /// Größe der Hauptschaltfläche.
 pub fn big_button() -> Vec2 {
-    egui::vec2(space(22.0), space(5.0))
+    egui::vec2(space(22.0), space(4.0))
 }
 
 /// Breite für eine Hauptaktion rechts in einer Zeile.
@@ -103,6 +103,10 @@ pub fn install(ctx: &egui::Context) {
         style.spacing.window_margin = Margin::same(margin(2.0));
         style.spacing.menu_margin = Margin::same(margin(1.0));
         style.spacing.indent = space(2.0);
+        style.spacing.scroll = egui::style::ScrollStyle {
+            floating_allocated_width: space(1.0),
+            ..egui::style::ScrollStyle::floating()
+        };
         style.spacing.icon_width = space(2.0);
         style.spacing.icon_width_inner = space(1.0);
         style.spacing.icon_spacing = space(1.0);
@@ -184,6 +188,11 @@ pub fn value(text: impl Into<String>) -> RichText {
     RichText::new(text).monospace().weak()
 }
 
+/// Nebentext in normaler Schrift (Sätze, die kein Wert sind), gedämpft.
+pub fn note(text: impl Into<String>) -> RichText {
+    RichText::new(text).small().weak()
+}
+
 /// Fehlertext.
 pub fn warn(ui: &egui::Ui, text: impl Into<String>) -> RichText {
     RichText::new(text).color(ui.visuals().error_fg_color)
@@ -214,7 +223,7 @@ pub fn central_frame(ui: &egui::Ui) -> egui::Frame {
         .inner_margin(Margin {
             left: side.round().min(127.0) as i8,
             right: side.round().min(127.0) as i8,
-            top: margin(3.0),
+            top: margin(2.0),
             bottom: margin(2.0),
         })
 }
@@ -305,7 +314,11 @@ pub fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> egui::Response {
     } else {
         egui::Button::new(text)
     };
-    ui.add_enabled(enabled, button.min_size(big_button()))
+    ui.scope(|ui| {
+        ui.spacing_mut().button_padding.x = space(3.0);
+        ui.add_enabled(enabled, button.min_size(egui::vec2(0.0, big_button().y)))
+    })
+    .inner
 }
 
 /// Nebenaktion: schlicht umrandet.
@@ -370,8 +383,8 @@ pub fn ticks(ui: &mut egui::Ui) {
 /// Maßstabsbalken als Trenner: vier Segmente, abwechselnd gefüllt und leer.
 pub fn scale_bar(ui: &mut egui::Ui) {
     ui.add_space(space(1.0));
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(space(20.0), space(1.0)), Sense::hover());
-    let ink = col(pal(ui).text);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(space(12.0), space(0.5)), Sense::hover());
+    let ink = col(pal(ui).muted);
     let seg = rect.width() / 4.0;
     for i in [0.0_f32, 2.0] {
         let r = egui::Rect::from_min_size(
@@ -386,7 +399,7 @@ pub fn scale_bar(ui: &mut egui::Ui) {
         Stroke::new(line_width(), ink),
         egui::StrokeKind::Inside,
     );
-    ui.add_space(space(2.0));
+    ui.add_space(space(1.5));
 }
 
 /// Aufklappzeile: kleines Dreieck (zu: nach rechts, offen: nach unten) und Text.
@@ -464,7 +477,7 @@ pub fn nested(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 
 /// Einheitliche Höhe einer Listenzeile.
 pub fn row_height() -> f32 {
-    space(6.0)
+    space(5.0)
 }
 
 /// Breite der Aktionsspalte im Katalog.
@@ -477,18 +490,39 @@ pub fn action_col_wide() -> f32 {
     space(22.0)
 }
 
+/// Gewicht einer Schaltfläche in einer Listenzeile.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Emph {
+    /// Blau gefüllt: nur für „Aktualisieren“, „Starten“, „Im Browser öffnen“.
+    Filled,
+    /// Schlicht umrandet, Schrift in Akzentfarbe: „Installieren“.
+    Outline,
+}
+
 /// Schaltfläche in einer Listenzeile (feste Breite, damit die Spalten fluchten).
-pub fn compact(ui: &mut egui::Ui, main: bool, enabled: bool, text: &str, w: f32) -> egui::Response {
+/// Nicht verfügbar: nur gedämpfter Text ohne Rahmen.
+pub fn compact(ui: &mut egui::Ui, emph: Emph, enabled: bool, text: &str, w: f32) -> egui::Response {
     let p = pal(ui);
-    let size = egui::vec2(w, space(4.0));
-    let button = if main && enabled {
-        egui::Button::new(RichText::new(text).color(col(p.on_accent)))
+    let size = egui::vec2(w, space(3.5));
+    if !enabled {
+        let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+        let font = TextStyle::Body.resolve(ui.style());
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            text,
+            font,
+            col(p.muted),
+        );
+        return resp;
+    }
+    let button = match emph {
+        Emph::Filled => egui::Button::new(RichText::new(text).color(col(p.on_accent)))
             .fill(col(p.accent))
-            .stroke(Stroke::new(line_width(), col(p.accent)))
-    } else {
-        egui::Button::new(text)
+            .stroke(Stroke::new(line_width(), col(p.accent))),
+        Emph::Outline => egui::Button::new(RichText::new(text).color(col(p.accent))),
     };
-    ui.add_enabled(enabled, button.min_size(size))
+    ui.add(button.min_size(size))
 }
 
 /// Inhalt einer Listenzeile.
@@ -511,10 +545,9 @@ pub struct ListRow<'a> {
 /// Zeichnet eine Zeile: Name | Version | Größe | Aktion | Info. Liefert `true`, wenn „Info“ geklickt wurde.
 pub fn list_row(ui: &mut egui::Ui, r: &ListRow<'_>, action: impl FnOnce(&mut egui::Ui)) -> bool {
     let p = pal(ui);
-    let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), row_height()),
-        Sense::hover(),
-    );
+    let height = if r.program { space(6.0) } else { row_height() };
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
     let stroke = Stroke::new(line_width(), col(p.line));
     let pad = if r.program { space(1.5) } else { 0.0 };
     if r.program {
@@ -530,7 +563,7 @@ pub fn list_row(ui: &mut egui::Ui, r: &ListRow<'_>, action: impl FnOnce(&mut egu
             .hline(rect.x_range(), rect.max.y - line_width() / 2.0, stroke);
     }
     let gap = space(1.0);
-    let (info_w, size_w, ver_w) = (space(7.0), space(9.0), space(10.0));
+    let (info_w, size_w, ver_w) = (space(6.0), space(9.0), space(8.0));
     let inner = rect.shrink2(egui::vec2(pad, 0.0));
     let col_rect = |right: f32, w: f32| {
         egui::Rect::from_min_max(
@@ -568,14 +601,14 @@ pub fn list_row(ui: &mut egui::Ui, r: &ListRow<'_>, action: impl FnOnce(&mut egu
         } else {
             RichText::new(r.name)
         };
-        let mut h = TextStyle::Body.resolve(ui.style()).size * 1.4;
+        let mut h = TextStyle::Body.resolve(ui.style()).size * 1.25;
         if r.program {
-            h = theme::builtin().font.size_h2 as f32 * 1.4;
+            h = theme::builtin().font.size_h2 as f32 * 1.25;
         }
         if r.sub.is_some() {
-            h += theme::builtin().font.size_small as f32 * 1.4;
+            h += theme::builtin().font.size_small as f32 * 1.25;
         }
-        ui.add_space(((row_height() - h) / 2.0).max(0.0));
+        ui.add_space(((height - h) / 2.0).max(0.0));
         ui.add(egui::Label::new(name_text).truncate())
             .on_hover_text(r.name);
         if let Some((text, warn)) = r.sub {
@@ -603,9 +636,10 @@ pub fn list_row(ui: &mut egui::Ui, r: &ListRow<'_>, action: impl FnOnce(&mut egu
     let clicked;
     {
         let mut ui = child(ui, info_r, Layout::right_to_left(Align::Center), "info");
-        let b = egui::Button::new(r.info_label)
+        let b = egui::Button::new(RichText::new(r.info_label).color(col(p.muted)))
+            .frame_when_inactive(r.info_open)
             .selected(r.info_open)
-            .min_size(egui::vec2(info_w, space(4.0)));
+            .min_size(egui::vec2(info_w, space(3.5)));
         clicked = ui.add(b).on_hover_text(r.info_hint).clicked();
     }
     clicked
@@ -631,10 +665,7 @@ pub fn status_badge(ui: &mut egui::Ui, filled: bool, muted: bool, text: &str) ->
     let p = pal(ui);
     let ink = if muted { col(p.muted) } else { col(p.text) };
     egui::Frame::new()
-        .fill(col(p.surface))
-        .stroke(Stroke::new(line_width(), col(p.line)))
-        .corner_radius(radius())
-        .inner_margin(Margin::symmetric(margin(1.5), margin(0.5)))
+        .inner_margin(Margin::symmetric(0, margin(0.5)))
         .show(ui, |ui| {
             let galley = ui.painter().layout_no_wrap(
                 text.to_owned(),
@@ -666,13 +697,13 @@ pub fn status_badge(ui: &mut egui::Ui, filled: bool, muted: bool, text: &str) ->
 
 /// Fortschrittsbalken in Akzentfarbe.
 pub fn progress(ui: &mut egui::Ui, frac: f32, text: Option<String>, animate: bool) {
-    let mut bar = egui::ProgressBar::new(frac)
+    let bar = egui::ProgressBar::new(frac)
         .fill(col(pal(ui).accent))
         .animate(animate)
         .corner_radius(radius())
-        .desired_height(space(3.0));
-    if let Some(t) = text {
-        bar = bar.text(t);
-    }
+        .desired_height(space(1.5));
     ui.add(bar);
+    if let Some(t) = text {
+        ui.label(note(t));
+    }
 }

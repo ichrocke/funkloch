@@ -46,6 +46,10 @@ das ganze Projekt.
 
 ### Geändert
 
+- Launcher: Listen sind dichter (bis zu 40 % mehr Einträge pro Bildschirm), „Installieren“
+  ist schlicht umrandet statt blau gefüllt, „Info“ und Statusanzeige sind ruhiger, Sätze
+  stehen nicht mehr in Festbreitenschrift, der Scrollbalken überdeckt keine Schaltflächen
+  mehr, der Fortschrittstext ist lesbar.
 - **Eigene Versionen je Programm:** Launcher, Funkloch Wiki und Funkloch Karte
   tragen ihre Version jeweils in ihrem eigenen `Cargo.toml` (alle starten bei
   0.2.0). Der Tag `vX.Y.Z` bezeichnet die Launcher-Version. Jedes Modul trägt

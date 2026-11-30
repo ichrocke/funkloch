@@ -1,7 +1,8 @@
 //! Nur mit Cargo-Feature `screenshot`: Oberfläche ohne Bildschirmfreigabe als PNG rendern.
 //!
 //! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen]
-//! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]`
+//! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
+//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,
 //! speichert es und beendet das Programm. Das PNG schreiben wir selbst
@@ -24,6 +25,10 @@ pub struct Args {
     pub open: Option<bool>,
     /// Detailbereich dieser Kennung von Anfang an öffnen.
     pub info: Option<String>,
+    /// Fenstergröße (Breite × Höhe in Punkten).
+    pub size: Option<[f32; 2]>,
+    /// Vorgeführter Zustand: `bestaetigen`, `laden`, `meldung`, `update`, `modul`.
+    pub state: Option<String>,
 }
 
 /// Liest die Schalter; `None`, wenn `--debug-screenshot` fehlt.
@@ -31,6 +36,7 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
     let mut it = args.iter().map(|a| a.to_string_lossy().into_owned());
     let (mut path, mut theme, mut view, mut search, mut open, mut info) =
         (None, None, None, None, None, None);
+    let (mut size, mut state) = (None, None);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--debug-screenshot" => path = it.next().map(PathBuf::from),
@@ -44,6 +50,13 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
             "--ansicht" => view = it.next(),
             "--suche" => search = it.next(),
             "--info" => info = it.next(),
+            "--zustand" => state = it.next(),
+            "--groesse" => {
+                size = it.next().and_then(|v| {
+                    let (w, h) = v.split_once('x')?;
+                    Some([w.parse().ok()?, h.parse().ok()?])
+                })
+            }
             "--aufklappen" => open = Some(true),
             "--zuklappen" => open = Some(false),
             _ => {}
@@ -56,6 +69,8 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
         search,
         open,
         info,
+        size,
+        state,
     })
 }
 

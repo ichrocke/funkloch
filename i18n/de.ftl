@@ -38,8 +38,8 @@ status-offline-hint = Gerade gibt es keine Verbindung zum Internet. Alles, was d
 ## Bibliothek
 
 library-title = Deine Bibliothek
-library-storage = Belegt: { $used } · Speicherort: { $path }
-library-free = Noch frei auf dem Laufwerk: { $free }
+library-storage = Belegt: { $used }
+library-free = Noch frei: { $free }
 library-empty = Noch nichts installiert. Schau in den Katalog.
 library-go-catalog = Zum Katalog
 library-modules = Programme

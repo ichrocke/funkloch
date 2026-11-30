@@ -225,6 +225,8 @@ pub struct FunklochApp {
     shot_open: Option<bool>,
     #[cfg(feature = "screenshot")]
     shot_info: Option<String>,
+    #[cfg(feature = "screenshot")]
+    shot_state: Option<String>,
 }
 
 impl FunklochApp {
@@ -280,6 +282,8 @@ impl FunklochApp {
             shot_open: None,
             #[cfg(feature = "screenshot")]
             shot_info: None,
+            #[cfg(feature = "screenshot")]
+            shot_state: None,
         };
         let root = match resolve_data_dir(data_dir) {
             Ok(r) => r,
@@ -339,7 +343,91 @@ impl FunklochApp {
         }
         self.shot_open = a.open;
         self.shot_info = a.info;
+        self.shot_state = a.state;
         self.shot = Some(crate::shot::Shot::new(a.path));
+    }
+
+    /// Nur Screenshot: Zustände vorführen, die sich sonst schwer herstellen lassen.
+    #[cfg(feature = "screenshot")]
+    fn shot_stage(&mut self) {
+        let Some(state) = self.shot_state.clone() else {
+            return;
+        };
+        let first_pack = self.sources.iter().find_map(|s| {
+            let vc = s.status.catalog()?;
+            let pack = vc
+                .catalog
+                .packs
+                .iter()
+                .find(|p| p.module == "funkloch-wiki")?;
+            Some((vc.location.clone(), pack.clone()))
+        });
+        let Some((location, pack)) = first_pack else {
+            return;
+        };
+        let label = display_name(&pack.name, &pack.id, self.loc.lang());
+        match state.as_str() {
+            "bestaetigen" if self.confirm.is_none() => {
+                self.confirm = Some(Confirm::Install {
+                    label,
+                    size: pack.total_size(),
+                    task: Task::InstallPack(location, Box::new(pack)),
+                });
+            }
+            "laden" if self.running.is_none() => {
+                let job = |id, label: String| Job {
+                    id,
+                    label,
+                    task: Task::InstallPack(location.clone(), Box::new(pack.clone())),
+                };
+                let total = pack.total_size();
+                self.queue.push_back(job(98, "Karte Köln".into()));
+                self.running = Some(Running {
+                    job: job(99, label),
+                    done: total / 3,
+                    total,
+                    cancel_requested: false,
+                });
+            }
+            "meldung" if self.notices.is_empty() => {
+                self.notices.push(Notice::Success(
+                    self.loc
+                        .tr_args("job-installed", &[("name", Arg::from(label))]),
+                ));
+                self.notices.push(Notice::Error(Message {
+                    text: self.loc.tr("error-offline"),
+                    detail: Some("offline".into()),
+                    offline: true,
+                }));
+                self.notices.push(Notice::Error(Message {
+                    text: self.loc.tr_args(
+                        "job-failed",
+                        &[
+                            ("name", Arg::from("Karte Köln")),
+                            ("reason", Arg::from(self.loc.error(&Error::Cancelled))),
+                        ],
+                    ),
+                    detail: Some("technisch".into()),
+                    offline: false,
+                }));
+            }
+            "update" if self.update.is_none() => {
+                self.update = Some(UpdateOffer {
+                    version: "9.9.9".into(),
+                    platform: "macos-aarch64".into(),
+                    file: funkloch_core::catalog::FileRef {
+                        url: "x".into(),
+                        sha256: "0".repeat(64),
+                        size: 1,
+                    },
+                    location,
+                });
+            }
+            "modul" if self.runner.state("funkloch-wiki").is_none() => {
+                self.start_module("funkloch-wiki");
+            }
+            _ => {}
+        }
     }
 
     /// Ermittelt das laufende Programm, räumt Reste früherer Updates auf und
@@ -973,7 +1061,7 @@ impl FunklochApp {
                             )
                             .strong(),
                         );
-                        ui.label(style::value(
+                        ui.label(style::note(
                             self.loc
                                 .tr_args("update-hint", &[("current", Arg::from(VERSION))]),
                         ));
@@ -1008,13 +1096,10 @@ impl FunklochApp {
         style::bar_frame(ui).show(ui, |ui| {
             if let Some(r) = &mut self.running {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        style::h2(
-                            self.loc
-                                .tr_args("job-running", &[("name", Arg::from(&r.job.label))]),
-                        )
-                        .strong(),
-                    );
+                    ui.label(RichText::new(
+                        self.loc
+                            .tr_args("job-running", &[("name", Arg::from(&r.job.label))]),
+                    ));
                     if matches!(r.job.task, Task::InstallModule(..) | Task::InstallPack(..)) {
                         let cancel = self.loc.tr("job-cancel");
                         if style::secondary(ui, !r.cancel_requested, &cancel).clicked() {
@@ -1039,7 +1124,7 @@ impl FunklochApp {
                     style::progress(ui, 0.0, None, true);
                 }
                 if !self.queue.is_empty() {
-                    ui.label(style::value(self.loc.tr_args(
+                    ui.label(style::note(self.loc.tr_args(
                         "job-queued",
                         &[("count", Arg::from(self.queue.len()))],
                     )));
@@ -1065,6 +1150,7 @@ impl FunklochApp {
                         ui,
                         style::space(13.0),
                         |ui| {
+                            ui.add_space(style::space(0.5));
                             let label = ui.add(egui::Label::new(text).wrap());
                             if let Some(d) = detail {
                                 label.on_hover_text(
@@ -1094,24 +1180,20 @@ impl FunklochApp {
         };
         ui.heading(self.loc.tr("library-title"));
         let total: u64 = self.sizes.values().sum();
-        ui.add(
-            egui::Label::new(style::value(self.loc.tr_args(
+        let is_empty = self.state.modules.is_empty() && self.state.packs.is_empty();
+        if !is_empty {
+            let mut line = self.loc.tr_args(
                 "library-storage",
-                &[
-                    ("used", Arg::from(format::size(&self.loc, total))),
-                    (
-                        "path",
-                        Arg::from(installer.data().root().display().to_string()),
-                    ),
-                ],
-            )))
-            .wrap(),
-        );
-        if let Some(free) = available_space(installer.data().root()) {
-            ui.label(style::value(self.loc.tr_args(
-                "library-free",
-                &[("free", Arg::from(format::size(&self.loc, free)))],
-            )));
+                &[("used", Arg::from(format::size(&self.loc, total)))],
+            );
+            if let Some(free) = available_space(installer.data().root()) {
+                let free_text = self.loc.tr_args(
+                    "library-free",
+                    &[("free", Arg::from(format::size(&self.loc, free)))],
+                );
+                line = format!("{line} · {free_text}");
+            }
+            ui.label(style::note(line));
         }
         style::scale_bar(ui);
 
@@ -1270,19 +1352,31 @@ impl FunklochApp {
             },
             |ui| match &run_state {
                 Some(ModState::Running(p)) => {
-                    if style::compact(ui, true, true, &self.loc.tr("action-open-browser"), w)
-                        .clicked()
+                    if style::compact(
+                        ui,
+                        style::Emph::Filled,
+                        true,
+                        &self.loc.tr("action-open-browser"),
+                        w,
+                    )
+                    .clicked()
                     {
                         acts.open = Some(p.url().to_string());
                     }
                 }
                 Some(ModState::Starting) => {
-                    style::compact(ui, true, false, &self.loc.tr("action-starting"), w);
+                    style::compact(
+                        ui,
+                        style::Emph::Filled,
+                        false,
+                        &self.loc.tr("action-starting"),
+                        w,
+                    );
                 }
                 None => {
                     if style::compact(
                         ui,
-                        true,
+                        style::Emph::Filled,
                         has_packs && !busy,
                         &self.loc.tr("action-start"),
                         w,
@@ -1484,22 +1578,25 @@ impl FunklochApp {
     }
 
     fn catalog_view(&mut self, ui: &mut egui::Ui) {
+        let free = self
+            .installer
+            .as_ref()
+            .and_then(|i| available_space(i.data().root()));
         ui.horizontal(|ui| {
             ui.heading(self.loc.tr("catalog-title"));
+            if let Some(free) = free {
+                ui.add_space(style::space(1.0));
+                ui.label(style::note(self.loc.tr_args(
+                    "library-free",
+                    &[("free", Arg::from(format::size(&self.loc, free)))],
+                )));
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if style::secondary(ui, true, &self.loc.tr("action-reload")).clicked() {
                     self.reload_sources(true);
                 }
             });
         });
-        if let Some(installer) = &self.installer {
-            if let Some(free) = available_space(installer.data().root()) {
-                ui.label(style::value(self.loc.tr_args(
-                    "library-free",
-                    &[("free", Arg::from(format::size(&self.loc, free)))],
-                )));
-            }
-        }
         let loading = self
             .sources
             .iter()
@@ -1852,19 +1949,31 @@ impl FunklochApp {
             },
             |ui| {
                 if self.is_busy_with(id) {
-                    style::compact(ui, false, false, &self.loc.tr("action-busy"), w);
+                    style::compact(
+                        ui,
+                        style::Emph::Outline,
+                        false,
+                        &self.loc.tr("action-busy"),
+                        w,
+                    );
                     return;
                 }
                 if unavailable.is_some() {
-                    style::compact(ui, false, false, &self.loc.tr("action-unavailable"), w);
+                    style::compact(
+                        ui,
+                        style::Emph::Outline,
+                        false,
+                        &self.loc.tr("action-unavailable"),
+                        w,
+                    );
                     return;
                 }
-                let (key, newer) = match installed_version {
-                    None => ("action-install", true),
-                    Some(_) if update => ("action-update", true),
-                    Some(_) => ("action-installed", false),
+                let (key, emph, newer) = match installed_version {
+                    None => ("action-install", style::Emph::Outline, true),
+                    Some(_) if update => ("action-update", style::Emph::Filled, true),
+                    Some(_) => ("action-installed", style::Emph::Outline, false),
                 };
-                let clicked = style::compact(ui, newer, newer, &self.loc.tr(key), w).clicked();
+                let clicked = style::compact(ui, emph, newer, &self.loc.tr(key), w).clicked();
                 if clicked {
                     result = Some(match &offer {
                         Offer::Module(m, loc) => self.install_module_confirm(m, loc, &label),
@@ -2064,7 +2173,7 @@ impl FunklochApp {
         style::scale_bar(ui);
         style::card(ui, |ui| {
             ui.label(style::h2(self.loc.tr("settings-updates-title")).strong());
-            ui.label(style::value(
+            ui.label(style::note(
                 self.loc
                     .tr_args("settings-version", &[("version", Arg::from(VERSION))]),
             ));
@@ -2169,13 +2278,13 @@ impl FunklochApp {
                             pack.source.as_deref(),
                         );
                     }
-                    ui.label(style::value(self.loc.tr_args(
+                    ui.label(style::note(self.loc.tr_args(
                         "confirm-size",
                         &[("size", Arg::from(format::size(&self.loc, *size)))],
                     )));
                     let enough = match free {
                         Some(f) => {
-                            ui.label(style::value(self.loc.tr_args(
+                            ui.label(style::note(self.loc.tr_args(
                                 "confirm-free",
                                 &[("free", Arg::from(format::size(&self.loc, f)))],
                             )));
@@ -2308,6 +2417,8 @@ impl eframe::App for FunklochApp {
         self.poll_worker();
         self.poll_modules();
         self.poll_picker();
+        #[cfg(feature = "screenshot")]
+        self.shot_stage();
         if self.runner.any_active() {
             // Beendete Module bemerken, auch ohne Mausbewegung.
             ctx.request_repaint_after(std::time::Duration::from_secs(1));

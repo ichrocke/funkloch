@@ -71,12 +71,18 @@ fn main() -> ExitCode {
     }
     install_panic_hook(loc.tr("fatal-crash"));
     let failed_text = loc.tr("fatal-start-failed");
+    #[cfg(feature = "screenshot")]
+    let shot_size = shot::parse(&args)
+        .and_then(|a| a.size)
+        .unwrap_or([1040.0, 740.0]);
+    #[cfg(not(feature = "screenshot"))]
+    let shot_size = [1040.0, 740.0];
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(loc.tr("app-title"))
             .with_app_id("funkloch")
             .with_icon(window_icon())
-            .with_inner_size([1040.0, 740.0])
+            .with_inner_size(shot_size)
             .with_min_inner_size([640.0, 480.0]),
         ..Default::default()
     };

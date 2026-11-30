@@ -1,0 +1,823 @@
+//! Der HTTP-Teil: Anfragen beantworten (ohne Netzwerkcode, gut testbar)
+//! und die Anbindung an `tiny_http`.
+
+use std::borrow::Cow;
+use std::net::IpAddr;
+use std::sync::Arc;
+
+use funkloch_core::i18n::Arg;
+use funkloch_core::theme::{self, Palette, Theme};
+use serde_json::json;
+
+use crate::assets::{self, Asset};
+use crate::packs::{Pack, RangeReader};
+use crate::range::{self, Range};
+use crate::stil::{self, MapColorSet, Mode};
+use crate::texte::{html, Texts};
+
+/// Content-Security-Policy: nichts aus dem Internet, nur eigene Dateien.
+/// `worker-src`/`child-src blob:` erlaubt den Notweg von MapLibre, falls der
+/// Browser keine Modul-Worker kann; `img-src data: blob:` braucht MapLibre intern.
+pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
+img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; \
+worker-src 'self' blob:; child-src 'self' blob:; manifest-src 'self'; \
+base-uri 'self'; form-action 'none'; frame-ancestors 'none'";
+
+/// Leere Glyphen-Datei (gültiges, leeres Protobuf) für nicht mitgelieferte
+/// Unicode-Bereiche: Diese Zeichen fehlen dann, statt dass Fehler entstehen.
+const EMPTY_PBF: &[u8] = b"";
+
+const INDEX_TEMPLATE: &str = include_str!("../web/index.html");
+const LIZENZEN_TEMPLATE: &str = include_str!("../web/lizenzen.html");
+
+/// Alles, was zum Beantworten nötig ist.
+pub struct App {
+    /// Geladene Kartenpakete.
+    pub packs: Vec<Pack>,
+    /// Port, auf dem der Server lauscht (für die Host-Prüfung).
+    pub port: u16,
+    /// Gebunden an eine Adresse außerhalb dieses Rechners?
+    pub lan: bool,
+    /// Pfadpräfix (`/` oder z. B. `/karte/`).
+    base: String,
+    theme: Theme,
+    colors: MapColorSet,
+    index_html: String,
+    lizenzen_html: String,
+    karten_json: Vec<u8>,
+    theme_css: String,
+    favicon: String,
+}
+
+/// Inhalt einer Antwort.
+pub enum Body {
+    /// Feste Bytes.
+    Bytes(Cow<'static, [u8]>),
+    /// Ausschnitt einer Datei.
+    File(RangeReader, u64),
+}
+
+/// Eine Antwort.
+pub struct Reply {
+    /// HTTP-Status.
+    pub status: u16,
+    /// Zusätzliche Kopfzeilen.
+    pub headers: Vec<(&'static str, String)>,
+    /// Inhalt.
+    pub body: Body,
+}
+
+impl Reply {
+    fn bytes(status: u16, mime: &str, body: impl Into<Cow<'static, [u8]>>) -> Self {
+        Reply {
+            status,
+            headers: vec![("Content-Type", mime.to_string())],
+            body: Body::Bytes(body.into()),
+        }
+    }
+
+    fn text(status: u16, text: String) -> Self {
+        Self::bytes(status, "text/plain; charset=utf-8", text.into_bytes())
+    }
+
+    fn json(v: &serde_json::Value) -> Self {
+        Self::bytes(
+            200,
+            "application/json",
+            serde_json::to_vec(v).expect("JSON"),
+        )
+    }
+
+    fn header(mut self, name: &'static str, value: impl Into<String>) -> Self {
+        self.headers.push((name, value.into()));
+        self
+    }
+
+    /// Länge des Inhalts.
+    pub fn len(&self) -> u64 {
+        match &self.body {
+            Body::Bytes(b) => b.len() as u64,
+            Body::File(_, len) => *len,
+        }
+    }
+}
+
+/// Zugriff auf Anfrage-Kopfzeilen (Name ohne Beachtung der Groß-/Kleinschreibung).
+pub trait Headers {
+    /// Wert der Kopfzeile `name`.
+    fn get(&self, name: &str) -> Option<String>;
+}
+
+impl<const N: usize> Headers for [(&str, &str); N] {
+    fn get(&self, name: &str) -> Option<String> {
+        self.iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.to_string())
+    }
+}
+
+/// Normalisiert das Pfadpräfix: `/`, `/karte` → `/karte/`.
+pub fn normalize_base(base: &str) -> Result<String, String> {
+    let trimmed = base.trim().trim_matches('/');
+    if trimmed.is_empty() {
+        return Ok("/".into());
+    }
+    let ok = trimmed.split('/').all(|seg| {
+        !seg.is_empty()
+            && seg != "."
+            && seg != ".."
+            && seg
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '~'))
+    });
+    if !ok {
+        return Err(format!("--base-path: ungültiger Pfad: {base}"));
+    }
+    Ok(format!("/{trimmed}/"))
+}
+
+impl App {
+    /// Baut die App und bereitet die festen Seiten vor.
+    pub fn new(packs: Vec<Pack>, texts: &Texts, port: u16, lan: bool, base: &str) -> Self {
+        let theme = theme::builtin().clone();
+        let colors = MapColorSet::builtin();
+        let karten = json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "debug": cfg!(debug_assertions),
+            "karten": packs.iter().map(|p| {
+                let h = &p.header;
+                json!({
+                    "id": p.id,
+                    "name": p.name,
+                    "typ": h.tile_type.as_str(),
+                    "minzoom": h.min_zoom,
+                    "maxzoom": h.max_zoom,
+                    "bounds": h.bounds,
+                    "center": h.center,
+                    "center_zoom": h.center_zoom,
+                    "welt": h.is_world(),
+                })
+            }).collect::<Vec<_>>(),
+        });
+        let texte_json = serde_json::to_string(&texts.json())
+            .expect("JSON")
+            .replace('<', "\\u003c");
+        let index_html = fill(INDEX_TEMPLATE, texts, base).replace("{{texte}}", &texte_json);
+        let lizenzen_html = lizenzen(texts, base, &packs);
+        let theme_css = theme_css(&theme);
+        let favicon = favicon(&theme.light, &theme.dark);
+        App {
+            packs,
+            port,
+            lan,
+            base: base.to_string(),
+            theme,
+            colors,
+            index_html,
+            lizenzen_html,
+            karten_json: serde_json::to_vec(&karten).expect("JSON"),
+            theme_css,
+            favicon,
+        }
+    }
+
+    /// Ist der Host-Kopf erlaubt? Schutz vor DNS-Rebinding: Webseiten aus dem
+    /// Internet können sonst über einen eigenen Domainnamen auf 127.0.0.1 zugreifen.
+    pub fn host_allowed(&self, host: Option<&str>) -> bool {
+        let Some(host) = host else {
+            return false;
+        };
+        let host = host.trim();
+        let (name, port) = if let Some(rest) = host.strip_prefix('[') {
+            // [IPv6]:port
+            let Some((addr, after)) = rest.split_once(']') else {
+                return false;
+            };
+            (addr, after.strip_prefix(':'))
+        } else {
+            match host.rsplit_once(':') {
+                Some((n, p)) => (n, Some(p)),
+                None => (host, None),
+            }
+        };
+        let port_ok = match port {
+            Some(p) => p.parse::<u16>() == Ok(self.port),
+            None => self.port == 80,
+        };
+        if !port_ok {
+            return false;
+        }
+        if name.eq_ignore_ascii_case("localhost") {
+            return true;
+        }
+        match name.parse::<IpAddr>() {
+            // Nur dieser Rechner: nur Loopback. Im lokalen Netz (--bind 0.0.0.0)
+            // zusätzlich jede IP-Adresse, aber nie ein Name.
+            Ok(ip) => ip.is_loopback() || self.lan,
+            Err(_) => false,
+        }
+    }
+
+    /// Beantwortet eine Anfrage.
+    pub fn handle(&self, method: &str, url: &str, headers: &dyn Headers) -> Reply {
+        let reply = self.route(method, url, headers);
+        let mut reply = reply
+            .header("Content-Security-Policy", CSP)
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Referrer-Policy", "no-referrer")
+            .header("X-Frame-Options", "DENY")
+            .header("Cross-Origin-Resource-Policy", "same-origin");
+        if !reply.headers.iter().any(|(k, _)| *k == "Cache-Control") {
+            reply.headers.push(("Cache-Control", "no-cache".into()));
+        }
+        reply
+    }
+
+    fn route(&self, method: &str, url: &str, headers: &dyn Headers) -> Reply {
+        if !self.host_allowed(headers.get("Host").as_deref()) {
+            return Reply::text(403, "Host nicht erlaubt / host not allowed\n".into());
+        }
+        if method != "GET" && method != "HEAD" {
+            return Reply::text(405, "Nur GET und HEAD\n".into()).header("Allow", "GET, HEAD");
+        }
+        let path = url.split(['?', '#']).next().unwrap_or("/");
+        let Some(mut path) = percent_decode(path) else {
+            return Reply::text(400, "Ungültige Adresse\n".into());
+        };
+        // Mit Pfadpräfix: Der Proxy entfernt es normalerweise. Kommt eine Anfrage
+        // trotzdem mit Präfix an (z. B. direkter Aufruf der ready-URL, deren Seite
+        // per <base> auf das Präfix verweist), wird es hier entfernt.
+        if self.base != "/" {
+            if let Some(rest) = path.strip_prefix(self.base.as_str()) {
+                path = format!("/{rest}");
+            } else if path == self.base.trim_end_matches('/') {
+                path = "/".into();
+            }
+        }
+        match path.as_str() {
+            "/" | "/index.html" => Reply::bytes(
+                200,
+                "text/html; charset=utf-8",
+                self.index_html.clone().into_bytes(),
+            ),
+            "/lizenzen" => Reply::bytes(
+                200,
+                "text/html; charset=utf-8",
+                self.lizenzen_html.clone().into_bytes(),
+            ),
+            "/lizenzen.txt" => Reply::bytes(
+                200,
+                "text/plain; charset=utf-8",
+                assets::THIRD_PARTY.as_bytes(),
+            ),
+            "/health" => {
+                Reply::json(&json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))
+                    .header("Cache-Control", "no-store")
+            }
+            "/api/karten" => Reply::bytes(200, "application/json", self.karten_json.clone()),
+            "/theme.css" => Reply::bytes(
+                200,
+                "text/css; charset=utf-8",
+                self.theme_css.clone().into_bytes(),
+            ),
+            "/favicon.svg" | "/favicon.ico" => {
+                Reply::bytes(200, "image/svg+xml", self.favicon.clone().into_bytes())
+            }
+            _ => {
+                if let Some(rest) = path.strip_prefix("/karten/") {
+                    if let Some(id) = rest.strip_suffix(".pmtiles") {
+                        if let Some(p) = self.packs.iter().find(|p| p.id == id) {
+                            return serve_pack(p, headers);
+                        }
+                    }
+                } else if let Some(rest) = path.strip_prefix("/stil/") {
+                    if let Some(r) = self.style(rest) {
+                        return r;
+                    }
+                } else if let Some(rest) = path.strip_prefix("/schriften/") {
+                    return serve_glyphs(rest, headers);
+                } else if let Some(a) = path.strip_prefix('/').and_then(assets::find) {
+                    return serve_asset(a, headers);
+                }
+                Reply::text(404, "Nicht gefunden / not found\n".into())
+            }
+        }
+    }
+
+    /// `/stil/<paket|alle|leer>/<hell|dunkel>.json`
+    fn style(&self, rest: &str) -> Option<Reply> {
+        let (id, file) = rest.split_once('/')?;
+        let mode = Mode::from_name(file.strip_suffix(".json")?)?;
+        let packs: Vec<&Pack> = match id {
+            "alle" => self.packs.iter().collect(),
+            "leer" => Vec::new(),
+            id => vec![self.packs.iter().find(|p| p.id == id)?],
+        };
+        Some(Reply::json(&stil::build(
+            &self.theme,
+            &self.colors,
+            mode,
+            &packs,
+        )))
+    }
+}
+
+fn accepts_gzip(headers: &dyn Headers) -> bool {
+    headers.get("Accept-Encoding").is_some_and(|v| {
+        v.split(',').any(|e| {
+            let mut parts = e.split(';');
+            let name = parts.next().unwrap_or("").trim();
+            let q0 = parts.any(|p| {
+                p.trim()
+                    .strip_prefix("q=")
+                    .and_then(|q| q.trim().parse::<f32>().ok())
+                    == Some(0.0)
+            });
+            name.eq_ignore_ascii_case("gzip") && !q0
+        })
+    })
+}
+
+fn not_modified(etag: &str, headers: &dyn Headers) -> bool {
+    headers
+        .get("If-None-Match")
+        .is_some_and(|v| v.split(',').any(|t| t.trim() == etag || t.trim() == "*"))
+}
+
+fn serve_asset(a: &'static Asset, headers: &dyn Headers) -> Reply {
+    if not_modified(a.etag, headers) {
+        return Reply {
+            status: 304,
+            headers: vec![("ETag", a.etag.into())],
+            body: Body::Bytes(Cow::Borrowed(b"")),
+        };
+    }
+    let reply = if accepts_gzip(headers) {
+        Reply::bytes(200, a.mime, a.gz).header("Content-Encoding", "gzip")
+    } else {
+        Reply::bytes(200, a.mime, a.raw())
+    };
+    reply
+        .header("ETag", a.etag)
+        .header("Vary", "Accept-Encoding")
+}
+
+fn serve_glyphs(rest: &str, headers: &dyn Headers) -> Reply {
+    if let Some(a) = assets::find(&format!("schriften/{rest}")) {
+        return serve_asset(a, headers);
+    }
+    // Bekannte Schrift, aber nicht mitgelieferter Unicode-Bereich (z. B. Chinesisch,
+    // das MapLibre ohnehin mit der Systemschrift zeichnet): leere Antwort.
+    let known = rest.split_once('/').is_some_and(|(stack, range)| {
+        stack
+            .split(',')
+            .any(|s| s == assets::FONT_REGULAR || s == assets::FONT_MEDIUM)
+            && range.ends_with(".pbf")
+    });
+    if known {
+        Reply::bytes(200, "application/x-protobuf", EMPTY_PBF)
+    } else {
+        Reply::text(404, "Schrift nicht vorhanden\n".into())
+    }
+}
+
+/// Liefert eine PMTiles-Datei ganz oder als Byte-Spanne aus.
+fn serve_pack(p: &Pack, headers: &dyn Headers) -> Reply {
+    let base = |status: u16| Reply {
+        status,
+        headers: vec![
+            ("Content-Type", "application/vnd.pmtiles".into()),
+            ("Accept-Ranges", "bytes".into()),
+            ("ETag", p.etag.clone()),
+        ],
+        body: Body::Bytes(Cow::Borrowed(b"")),
+    };
+    // If-Range: Nur wenn die Datei unverändert ist, gilt die Spanne.
+    let if_range_ok = headers.get("If-Range").is_none_or(|v| v.trim() == p.etag);
+    let range_header = headers.get("Range").filter(|_| if_range_ok);
+    match range::parse(range_header.as_deref(), p.len) {
+        Range::Unsatisfiable => base(416).header("Content-Range", format!("bytes */{}", p.len)),
+        Range::Full => {
+            if range_header.is_none() && not_modified(&p.etag, headers) {
+                return base(304);
+            }
+            let mut r = base(200);
+            r.body = Body::File(RangeReader::new(Arc::clone(&p.file), 0, p.len), p.len);
+            r
+        }
+        Range::Partial { start, end } => {
+            let len = end - start + 1;
+            let mut r = base(206).header("Content-Range", format!("bytes {start}-{end}/{}", p.len));
+            r.body = Body::File(RangeReader::new(Arc::clone(&p.file), start, end + 1), len);
+            r
+        }
+    }
+}
+
+/// Dekodiert `%XX` in einem Pfad. `None` bei ungültigem UTF-8, Steuerzeichen
+/// oder `..`-Segmenten.
+pub fn percent_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let hex = s.get(i + 1..i + 3)?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    let text = String::from_utf8(out).ok()?;
+    if text.chars().any(char::is_control) || text.split('/').any(|seg| seg == "..") {
+        return None;
+    }
+    Some(text)
+}
+
+fn fill(template: &str, texts: &Texts, base: &str) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(start) = rest.find("{{") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        let Some(end) = after.find("}}") else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        let key = &after[..end];
+        match key {
+            "base" => out.push_str(&html(base)),
+            "lang" => out.push_str(texts.lang()),
+            "texte" => out.push_str("{{texte}}"),
+            k => out.push_str(&html(&texts.tr(k))),
+        }
+        rest = &after[end + 2..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Bestandteile für die Lizenzseite: (Name, Version, Lizenz, Zweck).
+pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
+    (
+        "MapLibre GL JS",
+        "6.19.0",
+        "BSD-3-Clause",
+        "zeichnet die Karte",
+    ),
+    ("pmtiles.js", "4.5.0", "BSD-3-Clause", "liest Kartenpakete"),
+    ("fflate (in pmtiles.js)", "0.8", "MIT", "entpackt Daten"),
+    (
+        "Noto Sans (Glyphen)",
+        "basemaps-assets 028c18f",
+        "OFL-1.1",
+        "Schrift der Beschriftung",
+    ),
+    (
+        "Funkloch Karte",
+        env!("CARGO_PKG_VERSION"),
+        "MIT OR Apache-2.0",
+        "dieses Programm",
+    ),
+];
+
+fn lizenzen(texts: &Texts, base: &str, packs: &[Pack]) -> String {
+    let mut pakete = String::new();
+    if packs.is_empty() {
+        pakete.push_str(&format!(
+            "<p>{}</p>",
+            html(&texts.tr("lizenzen-keine-pakete"))
+        ));
+    } else {
+        pakete.push_str("<ul class=\"liste\">");
+        for p in packs {
+            pakete.push_str(&format!(
+                "<li><span class=\"wert\">{}</span>",
+                html(&p.name)
+            ));
+            if let Some(a) = &p.attribution {
+                let t = texts.tr_args("lizenzen-paket-angabe", &[("angabe", Arg::from(a))]);
+                pakete.push_str(&format!("<br><span class=\"neben\">{}</span>", html(&t)));
+            }
+            pakete.push_str("</li>");
+        }
+        pakete.push_str("</ul>");
+    }
+    let mut teile = String::from("<ul class=\"liste\">");
+    for (name, version, license, purpose) in COMPONENTS {
+        teile.push_str(&format!(
+            "<li><strong>{}</strong> <span class=\"wert\">{}</span> · {} <span class=\"neben\">– {}</span></li>",
+            html(name),
+            html(version),
+            html(license),
+            html(purpose)
+        ));
+    }
+    teile.push_str("</ul>");
+    fill(LIZENZEN_TEMPLATE, texts, base)
+        .replace("<!--pakete-->", &pakete)
+        .replace("<!--teile-->", &teile)
+        .replace("<!--volltexte-->", &html(assets::THIRD_PARTY))
+}
+
+/// CSS-Variablen aus dem Design (dieselbe Funktion wie für die Webseite) plus
+/// erzwungene Modi über `data-schema` (nur zum Prüfen in Debug-Builds benutzt).
+pub fn theme_css(t: &Theme) -> String {
+    let mut css = theme::css(t);
+    for (attr, p, scheme) in [("hell", &t.light, "light"), ("dunkel", &t.dark, "dark")] {
+        css.push_str(&format!(
+            ":root[data-schema={attr}]{{color-scheme:{scheme};\n"
+        ));
+        for (name, c) in [
+            ("bg", p.bg),
+            ("surface", p.surface),
+            ("text", p.text),
+            ("muted", p.muted),
+            ("line", p.line),
+            ("accent", p.accent),
+            ("on-accent", p.on_accent),
+            ("warn", p.warn),
+        ] {
+            css.push_str(&format!("--{name}:{c};\n"));
+        }
+        css.push_str("}\n");
+    }
+    css
+}
+
+/// Symbol (wie das Funkloch-Logo) in den Farben des Designs.
+fn favicon(l: &Palette, d: &Palette) -> String {
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><style>.b{{fill:{lb}}}.s{{stroke:{la}}}.f{{fill:{la}}}.h{{stroke:{lb}}}.k{{stroke:{lt}}}@media (prefers-color-scheme:dark){{.b{{fill:{db}}}.s{{stroke:{da}}}.f{{fill:{da}}}.h{{stroke:{db}}}.k{{stroke:{dt}}}}}</style><rect class=\"b\" width=\"64\" height=\"64\" rx=\"4\"/><g fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\"><path class=\"s\" d=\"M12 28a28 28 0 0 1 40 0\"/><path class=\"s\" d=\"M20 37a16 16 0 0 1 24 0\"/></g><circle class=\"f\" cx=\"32\" cy=\"46\" r=\"3\"/><path class=\"h\" d=\"M10 56L54 8\" stroke-width=\"10\" stroke-linecap=\"round\"/><path class=\"k\" d=\"M10 56L54 8\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
+        lb = l.bg,
+        la = l.accent,
+        lt = l.text,
+        db = d.bg,
+        da = d.accent,
+        dt = d.text
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Anbindung an tiny_http
+
+struct TinyHeaders<'a>(&'a [tiny_http::Header]);
+
+impl Headers for TinyHeaders<'_> {
+    fn get(&self, name: &str) -> Option<String> {
+        self.0
+            .iter()
+            .find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name))
+            .map(|h| h.value.as_str().to_string())
+    }
+}
+
+/// Beantwortet Anfragen, bis der Server beendet wird (`unblock`).
+pub fn serve(server: &tiny_http::Server, app: &App) {
+    while let Ok(req) = server.recv() {
+        let method = req.method().as_str().to_ascii_uppercase();
+        let reply = app.handle(&method, req.url(), &TinyHeaders(req.headers()));
+        let status = tiny_http::StatusCode(reply.status);
+        let len = reply.len();
+        let headers: Vec<tiny_http::Header> = reply
+            .headers
+            .iter()
+            .filter_map(|(k, v)| tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).ok())
+            .collect();
+        let len_usize = usize::try_from(len).ok();
+        // Immer mit Content-Length antworten, nie „chunked“ (tiny_http würde
+        // ab 32 KiB sonst chunked senden) – wichtig für Range-Abrufe über Proxys.
+        let result = match reply.body {
+            Body::Bytes(b) => req.respond(
+                tiny_http::Response::new(status, headers, std::io::Cursor::new(b), len_usize, None)
+                    .with_chunked_threshold(usize::MAX),
+            ),
+            Body::File(reader, _) => req.respond(
+                tiny_http::Response::new(status, headers, reader, len_usize, None)
+                    .with_chunked_threshold(usize::MAX),
+            ),
+        };
+        if let Err(e) = result {
+            // Abgebrochene Verbindungen sind normal (Browser bricht Kachelabrufe ab).
+            if e.kind() != std::io::ErrorKind::BrokenPipe
+                && e.kind() != std::io::ErrorKind::ConnectionReset
+            {
+                eprintln!("funkloch-karte: Antwort fehlgeschlagen: {e}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    fn app(lan: bool) -> App {
+        let (t, _) = Texts::load("de");
+        App::new(Vec::new(), &t, 8123, lan, "/")
+    }
+
+    #[test]
+    fn host_check() {
+        let a = app(false);
+        for ok in [
+            "127.0.0.1:8123",
+            "localhost:8123",
+            "LOCALHOST:8123",
+            "[::1]:8123",
+        ] {
+            assert!(a.host_allowed(Some(ok)), "{ok}");
+        }
+        for bad in [
+            "evil.example:8123",
+            "127.0.0.1:9999",
+            "127.0.0.1",
+            "192.168.1.5:8123",
+            "localhost.evil.example:8123",
+            "[::1]",
+            "",
+        ] {
+            assert!(!a.host_allowed(Some(bad)), "{bad}");
+        }
+        assert!(!a.host_allowed(None));
+        let lan = app(true);
+        assert!(lan.host_allowed(Some("192.168.1.5:8123")));
+        assert!(!lan.host_allowed(Some("funkloch.example:8123")));
+    }
+
+    #[test]
+    fn base_paths() {
+        assert_eq!(normalize_base("/").unwrap(), "/");
+        assert_eq!(normalize_base("").unwrap(), "/");
+        assert_eq!(normalize_base("/karte").unwrap(), "/karte/");
+        assert_eq!(normalize_base("karte/").unwrap(), "/karte/");
+        assert_eq!(normalize_base("/a/b").unwrap(), "/a/b/");
+        assert!(normalize_base("/../x").is_err());
+        assert!(normalize_base("/a b").is_err());
+        assert!(normalize_base("/\"><script>").is_err());
+    }
+
+    #[test]
+    fn pages_use_relative_urls_and_base() {
+        let (t, _) = Texts::load("de");
+        let a = App::new(Vec::new(), &t, 8123, false, "/karte/");
+        for page in [&a.index_html, &a.lizenzen_html] {
+            assert!(page.contains("<base href=\"/karte/\">"));
+            let rest = page.replace("<base href=\"/karte/\">", "");
+            for attr in ["href=\"/", "src=\"/"] {
+                assert!(!rest.contains(attr), "absolute Adresse in Seite: {attr}");
+            }
+            assert!(!page.contains("{{"), "nicht ersetzter Platzhalter");
+        }
+        assert!(!a.index_html.contains("http://") && !a.index_html.contains("https://"));
+        assert!(a.lizenzen_html.contains("openstreetmap.org/copyright"));
+        assert!(a.lizenzen_html.contains("ODbL"));
+    }
+
+    #[test]
+    fn prefix_is_accepted_directly_too() {
+        let (t, _) = Texts::load("de");
+        let a = App::new(Vec::new(), &t, 8123, false, "/karte/");
+        let h = [("Host", "127.0.0.1:8123")];
+        for url in [
+            "/static/app.css",
+            "/karte/static/app.css",
+            "/karte",
+            "/karte/",
+            "/health",
+            "/karte/health",
+        ] {
+            assert_eq!(a.handle("GET", url, &h).status, 200, "{url}");
+        }
+        assert_eq!(a.handle("GET", "/kartex/static/app.css", &h).status, 404);
+    }
+
+    #[test]
+    fn decoding() {
+        assert_eq!(
+            percent_decode("/schriften/Noto%20Sans%20Regular/0-255.pbf").unwrap(),
+            "/schriften/Noto Sans Regular/0-255.pbf"
+        );
+        assert!(percent_decode("/%2e%2e/geheim").is_none());
+        assert!(percent_decode("/%zz").is_none());
+        assert!(percent_decode("/%0a").is_none());
+    }
+
+    #[test]
+    fn glyphs_and_assets() {
+        let a = app(false);
+        let h = &[("Host", "127.0.0.1:8123"), ("Accept-Encoding", "gzip, br")];
+        let r = a.handle("GET", "/schriften/Noto%20Sans%20Regular/0-255.pbf", h);
+        assert_eq!(r.status, 200);
+        assert!(r
+            .headers
+            .iter()
+            .any(|(k, v)| *k == "Content-Encoding" && v == "gzip"));
+        // Nicht mitgelieferter Bereich: leere, gültige Antwort.
+        let r = a.handle("GET", "/schriften/Noto%20Sans%20Regular/19968-20223.pbf", h);
+        assert_eq!((r.status, r.len()), (200, 0));
+        let r = a.handle("GET", "/schriften/Comic%20Sans/0-255.pbf", h);
+        assert_eq!(r.status, 404);
+        // Ohne gzip: unkomprimiert.
+        let h2 = &[("Host", "127.0.0.1:8123")];
+        let r = a.handle("GET", "/static/app.js", h2);
+        assert_eq!(r.status, 200);
+        assert!(!r.headers.iter().any(|(k, _)| *k == "Content-Encoding"));
+        let etag = r
+            .headers
+            .iter()
+            .find(|(k, _)| *k == "ETag")
+            .unwrap()
+            .1
+            .clone();
+        let Body::Bytes(b) = r.body else { panic!() };
+        assert!(std::str::from_utf8(&b).unwrap().contains("maplibre"));
+        let h3 = &[("Host", "127.0.0.1:8123"), ("If-None-Match", &etag)];
+        assert_eq!(a.handle("GET", "/static/app.js", h3).status, 304);
+        // Worker-Adresse mit Versions-Parameter.
+        assert_eq!(
+            a.handle("GET", "/static/maplibre-gl-worker.mjs?v=6.19.0", h2)
+                .status,
+            200
+        );
+    }
+
+    #[test]
+    fn security_headers_everywhere() {
+        let a = app(false);
+        let h = &[("Host", "localhost:8123")];
+        for url in [
+            "/",
+            "/health",
+            "/lizenzen",
+            "/gibtsnicht",
+            "/static/app.css",
+        ] {
+            let r = a.handle("GET", url, h);
+            let csp = &r
+                .headers
+                .iter()
+                .find(|(k, _)| *k == "Content-Security-Policy")
+                .unwrap()
+                .1;
+            assert!(csp.contains("connect-src 'self'"));
+            assert!(csp.contains("default-src 'none'"));
+            assert!(!csp.contains("http"), "keine fremden Quellen");
+            assert!(r
+                .headers
+                .iter()
+                .any(|(k, v)| *k == "X-Content-Type-Options" && v == "nosniff"));
+        }
+        let r = a.handle("POST", "/", h);
+        assert_eq!(r.status, 405);
+        let r = a.handle("GET", "/", &[("Host", "evil.example:8123")]);
+        assert_eq!(r.status, 403);
+    }
+
+    #[test]
+    fn health_and_styles() {
+        let a = app(false);
+        let h = &[("Host", "127.0.0.1:8123")];
+        let r = a.handle("GET", "/health", h);
+        let Body::Bytes(b) = r.body else { panic!() };
+        let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(v["status"], "ok");
+        assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
+        for m in ["hell", "dunkel"] {
+            let r = a.handle("GET", &format!("/stil/leer/{m}.json"), h);
+            assert_eq!(r.status, 200);
+        }
+        assert_eq!(a.handle("GET", "/stil/leer/bunt.json", h).status, 404);
+        assert_eq!(a.handle("GET", "/stil/x/hell.json", h).status, 404);
+    }
+
+    #[test]
+    fn theme_css_has_forced_modes() {
+        let css = theme_css(theme::builtin());
+        assert!(css.starts_with(&theme::css(theme::builtin())));
+        assert!(css.contains(":root[data-schema=hell]"));
+        assert!(css.contains(":root[data-schema=dunkel]"));
+    }
+
+    #[test]
+    fn reply_file_body_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("k.pmtiles");
+        let mut data = crate::pmtiles::test_header(1, 300);
+        data.resize(300, 7);
+        std::fs::write(&p, &data).unwrap();
+        let pack = crate::packs::open(&p, "k".into()).unwrap();
+        let r = serve_pack(&pack, &[("Range", "bytes=127-129")]);
+        assert_eq!(r.status, 206);
+        let Body::File(mut rd, len) = r.body else {
+            panic!()
+        };
+        let mut out = Vec::new();
+        rd.read_to_end(&mut out).unwrap();
+        assert_eq!((len, out), (3, vec![7, 7, 7]));
+    }
+}

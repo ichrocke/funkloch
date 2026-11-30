@@ -1,6 +1,6 @@
 [package]
 name = "funkloch-karte"
-description = "Funkloch-Modul funkloch-karte (Platzhalter, folgt in einem späteren Meilenstein)"
+description = "Funkloch Karte: Offline-Karten (PMTiles) mit eingebettetem MapLibre"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +9,21 @@ homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
+funkloch-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+flate2.workspace = true
+tiny_http.workspace = true
+ctrlc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[build-dependencies]
+flate2.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+hex.workspace = true
+tempfile.workspace = true

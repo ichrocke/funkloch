@@ -1,13 +1,126 @@
-//! Platzhalter für das Modul `funkloch-karte` (Meilenstein M3).
+//! # Funkloch Karte
 //!
-//! Das Modul wird später PMTiles-Karten mit eingebettetem MapLibre ausliefern
-//! (siehe FUNKLOCH.md §6, §7.2).
+//! Offline-Kartenviewer als lokaler HTTP-Server (FUNKLOCH.md §6, §7.2):
+//! liefert PMTiles-Dateien per HTTP-Range aus und eine eingebettete
+//! Oberfläche mit MapLibre GL JS. Nichts wird aus dem Internet geladen.
+//!
+//! Ablauf: Argumente lesen → Pakete prüfen → Server starten → genau eine
+//! `ready`-Zeile auf stdout → Anfragen beantworten, bis ein Wächter
+//! ([`wache`]) das Ende meldet. Alle Meldungen gehen nach stderr.
+
+mod args;
+mod assets;
+mod packs;
+mod pmtiles;
+mod range;
+mod server;
+mod stil;
+mod texte;
+mod wache;
+
+use std::io::Write;
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+/// Anzahl der Threads, die Anfragen beantworten (Kachelabrufe kommen parallel).
+const WORKERS: usize = 8;
 
 fn main() {
-    if std::env::args().any(|a| a == "--version") {
-        println!("funkloch-karte {}", env!("CARGO_PKG_VERSION"));
-        return;
+    let cmd = match args::parse(std::env::args_os().skip(1)) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("funkloch-karte: {e}\n\n{}", args::HELP);
+            std::process::exit(2);
+        }
+    };
+    let args = match cmd {
+        args::Command::Help => {
+            print!("{}", args::HELP);
+            return;
+        }
+        args::Command::Version => {
+            println!("funkloch-karte {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        args::Command::Run(a) => a,
+    };
+    let base = match server::normalize_base(&args.base_path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("funkloch-karte: {e}");
+            std::process::exit(2);
+        }
+    };
+
+    let (texts, warn) = texte::Texts::load(&args.lang);
+    if let Some(w) = warn {
+        eprintln!("funkloch-karte: {w}");
     }
-    eprintln!("funkloch-karte: not implemented yet (milestone M3)");
-    std::process::exit(2);
+    let (packs, warnings) = packs::load(&args.packs);
+    for w in &warnings {
+        eprintln!("funkloch-karte: Kartenpaket übersprungen: {w}");
+    }
+    for p in &packs {
+        eprintln!(
+            "funkloch-karte: Kartenpaket „{}“ ({}, Zoom {}–{}, {} Byte)",
+            p.name,
+            p.header.tile_type.as_str(),
+            p.header.min_zoom,
+            p.header.max_zoom,
+            p.len
+        );
+    }
+    if packs.is_empty() {
+        eprintln!("funkloch-karte: kein Kartenpaket geladen");
+    }
+
+    let addr = SocketAddr::new(args.bind, args.port);
+    let server = match tiny_http::Server::http(addr) {
+        Ok(s) => Arc::new(s),
+        Err(e) => {
+            eprintln!("funkloch-karte: kann nicht auf {addr} lauschen: {e}");
+            std::process::exit(1);
+        }
+    };
+    let port = server
+        .server_addr()
+        .to_ip()
+        .map(|a| a.port())
+        .unwrap_or(args.port);
+    let lan = !args.bind.is_loopback();
+    let app = Arc::new(server::App::new(packs, &texts, port, lan, &base));
+
+    for _ in 0..WORKERS {
+        let (server, app) = (Arc::clone(&server), Arc::clone(&app));
+        std::thread::spawn(move || server::serve(&server, &app));
+    }
+
+    // Die Oberfläche öffnet der Launcher immer lokal.
+    let host = if args.bind.is_ipv6() && args.bind.is_loopback() {
+        "[::1]".to_string()
+    } else {
+        "127.0.0.1".to_string()
+    };
+    let url = format!("http://{host}:{port}/");
+    if lan {
+        eprintln!(
+            "funkloch-karte: im lokalen Netz erreichbar über Port {port} (Adresse {})",
+            args.bind
+        );
+    }
+    {
+        let mut out = std::io::stdout().lock();
+        let line = serde_json::json!({ "event": "ready", "url": url });
+        let _ = writeln!(out, "{line}");
+        let _ = out.flush();
+    }
+    eprintln!("funkloch-karte: bereit unter {url}");
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    wache::start(tx);
+    let reason = rx.recv().unwrap_or("Wächter beendet");
+    eprintln!("funkloch-karte: beende ({reason})");
+    server.unblock();
+    // Nur Lesezugriffe: Es gibt nichts zu speichern.
+    std::process::exit(0);
 }

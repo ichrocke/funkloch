@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<base href="{{base}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{karte-titel}}</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="static/maplibre-gl.css">
+<link rel="stylesheet" href="static/app.css">
+<script id="texte" type="application/json">{{texte}}</script>
+<script src="static/pmtiles.js"></script>
+<script type="module" src="static/app.js"></script>
+</head>
+<body class="kartenseite">
+<header class="kopf">
+<span class="marke"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M12 28a28 28 0 0 1 40 0"/><path d="M20 37a16 16 0 0 1 24 0"/><path class="halo" d="M10 56L54 8" stroke-width="10"/><path d="M10 56L54 8"/></g><circle cx="32" cy="46" r="3" fill="currentColor"/></svg>{{karte-titel}}</span>
+<label class="wahl" id="wahl" hidden><span class="unsichtbar">{{karte-paket-wahl}}</span><select id="paket"></select></label>
+<button type="button" class="knopf" id="ganz" disabled>{{karte-ganze-karte}}</button>
+</header>
+<main class="bereich">
+<div id="karte" class="karte" role="region" aria-label="{{karte-karte-label}}"></div>
+<div class="zoom" role="group">
+<button type="button" class="knopf quadrat" id="rein" title="{{karte-zoom-rein}}" aria-label="{{karte-zoom-rein}}">+</button>
+<button type="button" class="knopf quadrat" id="raus" title="{{karte-zoom-raus}}" aria-label="{{karte-zoom-raus}}">&minus;</button>
+</div>
+<p class="hinweis" id="hinweis" role="status" aria-live="polite">{{karte-laedt}}</p>
+</main>
+<footer class="fuss">
+<span class="position" id="position" aria-live="off">&nbsp;</span>
+<span class="quelle">{{karte-osm}} · <a href="lizenzen">{{karte-weitere-quellen}}</a></span>
+</footer>
+</body>
+</html>

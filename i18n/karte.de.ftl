@@ -1,0 +1,61 @@
+# Funkloch Karte – deutsche Oberflächentexte (Fluent-Format, https://projectfluent.org)
+#
+# Regeln wie in de.ftl: „du“-Form, kurze Sätze, einfache Wörter.
+# Neue Sprachen: Datei kopieren (z. B. karte.en.ftl) und alle Texte übersetzen.
+# Die Schlüssel (links vom =) dürfen nicht geändert werden.
+# Texte mit { $… } werden im Browser ergänzt; die Platzhalter bitte stehen lassen.
+
+## Seite
+
+karte-titel = Funkloch Karte
+karte-laedt = Karte wird geladen …
+karte-paket-wahl = Kartenpaket
+karte-alle-pakete = Alle zusammen
+karte-ganze-karte = Zur ganzen Karte
+karte-zoom-rein = Vergrößern
+karte-zoom-raus = Verkleinern
+karte-karte-label = Karte. Mit den Pfeiltasten verschiebst du sie, mit Plus und Minus zoomst du.
+
+## Position (Festbreitenschrift)
+
+karte-zoomstufe = Zoom { $zoom }
+karte-nord = N
+karte-sued = S
+karte-ost = O
+karte-west = W
+
+## Hinweise
+
+karte-kein-paket = Es ist noch kein Kartenpaket da. Installiere im Funkloch-Launcher ein Kartenpaket, zum Beispiel „Karte Deutschland“.
+karte-ausserhalb = Hier hat dieses Kartenpaket keine Daten.
+karte-zu-nah = Genauer wird es mit diesem Kartenpaket nicht. Die Karte wird nur noch vergrößert.
+karte-kein-webgl = Dein Browser kann die Karte nicht zeichnen, weil WebGL fehlt oder ausgeschaltet ist. Probiere einen anderen Browser, zum Beispiel Firefox oder Chrome.
+karte-fehler = Die Karte konnte nicht geladen werden. Starte Funkloch Karte im Launcher neu.
+
+## Namensnennung (Pflicht, immer sichtbar)
+
+karte-osm = © OpenStreetMap-Mitwirkende
+karte-weitere-quellen = weitere Quellen und Lizenzen
+
+## Seite „Lizenzen“
+
+lizenzen-titel = Lizenzen und Quellen
+lizenzen-zurueck = Zurück zur Karte
+lizenzen-daten-titel = Kartendaten
+lizenzen-daten-text = Die Kartendaten stammen von OpenStreetMap und wurden von Protomaps aufbereitet. © OpenStreetMap-Mitwirkende. Die Daten stehen unter der Open Database License (ODbL 1.0). Du darfst sie nutzen, weitergeben und verändern, wenn du OpenStreetMap als Quelle nennst und Veränderungen unter derselben Lizenz weitergibst.
+lizenzen-daten-mehr = Mehr dazu (im Internet): openstreetmap.org/copyright
+lizenzen-weitere-titel = Weitere Datenquellen
+lizenzen-esa = Bewuchs in den Übersichtsstufen (Zoom 0 bis 7): © ESA WorldCover Projekt 2021, enthält veränderte Copernicus-Sentinel-Daten (2021), verarbeitet vom ESA-WorldCover-Konsortium. Lizenz: CC BY 4.0. Quelle (im Internet): esa-worldcover.org
+lizenzen-natural-earth = Übersichtsdaten für kleine Zoomstufen: Natural Earth (gemeinfrei). Quelle (im Internet): naturalearthdata.com
+lizenzen-protomaps = Aufbereitung der Kartendaten: Protomaps Basemap (Schichtschema; Kartenstil von Funkloch, angelehnt an das Schema von Protomaps, BSD-3-Clause).
+lizenzen-pakete-titel = Geladene Kartenpakete
+lizenzen-paket-angabe = Angabe im Paket: { $angabe }
+lizenzen-keine-pakete = Es ist kein Kartenpaket geladen.
+lizenzen-teile-titel = Mitgelieferte Programmteile
+lizenzen-teile-text = Diese Bausteine stecken in Funkloch Karte. Alle sind frei weitergebbar. Die vollständigen Lizenztexte stehen darunter.
+lizenzen-volltexte = Lizenztexte
+
+## Fehlerseiten
+
+fehler-nicht-gefunden = Diese Seite gibt es nicht.
+fehler-host = Zugriff abgelehnt: Funkloch Karte beantwortet nur Anfragen an diesen Rechner.

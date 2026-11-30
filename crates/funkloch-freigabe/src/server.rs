@@ -3,13 +3,16 @@
 
 use std::io::Read;
 use std::net::IpAddr;
+use std::path::Path;
 
 use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::theme;
 
 use crate::args::Dienst;
+use crate::dateien::{self, Fund, Ordner};
 use crate::netz;
 use crate::proxy::{self, Anfrage, Fehler};
+use crate::range::{self, Range};
 use crate::seiten;
 
 /// Größter Inhalt einer Anfrage, die an ein Modul geht (z. B. Formulare).
@@ -34,6 +37,8 @@ pub struct App {
     pub adressen: Vec<String>,
     /// Rechnername.
     pub rechner: Option<String>,
+    /// Ordner, der nur lesend unter `/dateien/` angeboten wird.
+    pub ordner: Option<Ordner>,
     sprache: String,
     css: String,
 }
@@ -83,6 +88,22 @@ pub enum Ergebnis {
     Fertig(Antwort),
     /// An ein Modul weitergeben: Index des Dienstes, Ziel beim Modul.
     Weitergeben(usize, String),
+    /// Datei aus dem freigegebenen Ordner (ganz oder als Spanne).
+    Datei(DateiAntwort),
+}
+
+/// Eine Datei (oder ein Teil davon) aus dem freigegebenen Ordner.
+pub struct DateiAntwort {
+    /// Status (200 oder 206).
+    pub status: u16,
+    /// Kopfzeilen.
+    pub kopf: Vec<(&'static str, String)>,
+    /// Die Datei.
+    pub datei: std::fs::File,
+    /// Erstes Byte.
+    pub start: u64,
+    /// Anzahl Bytes.
+    pub laenge: u64,
 }
 
 /// Die für die Entscheidung nötigen Teile einer Anfrage.
@@ -95,6 +116,18 @@ pub struct Info<'a> {
     pub quelle: Option<IpAddr>,
     /// `Host`.
     pub host: Option<&'a str>,
+    /// Alle Kopfzeilen.
+    pub kopf: &'a [(String, String)],
+}
+
+impl Info<'_> {
+    /// Wert einer Kopfzeile.
+    pub fn wert(&self, name: &str) -> Option<&str> {
+        self.kopf
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
 }
 
 impl App {
@@ -107,6 +140,7 @@ impl App {
             alle_quellen,
             adressen: Vec::new(),
             rechner: None,
+            ordner: None,
             sprache: sprache.to_string(),
             css,
         }
@@ -132,8 +166,8 @@ impl App {
 
     /// Entscheidet, was mit der Anfrage passiert.
     pub fn route(&self, a: &Info<'_>) -> Ergebnis {
-        let t = &self.texte();
         if !self.alle_quellen && !a.quelle.is_some_and(netz::quelle_im_heimnetz) {
+            let t = self.texte();
             return Ergebnis::Fertig(self.fehlerseite(
                 403,
                 &t.tr("fehler-abgelehnt-titel"),
@@ -141,6 +175,7 @@ impl App {
             ));
         }
         if !netz::host_erlaubt(a.host) {
+            let t = self.texte();
             let beispiel = self
                 .adressen
                 .first()
@@ -153,6 +188,7 @@ impl App {
             ));
         }
         if !a.url.starts_with('/') {
+            let t = self.texte();
             return Ergebnis::Fertig(self.fehlerseite(
                 400,
                 &t.tr("fehler-anfrage"),
@@ -194,16 +230,28 @@ impl App {
                 return Ergebnis::Fertig(self.methode_falsch());
             }
             let html = seiten::start(
-                t,
+                &self.texte(),
                 &seiten::Start {
                     dienste: &self.dienste,
-                    dateien: false,
+                    dateien: self.ordner.is_some(),
                     rechner: self.rechner.as_deref(),
                     adressen: &self.adressen,
                     abmelden: false,
                 },
             );
             return Ergebnis::Fertig(Antwort::seite(200, html));
+        }
+
+        if let Some(o) = &self.ordner {
+            if pfad == "/dateien" {
+                return Ergebnis::Fertig(Antwort::weiter(308, &format!("/dateien/{abfrage}")));
+            }
+            if let Some(rest) = pfad.strip_prefix("/dateien/") {
+                if !lesend {
+                    return Ergebnis::Fertig(self.methode_falsch());
+                }
+                return self.datei(o, rest, a);
+            }
         }
 
         let erstes = pfad[1..].split('/').next().unwrap_or("");
@@ -216,6 +264,82 @@ impl App {
             return Ergebnis::Weitergeben(i, a.url[praefix.len()..].to_string());
         }
         Ergebnis::Fertig(self.nicht_gefunden())
+    }
+
+    /// `/dateien/<rest>`: Verzeichnisliste oder Datei.
+    fn datei(&self, o: &Ordner, rest: &str, a: &Info<'_>) -> Ergebnis {
+        let fund = match o.finden(rest) {
+            Some(f) => f,
+            None => return Ergebnis::Fertig(self.nicht_gefunden()),
+        };
+        match fund {
+            Fund::Ordner(p) => {
+                if !rest.is_empty() && !rest.ends_with('/') {
+                    let name = rest.rsplit('/').next().unwrap_or(rest);
+                    return Ergebnis::Fertig(Antwort::weiter(308, &format!("{name}/")));
+                }
+                let html = dateien::liste_html(&self.texte(), rest, &o.liste(&p), false);
+                Ergebnis::Fertig(Antwort::seite(200, html))
+            }
+            Fund::Datei(p) => self.datei_senden(&p, a),
+        }
+    }
+
+    fn datei_senden(&self, p: &Path, a: &Info<'_>) -> Ergebnis {
+        let (Ok(datei), Ok(meta)) = (std::fs::File::open(p), std::fs::metadata(p)) else {
+            return Ergebnis::Fertig(self.nicht_gefunden());
+        };
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("datei")
+            .to_string();
+        let art = dateien::art(&name);
+        let etag = dateien::etag(&meta);
+        let len = meta.len();
+        let mut kopf: Vec<(&'static str, String)> = vec![
+            ("Content-Type", art.mime.to_string()),
+            ("Accept-Ranges", "bytes".into()),
+            ("ETag", etag.clone()),
+            ("Cache-Control", "no-cache".into()),
+        ];
+        if art.sandbox {
+            kopf.push(("Content-Security-Policy", dateien::CSP_DATEI.into()));
+        }
+        if art.herunterladen {
+            kopf.push(("Content-Disposition", dateien::download_kopf(&name)));
+        }
+        let if_range_ok = a.wert("If-Range").is_none_or(|v| v.trim() == etag);
+        let spanne = a.wert("Range").filter(|_| if_range_ok);
+        let (status, start, laenge) = match range::parse(spanne, len) {
+            Range::Unsatisfiable => {
+                let mut r = Antwort::neu(416, "text/plain; charset=utf-8", "");
+                r.kopf.push(("Content-Range", format!("bytes */{len}")));
+                return Ergebnis::Fertig(r);
+            }
+            Range::Full => {
+                let passt = a
+                    .wert("If-None-Match")
+                    .is_some_and(|v| v.split(',').any(|t| t.trim() == etag || t.trim() == "*"));
+                if spanne.is_none() && passt {
+                    let mut r = Antwort::neu(304, "text/plain", "");
+                    r.kopf = vec![("ETag", etag)];
+                    return Ergebnis::Fertig(r);
+                }
+                (200, 0, len)
+            }
+            Range::Partial { start, end } => {
+                kopf.push(("Content-Range", format!("bytes {start}-{end}/{len}")));
+                (206, start, end - start + 1)
+            }
+        };
+        Ergebnis::Datei(DateiAntwort {
+            status,
+            kopf,
+            datei,
+            start,
+            laenge,
+        })
     }
 
     fn methode_falsch(&self) -> Antwort {
@@ -259,17 +383,8 @@ impl App {
 // ---------------------------------------------------------------------------
 // Anbindung an tiny_http
 
-fn kopf_wert(req: &tiny_http::Request, name: &str) -> Option<String> {
-    req.headers()
-        .iter()
-        .find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name))
-        .map(|h| h.value.as_str().to_string())
-}
-
-/// Schickt eine eigene Antwort (immer mit Content-Length).
-pub fn senden(req: tiny_http::Request, a: Antwort) {
-    let mut kopf: Vec<tiny_http::Header> = a
-        .kopf
+fn tiny_kopf(kopf: &[(&'static str, String)]) -> Vec<tiny_http::Header> {
+    let mut out: Vec<tiny_http::Header> = kopf
         .iter()
         .filter_map(|(k, v)| tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).ok())
         .collect();
@@ -278,14 +393,39 @@ pub fn senden(req: tiny_http::Request, a: Antwort) {
         ("Referrer-Policy", "no-referrer"),
     ] {
         if let Ok(h) = tiny_http::Header::from_bytes(k, v) {
-            kopf.push(h);
+            out.push(h);
         }
     }
+    out
+}
+
+/// Schickt eine eigene Antwort (immer mit Content-Length).
+pub fn senden(req: tiny_http::Request, a: Antwort) {
     let len = a.inhalt.len();
     let antwort = tiny_http::Response::new(
         tiny_http::StatusCode(a.status),
-        kopf,
+        tiny_kopf(&a.kopf),
         std::io::Cursor::new(a.inhalt),
+        Some(len),
+        None,
+    )
+    .with_chunked_threshold(usize::MAX);
+    let _ = req.respond(antwort);
+}
+
+/// Schickt eine Datei (gestreamt, mit Content-Length).
+fn datei_senden(req: tiny_http::Request, mut d: DateiAntwort) {
+    use std::io::{Seek, SeekFrom};
+    if d.datei.seek(SeekFrom::Start(d.start)).is_err() {
+        return;
+    }
+    let Ok(len) = usize::try_from(d.laenge) else {
+        return;
+    };
+    let antwort = tiny_http::Response::new(
+        tiny_http::StatusCode(d.status),
+        tiny_kopf(&d.kopf),
+        d.datei.take(d.laenge),
         Some(len),
         None,
     )
@@ -297,13 +437,22 @@ pub fn senden(req: tiny_http::Request, a: Antwort) {
 pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
     let methode = req.method().as_str().to_ascii_uppercase();
     let url = req.url().to_string();
-    let host = kopf_wert(&req, "Host");
+    let kopfzeilen: Vec<(String, String)> = req
+        .headers()
+        .iter()
+        .map(|h| (h.field.as_str().to_string(), h.value.as_str().to_string()))
+        .collect();
+    let host = kopfzeilen
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("host"))
+        .map(|(_, v)| v.clone());
     let quelle = req.remote_addr().map(|a| a.ip());
     let info = Info {
         methode: &methode,
         url: &url,
         quelle,
         host: host.as_deref(),
+        kopf: &kopfzeilen,
     };
     match app.route(&info) {
         Ergebnis::Fertig(a) => {
@@ -316,6 +465,7 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
             }
             senden(req, a)
         }
+        Ergebnis::Datei(d) => datei_senden(req, d),
         Ergebnis::Weitergeben(i, ziel) => {
             let d = &app.dienste[i];
             if req.body_length().is_some_and(|l| l > MAX_KOERPER) {
@@ -342,11 +492,6 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
                     );
                 }
             }
-            let kopfzeilen: Vec<(String, String)> = req
-                .headers()
-                .iter()
-                .map(|h| (h.field.as_str().to_string(), h.value.as_str().to_string()))
-                .collect();
             let anfrage = Anfrage {
                 methode: &methode,
                 ziel: &ziel,
@@ -395,6 +540,7 @@ mod tests {
             url,
             quelle: Some(quelle.parse().unwrap()),
             host: Some(host),
+            kopf: &[],
         }
     }
 
@@ -402,6 +548,7 @@ mod tests {
         match e {
             Ergebnis::Fertig(a) => a.status,
             Ergebnis::Weitergeben(..) => 0,
+            Ergebnis::Datei(d) => d.status,
         }
     }
 
@@ -452,6 +599,7 @@ mod tests {
             url: "/",
             quelle: None,
             host: Some("127.0.0.1"),
+            kopf: &[],
         };
         assert_eq!(status(&a.route(&ohne)), 403);
         let mut offen = app();
@@ -481,6 +629,7 @@ mod tests {
             url: "/",
             quelle: Some("127.0.0.1".parse().unwrap()),
             host: Some("localhost"),
+            kopf: &[],
         }) else {
             panic!()
         };

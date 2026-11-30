@@ -10,8 +10,10 @@
 //! Alle Meldungen gehen nach stderr.
 
 mod args;
+mod dateien;
 mod netz;
 mod proxy;
+mod range;
 mod seiten;
 mod server;
 mod wache;
@@ -101,6 +103,18 @@ fn main() {
     let mut app = server::App::new(args.dienste, &args.lang, args.alle_quellen);
     app.adressen = lan;
     app.rechner = netz::rechnername();
+    if let Some(p) = &args.ordner {
+        match dateien::Ordner::neu(p) {
+            Ok(o) => {
+                eprintln!("funkloch-freigabe: /dateien/ → {} (nur lesen)", p.display());
+                app.ordner = Some(o);
+            }
+            Err(e) => {
+                eprintln!("funkloch-freigabe: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
     for d in &app.dienste {
         eprintln!(
             "funkloch-freigabe: /{}/ → {} (http://{}/)",

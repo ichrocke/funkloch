@@ -11,6 +11,12 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Hinzugefügt
 
+- Webseite: Anleitung „Erster Start“ (Warnungen von macOS und Windows umgehen),
+  Download-Bereich.
+- `scripts/statistik.sh` zeigt die Abrufzahlen der Release-Dateien bei GitHub
+  (Funkloch selbst zählt und meldet weiterhin nichts).
+- `scripts/karten-bauen.sh` schneidet Kartenpakete (PMTiles) für das kommende
+  Kartenmodul zu.
 - `scripts/test-release-mac.sh`: schneller Testbuild nur für macOS. Baut
   `Funkloch.app`, signiert lokal und lädt in das Vorab-Release „test“ hoch
   (Testkanal). Testbuilds heißen z. B. `0.1.1.3`.

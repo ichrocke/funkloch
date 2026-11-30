@@ -31,3 +31,6 @@ notizen/
 
 # Gebaute Kartenpakete (groß, liegen auf dem Webspace)
 karten-ausgabe/
+
+# Arbeitskopien und lokale Einstellungen von Claude Code
+.claude/

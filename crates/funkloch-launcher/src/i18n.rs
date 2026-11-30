@@ -48,6 +48,8 @@ mod tests {
             include_str!("worker.rs"),
             include_str!("online.rs"),
             include_str!("restart.rs"),
+            include_str!("modules.rs"),
+            include_str!("picker.rs"),
         ];
         let mut count = 0;
         for src in sources {

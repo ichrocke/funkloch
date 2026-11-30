@@ -78,19 +78,36 @@ action-installed = Installiert
 action-unavailable = Nicht verfügbar
 action-busy = Bitte warten …
 action-start = Starten
-action-start-later = Das Starten kommt in der nächsten Version.
+action-starting = Startet …
+action-open-browser = Im Browser öffnen
+action-stop = Beenden
 action-remove = Entfernen
 action-remove-source = Quelle entfernen
 action-reload = Neu laden
+
+## Gestartete Programme
+
+module-running = Läuft: { $url }
+module-needs-pack = Lade zuerst ein Inhaltspaket im Katalog.
+module-started = „{ $name }“ läuft. Die Seite öffnet sich in deinem Browser.
+module-stopped = „{ $name }“ wurde beendet.
+module-exited = „{ $name }“ hat sich beendet.
+module-browser-failed = Der Browser ließ sich nicht öffnen. Öffne diese Adresse selbst: { $url }
+module-failed = { $reason } Letzte Meldung: { $log }
+pack-in-use = Beende zuerst das Programm, das diesen Inhalt anzeigt.
 
 ## Quellen
 
 sources-title = Quellen
 sources-intro = Eine Quelle ist ein Ort mit einem Funkloch-Katalog: im Internet oder ein Ordner, zum Beispiel auf einem USB-Stick. Dort liegen die Dateien „catalog.json“ und „catalog.json.sig“.
 sources-add-title = Quelle hinzufügen
-sources-add-hint = Ziehe einen Ordner einfach in dieses Fenster. Oder gib hier einen Pfad oder eine Internet-Adresse (https://…) ein:
+sources-add-hint = Wähle einen Ordner, ziehe ihn in dieses Fenster oder gib einen Pfad oder eine Internet-Adresse (https://…) ein:
 sources-path-placeholder = z. B. /Volumes/USB-STICK/funkloch, E:\funkloch oder https://…/catalog.json
 sources-add-button = Hinzufügen
+sources-pick-folder = Ordner wählen …
+sources-pick-busy = Auswahl ist offen …
+sources-pick-title = Ordner mit Funkloch-Katalog wählen
+sources-pick-unavailable = Das Auswahlfenster ist hier nicht verfügbar. Gib den Pfad bitte oben ein oder zieh den Ordner ins Fenster.
 sources-list-title = Deine Quellen
 sources-none = Du hast noch keine Quelle hinzugefügt.
 sources-status-ok = „{ $name }“ – { $modules ->
@@ -222,6 +239,9 @@ error-not-newer = Version { $offered } ist nicht neuer als deine Version { $curr
 error-program-dir-not-writable = Funkloch darf sich im Ordner „{ $path }“ nicht selbst aktualisieren. Lade die neue Version von der Projektseite oder verschiebe Funkloch in einen Ordner, in den du schreiben darfst.
 error-app-translocated = macOS hat Funkloch an einen geschützten Ort kopiert. Zieh Funkloch in den Ordner „Programme“ und starte es von dort. Dann klappt das Update.
 error-update-test-failed = Die neue Version ließ sich nicht starten. Deine bisherige Version bleibt.
+error-module-start-failed = „{ $module }“ ließ sich nicht starten. Installiere das Programm im Katalog noch einmal.
+error-module-not-ready = „{ $module }“ hat sich nach { $seconds } Sekunden noch nicht gemeldet und wurde beendet.
+error-module-exited = „{ $module }“ hat sich gleich nach dem Start beendet.
 
 ## funkloch-pack (Werkzeug für Katalog-Pflegende)
 
@@ -230,4 +250,6 @@ pack-sign-done = Signatur geschrieben: { $path }
 pack-sign-not-builtin = Hinweis: Dieser Schlüssel ist nicht im Launcher eingebaut. Der Launcher wird den Katalog ablehnen.
 pack-verify-ok = Die Signatur ist gültig und der Katalog ist in Ordnung.
 pack-launcher-done = Katalog geschrieben: { $path } – Launcher { $version } für { $platforms }
+pack-module-done = Katalog geschrieben: { $path } – { $module } { $version } für { $platforms }
+pack-packs-done = Katalog geschrieben: { $path } – { $count } Pakete aus der Vorlage übernommen
 pack-theme-invalid = Die Design-Datei „{ $path }“ ist fehlerhaft: { $detail }

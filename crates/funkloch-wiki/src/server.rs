@@ -1,0 +1,739 @@
+//! Der lokale HTTP-Server (FUNKLOCH.md §6).
+//!
+//! Adressen:
+//! - `/` Startseite, `/suche?q=` Trefferliste, `/zufall[?archiv=]` Zufallsartikel
+//! - `/lesen/<archiv>/<pfad>` Artikelansicht (Kopfleiste + Rahmen)
+//! - `/inhalt/<archiv>/<pfad>` Inhalt aus dem Archiv (HTML, Bilder, CSS …)
+//! - `/health`, `/api/search?q=` (JSON), `/_/…` eigene, eingebettete Dateien
+//!
+//! Sicherheit: nur GET/HEAD; `Host` wird geprüft (DNS-Rebinding); Inhalte
+//! der Archive bekommen eine Content-Security-Policy, die jeden Abruf von
+//! außerhalb dieses Servers verbietet und ihre Skripte abschaltet.
+
+use std::io::Read;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+
+use funkloch_core::i18n::{Arg, Localizer};
+
+use crate::library::{Book, Library};
+use crate::pages::{self, Hit, VERSION};
+use crate::web::{self, encode_path, RangeResult};
+use crate::zim::{Blob, Dirent, MAX_SEARCH_RESULTS};
+
+/// Eingebettete Dateien.
+const WIKI_CSS: &str = include_str!("../assets/wiki.css");
+const WIKI_JS: &str = include_str!("../assets/wiki.js");
+const ICON_SVG: &[u8] = include_bytes!("../../../packaging/icon/funkloch.svg");
+
+/// Content-Security-Policy der eigenen Seiten.
+pub const CSP_UI: &str = "default-src 'none'; style-src 'self'; script-src 'self'; \
+img-src 'self' data:; frame-src 'self'; connect-src 'self'; form-action 'self'; \
+base-uri 'none'; frame-ancestors 'self'";
+
+/// Content-Security-Policy der Archivinhalte: nichts von außerhalb, keine Skripte,
+/// Inline-Stile erlaubt (sonst zerfallen die Artikel).
+pub const CSP_CONTENT: &str = "default-src 'none'; img-src 'self' data:; media-src 'self'; \
+style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'none'; \
+connect-src 'none'; frame-src 'self'; form-action 'none'; base-uri 'self'; \
+frame-ancestors 'self'";
+
+/// Treffer in der Liste (die Suche liefert höchstens so viele je Archiv).
+const RESULTS_PER_PAGE: usize = MAX_SEARCH_RESULTS;
+/// Größte Anfrage-Länge, die ausgewertet wird.
+const MAX_QUERY_CHARS: usize = 200;
+
+/// Eine Anfrage – unabhängig von der HTTP-Bibliothek (für Tests).
+#[derive(Debug, Default, Clone)]
+pub struct Req<'a> {
+    /// Methode (`GET`, `HEAD`, …).
+    pub method: &'a str,
+    /// Pfad samt Abfrage, z. B. `/suche?q=x`.
+    pub url: &'a str,
+    /// `Host`.
+    pub host: Option<&'a str>,
+    /// `Range`.
+    pub range: Option<&'a str>,
+    /// `If-None-Match`.
+    pub if_none_match: Option<&'a str>,
+    /// `Sec-Fetch-Dest` (Browser: `document`, `iframe`, `image` …).
+    pub fetch_dest: Option<&'a str>,
+}
+
+/// Inhalt einer Antwort.
+pub enum Body {
+    /// Leer.
+    Empty,
+    /// Bytes im Speicher.
+    Bytes(Vec<u8>),
+    /// Eingebettete Bytes.
+    Static(&'static [u8]),
+    /// Teil eines Archiv-Eintrags `[from, to)`.
+    Blob(Blob, u64, u64),
+}
+
+impl Body {
+    /// Länge in Bytes.
+    pub fn len(&self) -> u64 {
+        match self {
+            Body::Empty => 0,
+            Body::Bytes(b) => b.len() as u64,
+            Body::Static(b) => b.len() as u64,
+            Body::Blob(_, from, to) => to - from,
+        }
+    }
+
+    /// Leer?
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Als `Read` (für den Versand).
+    pub fn into_reader(self) -> Box<dyn Read + Send> {
+        match self {
+            Body::Empty => Box::new(std::io::empty()),
+            Body::Bytes(b) => Box::new(std::io::Cursor::new(b)),
+            Body::Static(b) => Box::new(b),
+            Body::Blob(blob, from, to) => blob.reader(from, to),
+        }
+    }
+
+    /// Ganzer Inhalt (für Tests).
+    pub fn to_vec(self) -> Vec<u8> {
+        let mut v = Vec::new();
+        let _ = self.into_reader().read_to_end(&mut v);
+        v
+    }
+}
+
+/// Eine Antwort.
+pub struct Reply {
+    /// Statuscode.
+    pub status: u16,
+    /// Kopfzeilen.
+    pub headers: Vec<(&'static str, String)>,
+    /// Inhalt.
+    pub body: Body,
+}
+
+impl Reply {
+    fn new(status: u16, content_type: &str, body: Body) -> Self {
+        Self {
+            status,
+            headers: vec![("Content-Type", content_type.to_string())],
+            body,
+        }
+    }
+
+    fn html(status: u16, html: String) -> Self {
+        Self::new(
+            status,
+            "text/html; charset=utf-8",
+            Body::Bytes(html.into_bytes()),
+        )
+        .header("Content-Security-Policy", CSP_UI)
+        .header("Cache-Control", "no-store")
+    }
+
+    fn json(value: &serde_json::Value) -> Self {
+        Self::new(
+            200,
+            "application/json",
+            Body::Bytes(value.to_string().into_bytes()),
+        )
+        .header("Cache-Control", "no-store")
+        .header("Content-Security-Policy", "default-src 'none'")
+    }
+
+    fn redirect(to: &str) -> Self {
+        Self::new(302, "text/plain; charset=utf-8", Body::Empty)
+            .header("Location", to)
+            .header("Cache-Control", "no-store")
+    }
+
+    fn header(mut self, name: &'static str, value: impl Into<String>) -> Self {
+        self.headers.push((name, value.into()));
+        self
+    }
+
+    /// Wert einer Kopfzeile (für Tests).
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// Die Anwendung: Archive, Texte, Adresse.
+pub struct App {
+    lib: Library,
+    lang: String,
+    /// Pfadpräfix (`--base-path`) ohne abschließenden Schrägstrich, leer = `/`.
+    base: String,
+    theme_css: String,
+    port: u16,
+    lan: bool,
+}
+
+impl App {
+    /// Neue Anwendung. `port` und `lan` dienen der Host-Prüfung.
+    pub fn new(lib: Library, lang: &str, port: u16, lan: bool) -> Self {
+        Self {
+            lib,
+            lang: lang.to_string(),
+            base: String::new(),
+            theme_css: funkloch_core::theme::css(funkloch_core::theme::builtin()),
+            port,
+            lan,
+        }
+    }
+
+    /// Pfadpräfix setzen (`--base-path`, z. B. `/wiki`), unter dem ein
+    /// Reverse-Proxy das Modul anbietet. Der Server selbst antwortet weiter
+    /// unter `/`; nur die erzeugten Adressen bekommen das Präfix.
+    pub fn with_base_path(mut self, base: &str) -> Self {
+        self.base = normalize_base(base);
+        self
+    }
+
+    /// Port nachträglich setzen (bei `--port 0` erst nach dem Binden bekannt).
+    pub fn set_port(&mut self, port: u16) {
+        self.port = port;
+    }
+
+    /// Texte. Fluent-Bündel sind nicht `Sync`; deshalb hat jeder
+    /// Arbeits-Thread sein eigenes (einmal angelegt, lebt bis Programmende).
+    fn loc(&self) -> &'static Localizer {
+        thread_local! {
+            static LOC: std::cell::OnceCell<&'static Localizer> = const { std::cell::OnceCell::new() };
+        }
+        LOC.with(|c| *c.get_or_init(|| Box::leak(Box::new(crate::localizer(&self.lang)))))
+    }
+
+    /// Die Archive.
+    pub fn library(&self) -> &Library {
+        &self.lib
+    }
+
+    /// Beantwortet eine Anfrage.
+    pub fn handle(&self, req: &Req<'_>) -> Reply {
+        let reply = self.route(req);
+        with_common_headers(reply)
+    }
+
+    fn route(&self, req: &Req<'_>) -> Reply {
+        if !web::host_allowed(req.host, self.port, self.lan) {
+            return Reply::html(
+                403,
+                pages::message(
+                    self.loc(),
+                    &self.base,
+                    "bad-host-title",
+                    &self.loc().tr("bad-host-text"),
+                ),
+            );
+        }
+        if req.method != "GET" && req.method != "HEAD" {
+            return Reply::new(405, "text/plain; charset=utf-8", Body::Empty)
+                .header("Allow", "GET, HEAD");
+        }
+        let (raw_path, query) = req.url.split_once('?').unwrap_or((req.url, ""));
+        let raw_path = raw_path.split('#').next().unwrap_or("");
+        let Some(path) = web::decode(raw_path, false) else {
+            return self.bad_request();
+        };
+        match path.as_str() {
+            "/" => Reply::html(200, pages::home(self.loc(), &self.base, &self.lib)),
+            "/health" => Reply::json(&serde_json::json!({"status": "ok", "version": VERSION})),
+            "/suche" => self.search_page(query),
+            "/api/search" => self.api_search(query),
+            "/zufall" => self.random(query),
+            "/_/theme.css" => static_file(
+                "text/css; charset=utf-8",
+                self.theme_css.as_bytes().to_vec(),
+            ),
+            "/_/wiki.css" => static_file("text/css; charset=utf-8", WIKI_CSS.as_bytes().to_vec()),
+            "/_/wiki.js" => static_file(
+                "text/javascript; charset=utf-8",
+                WIKI_JS.as_bytes().to_vec(),
+            ),
+            "/_/icon.svg" | "/favicon.ico" => static_file("image/svg+xml", ICON_SVG.to_vec()),
+            p => {
+                if let Some(rest) = p.strip_prefix("/lesen/") {
+                    self.viewer(rest)
+                } else if let Some(rest) = p.strip_prefix("/inhalt/") {
+                    self.content(req, rest)
+                } else {
+                    self.not_found()
+                }
+            }
+        }
+    }
+
+    fn not_found(&self) -> Reply {
+        Reply::html(
+            404,
+            pages::message(
+                self.loc(),
+                &self.base,
+                "not-found-title",
+                &self.loc().tr("not-found-text"),
+            ),
+        )
+    }
+
+    fn bad_request(&self) -> Reply {
+        Reply::html(
+            400,
+            pages::message(
+                self.loc(),
+                &self.base,
+                "bad-request-title",
+                &self.loc().tr("bad-request-text"),
+            ),
+        )
+    }
+
+    fn server_error(&self, e: &crate::zim::ZimError) -> Reply {
+        log(&format!("error: {e}"));
+        let text = self.loc().tr_args(
+            "server-error-text",
+            &[("reason", Arg::from(self.loc().tr(e.key())))],
+        );
+        Reply::html(
+            500,
+            pages::message(self.loc(), &self.base, "server-error-title", &text),
+        )
+    }
+
+    /// `archiv/rest` → (Archiv, Eintrag oder `None` = Hauptseite).
+    fn lookup<'a>(&'a self, rest: &str) -> Result<(&'a Book, Option<Dirent>), Reply> {
+        let (id, entry) = rest.split_once('/').unwrap_or((rest, ""));
+        let Some(book) = self.lib.book(id) else {
+            return Err(self.not_found());
+        };
+        if entry.is_empty() {
+            return Ok((book, None));
+        }
+        let Some((ns, path)) = book.split_url_path(entry) else {
+            return Err(self.not_found());
+        };
+        match book.archive.find(ns, path) {
+            Ok(Some(i)) => match book.archive.dirent(i) {
+                Ok(d) => Ok((book, Some(d))),
+                Err(e) => Err(self.server_error(&e)),
+            },
+            Ok(None) => Err(self.not_found()),
+            Err(e) => Err(self.server_error(&e)),
+        }
+    }
+
+    fn reader_url(&self, book: &Book, d: &Dirent) -> String {
+        format!(
+            "{}/lesen/{}/{}",
+            self.base,
+            encode_path(&book.id),
+            encode_path(&book.entry_url_path(d))
+        )
+    }
+
+    fn content_url(&self, book: &Book, d: &Dirent) -> String {
+        format!(
+            "{}/inhalt/{}/{}",
+            self.base,
+            encode_path(&book.id),
+            encode_path(&book.entry_url_path(d))
+        )
+    }
+
+    /// Artikelansicht.
+    fn viewer(&self, rest: &str) -> Reply {
+        let (book, entry) = match self.lookup(rest) {
+            Ok(x) => x,
+            Err(r) => return r,
+        };
+        let d = match entry {
+            Some(d) => d,
+            None => match book.archive.main_page() {
+                Ok(Some(d)) => return Reply::redirect(&self.reader_url(book, &d)),
+                Ok(None) => return self.not_found(),
+                Err(e) => return self.server_error(&e),
+            },
+        };
+        if d.is_redirect() {
+            return match book.archive.resolve(d.index) {
+                Ok(t) => Reply::redirect(&self.reader_url(book, &t)),
+                Err(e) => self.server_error(&e),
+            };
+        }
+        Reply::html(
+            200,
+            pages::viewer(
+                self.loc(),
+                &self.base,
+                book,
+                &d.title,
+                &self.content_url(book, &d),
+            ),
+        )
+    }
+
+    /// Inhalt aus dem Archiv – mit ETag, Range und strenger CSP.
+    fn content(&self, req: &Req<'_>, rest: &str) -> Reply {
+        let (book, entry) = match self.lookup(rest) {
+            Ok(x) => x,
+            Err(r) => return r,
+        };
+        let Some(d) = entry else {
+            return match book.archive.main_page() {
+                Ok(Some(d)) => Reply::redirect(&self.content_url(book, &d)),
+                Ok(None) => self.not_found(),
+                Err(e) => self.server_error(&e),
+            };
+        };
+        if d.is_redirect() {
+            // Weiterleiten statt ausliefern, damit relative Links im Ziel stimmen.
+            return match book.archive.resolve(d.index) {
+                Ok(t) => Reply::redirect(&self.content_url(book, &t)),
+                Err(e) => self.server_error(&e),
+            };
+        }
+        let mime = book.archive.mime(&d).to_string();
+        // Artikel direkt im Browser geöffnet (z. B. „Link in neuem Tab“):
+        // lieber mit Kopfleiste zeigen.
+        if req.fetch_dest == Some("document") && mime.starts_with("text/html") {
+            return Reply::redirect(&self.reader_url(book, &d));
+        }
+        let etag = format!("\"{}-{}\"", &book.archive.uuid_hex()[..16], d.index);
+        if req
+            .if_none_match
+            .is_some_and(|v| v.split(',').any(|t| t.trim() == etag || t.trim() == "*"))
+        {
+            return Reply::new(304, &mime, Body::Empty)
+                .header("ETag", etag)
+                .header("Cache-Control", "no-cache");
+        }
+        let blob = match book.archive.content(&d) {
+            Ok(b) => b,
+            Err(e) => return self.server_error(&e),
+        };
+        let len = blob.len();
+        let content_type = if mime.is_empty() {
+            "application/octet-stream".to_string()
+        } else {
+            mime
+        };
+        let base = |status: u16, body: Body| {
+            Reply::new(status, &content_type, body)
+                .header("ETag", etag.clone())
+                .header("Cache-Control", "no-cache")
+                .header("Accept-Ranges", "bytes")
+                .header("Content-Security-Policy", CSP_CONTENT)
+                .header("X-Frame-Options", "SAMEORIGIN")
+        };
+        match web::parse_range(req.range, len) {
+            RangeResult::Full => base(200, Body::Blob(blob, 0, len)),
+            RangeResult::Part(from, to) => base(206, Body::Blob(blob, from, to))
+                .header("Content-Range", format!("bytes {from}-{}/{len}", to - 1)),
+            RangeResult::Unsatisfiable => {
+                base(416, Body::Empty).header("Content-Range", format!("bytes */{len}"))
+            }
+        }
+    }
+
+    /// Sucht in allen Archiven (oder in einem). Liefert Treffer und „es gibt mehr“.
+    fn search(&self, q: &str, only: Option<&str>, limit: usize) -> (Vec<Hit<'_>>, bool) {
+        let q: String = q.chars().take(MAX_QUERY_CHARS).collect();
+        let mut hits = Vec::new();
+        let mut more = false;
+        for book in self
+            .lib
+            .books
+            .iter()
+            .filter(|b| only.is_none_or(|id| b.id == id))
+        {
+            match book.archive.title_search(&q, limit) {
+                Ok(found) => {
+                    more |= found.len() >= limit;
+                    for hit in found {
+                        let url = match book.archive.dirent(hit.index) {
+                            Ok(d) => self.reader_url(book, &d),
+                            Err(_) => continue,
+                        };
+                        hits.push(Hit { book, hit, url });
+                    }
+                }
+                Err(e) => log(&format!("search in {}: {e}", book.id)),
+            }
+        }
+        // Genaue Treffer zuerst, dann alphabetisch; Archive mischen sich.
+        hits.sort_by(|a, b| {
+            b.hit
+                .exact
+                .cmp(&a.hit.exact)
+                .then_with(|| a.hit.title.to_lowercase().cmp(&b.hit.title.to_lowercase()))
+        });
+        if hits.len() > limit {
+            hits.truncate(limit);
+            more = true;
+        }
+        (hits, more)
+    }
+
+    fn search_page(&self, query: &str) -> Reply {
+        let q = web::query_param(query, "q").unwrap_or_default();
+        let q = q.trim();
+        let only = web::query_param(query, "archiv");
+        let (hits, more) = self.search(q, only.as_deref(), RESULTS_PER_PAGE);
+        // Wie bei Wikipedia: Passt ein Titel genau, gleich dorthin.
+        if web::query_param(query, "liste").is_none() {
+            if let Some(h) = hits.iter().find(|h| h.hit.exact) {
+                return Reply::redirect(&h.url);
+            }
+        }
+        Reply::html(
+            200,
+            pages::results(
+                self.loc(),
+                &self.base,
+                q,
+                &hits,
+                more,
+                self.lib.books.len() > 1,
+            ),
+        )
+    }
+
+    fn api_search(&self, query: &str) -> Reply {
+        let q = web::query_param(query, "q").unwrap_or_default();
+        let limit = web::query_param(query, "limit")
+            .and_then(|l| l.parse::<usize>().ok())
+            .unwrap_or(20)
+            .clamp(1, MAX_SEARCH_RESULTS);
+        let (hits, _) = self.search(q.trim(), None, limit);
+        let list: Vec<serde_json::Value> = hits
+            .iter()
+            .map(|h| {
+                let snippet = match &h.hit.redirect_to {
+                    Some(t) => self
+                        .loc()
+                        .tr_args("search-redirect", &[("target", Arg::from(t))]),
+                    None => h.book.title.clone(),
+                };
+                serde_json::json!({
+                    "title": h.hit.title,
+                    "snippet": snippet,
+                    // Pfad ohne Rechner (beginnt mit --base-path): stimmt direkt
+                    // und hinter einem Proxy, der das Präfix entfernt.
+                    "url": h.url,
+                })
+            })
+            .collect();
+        Reply::json(&serde_json::Value::Array(list))
+    }
+
+    fn random(&self, query: &str) -> Reply {
+        let only = web::query_param(query, "archiv");
+        let books: Vec<&Book> = self
+            .lib
+            .books
+            .iter()
+            .filter(|b| only.as_deref().is_none_or(|id| b.id == id))
+            .collect();
+        if books.is_empty() {
+            return self.not_found();
+        }
+        let mut seed = random_seed();
+        for _ in 0..books.len().max(1) * 2 {
+            let book = books[(seed % books.len() as u64) as usize];
+            seed = seed.rotate_left(17) ^ 0x9E37_79B9_7F4A_7C15;
+            match book.archive.random_article(seed) {
+                Ok(Some(d)) => return Reply::redirect(&self.reader_url(book, &d)),
+                Ok(None) => continue,
+                Err(e) => return self.server_error(&e),
+            }
+        }
+        Reply::html(
+            404,
+            pages::message(
+                self.loc(),
+                &self.base,
+                "not-found-title",
+                &self.loc().tr("random-none"),
+            ),
+        )
+    }
+}
+
+/// `"/"`, `""` → `""`; `"wiki/"` → `"/wiki"`. Nur sichere Zeichen.
+pub fn normalize_base(base: &str) -> String {
+    let parts: Vec<&str> = base.split('/').filter(|p| !p.is_empty()).collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+    format!("/{}", encode_path(&parts.join("/")))
+}
+
+fn static_file(content_type: &str, data: Vec<u8>) -> Reply {
+    Reply::new(200, content_type, Body::Bytes(data)).header("Cache-Control", "max-age=86400")
+}
+
+/// Kopfzeilen für jede Antwort.
+fn with_common_headers(r: Reply) -> Reply {
+    r.header("X-Content-Type-Options", "nosniff")
+        .header("Referrer-Policy", "no-referrer")
+        .header("Cross-Origin-Resource-Policy", "same-origin")
+}
+
+/// Zufallszahl ohne zusätzliche Abhängigkeit (aus dem zufälligen Hash-Schlüssel der Standardbibliothek).
+fn random_seed() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default(),
+    );
+    h.finish() | 1
+}
+
+/// Protokollzeile nach stderr (stdout gehört allein der `ready`-Zeile).
+/// Schreibfehler werden ignoriert (z. B. wenn der Launcher schon weg ist).
+pub fn log(msg: &str) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "funkloch-wiki: {msg}");
+}
+
+// ----------------------------------------------------------------------
+// Anbindung an tiny_http
+
+/// Ein laufender Server.
+pub struct Running {
+    server: Arc<tiny_http::Server>,
+    /// Tatsächliche Adresse (Port bei `--port 0` frei gewählt).
+    pub addr: SocketAddr,
+    threads: Vec<std::thread::JoinHandle<()>>,
+}
+
+impl Running {
+    /// Adresse für die `ready`-Zeile. Bei `0.0.0.0` wird `127.0.0.1` genannt
+    /// (der Launcher öffnet die Seite auf demselben Gerät).
+    pub fn url(&self) -> String {
+        let ip = match self.addr.ip() {
+            IpAddr::V4(v4) if v4.is_unspecified() => "127.0.0.1".to_string(),
+            IpAddr::V6(v6) if v6.is_unspecified() => "127.0.0.1".to_string(),
+            IpAddr::V4(v4) => v4.to_string(),
+            IpAddr::V6(v6) => format!("[{v6}]"),
+        };
+        format!("http://{ip}:{}/", self.addr.port())
+    }
+
+    /// Server anhalten und auf die Arbeits-Threads warten.
+    pub fn stop(self) {
+        for _ in &self.threads {
+            self.server.unblock();
+        }
+        for t in self.threads {
+            let _ = t.join();
+        }
+    }
+}
+
+/// Bindet den Server und startet `workers` Arbeits-Threads.
+/// `make_app` bekommt den tatsächlichen Port (für die Host-Prüfung).
+pub fn start(
+    bind: IpAddr,
+    port: u16,
+    workers: usize,
+    make_app: impl FnOnce(u16) -> App,
+) -> Result<Running, String> {
+    let server = tiny_http::Server::http(SocketAddr::new(bind, port)).map_err(|e| e.to_string())?;
+    let addr = server
+        .server_addr()
+        .to_ip()
+        .ok_or_else(|| "no IP address".to_string())?;
+    let app = Arc::new(make_app(addr.port()));
+    let server = Arc::new(server);
+    let mut threads = Vec::new();
+    for i in 0..workers.max(1) {
+        let server = Arc::clone(&server);
+        let app = Arc::clone(&app);
+        let t = std::thread::Builder::new()
+            .name(format!("http-{i}"))
+            .spawn(move || {
+                while let Ok(request) = server.recv() {
+                    serve(&app, request);
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        threads.push(t);
+    }
+    Ok(Running {
+        server,
+        addr,
+        threads,
+    })
+}
+
+fn serve(app: &App, request: tiny_http::Request) {
+    let header = |name: &'static str| {
+        request
+            .headers()
+            .iter()
+            .find(|h| h.field.equiv(name))
+            .map(|h| h.value.as_str().to_string())
+    };
+    let (host, range, inm, dest) = (
+        header("Host"),
+        header("Range"),
+        header("If-None-Match"),
+        header("Sec-Fetch-Dest"),
+    );
+    let method = request.method().as_str().to_string();
+    let url = request.url().to_string();
+    let reply = app.handle(&Req {
+        method: &method,
+        url: &url,
+        host: host.as_deref(),
+        range: range.as_deref(),
+        if_none_match: inm.as_deref(),
+        fetch_dest: dest.as_deref(),
+    });
+    let len = reply.body.len();
+    let headers: Vec<tiny_http::Header> = reply
+        .headers
+        .iter()
+        .filter_map(|(n, v)| tiny_http::Header::from_bytes(n.as_bytes(), v.as_bytes()).ok())
+        .chain(tiny_http::Header::from_bytes(&b"Server"[..], &b"funkloch-wiki"[..]).ok())
+        .collect();
+    let response = tiny_http::Response::new(
+        tiny_http::StatusCode(reply.status),
+        headers,
+        reply.body.into_reader(),
+        Some(len as usize),
+        None,
+    )
+    // Immer mit Content-Length antworten (nicht „chunked“), auch bei großen Medien.
+    .with_chunked_threshold(usize::MAX);
+    // Abgebrochene Verbindungen (z. B. Bild nicht mehr gebraucht) sind normal.
+    let _ = request.respond(response);
+}
+
+/// Kurzbeschreibung für Protokolle.
+pub fn describe(lib: &Library) -> String {
+    let mut parts: Vec<String> = lib
+        .books
+        .iter()
+        .map(|b| format!("{} ({})", b.id, b.archive.path().display()))
+        .collect();
+    for f in &lib.failures {
+        parts.push(format!("FAILED {}: {}", f.path.display(), f.error));
+    }
+    if parts.is_empty() {
+        "no archives".into()
+    } else {
+        parts.join(", ")
+    }
+}

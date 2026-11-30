@@ -1,12 +1,30 @@
-//! Platzhalter für das Modul `funkloch-wiki` (Meilenstein M2).
-//!
-//! Das Modul wird später ZIM-Dateien per HTTP ausliefern (siehe FUNKLOCH.md §6, §7.1).
+//! Funkloch Wiki – Modul zum Lesen von ZIM-Archiven (FUNKLOCH.md §6, §7.1).
 
-fn main() {
-    if std::env::args().any(|a| a == "--version") {
-        println!("funkloch-wiki {}", env!("CARGO_PKG_VERSION"));
-        return;
+use std::process::ExitCode;
+
+use funkloch_wiki::cli::{self, Command};
+
+fn main() -> ExitCode {
+    match cli::parse(std::env::args_os().skip(1)) {
+        Ok(Command::Version) => {
+            println!("funkloch-wiki {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        Ok(Command::Help) => {
+            print!("{}", cli::USAGE);
+            ExitCode::SUCCESS
+        }
+        Ok(Command::Run(options)) => match cli::run(options) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                funkloch_wiki::server::log(&e);
+                ExitCode::FAILURE
+            }
+        },
+        Err(e) => {
+            funkloch_wiki::server::log(&e);
+            eprint!("{}", cli::USAGE);
+            ExitCode::from(2)
+        }
     }
-    eprintln!("funkloch-wiki: not implemented yet (milestone M2)");
-    std::process::exit(2);
 }

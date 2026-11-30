@@ -19,6 +19,7 @@ use funkloch_core::state::{Source, State, ThemeChoice};
 use funkloch_core::{cache, Error, VerifyingKey};
 
 use crate::format;
+use crate::modules::{ModEvent, ModState, Runner};
 use crate::online::{self, Fetched, NetConfig};
 use crate::style;
 use crate::worker::{Event, Job, Task, Worker, UPDATE_JOB_ID, VERSION};
@@ -165,6 +166,10 @@ pub struct FunklochApp {
     update_blocker: Option<Message>,
     restarting: bool,
     ctx: Option<egui::Context>,
+    /// Gestartete Module (Wiki, Karte …).
+    runner: Runner,
+    /// Offener Ordner-Dialog.
+    picker: Option<crate::picker::Picker>,
     #[cfg(feature = "screenshot")]
     shot: Option<crate::shot::Shot>,
 }
@@ -207,6 +212,8 @@ impl FunklochApp {
             update_blocker: None,
             restarting: false,
             ctx: Some(cc.egui_ctx.clone()),
+            runner: Runner::default(),
+            picker: None,
             #[cfg(feature = "screenshot")]
             shot: None,
         };
@@ -742,6 +749,103 @@ impl FunklochApp {
     }
 
     // ------------------------------------------------------------------
+    // Module starten und beenden
+
+    /// Installierte Pakete, die das Modul anzeigen kann.
+    fn packs_for(
+        &self,
+        m: &funkloch_core::state::InstalledModule,
+    ) -> Vec<&funkloch_core::state::InstalledPack> {
+        funkloch_core::launch::matching_packs(m, self.state.packs.values())
+    }
+
+    fn start_module(&mut self, id: &str) {
+        let (Some(installer), Some(m)) = (&self.installer, self.state.modules.get(id)) else {
+            return;
+        };
+        let packs = self.packs_for(m);
+        let plan = funkloch_core::launch::plan(
+            installer.data(),
+            m,
+            &packs,
+            self.loc.lang(),
+            funkloch_core::launch::Bind::Localhost,
+        );
+        match (plan, self.ctx.clone()) {
+            (Ok(plan), Some(ctx)) => self.runner.start(plan, ctx),
+            (Err(e), _) => self
+                .notices
+                .push(Notice::Error(Message::from_error(&self.loc, &e))),
+            (Ok(_), None) => {}
+        }
+    }
+
+    fn open_browser(&mut self, url: &str) {
+        if let Err(e) = crate::browser::open(url) {
+            self.notices.push(Notice::Error(Message {
+                text: self
+                    .loc
+                    .tr_args("module-browser-failed", &[("url", Arg::from(url))]),
+                detail: Some(e.to_string()),
+                offline: false,
+            }));
+        }
+    }
+
+    fn module_label(&self, id: &str) -> String {
+        match self.state.modules.get(id) {
+            Some(m) => display_name(&m.name, &m.id, self.loc.lang()),
+            None => id.to_string(),
+        }
+    }
+
+    fn poll_modules(&mut self) {
+        for ev in self.runner.poll() {
+            match ev {
+                ModEvent::Started { id, url } => {
+                    let name = self.module_label(&id);
+                    self.notices.push(Notice::Success(
+                        self.loc
+                            .tr_args("module-started", &[("name", Arg::from(name))]),
+                    ));
+                    self.open_browser(&url);
+                }
+                ModEvent::Failed { id, error } => {
+                    let reason = self.loc.error(&error);
+                    let log = match &error {
+                        Error::ModuleExited { log, .. } | Error::ModuleNotReady { log, .. } => log
+                            .lines()
+                            .rev()
+                            .find(|l| !l.trim().is_empty())
+                            .map(str::to_string),
+                        _ => None,
+                    };
+                    let text = match log {
+                        Some(l) => self.loc.tr_args(
+                            "module-failed",
+                            &[("reason", Arg::from(reason)), ("log", Arg::from(l))],
+                        ),
+                        None => reason,
+                    };
+                    let _ = id;
+                    self.notices.push(Notice::Error(Message {
+                        text,
+                        detail: Some(error.to_string()),
+                        offline: false,
+                    }));
+                }
+                ModEvent::Exited { id } => {
+                    let name = self.module_label(&id);
+                    self.notices.push(Notice::Info(
+                        self.loc
+                            .tr_args("module-exited", &[("name", Arg::from(name))]),
+                    ));
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Oberfläche
 
     fn top_bar(&mut self, ui: &mut egui::Ui) {
@@ -952,11 +1056,17 @@ impl FunklochApp {
         }
 
         let mut remove = None;
+        let mut start = None;
+        let mut stop = None;
+        let mut open = None;
+        let mut to_catalog = false;
         ui.label(style::h2(self.loc.tr("library-modules")).strong());
         if self.state.modules.is_empty() {
             ui.label(self.loc.tr("library-no-modules"));
         }
         for m in self.state.modules.values() {
+            let has_packs = !self.packs_for(m).is_empty();
+            let run_state = self.runner.state(&m.id);
             style::card(ui, |ui| {
                 style::row(
                     ui,
@@ -973,21 +1083,84 @@ impl FunklochApp {
                                 &[("size", Arg::from(format::size(&self.loc, size)))],
                             )
                         )));
-                    },
-                    |ui| {
-                        let busy = self.is_busy_with(&m.id);
-                        if style::secondary(ui, !busy, &self.loc.tr("action-remove")).clicked() {
-                            remove = Some(Confirm::Remove {
-                                label: display_name(&m.name, &m.id, self.loc.lang()),
-                                task: Task::RemoveModule(m.id.clone()),
-                            });
+                        match run_state {
+                            Some(ModState::Running(p)) => {
+                                style::status_badge(
+                                    ui,
+                                    true,
+                                    false,
+                                    &self
+                                        .loc
+                                        .tr_args("module-running", &[("url", Arg::from(p.url()))]),
+                                );
+                            }
+                            Some(ModState::Starting) => {
+                                style::status_badge(
+                                    ui,
+                                    false,
+                                    true,
+                                    &self.loc.tr("action-starting"),
+                                );
+                            }
+                            None if !has_packs => {
+                                ui.add(egui::Label::new(self.loc.tr("module-needs-pack")).wrap());
+                                if ui.link(self.loc.tr("library-go-catalog")).clicked() {
+                                    to_catalog = true;
+                                }
+                            }
+                            None => {}
                         }
-                        // Starten folgt in Meilenstein M2.
-                        style::primary(ui, false, &self.loc.tr("action-start"))
-                            .on_disabled_hover_text(self.loc.tr("action-start-later"));
+                    },
+                    |ui| match run_state {
+                        Some(ModState::Running(p)) => {
+                            if style::secondary(ui, true, &self.loc.tr("action-stop")).clicked() {
+                                stop = Some(m.id.clone());
+                            }
+                            if style::primary(ui, true, &self.loc.tr("action-open-browser"))
+                                .clicked()
+                            {
+                                open = Some(p.url().to_string());
+                            }
+                        }
+                        Some(ModState::Starting) => {
+                            style::primary(ui, false, &self.loc.tr("action-starting"));
+                        }
+                        None => {
+                            let busy = self.is_busy_with(&m.id);
+                            if style::secondary(ui, !busy, &self.loc.tr("action-remove")).clicked()
+                            {
+                                remove = Some(Confirm::Remove {
+                                    label: display_name(&m.name, &m.id, self.loc.lang()),
+                                    task: Task::RemoveModule(m.id.clone()),
+                                });
+                            }
+                            if style::primary(ui, has_packs && !busy, &self.loc.tr("action-start"))
+                                .on_disabled_hover_text(self.loc.tr("module-needs-pack"))
+                                .clicked()
+                            {
+                                start = Some(m.id.clone());
+                            }
+                        }
                     },
                 );
             });
+        }
+        if let Some(id) = start {
+            self.start_module(&id);
+        }
+        if let Some(id) = stop {
+            self.runner.stop(&id);
+            let name = self.module_label(&id);
+            self.notices.push(Notice::Info(
+                self.loc
+                    .tr_args("module-stopped", &[("name", Arg::from(name))]),
+            ));
+        }
+        if let Some(url) = open {
+            self.open_browser(&url);
+        }
+        if to_catalog {
+            self.view = View::Catalog;
         }
 
         style::scale_bar(ui);
@@ -1030,8 +1203,17 @@ impl FunklochApp {
                         );
                     },
                     |ui| {
-                        let busy = self.is_busy_with(&p.id);
-                        if style::secondary(ui, !busy, &self.loc.tr("action-remove")).clicked() {
+                        // Solange ein Modul das Paket geöffnet hat, nicht löschen
+                        // (unter Windows ginge es ohnehin nicht).
+                        let in_use = self.state.modules.values().any(|m| {
+                            self.runner.state(&m.id).is_some()
+                                && !funkloch_core::launch::pack_files(m, p).is_empty()
+                        });
+                        let busy = self.is_busy_with(&p.id) || in_use;
+                        if style::secondary(ui, !busy, &self.loc.tr("action-remove"))
+                            .on_disabled_hover_text(self.loc.tr("pack-in-use"))
+                            .clicked()
+                        {
                             remove = Some(Confirm::Remove {
                                 label: display_name(&p.name, &p.id, self.loc.lang()),
                                 task: Task::RemovePack(p.id.clone()),
@@ -1283,6 +1465,18 @@ impl FunklochApp {
                     self.add_source_input(&input);
                 }
             });
+            let picking = self.picker.is_some();
+            let text = self.loc.tr(if picking {
+                "sources-pick-busy"
+            } else {
+                "sources-pick-folder"
+            });
+            if style::secondary(ui, !picking, &text).clicked() {
+                self.picker = Some(crate::picker::Picker::open(
+                    &self.loc.tr("sources-pick-title"),
+                    ui.ctx().clone(),
+                ));
+            }
         });
 
         style::scale_bar(ui);
@@ -1559,6 +1753,23 @@ impl FunklochApp {
         ui.add(egui::Label::new(self.loc.tr("startup-error-hint")).wrap());
     }
 
+    fn poll_picker(&mut self) {
+        let Some(result) = self.picker.as_ref().and_then(|p| p.poll()) else {
+            return;
+        };
+        self.picker = None;
+        match result {
+            crate::picker::Picked::Folder(path) => {
+                self.path_input = path.display().to_string();
+                self.add_source(path);
+            }
+            crate::picker::Picked::Cancelled => {}
+            crate::picker::Picked::Unavailable => self
+                .notices
+                .push(Notice::Info(self.loc.tr("sources-pick-unavailable"))),
+        }
+    }
+
     fn handle_dropped_folders(&mut self, ctx: &egui::Context) {
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw
@@ -1582,6 +1793,11 @@ impl FunklochApp {
 }
 
 impl eframe::App for FunklochApp {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Gestartete Module mit dem Launcher beenden.
+        self.runner.stop_all();
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         if let Some((msg, path)) = self.startup_error.clone() {
@@ -1592,6 +1808,12 @@ impl eframe::App for FunklochApp {
         }
         self.poll_fetch();
         self.poll_worker();
+        self.poll_modules();
+        self.poll_picker();
+        if self.runner.any_active() {
+            // Beendete Module bemerken, auch ohne Mausbewegung.
+            ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        }
         self.handle_dropped_folders(&ctx);
 
         egui::Panel::top("top")

@@ -1,15 +1,37 @@
-//! Vorbereitung für den Start von Modulen (FUNKLOCH.md §6, umgesetzt in M2).
+//! Start von Modulen (FUNKLOCH.md §6).
 //!
-//! Hier wird nur die Befehlszeile zusammengestellt; das Starten des Prozesses,
-//! das Lesen der `ready`-Zeile und das Beenden folgen in Meilenstein M2.
+//! 1. [`plan`] stellt die Befehlszeile zusammen:
+//!    `<exe> --bind 127.0.0.1 --port 0 --pack <datei> … --lang de`.
+//! 2. [`start`] startet den Prozess, wartet (mit Zeitlimit) auf die Zeile
+//!    `{"event":"ready","url":"…"}` auf stdout und sammelt die letzten Zeilen
+//!    von stderr für verständliche Fehlermeldungen.
+//! 3. [`ModuleProcess::stop`] beendet das Modul: Zuerst wird stdin geschlossen
+//!    (das Modul beendet sich dann selbst, auf allen Systemen gleich), nach
+//!    kurzer Wartezeit hart. Stürzt der Launcher ab, schließt das System die
+//!    Pipe ebenfalls – so bleibt kein verwaister Server zurück.
 
+use std::collections::VecDeque;
 use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::paths::DataDir;
 use crate::platform::executable_file_name;
 use crate::state::{InstalledModule, InstalledPack};
+
+/// Standard-Zeitlimit bis zur `ready`-Zeile.
+pub const READY_TIMEOUT: Duration = Duration::from_secs(20);
+/// So lange darf sich ein Modul nach dem Schließen von stdin Zeit lassen.
+pub const STOP_GRACE: Duration = Duration::from_secs(3);
+/// So viele Zeilen von stderr werden für Fehlermeldungen aufbewahrt.
+const LOG_LINES: usize = 12;
+/// Höchstlänge einer gelesenen Zeile (Schutz vor endlosen Ausgaben).
+const MAX_LINE: usize = 4096;
 
 /// Netzwerk-Freigabe eines Moduls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -33,12 +55,63 @@ impl Bind {
 /// Fertige Befehlszeile zum Start eines Moduls.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchPlan {
+    /// Modul-ID (für Meldungen).
+    pub module: String,
     /// Pfad des Programms.
     pub program: PathBuf,
     /// Argumente.
     pub args: Vec<OsString>,
     /// Arbeitsordner (Modulordner).
     pub working_dir: PathBuf,
+}
+
+impl LaunchPlan {
+    /// Ergänzt `--base-path <pfad>` (Modul hinter einem Reverse-Proxy unter
+    /// einem Pfadpräfix, z. B. `/wiki`; siehe FUNKLOCH.md §6). Der Launcher
+    /// startet Module derzeit ohne Präfix.
+    pub fn with_base_path(mut self, base_path: &str) -> Self {
+        self.args.push("--base-path".into());
+        self.args.push(base_path.into());
+        self
+    }
+}
+
+/// Hat die Datei eine der Endungen (ohne Punkt, Groß/Klein egal)?
+fn has_extension(file: &str, accepts: &[String]) -> bool {
+    std::path::Path::new(file)
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|e| accepts.iter().any(|a| a.eq_ignore_ascii_case(&e)))
+}
+
+/// Dateien eines Pakets, die das Modul verarbeitet: per `accepts_packs`
+/// (Dateiendungen) – oder, wenn das Modul keine nennt, alle Dateien der
+/// Pakete, die im Katalog diesem Modul zugeordnet sind.
+pub fn pack_files<'a>(module: &InstalledModule, pack: &'a InstalledPack) -> Vec<&'a str> {
+    if module.accepts_packs.is_empty() {
+        if pack.module == module.id {
+            pack.files.iter().map(String::as_str).collect()
+        } else {
+            Vec::new()
+        }
+    } else {
+        pack.files
+            .iter()
+            .map(String::as_str)
+            .filter(|f| has_extension(f, &module.accepts_packs))
+            .collect()
+    }
+}
+
+/// Installierte Pakete, die zum Modul passen (mindestens eine passende Datei).
+pub fn matching_packs<'a>(
+    module: &InstalledModule,
+    packs: impl IntoIterator<Item = &'a InstalledPack>,
+) -> Vec<&'a InstalledPack> {
+    packs
+        .into_iter()
+        .filter(|p| !pack_files(module, p).is_empty())
+        .collect()
 }
 
 /// Stellt die Befehlszeile laut §6 zusammen:
@@ -58,9 +131,9 @@ pub fn plan(
         "--port".into(),
         "0".into(),
     ];
-    for p in packs.iter().filter(|p| p.module == module.id) {
+    for p in packs {
         let pack_dir = data.pack_dir(&p.id, &p.version)?;
-        for f in &p.files {
+        for f in pack_files(module, p) {
             args.push("--pack".into());
             args.push(pack_dir.join(f).into_os_string());
         }
@@ -68,47 +141,268 @@ pub fn plan(
     args.push("--lang".into());
     args.push(lang.into());
     Ok(LaunchPlan {
+        module: module.id.clone(),
         program,
         args,
         working_dir: dir,
     })
 }
 
+/// Die letzten Zeilen von stderr.
+#[derive(Debug, Default, Clone)]
+struct Tail(Arc<Mutex<VecDeque<String>>>);
+
+impl Tail {
+    fn push(&self, line: String) {
+        if let Ok(mut t) = self.0.lock() {
+            if t.len() >= LOG_LINES {
+                t.pop_front();
+            }
+            t.push_back(line);
+        }
+    }
+
+    fn text(&self) -> String {
+        self.0
+            .lock()
+            .map(|t| t.iter().cloned().collect::<Vec<_>>().join("\n"))
+            .unwrap_or_default()
+    }
+}
+
+/// Liest Zeilen (begrenzt lang) und gibt sie weiter, bis der Strom endet.
+fn read_lines(stream: impl Read, mut each: impl FnMut(String)) {
+    let mut r = BufReader::new(stream);
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match (&mut r).take(MAX_LINE as u64).read_until(b'\n', &mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => each(String::from_utf8_lossy(&buf).trim_end().to_string()),
+        }
+    }
+}
+
+/// Wertet eine Zeile von stdout aus: die Adresse aus `{"event":"ready","url":…}`.
+/// Nur `http://` zu diesem Rechner wird akzeptiert – der Launcher öffnet
+/// keine beliebigen Adressen, die ein Modul nennt.
+pub fn parse_ready(line: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    if v.get("event")?.as_str()? != "ready" {
+        return None;
+    }
+    let url = v.get("url")?.as_str()?;
+    let parsed = url::Url::parse(url).ok()?;
+    let local = match parsed.host()? {
+        url::Host::Ipv4(ip) => ip.is_loopback(),
+        url::Host::Ipv6(ip) => ip.is_loopback(),
+        url::Host::Domain(d) => d.eq_ignore_ascii_case("localhost"),
+    };
+    (parsed.scheme() == "http" && local && parsed.port().is_some()).then(|| url.to_string())
+}
+
+/// Ein laufendes Modul.
+#[derive(Debug)]
+pub struct ModuleProcess {
+    module: String,
+    child: Child,
+    stdin: Option<ChildStdin>,
+    url: String,
+    log: Tail,
+}
+
+/// Startet ein Modul und wartet auf seine `ready`-Zeile (höchstens `timeout`).
+///
+/// Blockiert – im Launcher deshalb in einem eigenen Thread aufrufen.
+pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
+    let mut cmd = Command::new(&plan.program);
+    cmd.args(&plan.args)
+        .current_dir(&plan.working_dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        // Kein Konsolenfenster aufblitzen lassen.
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = cmd.spawn().map_err(|e| Error::ModuleStartFailed {
+        module: plan.module.clone(),
+        detail: format!("{}: {e}", plan.program.display()),
+    })?;
+    let log = Tail::default();
+    if let Some(err) = child.stderr.take() {
+        let log = log.clone();
+        let _ = std::thread::Builder::new()
+            .name(format!("{}-stderr", plan.module))
+            .spawn(move || read_lines(err, |l| log.push(l)));
+    }
+    let (tx, rx) = channel::<String>();
+    if let Some(out) = child.stdout.take() {
+        let _ = std::thread::Builder::new()
+            .name(format!("{}-stdout", plan.module))
+            .spawn(move || {
+                let mut sent = false;
+                // Weiterlesen, damit das Modul nie an einer vollen Pipe hängt.
+                read_lines(out, |l| {
+                    if !sent {
+                        if let Some(url) = parse_ready(&l) {
+                            sent = true;
+                            let _ = tx.send(url);
+                        }
+                    }
+                });
+            });
+    }
+    let stdin = child.stdin.take();
+    let mut process = ModuleProcess {
+        module: plan.module.clone(),
+        child,
+        stdin,
+        url: String::new(),
+        log,
+    };
+    let deadline = Instant::now() + timeout;
+    loop {
+        let wait = deadline
+            .saturating_duration_since(Instant::now())
+            .min(Duration::from_millis(100));
+        match rx.recv_timeout(wait) {
+            Ok(url) => {
+                process.url = url;
+                return Ok(process);
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                if let Ok(Some(status)) = process.child.try_wait() {
+                    // Kurz warten, damit die letzten stderr-Zeilen ankommen.
+                    std::thread::sleep(Duration::from_millis(100));
+                    return Err(Error::ModuleExited {
+                        module: plan.module.clone(),
+                        status: status.to_string(),
+                        log: process.log.text(),
+                    });
+                }
+                if Instant::now() >= deadline {
+                    process.stop();
+                    return Err(Error::ModuleNotReady {
+                        module: plan.module.clone(),
+                        seconds: timeout.as_secs(),
+                        log: process.log.text(),
+                    });
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                // stdout zu, ohne ready-Zeile: auf das Ende warten.
+                let status = process.wait_for_exit(Duration::from_secs(2));
+                let log = process.log.text();
+                process.stop();
+                return Err(Error::ModuleExited {
+                    module: plan.module.clone(),
+                    status: status.unwrap_or_else(|| "?".into()),
+                    log,
+                });
+            }
+        }
+    }
+}
+
+impl ModuleProcess {
+    /// Modul-ID.
+    pub fn module(&self) -> &str {
+        &self.module
+    }
+
+    /// Die Adresse aus der `ready`-Zeile.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// Letzte Zeilen der Fehlerausgabe.
+    pub fn log(&self) -> String {
+        self.log.text()
+    }
+
+    /// Läuft das Modul noch?
+    pub fn is_running(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    fn wait_for_exit(&mut self, max: Duration) -> Option<String> {
+        let start = Instant::now();
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(s)) => return Some(s.to_string()),
+                Ok(None) if start.elapsed() < max => std::thread::sleep(Duration::from_millis(20)),
+                _ => return None,
+            }
+        }
+    }
+
+    /// Beendet das Modul: stdin schließen, kurz warten, sonst hart beenden.
+    pub fn stop(&mut self) {
+        drop(self.stdin.take());
+        if self.wait_for_exit(STOP_GRACE).is_none() {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+
+impl Drop for ModuleProcess {
+    fn drop(&mut self) {
+        if matches!(self.child.try_wait(), Ok(None)) {
+            self.stop();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn builds_command_line() {
-        let tmp = tempfile::tempdir().unwrap();
-        let data = DataDir::open(tmp.path()).unwrap();
-        let module = InstalledModule {
+    fn module(accepts: &[&str]) -> InstalledModule {
+        InstalledModule {
             id: "funkloch-wiki".into(),
             version: "0.1.0".into(),
             name: Default::default(),
             platform: "linux-x86_64".into(),
             executable: "funkloch-wiki".into(),
-            accepts_packs: vec!["zim".into()],
+            accepts_packs: accepts.iter().map(|s| s.to_string()).collect(),
             installed_at: 0,
-        };
-        let pack = InstalledPack {
-            id: "wikipedia-de-mini".into(),
+        }
+    }
+
+    fn pack(id: &str, module: &str, files: &[&str]) -> InstalledPack {
+        InstalledPack {
+            id: id.into(),
             version: "2026-11".into(),
-            module: "funkloch-wiki".into(),
+            module: module.into(),
             name: Default::default(),
-            files: vec!["a.zim".into()],
+            files: files.iter().map(|s| s.to_string()).collect(),
             language: None,
             license: "CC BY-SA 4.0".into(),
             source: None,
             attribution: None,
             installed_at: 0,
-        };
-        let other = InstalledPack {
-            id: "karte".into(),
-            module: "funkloch-karte".into(),
-            ..pack.clone()
-        };
-        let plan = plan(&data, &module, &[&pack, &other], "de", Bind::Localhost).unwrap();
+        }
+    }
+
+    #[test]
+    fn builds_command_line() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = DataDir::open(tmp.path()).unwrap();
+        let m = module(&["zim"]);
+        let wiki = pack(
+            "wikipedia-de-mini",
+            "funkloch-wiki",
+            &["a.zim", "liesmich.txt"],
+        );
+        let karte = pack("karte", "funkloch-karte", &["d.pmtiles"]);
+        let matching = matching_packs(&m, [&wiki, &karte]);
+        assert_eq!(matching.len(), 1);
+        let plan = plan(&data, &m, &matching, "de", Bind::Localhost).unwrap();
         assert!(plan
             .program
             .ends_with(executable_file_name("funkloch-wiki")));
@@ -121,5 +415,32 @@ mod tests {
         assert_eq!(args.iter().filter(|a| *a == "--pack").count(), 1);
         assert!(args[5].ends_with("a.zim"));
         assert_eq!(&args[6..], ["--lang", "de"]);
+        let with = plan.with_base_path("/wiki");
+        let n = with.args.len();
+        assert_eq!(with.args[n - 2], "--base-path");
+        assert_eq!(with.args[n - 1], "/wiki");
+    }
+
+    #[test]
+    fn pack_matching_by_extension_or_module() {
+        let p = pack("x", "anderes", &["A.ZIM"]);
+        assert_eq!(pack_files(&module(&["zim"]), &p), ["A.ZIM"]);
+        assert!(pack_files(&module(&[]), &p).is_empty());
+        let own = pack("y", "funkloch-wiki", &["daten.bin"]);
+        assert_eq!(pack_files(&module(&[]), &own), ["daten.bin"]);
+    }
+
+    #[test]
+    fn ready_line_parsing() {
+        assert_eq!(
+            parse_ready(r#"{"event":"ready","url":"http://127.0.0.1:53412/"}"#).as_deref(),
+            Some("http://127.0.0.1:53412/")
+        );
+        assert!(parse_ready(r#"{"event":"ready","url":"http://[::1]:8/"}"#).is_some());
+        assert!(parse_ready(r#"{"event":"ready","url":"https://evil.example/"}"#).is_none());
+        assert!(parse_ready(r#"{"event":"ready","url":"http://10.0.0.1:80/"}"#).is_none());
+        assert!(parse_ready(r#"{"event":"ready","url":"file:///etc/passwd"}"#).is_none());
+        assert!(parse_ready(r#"{"event":"started"}"#).is_none());
+        assert!(parse_ready("Hallo").is_none());
     }
 }

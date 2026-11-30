@@ -1,0 +1,169 @@
+/* Funkloch Wiki – Design „Kartenblatt“.
+   Nur CSS-Variablen aus design/theme.toml (/_/theme.css), keine eigenen Farben
+   oder Größen. Hell/dunkel folgt prefers-color-scheme (siehe theme.css). */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  line-height: 1.5;
+}
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible {
+  outline: calc(var(--line-width) * 2) solid var(--accent);
+  outline-offset: var(--line-width);
+}
+h1 { font-size: var(--size-h1); line-height: 1.2; margin: calc(var(--space) * 3) 0 var(--space); font-weight: 600; }
+h2 { font-size: var(--size-h2); line-height: 1.3; margin: 0 0 var(--space); font-weight: 600; }
+p { margin: 0 0 var(--space); }
+
+/* Kopfleiste: Teilstriche wie ein Kartenrand, darunter eine Zeile. */
+.bar { background: var(--bg); border-bottom: var(--line-width) solid var(--line); }
+.ticks {
+  height: var(--space);
+  background-image: repeating-linear-gradient(to right,
+    var(--line) 0, var(--line) var(--line-width),
+    transparent var(--line-width), transparent var(--space));
+}
+.bar-inner {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 2);
+  padding: var(--space) calc(var(--space) * 2);
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+}
+.viewer .bar-inner { max-width: none; }
+.brand {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand:hover { color: var(--accent); }
+.search { display: flex; flex: 1; gap: var(--space); min-width: 0; }
+.search input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) var(--space);
+}
+.search input:focus { border-color: var(--text); }
+button, .button {
+  display: inline-block;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) calc(var(--space) * 2);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover, .button:hover { border-color: var(--text); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.back { white-space: nowrap; }
+
+/* Inhalt: eine Spalte, Text linksbündig. */
+.content {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: 0 calc(var(--space) * 2) calc(var(--space) * 4);
+}
+.lead { color: var(--muted); }
+.muted { color: var(--muted); font-size: var(--size-small); }
+
+/* Maßstabsbalken als Trenner. */
+.scale {
+  display: flex;
+  width: calc(var(--space) * 20);
+  height: var(--space);
+  border: var(--line-width) solid var(--text);
+  margin: calc(var(--space) * 2) 0 calc(var(--space) * 3);
+}
+.scale span { flex: 1; }
+.scale span:nth-child(odd) { background: var(--text); }
+
+/* Archive: Zeilen mit feinem Rahmen. */
+.books, .failures { list-style: none; padding: 0; margin: 0; }
+.book {
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 2);
+  margin-bottom: var(--space);
+}
+.book h2 a { color: var(--text); text-decoration: none; }
+.book h2 a:hover { color: var(--accent); }
+.facts, .license {
+  font-family: var(--font-mono);
+  font-size: var(--size-small);
+  color: var(--muted);
+}
+.actions { margin: calc(var(--space) * 2) 0 0; display: flex; gap: var(--space); flex-wrap: wrap; }
+.notice {
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-left: calc(var(--space) * 0.5) solid var(--text);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 1.5) calc(var(--space) * 2);
+  margin-bottom: calc(var(--space) * 2);
+}
+.warn { color: var(--warn); }
+
+/* Trefferliste. */
+.hits { list-style: none; padding: 0; margin: calc(var(--space) * 2) 0; border-top: var(--line-width) solid var(--line); }
+.hits li { padding: var(--space) 0; border-bottom: var(--line-width) solid var(--line); }
+.hits a { text-decoration: none; }
+.hits a:hover { text-decoration: underline; }
+.hits .meta { display: block; color: var(--muted); font-size: var(--size-small); }
+
+.foot {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: calc(var(--space) * 2);
+  border-top: var(--line-width) solid var(--line);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+/* Artikelansicht: Kopfleiste oben, Artikel im Rahmen, Lizenzzeile unten. */
+body.viewer {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.viewer .bar { flex: none; }
+iframe.article { flex: 1; width: 100%; border: 0; display: block; }
+.license-bar {
+  flex: none;
+  border-top: var(--line-width) solid var(--line);
+  padding: calc(var(--space) * 0.5) calc(var(--space) * 2);
+  font-size: var(--size-small);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Schmal (Handy). */
+@media (max-width: 600px) {
+  .bar-inner { gap: var(--space); padding: var(--space); }
+  .search button { display: none; }
+  .license-bar { padding: calc(var(--space) * 0.5) var(--space); }
+  .license-bar .book-name { display: none; }
+  .content { padding: 0 calc(var(--space) * 2) calc(var(--space) * 3); }
+  h1 { margin-top: calc(var(--space) * 2); }
+}

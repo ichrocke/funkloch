@@ -11,7 +11,19 @@ Ein Projekt des [Chaosinstituts](https://chaosinstitut.de). Geplante Projektseit
 
 ## Status
 
-Frühe Entwicklung. Der Launcher lässt sich installieren und aktualisiert sich selbst; die Module (Wiki, Karte) folgen noch. Vieles hier beschreibt, was geplant ist, nicht was schon fertig ist.
+Frühe Entwicklung. Der Launcher lässt sich installieren und aktualisiert sich selbst. Das erste Modul, **Funkloch Wiki**, ist da; die Karte folgt noch.
+
+## Funkloch Wiki (Wikipedia ohne Internet)
+
+1. Im Launcher unter **Katalog** „Funkloch Wiki“ installieren.
+2. Dazu ein Inhaltspaket installieren, zum Beispiel **„Wikipedia Deutsch – Probe“** (136 MB, zum Ausprobieren) oder **„Wikipedia Deutsch – Wichtigste Artikel (ohne Bilder)“** (1,3 GB, empfohlen). Die Pakete kommen direkt von Kiwix (download.kiwix.org).
+3. In der **Bibliothek** bei Funkloch Wiki auf **Starten** klicken. Die Seite öffnet sich in deinem Browser.
+
+Oben gibt es ein Suchfeld: Es findet Artikel, deren Titel mit dem Eingegebenen beginnt (Groß- und Kleinschreibung egal). Eine Suche im ganzen Text gibt es noch nicht. Die Wikipedia-Inhalte stehen unter CC BY-SA 4.0 (Wikipedia-Autorinnen und -Autoren); der Hinweis steht unter jedem Artikel. Funkloch Wiki lädt beim Lesen nichts aus dem Internet.
+
+Hinweis für USB-Sticks: Große Pakete (über 4 GB, z. B. „Alle Artikel“) passen nicht auf Sticks mit dem Dateisystem FAT32.
+
+Unter Linux öffnet „Ordner wählen …“ (bei den Quellen) das Auswahlfenster über das XDG-Desktop-Portal (bei GNOME und KDE vorhanden) oder `zenity`. Fehlt beides, gibst Du den Pfad einfach ein.
 
 ## Geplante Module
 
@@ -92,7 +104,14 @@ Ein Release baut der Workflow `.github/workflows/release.yml` automatisch:
 
 Voraussetzung: Das Repository-Secret `FUNKLOCH_SIGNING_KEY` enthält den geheimen Release-Schlüssel (`funkloch-ed25519-secret:…`), passend zum öffentlichen Schlüssel in `crates/funkloch-core/src/trusted_keys.rs`. Der geheime Schlüssel gehört nie ins Repository.
 
-Die Dateinamen sind fest (ohne Version), damit Links wie `https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-windows-x86_64.zip` immer auf die neueste Version zeigen: `funkloch-linux-x86_64.tar.gz`, `funkloch-linux-aarch64.tar.gz`, `funkloch-macos-universal.zip`, `funkloch-windows-x86_64.zip`, dazu `catalog.json`, `catalog.json.sig` und `SHA256SUMS`.
+Die Dateinamen sind fest (ohne Version), damit Links wie `https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-windows-x86_64.zip` immer auf die neueste Version zeigen: `funkloch-linux-x86_64.tar.gz`, `funkloch-linux-aarch64.tar.gz`, `funkloch-macos-universal.zip`, `funkloch-windows-x86_64.zip`, das Modul `funkloch-wiki-<plattform>.tar.gz` (Windows `.zip`), dazu `catalog.json`, `catalog.json.sig` und `SHA256SUMS`.
+
+Was sich mit dem Wiki-Modul am Release geändert hat:
+
+- Der Workflow baut auch `funkloch-wiki` (macOS universell, ad hoc signiert) und packt es mit `packaging/module/make-module.sh` (enthält `module.toml`, Programm, Lizenzen).
+- Jedes Archiv enthält `THIRD-PARTY-LICENSES.txt` mit den Lizenztexten der eingebauten Bibliotheken (erzeugt mit `cargo-about`, Einstellungen in `packaging/licenses/`).
+- Der Katalog entsteht in drei Schritten: `funkloch-pack launcher`, `funkloch-pack module` (prüft `module.toml` in jedem Archiv; `min_launcher` = diese Version, weil ältere Launcher Module nicht starten können) und `funkloch-pack packs --template catalog/catalog.base.json`.
+- **Inhaltspakete pflegen:** `catalog/catalog.base.json` enthält die Wikipedia-Pakete mit absoluter Adresse bei Kiwix, Größe und SHA-256 (Kiwix veröffentlicht neben jeder Datei eine `.sha256`). Kiwix löscht alte Monatsstände nach einiger Zeit – dann schlägt der Download fehl. Vor jedem Release prüfen und auf den neuesten Stand bringen (Dateiname, `version`, `size`, `sha256`); `cargo test` prüft die Datei gegen das Schema.
 
 Einen Katalog von Hand erzeugen und signieren geht auch lokal mit `funkloch-pack launcher …` und `funkloch-pack sign …` (`--help` zeigt die Optionen; ohne `--key` liest `sign` den Schlüssel aus der Umgebungsvariable `FUNKLOCH_SIGNING_KEY`).
 
@@ -105,20 +124,23 @@ Viertelstunde. Zum Ausprobieren geht es schneller:
 scripts/test-release-mac.sh
 ```
 
-Das baut `Funkloch.app`, signiert mit dem lokalen Schlüssel
+Das baut `Funkloch.app` und das Modul Funkloch Wiki, übernimmt die Pakete aus
+`catalog/catalog.base.json`, signiert mit dem lokalen Schlüssel
 (`~/.config/funkloch-release/release-secret.key`) und lädt in das Vorab-Release
-`test` hoch. Damit ein installierter Launcher diese Builds anbietet, trägst Du
+`test` hoch. Voraussetzung: `cargo install cargo-about --locked --features cli`. Damit ein installierter Launcher diese Builds anbietet, trägst Du
 unter „Quellen“ einmal diese Adresse ein:
 
 `https://github.com/ichrocke/funkloch/releases/download/test/catalog.json`
 
-Windows und Linux bekommen Testbuilds nicht.
+Windows und Linux bekommen Testbuilds nicht. Zum Ausprobieren danach im
+Launcher (Testversion) unter „Katalog“ Funkloch Wiki und „Wikipedia Deutsch –
+Probe“ installieren und in der Bibliothek starten.
 
 ## Lizenz
 
 Der Code steht unter **MIT OR Apache-2.0**. Du kannst Dir eine der beiden Lizenzen aussuchen, siehe [LICENSE-MIT](LICENSE-MIT) und [LICENSE-APACHE](LICENSE-APACHE).
 
-Inhalte, die über Funkloch geladen werden, haben eigene Lizenzen und sind nicht Teil dieses Repositories, zum Beispiel Wikipedia (CC BY-SA 4.0) und OpenStreetMap (ODbL). Die nötige Namensnennung zeigt Funkloch bei den jeweiligen Paketen an.
+Inhalte, die über Funkloch geladen werden, haben eigene Lizenzen und sind nicht Teil dieses Repositories, zum Beispiel Wikipedia (CC BY-SA 4.0) und OpenStreetMap (ODbL). Die nötige Namensnennung zeigt Funkloch bei den jeweiligen Paketen an. Die Lizenztexte der Bibliotheken, die in den Programmen stecken, liegen jedem Download als `THIRD-PARTY-LICENSES.txt` bei.
 
 ## Danke
 

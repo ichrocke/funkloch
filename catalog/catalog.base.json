@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "name": "Funkloch",
+  "modules": [],
+  "packs": [
+    {
+      "id": "wikipedia-de-probe",
+      "module": "funkloch-wiki",
+      "name": { "de": "Wikipedia Deutsch – Probe" },
+      "description": { "de": "Zum Ausprobieren: rund 50.000 wichtige Artikel, jeweils nur die Einleitung, ohne Bilder." },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_top_mini_2026-10.zim",
+          "sha256": "4ce9bfd5140d811535c2f0d7bdc84b3dbb6d01d7a6f4f111d8d0f2e8e815bcef",
+          "size": 136444709
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+    },
+    {
+      "id": "wikipedia-de-wichtig",
+      "module": "funkloch-wiki",
+      "name": { "de": "Wikipedia Deutsch – Wichtigste Artikel (ohne Bilder)" },
+      "description": { "de": "Empfohlen: rund 50.000 wichtige Artikel vollständig, ohne Bilder." },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_top_nopic_2026-10.zim",
+          "sha256": "e2c687c07d6729a18502ce6f4a4244e4511588d29d23aeec71efe1acf854d8ef",
+          "size": 1277264387
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+    },
+    {
+      "id": "wikipedia-de-alle",
+      "module": "funkloch-wiki",
+      "name": { "de": "Wikipedia Deutsch – Alle Artikel (ohne Bilder)" },
+      "description": { "de": "Die ganze deutsche Wikipedia ohne Bilder. Sehr groß – passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)." },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_all_nopic_2026-10.zim",
+          "sha256": "59af34df2f21e1824d96a534cfef0a7776b589ee215ad2a7f7bb3b6328ca30ba",
+          "size": 18585337585
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+    }
+  ]
+}

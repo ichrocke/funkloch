@@ -7,6 +7,10 @@
 //! - `theme-css`: aus `design/theme.toml` den Inhalt von `site/theme.css` ausgeben
 //! - `launcher`: aus fertigen Launcher-Archiven (`funkloch-<plattform>.tar.gz|zip`)
 //!   einen Katalog erzeugen bzw. dessen `launcher`-Eintrag aktualisieren
+//! - `module`: Modul-Archive (`<modul>-<plattform>.tar.gz|zip`, mit `module.toml`)
+//!   prüfen und als Moduleintrag in einen Katalog schreiben
+//! - `packs`: Paketeinträge aus einer Vorlage (z. B. `catalog/catalog.base.json`)
+//!   in einen Katalog übernehmen
 //!
 //! Meldungen kommen aus `i18n/de.ftl`; die Hilfetexte von `--help` stehen
 //! (wie bei clap üblich) direkt im Code.
@@ -16,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use funkloch_core::catalog::{Catalog, FileRef, LauncherEntry, SIGNATURE_FILE};
+use funkloch_core::catalog::{Catalog, FileRef, LauncherEntry, ModuleEntry, SIGNATURE_FILE};
 use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::{install, signature, trusted_keys, Error};
 
@@ -117,6 +121,54 @@ enum Command {
         #[arg(long)]
         base_url: Option<String>,
         /// Zieldatei (catalog.json).
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Nimmt fertige Modul-Archive in einen Katalog auf (ersetzt einen
+    /// vorhandenen Eintrag mit derselben ID).
+    ///
+    /// Erkannte Namen: <id>-<plattform>.tar.gz bzw. .zip, z. B.
+    /// funkloch-wiki-linux-x86_64.tar.gz. Jedes Archiv muss eine module.toml
+    /// mit passender ID und Version und das Programm enthalten.
+    Module {
+        /// Ordner mit den Archiven.
+        #[arg(long)]
+        dir: PathBuf,
+        /// Modul-ID (z. B. funkloch-wiki).
+        #[arg(long)]
+        id: String,
+        /// Version (muss zu module.toml passen).
+        #[arg(long)]
+        version: String,
+        /// Anzeigename (deutsch).
+        #[arg(long)]
+        name: String,
+        /// Kurzbeschreibung (deutsch).
+        #[arg(long, default_value = "")]
+        description: String,
+        /// Mindestens nötige Launcher-Version.
+        #[arg(long)]
+        min_launcher: Option<String>,
+        /// Bestehender Katalog (sonst: neuer, leerer Katalog).
+        #[arg(long)]
+        catalog: Option<PathBuf>,
+        /// Adresse, vor die die Archivnamen gesetzt werden.
+        #[arg(long)]
+        base_url: Option<String>,
+        /// Zieldatei (catalog.json; darf gleich --catalog sein).
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Übernimmt alle Paketeinträge aus einer Vorlage in einen Katalog
+    /// (gleiche ID wird ersetzt, neue werden angehängt).
+    Packs {
+        /// Vorlage, z. B. catalog/catalog.base.json.
+        #[arg(long)]
+        template: PathBuf,
+        /// Bestehender Katalog.
+        #[arg(long)]
+        catalog: PathBuf,
+        /// Zieldatei (darf gleich --catalog sein).
         #[arg(long)]
         out: PathBuf,
     },
@@ -302,6 +354,71 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
             );
             Ok(())
         }
+        Command::Module {
+            dir,
+            id,
+            version,
+            name,
+            description,
+            min_launcher,
+            catalog,
+            base_url,
+            out,
+        } => {
+            let mut cat = load_or_new(catalog.as_deref(), "Funkloch")?;
+            let mut entry = module_entry(&dir, &id, &version, base_url.as_deref())?;
+            entry.name.insert("de".into(), name);
+            if !description.is_empty() {
+                entry.description.insert("de".into(), description);
+            }
+            entry.min_launcher = min_launcher;
+            let platforms: Vec<String> = entry.builds.keys().cloned().collect();
+            match cat.modules.iter_mut().find(|m| m.id == id) {
+                Some(m) => *m = entry,
+                None => cat.modules.push(entry),
+            }
+            write_catalog(&mut cat, &out)?;
+            println!(
+                "{}",
+                loc.tr_args(
+                    "pack-module-done",
+                    &[
+                        ("path", Arg::from(out.display().to_string())),
+                        ("module", Arg::from(id)),
+                        ("version", Arg::from(version)),
+                        ("platforms", Arg::from(platforms.join(", "))),
+                    ]
+                )
+            );
+            Ok(())
+        }
+        Command::Packs {
+            template,
+            catalog,
+            out,
+        } => {
+            let tpl = load_or_new(Some(&template), "")?;
+            let mut cat = load_or_new(Some(&catalog), "")?;
+            let count = tpl.packs.len();
+            for p in tpl.packs {
+                match cat.packs.iter_mut().find(|x| x.id == p.id) {
+                    Some(x) => *x = p,
+                    None => cat.packs.push(p),
+                }
+            }
+            write_catalog(&mut cat, &out)?;
+            println!(
+                "{}",
+                loc.tr_args(
+                    "pack-packs-done",
+                    &[
+                        ("path", Arg::from(out.display().to_string())),
+                        ("count", Arg::from(count)),
+                    ]
+                )
+            );
+            Ok(())
+        }
         Command::Hash { file } => {
             let (sha, size) = install::hash_file(&file)?;
             println!("sha256 {sha}");
@@ -392,6 +509,102 @@ fn launcher_entry(
     })
 }
 
+/// Liest einen Katalog oder legt einen neuen, leeren an.
+fn load_or_new(path: Option<&Path>, name: &str) -> funkloch_core::Result<Catalog> {
+    match path {
+        Some(p) => {
+            let raw = std::fs::read(p).map_err(|e| Error::io(p, e))?;
+            Catalog::from_json(&raw)
+        }
+        None => Ok(Catalog {
+            schema: funkloch_core::catalog::SUPPORTED_SCHEMA,
+            generated: String::new(),
+            name: name.to_string(),
+            modules: Vec::new(),
+            packs: Vec::new(),
+            launcher: None,
+        }),
+    }
+}
+
+/// Prüft und schreibt einen Katalog (atomar, mit Zeitstempel).
+fn write_catalog(cat: &mut Catalog, out: &Path) -> funkloch_core::Result<()> {
+    cat.generated = rfc3339_utc(funkloch_core::state::now_unix());
+    cat.validate()?;
+    let mut json = serde_json::to_vec_pretty(cat).map_err(|e| Error::CatalogInvalid {
+        detail: e.to_string(),
+    })?;
+    json.push(b'\n');
+    funkloch_core::state::write_atomic(out, &json)
+}
+
+/// Erkennt `<id>-<plattform>.tar.gz|zip`.
+fn module_archive_platform(file_name: &str, id: &str) -> Option<&'static str> {
+    let stem = file_name
+        .strip_suffix(".tar.gz")
+        .or_else(|| file_name.strip_suffix(".zip"))?;
+    let platform = stem.strip_prefix(id)?.strip_prefix('-')?;
+    PLATFORMS.iter().copied().find(|p| *p == platform)
+}
+
+/// Baut einen Moduleintrag aus den Archiven in `dir` und prüft jedes Archiv.
+fn module_entry(
+    dir: &Path,
+    id: &str,
+    version: &str,
+    base_url: Option<&str>,
+) -> funkloch_core::Result<ModuleEntry> {
+    funkloch_core::names::validate_id(id)?;
+    funkloch_core::names::validate_version(version)?;
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .map_err(|e| Error::io(dir, e))?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    let mut builds = BTreeMap::new();
+    for name in names {
+        let Some(platform) = module_archive_platform(&name, id) else {
+            continue;
+        };
+        let path = dir.join(&name);
+        let manifest = install::inspect_module_archive(&path, platform.starts_with("windows"))?;
+        for (field, expected, found) in [
+            ("id", id, manifest.id.as_str()),
+            ("version", version, manifest.version.as_str()),
+        ] {
+            if expected != found {
+                return Err(Error::ManifestMismatch {
+                    field: format!("{field} ({name})"),
+                    expected: expected.to_string(),
+                    found: found.to_string(),
+                });
+            }
+        }
+        let (sha256, size) = install::hash_file(&path)?;
+        let url = match base_url {
+            Some(b) if b.ends_with('/') => format!("{b}{name}"),
+            Some(b) => format!("{b}/{name}"),
+            None => name.clone(),
+        };
+        builds.insert(platform.to_string(), FileRef { url, sha256, size });
+    }
+    if builds.is_empty() {
+        return Err(Error::CatalogInvalid {
+            detail: format!("no {id}-<platform>.tar.gz|zip in {}", dir.display()),
+        });
+    }
+    Ok(ModuleEntry {
+        id: id.to_string(),
+        name: Default::default(),
+        description: Default::default(),
+        version: version.to_string(),
+        min_launcher: None,
+        builds,
+    })
+}
+
 /// Zeitpunkt als RFC 3339 in UTC (`2026-12-01T12:00:00Z`).
 fn rfc3339_utc(unix: u64) -> String {
     let days = (unix / 86_400) as i64;
@@ -433,6 +646,8 @@ mod tests {
             "pack-sign-not-builtin",
             "pack-verify-ok",
             "pack-launcher-done",
+            "pack-module-done",
+            "pack-packs-done",
         ] {
             assert!(loc.has(key), "{key} fehlt in i18n/de.ftl");
         }
@@ -620,5 +835,133 @@ mod tests {
         // Ohne Schlüssel: verständlicher Fehler, der keinen Schlüssel enthält.
         let err = load_signing_key(None).unwrap_err();
         assert!(matches!(err, Error::KeyInvalid { .. }));
+    }
+
+    /// Schreibt ein Modul-Archiv (tar.gz) mit module.toml und Programm.
+    fn module_tar(path: &Path, id: &str, version: &str, exe: &str) {
+        let f = std::fs::File::create(path).unwrap();
+        let gz = flate2::write::GzEncoder::new(f, flate2::Compression::default());
+        let mut tar = tar::Builder::new(gz);
+        let toml = format!(
+            "id = \"{id}\"\nversion = \"{version}\"\nexecutable = \"funkloch-wiki\"\naccepts_packs = [\"zim\"]\n"
+        );
+        for (name, data, mode) in [
+            ("module.toml", toml.as_bytes(), 0o644),
+            (exe, &b"#!/bin/sh\n"[..], 0o755),
+            ("LICENSE-MIT", &b"MIT"[..], 0o644),
+        ] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(data.len() as u64);
+            h.set_mode(mode);
+            h.set_cksum();
+            tar.append_data(&mut h, name, data).unwrap();
+        }
+        tar.into_inner().unwrap().finish().unwrap();
+    }
+
+    #[test]
+    fn module_and_packs_into_catalog() {
+        let loc = Localizer::new("de", FTL_DE).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let dist = tmp.path().join("dist");
+        std::fs::create_dir_all(&dist).unwrap();
+        module_tar(
+            &dist.join("funkloch-wiki-linux-x86_64.tar.gz"),
+            "funkloch-wiki",
+            "0.2.0",
+            "funkloch-wiki",
+        );
+        module_tar(
+            &dist.join("funkloch-wiki-macos-universal.tar.gz"),
+            "funkloch-wiki",
+            "0.2.0",
+            "funkloch-wiki",
+        );
+        // Launcher-Archiv daneben wird ignoriert.
+        std::fs::write(dist.join("funkloch-linux-x86_64.tar.gz"), b"x").unwrap();
+        let out = tmp.path().join("catalog.json");
+        run(
+            Command::Module {
+                dir: dist.clone(),
+                id: "funkloch-wiki".into(),
+                version: "0.2.0".into(),
+                name: "Funkloch Wiki".into(),
+                description: "Liest Wikipedia offline.".into(),
+                min_launcher: Some("0.2.0".into()),
+                catalog: None,
+                base_url: Some("https://example.org/v0.2.0/".into()),
+                out: out.clone(),
+            },
+            &loc,
+        )
+        .unwrap();
+        let cat = Catalog::from_json(&std::fs::read(&out).unwrap()).unwrap();
+        let m = cat.module("funkloch-wiki").unwrap();
+        assert_eq!(m.builds.len(), 2);
+        assert_eq!(m.name["de"], "Funkloch Wiki");
+        assert_eq!(m.min_launcher.as_deref(), Some("0.2.0"));
+        assert_eq!(
+            m.builds["linux-x86_64"].url,
+            "https://example.org/v0.2.0/funkloch-wiki-linux-x86_64.tar.gz"
+        );
+
+        // Falsche Version im Archiv → Fehler.
+        assert!(matches!(
+            run(
+                Command::Module {
+                    dir: dist.clone(),
+                    id: "funkloch-wiki".into(),
+                    version: "0.3.0".into(),
+                    name: "x".into(),
+                    description: String::new(),
+                    min_launcher: None,
+                    catalog: None,
+                    base_url: None,
+                    out: tmp.path().join("x.json"),
+                },
+                &loc,
+            ),
+            Err(Error::ManifestMismatch { .. })
+        ));
+
+        // Pakete aus der Vorlage im Repository übernehmen.
+        let template =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/catalog.base.json");
+        run(
+            Command::Packs {
+                template,
+                catalog: out.clone(),
+                out: out.clone(),
+            },
+            &loc,
+        )
+        .unwrap();
+        let cat = Catalog::from_json(&std::fs::read(&out).unwrap()).unwrap();
+        assert!(cat.module("funkloch-wiki").is_some());
+        assert!(cat.pack("wikipedia-de-probe").is_some());
+        assert!(cat
+            .packs
+            .iter()
+            .all(|p| p.files[0].url.starts_with("https://download.kiwix.org/")));
+    }
+
+    #[test]
+    fn module_archive_names() {
+        assert_eq!(
+            module_archive_platform("funkloch-wiki-linux-x86_64.tar.gz", "funkloch-wiki"),
+            Some("linux-x86_64")
+        );
+        assert_eq!(
+            module_archive_platform("funkloch-wiki-windows-x86_64.zip", "funkloch-wiki"),
+            Some("windows-x86_64")
+        );
+        assert_eq!(
+            module_archive_platform("funkloch-linux-x86_64.tar.gz", "funkloch-wiki"),
+            None
+        );
+        assert_eq!(
+            module_archive_platform("funkloch-wikix-linux-x86_64.tar.gz", "funkloch-wiki"),
+            None
+        );
     }
 }

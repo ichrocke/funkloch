@@ -15,6 +15,9 @@ path = "src/main.rs"
 [dependencies]
 funkloch-core.workspace = true
 eframe.workspace = true
+# Nativer Ordner-Dialog. Linux: xdg-desktop-portal über libdbus (zur Laufzeit
+# geladen, Rückfall zenity) – keine GTK-Abhängigkeit beim Bauen.
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # Nur für `--debug-screenshot` (Feature `screenshot`); nicht im Release-Binary.
 flate2 = { workspace = true, optional = true }
 

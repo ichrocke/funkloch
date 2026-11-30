@@ -218,8 +218,19 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   `[{ "title": "…", "snippet": "…", "url": "…" }]`.
 - Beenden: Launcher beendet den Prozess sauber (SIGTERM bzw. unter Windows Prozess-Beenden);
   das Modul darf keine Daten verlieren.
-- Option „Im lokalen Netz freigeben“ im Launcher → Modul wird mit `--bind 0.0.0.0` gestartet
-  (nur nach ausdrücklicher Zustimmung des Nutzers, mit Hinweis in der Oberfläche).
+  **Umgesetzt (M2):** Der Launcher startet Module mit einer Pipe als stdin und schließt sie
+  zum Beenden; ist stdin eine Pipe, beendet sich das Modul an deren Ende von selbst (nach
+  3 s Gnadenfrist beendet der Launcher hart). So bleibt auch nach einem Absturz des
+  Launchers kein verwaister Server zurück. Wartezeit auf die `ready`-Zeile: 20 s.
+  Der Launcher öffnet nur `http://`-Adressen auf 127.0.0.1/localhost aus der `ready`-Zeile.
+- Optional `--base-path <pfad>` (Standard `/`, z. B. `/wiki`): Das Modul wird weiter unter `/`
+  angesprochen (ein Reverse-Proxy entfernt das Präfix und setzt `Host` auf 127.0.0.1:<port>),
+  aber alle vom Modul erzeugten Adressen (Links, Formulare, `Location`, Ressourcen, `url` in
+  `/api/search`) beginnen mit dem Präfix. `ready`-Zeile und `/health` bleiben unverändert.
+  `/api/search` liefert `url` als Pfad ohne Rechner (z. B. `/wiki/lesen/…`).
+- Freigabe im lokalen Netz: **Entschieden (2026-11-30):** Kein Schalter im Launcher; das
+  übernimmt ein eigenes Freigabe-Modul als Reverse-Proxy (siehe `--base-path`). Module
+  prüfen `Host` streng (127.0.0.1/localhost) gegen DNS-Rebinding.
 
 ## 7. Module im Detail
 
@@ -232,6 +243,13 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
 - Startseite: Liste aller geladenen Pakete, Titelsuche, Zufallsartikel.
 - Für Tests eine kleine ZIM-Datei verwenden (z. B. eine der kleinen Test-ZIMs von Kiwix),
   nicht die komplette Wikipedia.
+- **Entschieden (M2, siehe `docs/zim.md`):** eigener ZIM-Leser in reinem Rust (libzim/Xapian
+  sind GPL), Titelsuche über den Titelindex, keine Volltextsuche. Artikel erscheinen in einem
+  `iframe` unter einer schmalen Kopfleiste (CSS von Archiv und Oberfläche bleiben getrennt).
+  Skripte der Archive sind aus (CSP `script-src 'none'` + `sandbox`); Wikipedia-Artikel bleiben
+  ohne sie lesbar. Inhalte bekommen eine CSP, die jeden Abruf außerhalb des Moduls verbietet.
+- Inhaltspakete stehen in `catalog/catalog.base.json` und zeigen direkt auf
+  download.kiwix.org; Inhalte liegen weder im Repository noch in unseren Releases.
 
 ### 7.2 `funkloch-karte`
 - Liefert PMTiles-Dateien per HTTP-Range aus (Crate `pmtiles` prüfen) oder als Tile-Endpunkt.

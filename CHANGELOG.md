@@ -7,16 +7,44 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
 
+## [0.2.0] – 2026-11-30
+
 ### Hinzugefügt
 
 - `scripts/test-release-mac.sh`: schneller Testbuild nur für macOS. Baut
   `Funkloch.app`, signiert lokal und lädt in das Vorab-Release „test“ hoch
   (Testkanal). Testbuilds heißen z. B. `0.1.1.3`.
+- **Funkloch Wiki** (`funkloch-wiki`): liest ZIM-Archive (z. B. Wikipedia von
+  Kiwix) und zeigt sie im Browser. Eigener ZIM-Leser in reinem Rust (zstd,
+  xz, alte und neue Archive), Titelsuche (Groß/Klein und Umlaute egal),
+  Zufallsartikel, Startseite mit Lizenz und Namensnennung jedes Archivs.
+  Artikel erscheinen unter einer schmalen Kopfleiste; Skripte der Archive
+  laufen nicht, und beim Lesen wird nichts aus dem Internet geladen. Läuft
+  auch auf dem Handy-Bildschirm. Hell/dunkel wie das System.
+- Launcher: **Starten** in der Bibliothek. Das Modul bekommt alle passenden
+  Inhalte, die Seite öffnet sich im Browser; „Im Browser öffnen“ und
+  „Beenden“, solange es läuft. Beim Schließen des Launchers werden gestartete
+  Module beendet. Ohne Inhaltspaket gibt es einen Hinweis auf den Katalog.
+- Launcher: „Ordner wählen …“ bei den Quellen öffnet das Auswahlfenster des
+  Systems (Eingabe und Ziehen ins Fenster gehen weiterhin).
+- Katalog: Pakete „Wikipedia Deutsch – Probe“, „… – Wichtigste Artikel (ohne
+  Bilder)“ und „… – Alle Artikel (ohne Bilder)“, direkt von Kiwix
+  (`catalog/catalog.base.json`).
+- `funkloch-pack module` (Modul-Archive prüfen und in den Katalog eintragen)
+  und `funkloch-pack packs` (Pakete aus einer Vorlage übernehmen).
+- Modul-Schnittstelle: optionale Option `--base-path` für den Betrieb hinter
+  einem Reverse-Proxy.
+- Alle Downloads enthalten `THIRD-PARTY-LICENSES.txt` mit den Lizenztexten
+  der eingebauten Bibliotheken.
 
 ### Geändert
 
 - Die CI läuft nur noch für den Hauptzweig und Pull Requests, nicht mehr
   zusätzlich für jeden Tag.
+- Der Release baut und veröffentlicht zusätzlich das Modul `funkloch-wiki`
+  für alle Plattformen und trägt es samt Inhaltspaketen in den Katalog ein.
+- macOS: Installierte Modul-Programme verlieren ein eventuelles
+  Quarantäne-Attribut, damit sie starten.
 
 ## [0.1.1] – 2026-11-30
 

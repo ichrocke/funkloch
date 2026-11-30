@@ -3,10 +3,12 @@
 #
 #   scripts/test-release-mac.sh
 #
-# Baut Funkloch.app (Intel + Apple Silicon), signiert einen Katalog mit dem
-# lokalen Release-Schlüssel und lädt beides in das Vorab-Release „test“ hoch.
+# Baut Funkloch.app und das Modul funkloch-wiki (Intel + Apple Silicon),
+# erzeugt einen Katalog mit Launcher, Modul und den Inhaltspaketen aus
+# catalog/catalog.base.json (Downloads direkt von Kiwix), signiert ihn mit dem
+# lokalen Release-Schlüssel und lädt alles in das Vorab-Release „test“ hoch.
 # Ein Launcher, der die Testquelle eingetragen hat, bietet den Build danach
-# als Update an:
+# als Update an, dazu „Funkloch Wiki“ und die Wikipedia-Pakete:
 #
 #   https://github.com/ichrocke/funkloch/releases/download/test/catalog.json
 #   (im Launcher unter „Quellen“ einmal hinzufügen)
@@ -23,6 +25,8 @@ cd "$root"
 
 [ "$(uname -s)" = "Darwin" ] || { echo "Nur unter macOS." >&2; exit 1; }
 [ -f "$key" ] || { echo "Geheimer Schlüssel fehlt: $key" >&2; exit 1; }
+command -v cargo-about >/dev/null 2>&1 || {
+  echo "cargo-about fehlt: cargo install cargo-about --locked --features cli" >&2; exit 1; }
 
 base="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 counter="$(dirname "$key")/test-$base.count"
@@ -32,23 +36,46 @@ echo "== Testbuild $ver"
 
 for t in aarch64-apple-darwin x86_64-apple-darwin; do
   FUNKLOCH_VERSION_OVERRIDE="$ver" MACOSX_DEPLOYMENT_TARGET=10.13 \
-    cargo build --release --locked -p funkloch-launcher --target "$t"
+    cargo build --release --locked -p funkloch-launcher -p funkloch-wiki --target "$t"
 done
 cargo build --release --locked -p funkloch-pack
 
 work="$root/target/test-release"
-rm -rf "$work"; mkdir -p "$work/stage" "$work/dist"
+rm -rf "$work"; mkdir -p "$work/stage" "$work/dist" "$work/licenses"
+for crate in funkloch-launcher funkloch-wiki; do
+  cargo about generate --locked -c packaging/licenses/about.toml \
+    -m "crates/$crate/Cargo.toml" packaging/licenses/about.hbs \
+    -o "$work/licenses/THIRD-PARTY-$crate.txt" 2>/dev/null
+done
 lipo -create -output "$work/stage/funkloch" \
   target/aarch64-apple-darwin/release/funkloch \
   target/x86_64-apple-darwin/release/funkloch
-packaging/macos/make-app.sh "$work/stage/funkloch" "$ver" "$work/stage" >/dev/null
+packaging/macos/make-app.sh "$work/stage/funkloch" "$ver" "$work/stage" \
+  "$work/licenses/THIRD-PARTY-funkloch-launcher.txt" >/dev/null
 ditto -c -k --keepParent --norsrc --noextattr "$work/stage/Funkloch.app" \
   "$work/dist/funkloch-macos-universal.zip"
 
+# Modul: universell, ad hoc signiert (lipo macht die Signaturen ungültig).
+lipo -create -output "$work/stage/funkloch-wiki" \
+  target/aarch64-apple-darwin/release/funkloch-wiki \
+  target/x86_64-apple-darwin/release/funkloch-wiki
+codesign --force -s - "$work/stage/funkloch-wiki"
+codesign --verify --strict "$work/stage/funkloch-wiki"
+packaging/module/make-module.sh funkloch-wiki "$ver" macos-universal \
+  "$work/stage/funkloch-wiki" "$work/licenses/THIRD-PARTY-funkloch-wiki.txt" \
+  "$work/dist" zim >/dev/null
+
 pack="target/release/funkloch-pack"
+base_url="https://github.com/$repo/releases/download/test/"
 "$pack" launcher --dir "$work/dist" --version "$ver" --name "Funkloch Testkanal" \
-  --base-url "https://github.com/$repo/releases/download/test/" \
-  --out "$work/dist/catalog.json"
+  --base-url "$base_url" --out "$work/dist/catalog.json"
+"$pack" module --dir "$work/dist" --id funkloch-wiki --version "$ver" \
+  --name "Funkloch Wiki" \
+  --description "Liest Wikipedia und andere ZIM-Archive offline im Browser." \
+  --min-launcher "$ver" --base-url "$base_url" \
+  --catalog "$work/dist/catalog.json" --out "$work/dist/catalog.json"
+"$pack" packs --template catalog/catalog.base.json \
+  --catalog "$work/dist/catalog.json" --out "$work/dist/catalog.json"
 "$pack" sign --key "$key" "$work/dist/catalog.json"
 "$pack" verify "$work/dist/catalog.json"
 
@@ -59,8 +86,9 @@ if ! gh release view test --repo "$repo" >/dev/null 2>&1; then
 fi
 gh release upload test --repo "$repo" --clobber \
   "$work/dist/funkloch-macos-universal.zip" \
+  "$work/dist/funkloch-wiki-macos-universal.tar.gz" \
   "$work/dist/catalog.json" "$work/dist/catalog.json.sig"
 
 echo "$n" > "$counter"
-echo "== Fertig: $ver ist im Testkanal."
+echo "== Fertig: $ver ist im Testkanal (Launcher, Funkloch Wiki, Wikipedia-Pakete)."
 echo "   Lokal: $work/stage/Funkloch.app"

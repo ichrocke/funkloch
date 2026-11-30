@@ -378,6 +378,34 @@ fn manifest_root(dir: &Path) -> Result<PathBuf> {
     Err(Error::ManifestMissing)
 }
 
+/// Prüft ein Modul-Archiv (für Katalog-Pflegende, `funkloch-pack module`):
+/// entpackt es in einen temporären Ordner, liest `module.toml` und prüft,
+/// dass das Programm darin liegt. `windows` = Programm mit `.exe` erwartet.
+pub fn inspect_module_archive(archive: &Path, windows: bool) -> Result<ModuleManifest> {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let work = std::env::temp_dir().join(format!("funkloch-inspect-{}-{n}", std::process::id()));
+    let _cleanup = Cleanup(vec![work.clone()]);
+    remove_path(&work);
+    std::fs::create_dir_all(&work).map_err(|e| Error::io(&work, e))?;
+    let name = archive
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    extract_archive(&name, archive, &work)?;
+    let root = manifest_root(&work)?;
+    let manifest = ModuleManifest::load(&root)?;
+    let exe = if windows && !manifest.executable.to_ascii_lowercase().ends_with(".exe") {
+        format!("{}.exe", manifest.executable)
+    } else {
+        manifest.executable.clone()
+    };
+    if !root.join(&exe).is_file() {
+        return Err(Error::ExecutableMissing { name: exe });
+    }
+    Ok(manifest)
+}
+
 /// Stellt sicher, dass das Modulprogramm ausführbar ist.
 fn ensure_executable(path: &Path) -> Result<()> {
     #[cfg(unix)]
@@ -390,6 +418,8 @@ fn ensure_executable(path: &Path) -> Result<()> {
             std::fs::set_permissions(path, perms).map_err(|e| Error::io(path, e))?;
         }
     }
+    #[cfg(target_os = "macos")]
+    remove_quarantine(path);
     #[cfg(windows)]
     {
         // Unter Windows entscheidet die Endung `.exe`, nicht ein Dateirecht.
@@ -400,6 +430,31 @@ fn ensure_executable(path: &Path) -> Result<()> {
         let _ = path;
     }
     Ok(())
+}
+
+/// macOS: Das Attribut `com.apple.quarantine` entfernen, falls vorhanden.
+///
+/// Der Launcher lädt selbst (nicht über einen Browser) und setzt es nicht;
+/// es kann aber z. B. bei Modulen von einem USB-Stick anhaften, die vorher
+/// mit einem Browser geladen wurden. Dann würde Gatekeeper den Start des
+/// (nur ad hoc signierten) Moduls verweigern. Fehler sind unkritisch.
+#[cfg(target_os = "macos")]
+fn remove_quarantine(path: &Path) {
+    use std::ffi::{c_char, c_int, CString};
+    use std::os::unix::ffi::OsStrExt;
+    extern "C" {
+        fn removexattr(path: *const c_char, name: *const c_char, options: c_int) -> c_int;
+    }
+    let (Ok(p), Ok(name)) = (
+        CString::new(path.as_os_str().as_bytes()),
+        CString::new("com.apple.quarantine"),
+    ) else {
+        return;
+    };
+    // SAFETY: beide Zeichenketten sind nullterminiert und leben während des Aufrufs.
+    unsafe {
+        removexattr(p.as_ptr(), name.as_ptr(), 0);
+    }
 }
 
 /// Führt Installationen in einem Datenverzeichnis durch.

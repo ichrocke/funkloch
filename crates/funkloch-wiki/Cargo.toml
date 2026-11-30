@@ -1,6 +1,6 @@
 [package]
 name = "funkloch-wiki"
-description = "Funkloch-Modul funkloch-wiki (Platzhalter, folgt in einem späteren Meilenstein)"
+description = "Funkloch Wiki – liest ZIM-Archive (z. B. Wikipedia) offline und zeigt sie im Browser"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,4 +8,23 @@ authors.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+[lib]
+name = "funkloch_wiki"
+path = "src/lib.rs"
+
+[[bin]]
+name = "funkloch-wiki"
+path = "src/main.rs"
+
 [dependencies]
+funkloch-core.workspace = true
+serde_json.workspace = true
+ruzstd.workspace = true
+lzma-rs.workspace = true
+flate2.workspace = true
+tiny_http.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+ureq.workspace = true
+url.workspace = true

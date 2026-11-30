@@ -1,12 +1,17 @@
 name: Release
 
-# Ausgelöst durch einen Tag wie v0.2.0. Baut den Launcher für alle Plattformen,
-# erzeugt und signiert catalog.json und legt ein GitHub-Release an.
+# Ausgelöst durch einen Tag wie v0.2.0. Baut den Launcher und das Modul
+# funkloch-wiki für alle Plattformen, erzeugt und signiert catalog.json
+# (Launcher + Module + Pakete aus catalog/catalog.base.json) und legt ein
+# GitHub-Release an. Inhalte (ZIM-Dateien) liegen NICHT im Release – die
+# Paketeinträge zeigen auf download.kiwix.org.
 #
 # Feste Dateinamen (ohne Version), damit
 # https://github.com/<repo>/releases/latest/download/<name> dauerhaft funktioniert:
 #   funkloch-linux-x86_64.tar.gz, funkloch-linux-aarch64.tar.gz,
 #   funkloch-macos-universal.zip, funkloch-windows-x86_64.zip,
+#   funkloch-wiki-linux-x86_64.tar.gz, funkloch-wiki-linux-aarch64.tar.gz,
+#   funkloch-wiki-macos-universal.tar.gz, funkloch-wiki-windows-x86_64.zip,
 #   catalog.json, catalog.json.sig, SHA256SUMS
 
 on:
@@ -46,9 +51,36 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  licenses:
+    name: Lizenzen der Bibliotheken
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - name: THIRD-PARTY-LICENSES erzeugen (je Programm)
+        run: |
+          mkdir -p licenses
+          for crate in funkloch-launcher funkloch-wiki; do
+            cargo about generate --locked --fail \
+              -c packaging/licenses/about.toml \
+              -m "crates/$crate/Cargo.toml" \
+              packaging/licenses/about.hbs \
+              -o "licenses/THIRD-PARTY-$crate.txt"
+          done
+          ls -l licenses
+      - uses: actions/upload-artifact@v4
+        with:
+          name: licenses
+          path: licenses/*
+          if-no-files-found: error
+          retention-days: 7
+
   build:
     name: Bauen (${{ matrix.platform }})
-    needs: version
+    needs: [version, licenses]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
@@ -85,13 +117,18 @@ jobs:
 
       # Bewusst ohne Build-Cache: Release-Builds sollen nichts aus anderen Läufen übernehmen.
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: licenses
+          path: licenses
+
       - name: Bauen
         shell: bash
-        run: cargo build --release --locked -p funkloch-launcher --target ${{ matrix.target }}
+        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki --target ${{ matrix.target }}
 
       - name: Zweites Ziel bauen (macOS Intel)
         if: matrix.platform == 'macos-universal'
-        run: cargo build --release --locked -p funkloch-launcher --target x86_64-apple-darwin
+        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki --target x86_64-apple-darwin
 
       - name: Packen (Linux)
         if: runner.os == 'Linux'
@@ -99,11 +136,17 @@ jobs:
           mkdir -p stage dist
           cp target/${{ matrix.target }}/release/funkloch stage/
           cp LICENSE-MIT LICENSE-APACHE packaging/linux/funkloch.desktop stage/
+          cp licenses/THIRD-PARTY-funkloch-launcher.txt stage/THIRD-PARTY-LICENSES.txt
           cp packaging/icon/funkloch-256.png stage/funkloch.png
           tar -czf dist/funkloch-${{ matrix.platform }}.tar.gz -C stage \
-            funkloch LICENSE-MIT LICENSE-APACHE funkloch.desktop funkloch.png
+            funkloch LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt funkloch.desktop funkloch.png
+          packaging/module/make-module.sh funkloch-wiki "$VERSION" ${{ matrix.platform }} \
+            target/${{ matrix.target }}/release/funkloch-wiki \
+            licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
           echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
-          objdump -T stage/funkloch | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+          for b in stage/funkloch target/${{ matrix.target }}/release/funkloch-wiki; do
+            echo "$b: $(objdump -T "$b" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          done
 
       - name: Packen (macOS, Funkloch.app)
         if: runner.os == 'macOS'
@@ -113,9 +156,24 @@ jobs:
             target/aarch64-apple-darwin/release/funkloch \
             target/x86_64-apple-darwin/release/funkloch
           lipo -info stage/funkloch
-          packaging/macos/make-app.sh stage/funkloch "$VERSION" stage
+          packaging/macos/make-app.sh stage/funkloch "$VERSION" stage \
+            licenses/THIRD-PARTY-funkloch-launcher.txt
           ditto -c -k --keepParent --norsrc --noextattr stage/Funkloch.app \
             dist/funkloch-macos-universal.zip
+
+      - name: Modul packen (macOS, universell, ad hoc signiert)
+        if: runner.os == 'macOS'
+        run: |
+          lipo -create -output stage/funkloch-wiki \
+            target/aarch64-apple-darwin/release/funkloch-wiki \
+            target/x86_64-apple-darwin/release/funkloch-wiki
+          lipo -info stage/funkloch-wiki
+          # lipo macht die Signatur der Einzelteile ungültig → ad hoc neu signieren
+          # (Apple Silicon startet unsignierte Programme nicht).
+          codesign --force -s - stage/funkloch-wiki
+          codesign --verify --strict stage/funkloch-wiki
+          packaging/module/make-module.sh funkloch-wiki "$VERSION" macos-universal \
+            stage/funkloch-wiki licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
 
       - name: Packen (Windows)
         if: runner.os == 'Windows'
@@ -124,8 +182,12 @@ jobs:
           mkdir -p stage dist
           cp target/${{ matrix.target }}/release/funkloch.exe stage/
           cp LICENSE-MIT LICENSE-APACHE stage/
-          cd stage
-          7z a -tzip ../dist/funkloch-windows-x86_64.zip funkloch.exe LICENSE-MIT LICENSE-APACHE
+          cp licenses/THIRD-PARTY-funkloch-launcher.txt stage/THIRD-PARTY-LICENSES.txt
+          (cd stage && 7z a -tzip ../dist/funkloch-windows-x86_64.zip \
+            funkloch.exe LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt)
+          packaging/module/make-module.sh funkloch-wiki "$VERSION" windows-x86_64 \
+            target/${{ matrix.target }}/release/funkloch-wiki.exe \
+            licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
 
       - uses: actions/upload-artifact@v4
         with:
@@ -161,14 +223,34 @@ jobs:
         run: |
           ls -l dist
           for f in funkloch-linux-x86_64.tar.gz funkloch-linux-aarch64.tar.gz \
-                   funkloch-macos-universal.zip funkloch-windows-x86_64.zip; do
+                   funkloch-macos-universal.zip funkloch-windows-x86_64.zip \
+                   funkloch-wiki-linux-x86_64.tar.gz funkloch-wiki-linux-aarch64.tar.gz \
+                   funkloch-wiki-macos-universal.tar.gz funkloch-wiki-windows-x86_64.zip; do
             test -f "dist/$f" || { echo "::error::$f fehlt"; exit 1; }
           done
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/"
           target/release/funkloch-pack launcher \
             --dir dist \
             --version "$VERSION" \
             --name "Funkloch" \
-            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/" \
+            --base-url "$base" \
+            --out dist/catalog.json
+          # Prüft module.toml und Programm in jedem Archiv. Ältere Launcher
+          # können Module noch nicht starten → min_launcher = diese Version.
+          target/release/funkloch-pack module \
+            --dir dist \
+            --id funkloch-wiki \
+            --version "$VERSION" \
+            --name "Funkloch Wiki" \
+            --description "Liest Wikipedia und andere ZIM-Archive offline im Browser." \
+            --min-launcher "$VERSION" \
+            --base-url "$base" \
+            --catalog dist/catalog.json \
+            --out dist/catalog.json
+          # Inhaltspakete aus der gepflegten Vorlage (Adressen zeigen auf Kiwix).
+          target/release/funkloch-pack packs \
+            --template catalog/catalog.base.json \
+            --catalog dist/catalog.json \
             --out dist/catalog.json
           cat dist/catalog.json
 
@@ -199,6 +281,10 @@ jobs:
             dist/funkloch-linux-aarch64.tar.gz \
             dist/funkloch-macos-universal.zip \
             dist/funkloch-windows-x86_64.zip \
+            dist/funkloch-wiki-linux-x86_64.tar.gz \
+            dist/funkloch-wiki-linux-aarch64.tar.gz \
+            dist/funkloch-wiki-macos-universal.tar.gz \
+            dist/funkloch-wiki-windows-x86_64.zip \
             dist/catalog.json \
             dist/catalog.json.sig \
             dist/SHA256SUMS

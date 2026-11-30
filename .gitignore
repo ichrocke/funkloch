@@ -25,3 +25,9 @@ target/
 ftp*.json
 *.netrc
 .netrc
+
+# Private Notizen (nicht fürs öffentliche Repo)
+notizen/
+
+# Gebaute Kartenpakete (groß, liegen auf dem Webspace)
+karten-ausgabe/

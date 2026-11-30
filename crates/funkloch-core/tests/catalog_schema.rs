@@ -180,3 +180,24 @@ fn relative_urls_resolve_against_remote_catalog() {
     assert!(loc.resolve("file:///etc/passwd").is_err());
     assert!(CatalogLocation::url("ftp://example.org/catalog.json").is_err());
 }
+
+/// Die gepflegte Vorlage `catalog/catalog.base.json` (Pakete für das Release).
+#[test]
+fn base_template_is_valid() {
+    let raw = repo_file("catalog/catalog.base.json");
+    let value: Value = serde_json::from_str(&raw).unwrap();
+    let errors = schema_errors(&value);
+    assert!(errors.is_empty(), "Schema-Fehler: {errors:#?}");
+    let cat = Catalog::from_json(raw.as_bytes()).expect("Vorlage ist gültig");
+    assert!(!cat.packs.is_empty());
+    for p in &cat.packs {
+        assert_eq!(p.module, "funkloch-wiki");
+        assert_eq!(p.license, "CC BY-SA 4.0");
+        assert!(p.attribution.is_some() && p.source.is_some());
+        for f in &p.files {
+            // Inhalte nie in unseren Releases: immer absolute https-Adressen.
+            assert!(f.url.starts_with("https://"), "{}", f.url);
+            assert!(f.size > 0);
+        }
+    }
+}

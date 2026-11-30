@@ -232,6 +232,34 @@ pub enum Error {
         /// Technische Einzelheiten.
         detail: String,
     },
+    /// Ein Modul ließ sich nicht starten (Programm fehlt, keine Rechte …).
+    #[error("module {module} could not be started: {detail}")]
+    ModuleStartFailed {
+        /// Modul-ID.
+        module: String,
+        /// Technische Einzelheiten.
+        detail: String,
+    },
+    /// Ein Modul hat sich nicht rechtzeitig mit seiner `ready`-Zeile gemeldet.
+    #[error("module {module} did not report ready within {seconds} s; output: {log}")]
+    ModuleNotReady {
+        /// Modul-ID.
+        module: String,
+        /// Zeitlimit in Sekunden.
+        seconds: u64,
+        /// Letzte Zeilen der Fehlerausgabe.
+        log: String,
+    },
+    /// Ein Modul hat sich beendet, bevor es bereit war.
+    #[error("module {module} exited ({status}) before it was ready; output: {log}")]
+    ModuleExited {
+        /// Modul-ID.
+        module: String,
+        /// Exit-Status als Text.
+        status: String,
+        /// Letzte Zeilen der Fehlerausgabe.
+        log: String,
+    },
 }
 
 impl Error {
@@ -276,6 +304,9 @@ impl Error {
         "error-program-dir-not-writable",
         "error-app-translocated",
         "error-update-test-failed",
+        "error-module-start-failed",
+        "error-module-not-ready",
+        "error-module-exited",
     ];
 
     /// Hilfsfunktion: I/O-Fehler mit Pfad versehen.
@@ -337,6 +368,9 @@ impl Error {
             Error::ProgramDirNotWritable { .. } => "error-program-dir-not-writable",
             Error::AppTranslocated { .. } => "error-app-translocated",
             Error::UpdateTestFailed { .. } => "error-update-test-failed",
+            Error::ModuleStartFailed { .. } => "error-module-start-failed",
+            Error::ModuleNotReady { .. } => "error-module-not-ready",
+            Error::ModuleExited { .. } => "error-module-exited",
         }
     }
 
@@ -396,6 +430,25 @@ impl Error {
             Error::ProgramDirNotWritable { path } | Error::AppTranslocated { path } => {
                 vec![("path", path.display().to_string())]
             }
+            Error::ModuleStartFailed { module, .. } => vec![("module", module.clone())],
+            Error::ModuleNotReady {
+                module,
+                seconds,
+                log,
+            } => vec![
+                ("module", module.clone()),
+                ("seconds", seconds.to_string()),
+                ("log", log.clone()),
+            ],
+            Error::ModuleExited {
+                module,
+                status,
+                log,
+            } => vec![
+                ("module", module.clone()),
+                ("status", status.clone()),
+                ("log", log.clone()),
+            ],
             _ => Vec::new(),
         };
         args.push(("detail", self.to_string()));

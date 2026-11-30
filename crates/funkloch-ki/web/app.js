@@ -227,6 +227,27 @@ function werkzeug(b) {
   b.el.append(w);
 }
 
+// Artikel, die als Kontext mitgegeben wurden, als Links unter der Antwort.
+function quellen(b) {
+  if (!b.quellen || !b.quellen.length) return;
+  const ul = el('ul', 'quellen');
+  ul.append(el('li', null, T['ki-quellen']));
+  for (const q of b.quellen) {
+    const li = el('li');
+    if (/^https?:[/][/]/.test(q.url)) {
+      const a = el('a', null, q.titel);
+      a.href = q.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      li.append(a);
+    } else {
+      li.textContent = q.titel;
+    }
+    ul.append(li);
+  }
+  b.el.append(ul);
+}
+
 async function kopiere(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -354,7 +375,7 @@ async function antworte(b) {
   const r = await fetch('api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Funkloch-KI': '1' },
-    body: JSON.stringify({ modell: b.modell, nachrichten, stil: stilWahl.value }),
+    body: JSON.stringify({ modell: b.modell, nachrichten, stil: stilWahl.value, wiki: !!(status && status.wiki && $('wiki').checked) }),
     signal: laufend.controller.signal,
   });
   if (!r.ok) {
@@ -394,6 +415,7 @@ async function antworte(b) {
         b.el.insertBefore(h, b.inhalt);
       } else if (e.art === 'quellen') {
         b.quellen = e.liste;
+        quellen(b);
       } else if (e.art === 'ende') {
         zeigeText(b);
         if (e.grund === 'laenge') statuszeile(b, T['ki-gekuerzt']);
@@ -435,7 +457,11 @@ function speichern() {
   zeilen.push(T['ki-datei-hinweis'], '');
   for (const x of gespraech) {
     if (!x.text) continue;
-    zeilen.push((x.rolle === 'du' ? T['ki-du'] : T['ki-ki']) + ':', x.text, '');
+    zeilen.push((x.rolle === 'du' ? T['ki-du'] : T['ki-ki']) + ':', x.text);
+    if (x.quellen && x.quellen.length) {
+      zeilen.push(T['ki-quellen'], ...x.quellen.map((q) => `- ${q.titel} (${q.url})`));
+    }
+    zeilen.push('');
   }
   const blob = new Blob([zeilen.join('\n')], { type: 'text/plain;charset=utf-8' });
   const a = el('a');
@@ -477,6 +503,8 @@ async function start() {
   if (aktiv && liste.some((m) => m.id === aktiv)) modellWahl.value = aktiv;
   else if (gemerkt && liste.some((m) => m.id === gemerkt)) modellWahl.value = gemerkt;
   $('modell-wahl').hidden = liste.length < 2;
+  $('wiki-wahl').hidden = !status.wiki;
+  if (status.wiki) $('wiki').checked = merken.get('wiki') !== 'nein';
   const stil = merken.get('stil');
   if (stil && [...stilWahl.options].some((o) => o.value === stil)) stilWahl.value = stil;
   if (!liste.length) {
@@ -501,4 +529,5 @@ $('neu').addEventListener('click', neu);
 $('speichern').addEventListener('click', speichern);
 modellWahl.addEventListener('change', () => { merken.set('modell', modell()); vorgeladen = false; });
 stilWahl.addEventListener('change', () => merken.set('stil', stilWahl.value));
+$('wiki').addEventListener('change', () => merken.set('wiki', $('wiki').checked ? 'ja' : 'nein'));
 start();

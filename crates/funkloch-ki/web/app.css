@@ -69,12 +69,16 @@ select{max-width:100%;min-width:0}
 .quellen li{margin:calc(var(--space) / 4) 0}
 
 /* Eingabe */
+.wiki{display:flex;align-items:center;gap:calc(var(--space) / 2);font-size:var(--size-small)}
+.wiki input{accent-color:var(--accent);margin:0}
 .eingabe{border-top:var(--line-width) solid var(--line);background:var(--bg);padding:calc(var(--space) * 1.5) 0}
 textarea{display:block;width:100%;font:inherit;color:var(--text);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);padding:var(--space) calc(var(--space) * 1.5);resize:vertical;min-height:calc(var(--space) * 7);max-height:40vh}
 textarea:focus{border-color:var(--accent);outline:none}
 textarea:disabled{color:var(--muted)}
 .aktionen{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space);margin-top:var(--space)}
 .aktionen .enter{margin-right:auto}
+.aktionen .wiki+.enter{margin-left:calc(var(--space) * 2)}
+.aktionen .wiki:not([hidden])~.enter{margin-right:auto}
 .neben{color:var(--muted);font-size:var(--size-small)}
 .wert{font-family:var(--font-mono);font-size:var(--size-small)}
 .zustand{margin:0 0 var(--space);padding:var(--space) calc(var(--space) * 1.5);border:var(--line-width) solid var(--line);border-left:calc(var(--space) / 2) solid var(--text);border-radius:var(--radius);background:var(--surface);font-size:var(--size-small)}

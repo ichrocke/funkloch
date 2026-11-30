@@ -1,0 +1,7 @@
+# Überall LF: eingebettete Dateien (Design, Sprachdateien) und Abgleichtests
+# dürfen sich unter Windows nicht durch CRLF verändern.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.rgba binary

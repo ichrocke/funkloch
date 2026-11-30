@@ -12,7 +12,14 @@ use funkloch_core::selfupdate::{self, ApplyOptions, Target, UpdateOffer};
 use funkloch_core::Error;
 
 /// Eigene Version (für die Selbstaktualisierung).
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+///
+/// Normal die Version aus `Cargo.toml`. Lokale Testbuilds
+/// (`scripts/test-release-mac.sh`) setzen beim Bauen `FUNKLOCH_VERSION_OVERRIDE`
+/// auf z. B. `0.1.1.3` – größer als 0.1.1, kleiner als das nächste echte Release.
+pub const VERSION: &str = match option_env!("FUNKLOCH_VERSION_OVERRIDE") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
 
 /// Kennung des Update-Auftrags (kollidiert nicht mit Modul-IDs, die keine
 /// Doppelpunkte enthalten dürfen).

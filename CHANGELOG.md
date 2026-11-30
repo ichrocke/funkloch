@@ -7,6 +7,17 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- `scripts/test-release-mac.sh`: schneller Testbuild nur für macOS. Baut
+  `Funkloch.app`, signiert lokal und lädt in das Vorab-Release „test“ hoch
+  (Testkanal). Testbuilds heißen z. B. `0.1.1.3`.
+
+### Geändert
+
+- Die CI läuft nur noch für den Hauptzweig und Pull Requests, nicht mehr
+  zusätzlich für jeden Tag.
+
 ## [0.1.1] – 2026-11-30
 
 ### Hinzugefügt

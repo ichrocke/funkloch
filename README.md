@@ -96,6 +96,24 @@ Die Dateinamen sind fest (ohne Version), damit Links wie `https://github.com/ich
 
 Einen Katalog von Hand erzeugen und signieren geht auch lokal mit `funkloch-pack launcher …` und `funkloch-pack sign …` (`--help` zeigt die Optionen; ohne `--key` liest `sign` den Schlüssel aus der Umgebungsvariable `FUNKLOCH_SIGNING_KEY`).
 
+### Schneller Testbuild (nur macOS)
+
+Ein echtes Release braucht wegen der Warteschlange bei GitHub oft eine
+Viertelstunde. Zum Ausprobieren geht es schneller:
+
+```sh
+scripts/test-release-mac.sh
+```
+
+Das baut `Funkloch.app`, signiert mit dem lokalen Schlüssel
+(`~/.config/funkloch-release/release-secret.key`) und lädt in das Vorab-Release
+`test` hoch. Damit ein installierter Launcher diese Builds anbietet, trägst Du
+unter „Quellen“ einmal diese Adresse ein:
+
+`https://github.com/ichrocke/funkloch/releases/download/test/catalog.json`
+
+Windows und Linux bekommen Testbuilds nicht.
+
 ## Lizenz
 
 Der Code steht unter **MIT OR Apache-2.0**. Du kannst Dir eine der beiden Lizenzen aussuchen, siehe [LICENSE-MIT](LICENSE-MIT) und [LICENSE-APACHE](LICENSE-APACHE).

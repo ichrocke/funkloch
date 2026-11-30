@@ -1,0 +1,298 @@
+//! Die eigenen Seiten der Freigabe (ohne Skripte, Texte aus
+//! `i18n/freigabe.<sprache>.ftl`).
+
+use funkloch_core::i18n::{Arg, Localizer};
+
+use crate::args::Dienst;
+
+/// Eingebettete Sprachdateien: (Sprachkürzel, Inhalt).
+pub const SPRACHEN: &[(&str, &str)] = &[("de", include_str!("../../../i18n/freigabe.de.ftl"))];
+
+/// Eigenes Stylesheet (Theme-Variablen werden davor gesetzt).
+pub const CSS: &str = include_str!("../assets/freigabe.css");
+
+/// Symbol (dasselbe wie im Launcher und im Wiki).
+pub const SYMBOL: &[u8] = include_bytes!("../../../packaging/icon/funkloch.svg");
+
+/// Content-Security-Policy der eigenen Seiten: keine Skripte, nichts von außen.
+pub const CSP: &str = "default-src 'none'; style-src 'self'; img-src 'self'; \
+form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+/// Lädt die Sprache (fehlt sie: Deutsch, mit Warnung).
+pub fn texte(lang: &str) -> (Localizer, Option<String>) {
+    let (code, ftl, warnung) = match SPRACHEN.iter().find(|(l, _)| *l == lang) {
+        Some((l, f)) => (*l, *f, None),
+        None => (
+            SPRACHEN[0].0,
+            SPRACHEN[0].1,
+            Some(format!(
+                "Sprache „{lang}“ gibt es noch nicht, nehme „{}“",
+                SPRACHEN[0].0
+            )),
+        ),
+    };
+    let loc = Localizer::new(code, ftl).expect("Sprachdatei ist gültig (siehe Tests)");
+    (loc, warnung)
+}
+
+/// Maskiert Text für HTML.
+pub fn html(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+const LOGO: &str = "<svg class=\"logo\" viewBox=\"0 0 64 64\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\" stroke-linecap=\"round\"><path d=\"M12 28a28 28 0 0 1 40 0\"/><path d=\"M20 37a16 16 0 0 1 24 0\"/><path class=\"halo\" d=\"M10 56L54 8\" stroke-width=\"10\"/><path d=\"M10 56L54 8\"/></g><circle cx=\"32\" cy=\"46\" r=\"3\" fill=\"currentColor\"/></svg>";
+
+/// Rahmen jeder Seite. `abmelden`: Knopf zum Abmelden zeigen.
+pub fn seite(t: &Localizer, titel: &str, inhalt: &str, abmelden: bool) -> String {
+    let marke = t.tr("freigabe-titel");
+    let knopf = if abmelden {
+        format!(
+            "<form method=\"post\" action=\"/_freigabe/abmelden\"><button class=\"knopf klein\" type=\"submit\">{}</button></form>",
+            html(&t.tr("abmelden"))
+        )
+    } else {
+        String::new()
+    };
+    let titel = if titel == marke {
+        html(&marke)
+    } else {
+        format!("{} – {}", html(titel), html(&marke))
+    };
+    format!(
+        "<!doctype html>\n<html lang=\"{lang}\">\n<head>\n<meta charset=\"utf-8\">\n\
+<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+<meta name=\"color-scheme\" content=\"light dark\">\n<title>{titel}</title>\n\
+<link rel=\"icon\" type=\"image/svg+xml\" href=\"/_freigabe/symbol.svg\">\n\
+<link rel=\"stylesheet\" href=\"/_freigabe/stil.css\">\n</head>\n<body>\n\
+<header class=\"kopf\"><a class=\"marke\" href=\"/\">{LOGO}{marke}</a>{knopf}</header>\n\
+<main class=\"text\">\n{inhalt}\n</main>\n</body>\n</html>\n",
+        lang = html(t.lang()),
+        marke = html(&marke),
+    )
+}
+
+/// Daten für die Startseite.
+pub struct Start<'a> {
+    /// Freigegebene Module.
+    pub dienste: &'a [Dienst],
+    /// Gibt es einen Dateiordner?
+    pub dateien: bool,
+    /// Name dieses Rechners.
+    pub rechner: Option<&'a str>,
+    /// Adressen im Heimnetz.
+    pub adressen: &'a [String],
+    /// Abmelden-Knopf zeigen.
+    pub abmelden: bool,
+}
+
+/// Startseite „Funkloch im Netz“.
+pub fn start(t: &Localizer, s: &Start<'_>) -> String {
+    let mut inhalt = format!(
+        "<h1>{}</h1>\n<p>{}</p>\n",
+        html(&t.tr("freigabe-titel")),
+        html(&t.tr("start-intro"))
+    );
+    if s.dienste.is_empty() && !s.dateien {
+        inhalt.push_str(&format!(
+            "<p class=\"warnung\"><strong>{}</strong><br>{}</p>\n",
+            html(&t.tr("start-leer")),
+            html(&t.tr("start-leer-hinweis"))
+        ));
+    } else {
+        inhalt.push_str("<ul class=\"dienste\">\n");
+        for d in s.dienste {
+            inhalt.push_str(&format!(
+                "<li><a href=\"/{p}/\"><span class=\"name\">{n}</span><span class=\"pfad\">/{p}/</span></a></li>\n",
+                p = html(&d.pfad),
+                n = html(&d.name)
+            ));
+        }
+        if s.dateien {
+            inhalt.push_str(&format!(
+                "<li><a href=\"/dateien/\"><span class=\"name\">{}</span><span class=\"pfad\">{}</span></a></li>\n",
+                html(&t.tr("start-dateien")),
+                html(&t.tr("start-dateien-hinweis"))
+            ));
+        }
+        inhalt.push_str("</ul>\n");
+    }
+    inhalt.push_str(&format!(
+        "<section>\n<h2>{}</h2>\n<p>{}</p>\n",
+        html(&t.tr("start-geraet-titel")),
+        html(&match s.rechner {
+            Some(n) => t.tr_args("start-geraet", &[("name", Arg::from(n))]),
+            None => t.tr("start-geraet-ohne-name"),
+        })
+    ));
+    if !s.adressen.is_empty() {
+        inhalt.push_str(&format!(
+            "<p>{}</p>\n<ul class=\"adressen\">",
+            html(&t.tr("start-adressen"))
+        ));
+        for a in s.adressen {
+            inhalt.push_str(&format!("<li>{}</li>", html(a)));
+        }
+        inhalt.push_str("</ul>\n");
+    }
+    inhalt.push_str(&format!(
+        "<p class=\"neben\">{}</p>\n</section>",
+        html(&t.tr("start-hinweis-netz"))
+    ));
+    seite(t, &t.tr("freigabe-titel"), &inhalt, s.abmelden)
+}
+
+/// Fehlerseite mit Titel, Text und Link zur Übersicht.
+pub fn fehler(t: &Localizer, titel: &str, text: &str, abmelden: bool) -> String {
+    let inhalt = format!(
+        "<h1>{}</h1>\n<p>{}</p>\n<p><a href=\"/\">{}</a></p>",
+        html(titel),
+        html(text),
+        html(&t.tr("zur-uebersicht"))
+    );
+    seite(t, titel, &inhalt, abmelden)
+}
+
+/// Anmeldeseite. `weiter`: Adresse, zu der es danach geht.
+pub fn anmelden(t: &Localizer, weiter: &str, meldung: Option<&str>) -> String {
+    let meldung = meldung
+        .map(|m| format!("<p class=\"warnung\" role=\"alert\">{}</p>\n", html(m)))
+        .unwrap_or_default();
+    let inhalt = format!(
+        "<h1>{titel}</h1>\n<p>{text}</p>\n{meldung}\
+<form class=\"anmelden\" method=\"post\" action=\"/_freigabe/anmelden\">\
+<label for=\"code\">{feld}</label>\
+<input id=\"code\" name=\"code\" type=\"password\" autocomplete=\"current-password\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\" required autofocus>\
+<input type=\"hidden\" name=\"weiter\" value=\"{weiter}\">\
+<button class=\"knopf haupt\" type=\"submit\">{knopf}</button></form>",
+        titel = html(&t.tr("anmelden-titel")),
+        text = html(&t.tr("anmelden-text")),
+        feld = html(&t.tr("anmelden-feld")),
+        knopf = html(&t.tr("anmelden-knopf")),
+        weiter = html(weiter),
+    );
+    seite(t, &t.tr("anmelden-titel"), &inhalt, false)
+}
+
+/// Größe verständlich („1,5 MB“, Dezimal-Einheiten).
+pub fn groesse(t: &Localizer, bytes: u64) -> String {
+    const EINHEITEN: [&str; 5] = ["size-bytes", "size-kb", "size-mb", "size-gb", "size-tb"];
+    if bytes < 1000 {
+        return t.tr_args("size-bytes", &[("value", Arg::Str(bytes.to_string()))]);
+    }
+    let mut wert = bytes as f64;
+    let mut i = 0;
+    while wert >= 1000.0 && i < EINHEITEN.len() - 1 {
+        wert /= 1000.0;
+        i += 1;
+    }
+    let zahl = if wert < 10.0 {
+        format!("{wert:.1}").replace('.', ",")
+    } else {
+        format!("{wert:.0}")
+    };
+    t.tr_args(EINHEITEN[i], &[("value", Arg::Str(zahl))])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::IpAddr;
+
+    #[test]
+    fn texts_complete() {
+        let (t, warn) = texte("de");
+        assert!(warn.is_none());
+        assert_eq!(t.tr("freigabe-titel"), "Funkloch im Netz");
+        // Jeder im Code benutzte Schlüssel existiert.
+        let quellen = [include_str!("seiten.rs"), include_str!("server.rs")];
+        let praefixe = [
+            "freigabe-",
+            "start-",
+            "anmelden-",
+            "dateien-",
+            "fehler-",
+            "size-",
+        ];
+        for src in quellen {
+            for teil in src.split(['"', '\'', '(', ')', ' ', '[', ']', ',']) {
+                if praefixe
+                    .iter()
+                    .any(|p| teil.starts_with(p) && teil.len() > p.len())
+                    && teil.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+                    && !teil.ends_with('-')
+                {
+                    assert!(t.has(teil), "Schlüssel fehlt in freigabe.de.ftl: {teil}");
+                }
+            }
+        }
+        let (t, warn) = texte("xx");
+        assert_eq!(t.lang(), "de");
+        assert!(warn.is_some());
+    }
+
+    #[test]
+    fn start_page() {
+        let (t, _) = texte("de");
+        let dienste = [Dienst {
+            pfad: "wiki".into(),
+            name: "Wiki <b>".into(),
+            ziel: IpAddr::from([127, 0, 0, 1]),
+            port: 1,
+            host: "127.0.0.1:1".into(),
+        }];
+        let adressen = ["http://192.168.1.2:8080/".to_string()];
+        let s = start(
+            &t,
+            &Start {
+                dienste: &dienste,
+                dateien: true,
+                rechner: Some("Küche"),
+                adressen: &adressen,
+                abmelden: true,
+            },
+        );
+        assert!(s.contains("href=\"/wiki/\""));
+        assert!(s.contains("Wiki &lt;b&gt;"));
+        assert!(s.contains("href=\"/dateien/\""));
+        assert!(s.contains("„Küche“"));
+        assert!(s.contains("http://192.168.1.2:8080/"));
+        assert!(s.contains("/_freigabe/abmelden"));
+        assert!(!s.contains("<script"));
+        let leer = start(
+            &t,
+            &Start {
+                dienste: &[],
+                dateien: false,
+                rechner: None,
+                adressen: &[],
+                abmelden: false,
+            },
+        );
+        assert!(leer.contains(&t.tr("start-leer")));
+        assert!(!leer.contains("abmelden"));
+    }
+
+    #[test]
+    fn sizes_and_escaping() {
+        let (t, _) = texte("de");
+        assert_eq!(groesse(&t, 999), "999 Byte");
+        assert_eq!(groesse(&t, 1500), "1,5 KB");
+        assert_eq!(groesse(&t, 25_000_000), "25 MB");
+        assert_eq!(
+            html("<a href=\"x\">&'"),
+            "&lt;a href=&quot;x&quot;&gt;&amp;&#39;"
+        );
+        assert!(anmelden(&t, "/x\"y", None).contains("value=\"/x&quot;y\""));
+    }
+}

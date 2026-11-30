@@ -5,6 +5,7 @@ members = [
     "crates/funkloch-launcher",
     "crates/funkloch-wiki",
     "crates/funkloch-karte",
+    "crates/funkloch-freigabe",
     "tools/funkloch-pack",
 ]
 
@@ -54,6 +55,10 @@ fs4 = { version = "1", default-features = false }
 # Module: kleiner synchroner HTTP-Server (ohne tokio), sauberes Beenden bei SIGTERM
 ctrlc = { version = "3.5", default-features = false, features = ["termination"] }
 windows-sys = { version = "0.61", default-features = false }
+
+# Freigabe im lokalen Netz: Adressen aller Netzwerkschnittstellen, Rechnername (Unix)
+if-addrs = { version = "0.15", default-features = false }
+libc = { version = "0.2", default-features = false }
 
 # Werkzeuge / GUI
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }

@@ -17,6 +17,7 @@ mod range;
 mod seiten;
 mod server;
 mod wache;
+mod zugang;
 
 use std::io::Write;
 use std::net::{SocketAddr, TcpListener};
@@ -120,6 +121,10 @@ fn main() {
             "funkloch-freigabe: /{}/ → {} (http://{}/)",
             d.pfad, d.name, d.host
         );
+    }
+    if let Some(code) = &args.code {
+        app.zugang = Some(zugang::Zugang::neu(code, server::COOKIE));
+        eprintln!("funkloch-freigabe: Zugangscode ist gesetzt");
     }
     let app = Arc::new(app);
 

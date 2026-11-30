@@ -14,6 +14,7 @@ use crate::netz;
 use crate::proxy::{self, Anfrage, Fehler};
 use crate::range::{self, Range};
 use crate::seiten;
+use crate::zugang::{self, Pruefung, Zugang};
 
 /// Größter Inhalt einer Anfrage, die an ein Modul geht (z. B. Formulare).
 pub const MAX_KOERPER: usize = 16 * 1024 * 1024;
@@ -39,6 +40,8 @@ pub struct App {
     pub rechner: Option<String>,
     /// Ordner, der nur lesend unter `/dateien/` angeboten wird.
     pub ordner: Option<Ordner>,
+    /// Zugangscode (ohne: offen).
+    pub zugang: Option<Zugang>,
     sprache: String,
     css: String,
 }
@@ -90,6 +93,10 @@ pub enum Ergebnis {
     Weitergeben(usize, String),
     /// Datei aus dem freigegebenen Ordner (ganz oder als Spanne).
     Datei(DateiAntwort),
+    /// Code-Eingabe prüfen (Formular im Inhalt der Anfrage).
+    Anmelden,
+    /// Sitzung beenden.
+    Abmelden,
 }
 
 /// Eine Datei (oder ein Teil davon) aus dem freigegebenen Ordner.
@@ -141,6 +148,7 @@ impl App {
             adressen: Vec::new(),
             rechner: None,
             ordner: None,
+            zugang: None,
             sprache: sprache.to_string(),
             css,
         }
@@ -225,6 +233,36 @@ impl App {
             _ => {}
         }
 
+        if pfad == "/_freigabe/anmelden" {
+            return match (&self.zugang, a.methode) {
+                (None, _) => Ergebnis::Fertig(Antwort::weiter(303, "/")),
+                (Some(_), "POST") => Ergebnis::Anmelden,
+                (Some(_), "GET" | "HEAD") => {
+                    let weiter = zugang::formular(abfrage.trim_start_matches('?'))
+                        .into_iter()
+                        .find(|(k, _)| k == "weiter")
+                        .map_or_else(|| "/".to_string(), |(_, v)| zugang::weiter_ziel(&v));
+                    let html = seiten::anmelden(&self.texte(), &weiter, None);
+                    Ergebnis::Fertig(Antwort::seite(200, html))
+                }
+                _ => Ergebnis::Fertig(self.methode_falsch()),
+            };
+        }
+        if pfad == "/_freigabe/abmelden" {
+            return if a.methode == "POST" {
+                Ergebnis::Abmelden
+            } else {
+                Ergebnis::Fertig(self.methode_falsch())
+            };
+        }
+        if let Some(z) = &self.zugang {
+            if !z.angemeldet(a.wert("Cookie")) {
+                let t = self.texte();
+                let html = seiten::anmelden(&t, &zugang::weiter_ziel(a.url), None);
+                return Ergebnis::Fertig(Antwort::seite(401, html));
+            }
+        }
+
         if pfad == "/" {
             if !lesend {
                 return Ergebnis::Fertig(self.methode_falsch());
@@ -236,7 +274,7 @@ impl App {
                     dateien: self.ordner.is_some(),
                     rechner: self.rechner.as_deref(),
                     adressen: &self.adressen,
-                    abmelden: false,
+                    abmelden: self.zugang.is_some(),
                 },
             );
             return Ergebnis::Fertig(Antwort::seite(200, html));
@@ -278,7 +316,8 @@ impl App {
                     let name = rest.rsplit('/').next().unwrap_or(rest);
                     return Ergebnis::Fertig(Antwort::weiter(308, &format!("{name}/")));
                 }
-                let html = dateien::liste_html(&self.texte(), rest, &o.liste(&p), false);
+                let html =
+                    dateien::liste_html(&self.texte(), rest, &o.liste(&p), self.zugang.is_some());
                 Ergebnis::Fertig(Antwort::seite(200, html))
             }
             Fund::Datei(p) => self.datei_senden(&p, a),
@@ -433,6 +472,50 @@ fn datei_senden(req: tiny_http::Request, mut d: DateiAntwort) {
     let _ = req.respond(antwort);
 }
 
+/// Formular der Anmeldeseite auswerten.
+fn anmelden(app: &App, mut req: tiny_http::Request, quelle: Option<IpAddr>) {
+    let Some(z) = &app.zugang else {
+        return senden(req, Antwort::weiter(303, "/"));
+    };
+    let mut inhalt = Vec::new();
+    if req.as_reader().take(4096).read_to_end(&mut inhalt).is_err() {
+        return;
+    }
+    let felder = zugang::formular(&String::from_utf8_lossy(&inhalt));
+    let feld = |n: &str| {
+        felder
+            .iter()
+            .find(|(k, _)| k == n)
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("")
+    };
+    let weiter = zugang::weiter_ziel(feld("weiter"));
+    let quelle = quelle.unwrap_or(IpAddr::from([0, 0, 0, 0]));
+    let t = app.texte();
+    let antwort = match z.pruefen(quelle, feld("code")) {
+        Pruefung::Richtig(wert) => {
+            eprintln!("funkloch-freigabe: angemeldet: {quelle}");
+            Antwort::weiter(303, &weiter)
+                .mit("Set-Cookie", z.cookie_setzen(&wert))
+                .mit("Cache-Control", "no-store")
+        }
+        Pruefung::Falsch => {
+            eprintln!("funkloch-freigabe: falscher Zugangscode von {quelle}");
+            let html = seiten::anmelden(&t, &weiter, Some(&t.tr("anmelden-falsch")));
+            Antwort::seite(401, html)
+        }
+        Pruefung::Gesperrt(sek) => {
+            let text = t.tr_args(
+                "anmelden-gesperrt",
+                &[("sekunden", Arg::from(sek.to_string()))],
+            );
+            Antwort::seite(429, seiten::anmelden(&t, &weiter, Some(&text)))
+                .mit("Retry-After", sek.to_string())
+        }
+    };
+    senden(req, antwort);
+}
+
 /// Beantwortet eine Anfrage vollständig.
 pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
     let methode = req.method().as_str().to_ascii_uppercase();
@@ -466,6 +549,16 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
             senden(req, a)
         }
         Ergebnis::Datei(d) => datei_senden(req, d),
+        Ergebnis::Anmelden => anmelden(app, req, quelle),
+        Ergebnis::Abmelden => {
+            let cookie = info.wert("Cookie").map(str::to_string);
+            let mut a = Antwort::weiter(303, "/");
+            if let Some(z) = &app.zugang {
+                z.abmelden(cookie.as_deref());
+                a = a.mit("Set-Cookie", z.cookie_loeschen());
+            }
+            senden(req, a.mit("Cache-Control", "no-store"));
+        }
         Ergebnis::Weitergeben(i, ziel) => {
             let d = &app.dienste[i];
             if req.body_length().is_some_and(|l| l > MAX_KOERPER) {
@@ -549,6 +642,7 @@ mod tests {
             Ergebnis::Fertig(a) => a.status,
             Ergebnis::Weitergeben(..) => 0,
             Ergebnis::Datei(d) => d.status,
+            Ergebnis::Anmelden | Ergebnis::Abmelden => 1,
         }
     }
 

@@ -1,0 +1,387 @@
+# Funkloch KI (`funkloch-ki`)
+
+KI-Chat, der vollständig auf dem eigenen Rechner läuft. Ein kleines Rust-Programm
+(ohne tokio) startet einen lokalen HTTP-Server mit eingebetteter Oberfläche und
+reicht Fragen an `llama-server` aus llama.cpp weiter, der als Kindprozess nur auf
+127.0.0.1 lauscht. Nichts verlässt den Rechner: keine Telemetrie, keine Cloud-API,
+kein Nachladen aus dem Internet (`llama-server --offline`, strenge CSP).
+
+Stand: 30.11.2026. Modulversion **0.1.0** (eigener Versionsstand, unabhängig von
+Launcher und anderen Modulen; `[package.metadata.funkloch] min_launcher = "0.2.0"`
+in `crates/funkloch-ki/Cargo.toml`). `/health` und `--version` melden diese
+Version; für Testbuilds lässt sie sich beim Bauen über die Umgebungsvariable
+`FUNKLOCH_KI_VERSION_OVERRIDE` ersetzen.
+
+## Aufruf (Modul-Schnittstelle, FUNKLOCH.md §6)
+
+```
+funkloch-ki --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang de \
+            [--base-path /ki] [--wiki-url http://127.0.0.1:<port>/] \
+            [--server-url http://127.0.0.1:11434/v1] [--llama-server <pfad>]
+```
+
+- `--pack` mehrfach: `.gguf`-Datei oder Ordner (alle `.gguf` darin). Bild-Projektoren
+  (`mmproj-*`), Vorhersageköpfe (`mtp-*`) und Teile 2…n geteilter Dateien
+  (`-00002-of-00003.gguf`) werden übersprungen, kaputte Dateien mit Meldung auf stderr.
+  Name, Lizenz und Maße kommen aus den GGUF-Metadaten (eigener kleiner Leser, `gguf.rs`).
+- Auf stdout genau eine Zeile `{"event":"ready","url":"http://127.0.0.1:<port>/"}` –
+  sofort, das Modell wird **erst bei Bedarf** geladen (beim ersten Tippen bzw. Senden),
+  so bleibt die 20-s-Wartezeit des Launchers unproblematisch.
+- `GET /health` → `{"status":"ok","version":"0.1.0"}`.
+- Beenden: SIGTERM/SIGINT, Ende einer stdin-Pipe, Wegfall des Elternprozesses (Unix) –
+  jeweils wird `llama-server` mitbeendet (siehe unten), dann Ende mit Code 0.
+- Host-Prüfung wie bei der Karte (nur `localhost`/Loopback mit richtigem Port; bei
+  `--bind 0.0.0.0` zusätzlich IP-Adressen), sonst 403.
+- `--base-path`: wie Wiki/Karte – Seiten tragen `<base href>`, alle Adressen sind relativ,
+  Adressen mit Präfix werden ebenfalls angenommen. Geprüft mit einem Test-Proxy.
+  Die gestreamte Chat-Antwort kommt als `Transfer-Encoding: chunked` (geht nicht anders).
+- `--server-url`: vorhandener OpenAI-kompatibler Server (Ollama, LM Studio, ein eigener
+  llama-server). Nur `http://` zu `localhost` oder IP-Adressen aus Loopback/privaten
+  Netzen (RFC 1918, Link-Local, IPv6 ULA) – keine Namen, keine Zugangsdaten in der URL,
+  kein Proxy aus der Umgebung, keine Weiterleitungen. Die Modelle kommen dann von
+  `GET …/models`; `--pack` wird ignoriert.
+- `--wiki-url`: laufendes Funkloch Wiki zum Nachschlagen (gleiche Adressregeln).
+
+HTTP-Schnittstelle der Oberfläche: `GET /api/status`, `POST /api/laden`
+(`{"modell","trotzdem"}`), `POST /api/entladen`, `POST /api/chat` (NDJSON-Strom),
+`POST /api/abbrechen`. Alle `POST` brauchen `Content-Type: application/json` und den
+Kopf `X-Funkloch-KI: 1`; `Origin` und `Sec-Fetch-Site` müssen zur eigenen Herkunft
+passen. Damit kann eine fremde Webseite im selben Browser keine Anfragen auslösen
+(kein „einfacher“ CORS-Request möglich, Vorabprüfungen werden nie erlaubt).
+
+## Technikentscheidung
+
+| Variante | Geschwindigkeit | Bauaufwand (4 Plattformen) | Größe | Lizenz | Wartung |
+|---|---|---|---|---|---|
+| (a) `llama-server` aus den offiziellen llama.cpp-Releases als Kindprozess | Metal auf Apple Silicon, CPU-Varianten mit Laufzeit-Auswahl (AVX2/AVX-512/…, ARM-Varianten) | keiner – fertige, signierte (macOS arm64 ad hoc) Dateien je Plattform | 13–20 MB je Modul-Archiv | MIT (+ MIT/BSD/gemeinfrei, Windows: LLVM-OpenMP Apache-2.0) | Version tauschen = Tag + 6 Prüfsummen ändern |
+| (b) llama.cpp per Rust-Bindings einkompiliert | wie (a) | hoch: C++/CMake je Ziel, Metal-Shader, Windows-MSVC, Linux-ARM in CI; Bindings hinken llama.cpp hinterher | ähnlich | MIT | Bindings-Updates + eigene Build-Pflege |
+| (c) reine Rust-Inferenz (candle, mistral.rs) | deutlich langsamer auf CPU, GGUF-Abdeckung neuer Modelle (Gemma 4, Ministral 3) lückenhaft | mittel | ähnlich | MIT/Apache | Modellunterstützung hängt am Projekt |
+| (d) vorhandenes Ollama/LM Studio | wie deren Technik | keiner | 0 | – (Nutzer installiert selbst) | – |
+
+**Entschieden: (a) als Standard, (d) als Option `--server-url`.** Die Erwartung des
+Auftraggebers hat sich bestätigt: llama.cpp veröffentlicht inzwischen neben den
+täglichen Builds stabile Versionen (v1.1.0 vom 26.11.2026 = Build **b12774**) mit
+fertigen Dateien für alle Zielplattformen. (b) würde nur die Prozessgrenze sparen,
+kostet aber viel CI-Aufwand; (c) ist für Laien zu langsam; (d) setzt eine zusätzliche
+Installation voraus und bleibt deshalb Option. Ein Absturz im Modell reißt bei (a)
+außerdem nicht die Oberfläche mit (der Nutzer bekommt eine Meldung, das Modell wird
+beim nächsten Senden neu geladen).
+
+Vulkan wird bewusst **nicht** ausgeliefert: Die Vulkan-Dateien sind 2–3× so groß
+(Linux: `libggml-vulkan.so` 44 MB), brauchen einen passenden Treiber und bringen auf
+integrierter Grafik oft nichts oder Abstürze. CPU ist überall robust. Später möglich:
+eigenes Zusatzpaket „GPU (Vulkan)“ mit Rückfall auf CPU.
+
+### llama.cpp b12774 (v1.1.0) – gepinnte Dateien
+
+Quelle: <https://github.com/ggml-org/llama.cpp/releases/tag/b12774> (Tag v1.1.0 enthält
+nur `nightly-tag.txt` = `b12774`). SHA-256 von GitHub veröffentlicht (Asset-„digest“)
+und beim Laden selbst nachgerechnet (`packaging/ki/llama-holen.sh` bricht sonst ab).
+
+| Plattform | Release-Datei | Größe | SHA-256 | Modul-Archiv (gemessen) |
+|---|---|---|---|---|
+| macos-aarch64 | `llama-b12774-bin-macos-arm64.tar.gz` | 16,9 MB | `70311c47…5814d` | 13,5 MB |
+| macos-x86_64 | `llama-b12774-bin-macos-x64.tar.gz` | 12,6 MB | `0368e3db…6ed862` | 13,1 MB |
+| linux-x86_64 | `llama-b12774-bin-ubuntu-x64.tar.gz` | 23,5 MB | `ab5837cc…034dbb` | 18,9 MB |
+| linux-aarch64 | `llama-b12774-bin-ubuntu-arm64.tar.gz` | 19,0 MB | `068e15b2…aa4214` | 14,8 MB |
+| windows-x86_64 | `llama-b12774-bin-win-cpu-x64.zip` | 25,3 MB | `44b70b20…a61836` | 20,5 MB |
+| (windows-aarch64) | `llama-b12774-bin-win-cpu-arm64.zip` | 13,4 MB | `0ba85243…f8c6b3c` | nicht gebaut |
+
+Vollständige Prüfsummen stehen in `packaging/ki/llama-holen.sh`. Die Archivgrößen
+enthalten `funkloch-ki` (Release, macOS arm64: 1,9 MB), Lizenzen und `llama/`;
+für die fremden Plattformen wurde beim Messen das macOS-Programm als Platzhalter
+eingesetzt (±1 MB).
+
+Mitgenommen wird nur, was `llama-server` braucht (aus den Archiven, unverändert,
+Links aufgelöst – der Launcher erlaubt keine Links in Archiven):
+
+- macOS: `llama-server`, `libllama-server-impl.dylib`, `lib{llama-common,mtmd,llama,ggml,ggml-base,ggml-cpu,ggml-blas,ggml-metal,ggml-rpc}.1.dylib`
+  (rpath `@loader_path`). arm64 ist ad hoc signiert (Signatur bleibt gültig, wird geprüft),
+  x86_64 unsigniert (Intel-Macs verlangen keine Signatur).
+- Linux: `llama-server`, `libllama-server-impl.so`, `lib{llama-common,mtmd,llama,ggml,ggml-base}.so.1`,
+  alle `libggml-cpu-*.so` (ggml wählt zur Laufzeit; rpath `$ORIGIN`). Vom System nötig:
+  glibc ≥ 2.34 und libstdc++ (GLIBCXX 3.4.30) auf x86_64, also etwa Ubuntu 22.04/Debian 12;
+  auf aarch64 glibc ≥ 2.38 (Ubuntu 24.04/Debian 13); außerdem `libgomp1` und OpenSSL 3
+  (`libssl3`). Fehlen sie, zeigt die Oberfläche einen verständlichen Hinweis.
+- Windows: `llama-server.exe`, `llama-server-impl.dll`, `llama-common.dll`, `mtmd.dll`,
+  `llama.dll`, `ggml.dll`, `ggml-base.dll`, alle `ggml-cpu*.dll`, `libomp.dll`.
+  Die DLLs brauchen die **Microsoft Visual C++ Redistributable** (MSVCP140/VCRUNTIME140,
+  nicht im Archiv). Fehlt sie, endet llama-server mit `0xC0000135`; die Oberfläche sagt
+  dann, was zu installieren ist (siehe „Entscheidungen“).
+- Lizenztexte: `llama/LIZENZEN.txt` (llama.cpp/ggml MIT, cpp-httplib MIT, nlohmann/json MIT,
+  xxHash BSD-2-Clause, subprocess.h Unlicense, sha1/sha256/stb_image/miniaudio gemeinfrei;
+  unter Windows zusätzlich der LLVM-OpenMP-Text aus dem Release). Wird unter `/lizenzen`
+  angezeigt. Kein GPL-Code im Paket; `libgomp` (GCC, GPL mit Runtime-Ausnahme) wird unter
+  Linux nur dynamisch vom System benutzt, nicht mitgeliefert.
+
+Aufruf von llama-server: `--host 127.0.0.1 --port <frei> --ctx-size 8192 --parallel 1
+--no-webui --offline --no-slots --cache-ram 0`, Schlüssel über `LLAMA_API_KEY`
+(zufällig je Start, nicht in der Prozessliste). GPU-Schichten und Threads bleiben auf
+`auto` (Metal auf Apple Silicon automatisch, `--fit on` passt an den Speicher an).
+`--cache-ram 0` verhindert den bis zu 8 GiB großen Prompt-Zwischenspeicher.
+
+## Kindprozess endet immer mit
+
+- **Unix:** Zwischen `funkloch-ki` und `llama-server` sitzt ein Hüter
+  (`funkloch-ki --hueter …`, gleiches Programm). Seine stdin ist eine Pipe, deren
+  Schreibende nur `funkloch-ki` hält. Endet `funkloch-ki` auf **beliebige** Weise
+  (auch `kill -9`, Absturz, `panic = "abort"`), schließt das Betriebssystem die Pipe;
+  der Hüter schickt SIGTERM an die Prozessgruppe von llama-server, nach 1,5 s SIGKILL.
+  macOS hat kein `PR_SET_PDEATHSIG`, die Pipe funktioniert überall. Linux zusätzlich:
+  `PR_SET_PDEATHSIG` (Hüter SIGTERM, llama-server SIGKILL; gestartet aus einem dauerhaft
+  laufenden Thread, weil das Signal am startenden Thread hängt).
+  Restlücke: Wird unter macOS gezielt nur der Hüter mit `kill -9` beendet, bliebe
+  llama-server übrig (nicht durch Absturz von funkloch-ki erreichbar).
+- **Windows:** Job-Objekt mit `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`; das Handle hält nur
+  `funkloch-ki`, beim Prozessende schließt Windows es und beendet llama-server. Ohne
+  Konsolenfenster (`CREATE_NO_WINDOW`). Nur per `cargo clippy --target x86_64-pc-windows-msvc`
+  in einem Hilfs-Crate geprüft, nicht auf Windows ausgeführt.
+- Getestet (automatisch, mit Test-Doppelgänger): SIGTERM, stdin-Ende, SIGKILL von
+  funkloch-ki (auch mit einem Kind, das SIGTERM ignoriert), Modellwechsel und Entladen.
+  Von Hand mit echtem llama-server: `kill -9` auf funkloch-ki und stdin-Ende → `pgrep`
+  findet danach keinen llama-server.
+
+## Arbeitsspeicher
+
+Vor dem Laden: Bedarf ≈ Dateigröße + Kontextspeicher (aus den GGUF-Maßen, 8192 Token, f16)
++ 400 MB. Mehr als 80 % des gesamten Speichers → „reicht nicht“, mehr als gerade frei
+(Linux `MemAvailable`, Windows `ullAvailPhys`; unter macOS nicht aussagekräftig) → „knapp“.
+In beiden Fällen fragt die Oberfläche („Nicht laden“ / „Trotzdem laden“). Zum Ausprobieren:
+`FUNKLOCH_KI_RAM_MB=4000` bzw. `FUNKLOCH_KI_RAM_FREI_MB=…`. Beispiel kleines Modell:
+geschätzt 3,4 GB, gemessen 3,0–3,2 GB (RSS von llama-server).
+
+## Sprachmodelle
+
+Alle drei aus dem offiziellen Repository von Mistral AI auf Hugging Face, Lizenz
+**Apache-2.0** (<https://www.apache.org/licenses/LICENSE-2.0>): Nutzung, Weitergabe und
+Verlinkung ohne Einschränkung; verlangt nur, bei Weitergabe Lizenz und Hinweise beizulegen
+(wir verlinken nur; die GGUF-Datei nennt `general.license = apache-2.0`). Keine
+Nutzungsrichtlinie mit Auflagen für Laien. Kontextlänge laut Datei 262 144 Token
+(funkloch-ki nutzt 8192). Chat-Vorlage ist in der Datei (Jinja, Mistral-Format mit
+Systemprompt), llama-server wendet sie an. Empfohlene Quantisierung **Q4_K_M** (vom
+Hersteller selbst bereitgestellt). Revision fest gepinnt (`resolve/<commit>/…`).
+
+| Stufe | Datei | Größe | SHA-256 (Quelle) | RAM |
+|---|---|---|---|---|
+| klein | [Ministral-3-3B-Instruct-2512-Q4_K_M.gguf](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf) | 2 147 023 008 B | `9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8` (Hugging Face LFS, selbst nachgerechnet) | ab 8 GB |
+| mittel | [Ministral-3-8B-Instruct-2512-Q4_K_M.gguf](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf) | 5 198 911 904 B | `33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761` (Hugging Face LFS, nicht selbst geladen) | ab 16 GB |
+| groß | [Ministral-3-14B-Instruct-2512-Q4_K_M.gguf](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf) | 8 239 593 024 B | `824e0f3373e69b84f2cae46fdcb9bd1ebc6ab3bfc7acc125d818b7b8178cc613` (Hugging Face LFS, nicht selbst geladen) | 16 GB knapp, 32 GB empfohlen |
+
+Mittel und groß sind größer als 4 GiB: passen nicht auf USB-Sticks mit FAT32.
+
+**Ausprobiert** (MacBook M3 Pro, 18 GB, Metal, llama.cpp b12774, 8 deutsche Fragen:
+Alltag, Rechnen, Wissen, Notfall):
+
+| Modell | Datei | Ladezeit | Antwort | Prompt | RAM (RSS) |
+|---|---|---|---|---|---|
+| Ministral 3 3B Instruct Q4_K_M | 2,1 GB | 5,5–6 s (kalt), <1 s (Cache) | **≈ 55 Token/s** | 300–500 Token/s | 3,0–3,2 GB |
+| Gemma 4 E2B-it Q4_0 (ggml-org) | 2,8 GB | 1–2 s | ≈ 65 Token/s | 400–900 Token/s | 2,9–3,0 GB |
+
+Ehrliche Einschätzung: Beide schreiben flüssiges, gut lesbares Deutsch in Du-Form und
+rechnen einfache Textaufgaben richtig (6 Äpfel). Bei Fakten und vor allem bei Notfällen
+sind die kleinen Modelle **unzuverlässig**: Ministral nannte die Zugspitze „höchsten Berg
+der Alpen“, empfahl bei Bewusstlosigkeit nicht die stabile Seitenlage („nicht auf die
+Bauchseite“), behauptete, manche Keime überlebten das Abkochen, und gab beim Notvorrat
+1 l statt der vom BBK empfohlenen 2 l Wasser pro Person und Tag an. Gemma 4 E2B war
+vorsichtiger, aber oberflächlich (bei Bewusstlosigkeit nur „112 anrufen“) und verlegte
+Adenauer in die Wiedervereinigung. Für Formulieren, Zusammenfassen, Erklären von
+Alltagsdingen und Ideen ist das kleine Modell brauchbar; als Ratgeber in Notfällen nicht –
+deshalb der dauerhafte Hinweis und der vorsichtige Systemprompt. Mit „Mit Wikipedia
+nachschlagen“ wurden die Antworten zu Zugspitze, Adenauer und Wärmepumpe spürbar genauer
+(siehe unten). Gemma 4 E2B denkt standardmäßig erst nach (verbraucht Token, ohne dass es
+sichtbar ist); funkloch-ki schaltet das über `chat_template_kwargs.enable_thinking=false`
+ab (`--reasoning-budget 0` funktionierte bei Gemma 4 nicht sauber: der Gedankengang landete
+in der Antwort).
+
+**Warum Ministral 3:** offizielle GGUF-Dateien des Herstellers mit veröffentlichten
+Prüfsummen, Apache-2.0, Deutsch offiziell unterstützt, dieselbe Familie in drei Größen
+(gleiches Verhalten, gleiche Vorlage, kein Denkmodus), klein mit 2,1 GB genau im Rahmen.
+**Gleichwertige Alternative: Gemma 4** (seit Version 4 ebenfalls Apache-2.0, ohne eigene
+Nutzungsbedingungen; Seite <https://gemma.ai/resources/apache-2/>): E2B (2,8–3,3 GB),
+E4B (Google QAT Q4_0 5,15 GB, `google/gemma-4-E4B-it-qat-q4_0-gguf`), für 32 GB das
+schnelle MoE-Modell 26B-A4B (Google QAT Q4_0, 14,4 GB, SHA-256
+`3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d`, nicht getestet).
+Nicht gewählt: Llama (eigene Lizenz mit Auflagen), Qwen (offizielle GGUFs veraltet,
+größere Modelle mit eigener Lizenz), IBM Granite 4.2 (Apache-2.0, aber Deutsch schwächer
+eingeschätzt; nicht getestet), Teuken (neuere Version nur nicht kommerziell).
+
+## Oberfläche
+
+Eingebettet (`web/`, ≈ 30 KB, kein Fremdcode), Texte aus `i18n/ki.de.ftl`, Farben nur
+über `var(--…)` aus `design/theme.toml` (`funkloch_core::theme::css`), hell/dunkel über
+`prefers-color-scheme` (Debug-Builds: `?schema=hell|dunkel`). Linksbündig, feine Linien,
+eine Akzentfarbe, Festbreitenschrift nur für Modellname, Ladezeit und Code. Beiträge sind
+Absätze mit Beschriftung „Du“/„Funkloch KI“ und Linie dazwischen, keine Sprechblasen.
+
+- Modellauswahl nur bei mehreren Modellen; „Antworten: Knapp / Normal / Freier formuliert“
+  (max. 400/1200/1200 Token, Temperatur 0,3/0,4/0,9).
+- Dauerhafter Hinweis unter der Kopfleiste; Fußzeile: Unterhaltung wird nicht gespeichert.
+- Senden/Abbrechen, Enter sendet, „Neue Unterhaltung“, „Kopieren“ je Antwort,
+  „Unterhaltung speichern“ als Textdatei (inkl. Modell, Hinweis, Quellen).
+- Ladezustand mit Sekunden; RAM-Warnung vor dem Laden; Fehler laienverständlich mit
+  aufklappbaren Einzelheiten.
+- Modelltext wird **nie** als HTML eingesetzt: eigene kleine Formatierung (Absätze,
+  Listen, Code-Blöcke, `code`, **fett**, *kursiv*, Überschriften als fette Zeile,
+  Tabellen als Festbreitentext) ausschließlich mit `createElement`/`textContent`.
+  Ein Test verbietet `innerHTML` & Co. in `app.js`; im Browser geprüft, dass
+  `<script>`/`<b>` aus einer Antwort als Text erscheinen.
+- Lange Unterhaltungen: Der Anfang wird weggelassen, wenn er nicht mehr in den Kontext
+  passt (Hinweis in der Antwort).
+
+Systemprompt: `crates/funkloch-ki/systemprompt.de.txt` (sachlich, Sprache der Frage,
+Unsicherheit zugeben, kein Internet, bei Gesundheit/Recht/Notfall vorsichtig, 112).
+
+## Mit Wikipedia nachschlagen (umgesetzt)
+
+Mit `--wiki-url` erscheint ein Häkchen „Mit Wikipedia nachschlagen“. Aus der Frage werden
+Suchbegriffe gewonnen (Namen aus mehreren großgeschriebenen Wörtern zuerst, dann lange
+Wörter ohne Füllwörter, höchstens 4 Suchen). `GET <wiki>/api/search?q=…` liefert Titel;
+übernommen werden nur Artikel mit genau diesem Titel (höchstens 3). Von ihnen holt
+funkloch-ki `/inhalt/…` (statt `/lesen/…`), nimmt die ersten `<p>`-Absätze (max.
+1500 Zeichen, ohne Fußnoten) und hängt sie an den Systemprompt. Unter der Antwort stehen
+die Artikel als Links ins Wiki. Wiki nicht erreichbar → Antwort ohne Nachschlagen mit
+Hinweis. Geprüft mit `wikipedia_de_top_mini_2026-10.zim` und Ministral 3B.
+
+Grenzen: Das Wiki hat nur eine Titelsuche (keine Volltextsuche), Fragen ohne klaren
+Begriff („Was tun bei Sonnenbrand?“) finden oft nichts. Hinter einem Freigabe-Proxy zeigen
+die Quellen-Links auf `127.0.0.1:<wiki-port>`; das Freigabe-Modul müsste dann seine eigene
+Wiki-Adresse übergeben.
+
+**Für den Launcher:** Ist `funkloch-wiki` gestartet (oder startbar), `funkloch-ki` mit
+`--wiki-url <ready-URL des Wiki>` starten (Reihenfolge: erst Wiki, dann KI). Ohne
+laufendes Wiki die Option weglassen.
+
+## Tests
+
+- `cargo test -p funkloch-ki`: 26 Einheitentests (GGUF-Leser, SSE-Parser, Verlauf kürzen,
+  Chunked-Ausgabe, RAM-Stufen, Adressprüfung, Wikipedia-Begriffe/Auszüge mit Schein-Wiki …)
+  und 14 Ende-zu-Ende-Tests mit `examples/attrappe.rs`, einem Test-Doppelgänger für
+  llama-server (`/health` mit 503 beim Laden, `/v1/models`, `/v1/chat/completions` als
+  SSE; Modi `startfehler`, `absturz`, `haengt`, `stur`): ready-Zeile, /health, Host-Prüfung,
+  CSP, POST-Schutz, base-path über Test-Proxy, Streaming (erstes Stück lange vor dem Ende),
+  Abbrechen (Knopf und geschlossene Verbindung, Doppelgänger meldet Abbruch), Parallelzugriff,
+  RAM-Warnung, Startfehler und fehlendes Programm, Absturz mitten in der Antwort,
+  Kindprozess endet bei SIGTERM/stdin-Ende/SIGKILL, Modellwechsel, `--server-url`.
+  Die Beispiele baut `cargo test` mit; bei `--test modul` allein vorher
+  `cargo build -p funkloch-ki --example attrappe`.
+
+## Was für die Einbindung noch zu tun ist (außerhalb dieses Moduls)
+
+**release.yml**
+- Job `licenses`: `funkloch-ki` in die Schleife (`THIRD-PARTY-funkloch-ki.txt`).
+- Version des Moduls aus dem Crate lesen (eigener Stand!):
+  `cargo metadata --no-deps --format-version 1 | jq -r '.packages[]|select(.name=="funkloch-ki")|.version'`,
+  `min_launcher` aus `.metadata.funkloch.min_launcher`.
+- Bauen: `-p funkloch-ki` zu den `cargo build`-Aufrufen (alle vier Läufe; macOS beide Ziele).
+- Packen (pro Plattform, statt `make-module.sh`):
+  `packaging/ki/make-ki-module.sh "$KI_VERSION" <plattform> target/<ziel>/release/funkloch-ki[.exe] licenses/THIRD-PARTY-funkloch-ki.txt dist`
+  – Linux mit `linux-x86_64`/`linux-aarch64`, Windows `windows-x86_64` (Git-Bash hat
+  `curl`, `unzip`, `7z`), macOS **zweimal**: `macos-aarch64` mit
+  `target/aarch64-apple-darwin/…` und `macos-x86_64` mit `target/x86_64-apple-darwin/…`
+  (kein `lipo`; die Rust-Programme sind vom Linker ad hoc signiert).
+  Optional Cache für die llama-Dateien (6. Argument) per `actions/cache` mit Schlüssel `b12774`.
+- Release-Job: Dateiliste und `test -f` um die fünf `funkloch-ki-*`-Archive ergänzen;
+  `funkloch-pack module --dir dist --id funkloch-ki --version "$KI_VERSION" --name "Funkloch KI" --description "KI-Chat, der vollständig auf deinem Rechner läuft – ohne Internet." --min-launcher "$KI_MIN_LAUNCHER" --base-url "$base" --catalog dist/catalog.json --out dist/catalog.json`
+  (lokal mit den fünf Probe-Archiven ausprobiert: alle erkannt und geprüft);
+  `gh release create` um die Archive ergänzen. Hinweis: Linux-x86_64 wird auf
+  ubuntu-22.04 gebaut – passt zu llama.cpp (glibc 2.34).
+
+**scripts/test-release-mac.sh**: `-p funkloch-ki` bauen (beide Ziele), `cargo about` für
+`funkloch-ki`, zweimal `packaging/ki/make-ki-module.sh … macos-aarch64|macos-x86_64`,
+`funkloch-pack module … --id funkloch-ki --version "$ver"` (bzw. eigene KI-Version mit
+Testzähler, Build mit `FUNKLOCH_KI_VERSION_OVERRIDE`), Upload der beiden Archive.
+
+**packaging/module/make-module.sh**: bleibt für Wiki/Karte. Für die KI wird
+`packaging/ki/make-ki-module.sh` benutzt (braucht zusätzlich den Ordner `llama/`).
+Alternative: `make-module.sh` um einen optionalen Zusatzordner erweitern.
+
+**deny.toml**: keine Änderung nötig (`cargo deny check`: advisories/bans/licenses/sources ok).
+Neu im Lockfile ist nur `funkloch-ki`; `libc` stand schon drin und ist jetzt zusätzlich
+Workspace-Abhängigkeit.
+
+**Launcher**: Modul wie die Karte starten (stdin als Pipe offen halten), bei laufendem
+Wiki `--wiki-url` mitgeben (siehe oben). Beim Beenden genügt das Schließen der Pipe;
+funkloch-ki braucht bis zu ≈ 2,5 s, um llama-server zu beenden – innerhalb der 3 s
+Gnadenfrist. Pakete mit `"module": "funkloch-ki"` und Dateien `*.gguf` werden über
+`accepts_packs = ["gguf"]` als `--pack` übergeben.
+
+**Katalog** (`catalog/catalog.base.json`, Einträge in `packs` einfügen):
+
+```json
+{
+  "id": "ki-modell-klein",
+  "module": "funkloch-ki",
+  "name": { "de": "KI-Sprachmodell – klein (Ministral 3 3B)" },
+  "description": { "de": "Für Rechner mit 8 GB Arbeitsspeicher. Schnell, schreibt gutes Deutsch, macht aber bei Fakten Fehler – im Zweifel nachschlagen. Braucht etwa 3,5 GB Arbeitsspeicher." },
+  "version": "2512",
+  "language": "de",
+  "files": [
+    {
+      "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+      "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+      "size": 2147023008
+    }
+  ],
+  "license": "Apache-2.0",
+  "source": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF",
+  "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0"
+},
+{
+  "id": "ki-modell-mittel",
+  "module": "funkloch-ki",
+  "name": { "de": "KI-Sprachmodell – mittel (Ministral 3 8B)" },
+  "description": { "de": "Für Rechner mit 16 GB Arbeitsspeicher. Genauer als das kleine Modell, antwortet etwas langsamer. Braucht etwa 7 GB Arbeitsspeicher. Passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)." },
+  "version": "2512",
+  "language": "de",
+  "files": [
+    {
+      "url": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+      "sha256": "33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761",
+      "size": 5198911904
+    }
+  ],
+  "license": "Apache-2.0",
+  "source": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF",
+  "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0"
+},
+{
+  "id": "ki-modell-gross",
+  "module": "funkloch-ki",
+  "name": { "de": "KI-Sprachmodell – groß (Ministral 3 14B)" },
+  "description": { "de": "Für Rechner mit 32 GB Arbeitsspeicher (mit 16 GB knapp). Die besten Antworten, aber langsamer. Braucht etwa 10 GB Arbeitsspeicher. Passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)." },
+  "version": "2512",
+  "language": "de",
+  "files": [
+    {
+      "url": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
+      "sha256": "824e0f3373e69b84f2cae46fdcb9bd1ebc6ab3bfc7acc125d818b7b8178cc613",
+      "size": 8239593024
+    }
+  ],
+  "license": "Apache-2.0",
+  "source": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF",
+  "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0"
+}
+```
+
+(„Braucht etwa …“ für mittel/groß ist mit der Formel aus `speicher.rs` grob geschätzt,
+nicht gemessen.)
+
+**Katalogschema:** sinnvoll wäre ein optionales Feld bei Paketen, z. B.
+`"min_ram": 8000000000` (Byte, empfohlener Arbeitsspeicher). Der Launcher könnte es neben
+der Größe anzeigen und vor dem Download warnen, wenn der Rechner weniger hat. Bis dahin
+steht es im Beschreibungstext; funkloch-ki warnt zusätzlich vor dem Laden.
+
+## Offen / nicht geprüft
+
+- Nicht auf echten Geräten ausgeführt: Windows (Job-Objekt, VC++-Laufzeit, Konsolenfenster),
+  Linux x86_64/aarch64 (Bibliotheken, `PR_SET_PDEATHSIG`), Intel-Mac. Windows- und
+  Linux-Code nur per `cargo clippy --target …` in einem Hilfs-Crate geprüft.
+- Mittleres und großes Modell nicht geladen/getestet (Download-Rahmen); Gemma 4 E2B
+  nur zum Vergleich getestet.
+- Vulkan/CUDA nicht ausgeliefert. Nur CPU gemessen auf demselben Mac (`-ngl 0`, 6 Threads):
+  3B-Modell 32 Token/s Antwort, 138 Token/s Prompt. Ein älterer oder sparsamer
+  x86-Laptop dürfte deutlich langsamer sein (nicht gemessen); die erste Antwort mit
+  Systemprompt braucht dort spürbar länger.
+- Safari/Firefox und echte Handys nicht geprüft (nur Handybreite in Headless-Chrome).
+- Weitere Sprachen der Oberfläche; Volltextsuche für das Nachschlagen.

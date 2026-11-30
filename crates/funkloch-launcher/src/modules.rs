@@ -75,6 +75,48 @@ impl Runner {
         }
     }
 
+    /// Startet ein laufendes Modul mit neuer Befehlszeile neu (für die
+    /// Freigabe, wenn sich die Liste der Dienste ändert). Das alte wird im
+    /// selben Hintergrund-Thread erst beendet – so ist der Port wieder frei,
+    /// bevor das neue ihn belegt. Läuft es nicht, wird es einfach gestartet.
+    pub fn restart(&mut self, plan: LaunchPlan, ctx: egui::Context) {
+        let old = match self.mods.remove(&plan.module) {
+            Some(ModState::Running(p)) => Some(p),
+            Some(ModState::Starting) => {
+                // Ein Start läuft schon: nicht doppelt starten.
+                self.mods.insert(plan.module.clone(), ModState::Starting);
+                return;
+            }
+            None => None,
+        };
+        let id = plan.module.clone();
+        self.mods.insert(id.clone(), ModState::Starting);
+        let tx = self.tx.clone();
+        let spawned = std::thread::Builder::new()
+            .name(format!("restart-{id}"))
+            .spawn(move || {
+                if let Some(mut p) = old {
+                    p.stop();
+                }
+                let result = launch::start(&plan, launch::READY_TIMEOUT);
+                let _ = tx.send((plan.module.clone(), result));
+                ctx.request_repaint();
+            });
+        match spawned {
+            // Wie ein Beenden verfolgen: `stop_all` wartet darauf.
+            Ok(h) => self.stopping.push(h),
+            Err(e) => {
+                let _ = self.tx.send((
+                    id.clone(),
+                    Err(Error::ModuleStartFailed {
+                        module: id,
+                        detail: e.to_string(),
+                    }),
+                ));
+            }
+        }
+    }
+
     /// Zustand eines Moduls.
     pub fn state(&self, id: &str) -> Option<&ModState> {
         self.mods.get(id)
@@ -139,6 +181,12 @@ impl Runner {
         }
         for h in self.stopping.drain(..) {
             let _ = h.join();
+        }
+        // Was ein Neustart inzwischen gestartet hat, ebenfalls beenden.
+        for (_, result) in self.rx.try_iter() {
+            if let Ok(mut p) = result {
+                p.stop();
+            }
         }
     }
 }

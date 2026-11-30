@@ -1,5 +1,7 @@
 //! Hauptfenster: Bibliothek, Katalog, Quellen und Einstellungen.
 
+mod share;
+
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -22,6 +24,7 @@ use crate::online::{self, Fetched, NetConfig};
 use crate::outline;
 use crate::style;
 use crate::worker::{Event, Job, Task, Worker, UPDATE_JOB_ID, VERSION};
+use funkloch_core::share::SHARE_MODULE;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum View {
@@ -127,6 +130,8 @@ enum Confirm {
         label: String,
         task: Task,
     },
+    /// Erklärung vor dem ersten Einschalten der Freigabe im Heimnetz.
+    Share,
 }
 
 /// Aktionen aus der Bibliothek, die nach dem Zeichnen ausgeführt werden.
@@ -137,6 +142,8 @@ struct LibraryActions {
     stop: Option<String>,
     open: Option<String>,
     to_catalog: bool,
+    share_on: bool,
+    share_off: bool,
 }
 
 impl FunklochApp {
@@ -146,6 +153,17 @@ impl FunklochApp {
         if info.is_none() && self.shot_info.as_deref() == Some(id) {
             *info = Some((scope.to_string(), id.to_string()));
         }
+    }
+
+    /// Nur Screenshot: keinen Browser öffnen (er verdeckt das Fenster, das dann nicht mehr zeichnet).
+    #[cfg(feature = "screenshot")]
+    fn screenshot_mode(&self) -> bool {
+        self.shot.is_some()
+    }
+
+    #[cfg(not(feature = "screenshot"))]
+    fn screenshot_mode(&self) -> bool {
+        false
     }
 
     #[cfg(not(feature = "screenshot"))]
@@ -203,6 +221,8 @@ pub struct FunklochApp {
     ctx: Option<egui::Context>,
     /// Gestartete Module (Wiki, Karte …).
     runner: Runner,
+    /// Freigabe im Heimnetz.
+    share: share::ShareState,
     /// Offener Ordner-Dialog.
     picker: Option<crate::picker::Picker>,
     /// Suchtext im Katalog.
@@ -227,6 +247,8 @@ pub struct FunklochApp {
     shot_info: Option<String>,
     #[cfg(feature = "screenshot")]
     shot_state: Option<String>,
+    #[cfg(feature = "screenshot")]
+    shot_started: std::collections::HashSet<String>,
 }
 
 impl FunklochApp {
@@ -268,6 +290,7 @@ impl FunklochApp {
             restarting: false,
             ctx: Some(cc.egui_ctx.clone()),
             runner: Runner::default(),
+            share: share::ShareState::default(),
             picker: None,
             search: String::new(),
             search_seen: String::new(),
@@ -284,6 +307,8 @@ impl FunklochApp {
             shot_info: None,
             #[cfg(feature = "screenshot")]
             shot_state: None,
+            #[cfg(feature = "screenshot")]
+            shot_started: Default::default(),
         };
         let root = match resolve_data_dir(data_dir) {
             Ok(r) => r,
@@ -353,6 +378,40 @@ impl FunklochApp {
         let Some(state) = self.shot_state.clone() else {
             return;
         };
+        match state.as_str() {
+            // Echt: Wiki und Karte starten, dann die Freigabe (ohne Rückfrage).
+            "freigabe" => {
+                for id in ["funkloch-wiki", "funkloch-karte"] {
+                    if self.runner.state(id).is_none() && !self.shot_started.contains(id) {
+                        self.shot_started.insert(id.to_string());
+                        self.start_module(id);
+                    }
+                }
+                let modules_up = ["funkloch-wiki", "funkloch-karte"]
+                    .iter()
+                    .all(|id| matches!(self.runner.state(id), Some(ModState::Running(_))));
+                if modules_up && !self.share.on && !self.shot_started.contains(SHARE_MODULE) {
+                    self.shot_started.insert(SHARE_MODULE.to_string());
+                    self.share_start();
+                }
+                let ready = modules_up
+                    && matches!(self.runner.state(SHARE_MODULE), Some(ModState::Running(_)))
+                    && self
+                        .share
+                        .args
+                        .as_ref()
+                        .is_some_and(|a| a.iter().filter(|x| *x == "--dienst").count() == 2);
+                if !ready {
+                    if let Some(s) = &mut self.shot {
+                        s.hold();
+                    }
+                }
+            }
+            "freigabe-erklaerung" if self.confirm.is_none() => {
+                self.confirm = Some(Confirm::Share);
+            }
+            _ => {}
+        }
         let first_pack = self.sources.iter().find_map(|s| {
             let vc = s.status.catalog()?;
             let pack = vc
@@ -479,6 +538,7 @@ impl FunklochApp {
                 self.sizes.insert(format!("p:{}", p.id), dir_size(&path));
             }
         }
+        self.refresh_share_specs();
     }
 
     /// Alle Quellen: zuerst die eingebaute Standardquelle (falls an), dann die eigenen.
@@ -921,13 +981,24 @@ impl FunklochApp {
             return;
         };
         let packs = self.packs_for(m);
-        let plan = funkloch_core::launch::plan(
+        let mut plan = funkloch_core::launch::plan(
             installer.data(),
             m,
             &packs,
             self.loc.lang(),
             funkloch_core::launch::Bind::Localhost,
         );
+        // Mit Freigabe-Angabe immer unter ihrem Pfadpräfix – so lässt sich die
+        // Freigabe zuschalten, ohne das Modul neu zu starten.
+        let spec = self.share.specs.get(id);
+        if let (Ok(p), Some(spec)) = (plan.as_mut(), spec) {
+            *p = p
+                .clone()
+                .with_base_path(&funkloch_core::share::base_path(spec));
+            self.share.with_base.insert(id.to_string());
+        } else {
+            self.share.with_base.remove(id);
+        }
         match (plan, self.ctx.clone()) {
             (Ok(plan), Some(ctx)) => self.runner.start(plan, ctx),
             (Err(e), _) => self
@@ -935,6 +1006,12 @@ impl FunklochApp {
                 .push(Notice::Error(Message::from_error(&self.loc, &e))),
             (Ok(_), None) => {}
         }
+    }
+
+    /// Datenordner eines Moduls mit `data_dir = true` (bleibt beim Entfernen erhalten).
+    fn module_data_path(&self, m: &funkloch_core::state::InstalledModule) -> Option<PathBuf> {
+        let i = self.installer.as_ref().filter(|_| m.data_dir)?;
+        i.data().module_data_dir(&m.id).ok()
     }
 
     fn open_browser(&mut self, url: &str) {
@@ -959,13 +1036,18 @@ impl FunklochApp {
     fn poll_modules(&mut self) {
         for ev in self.runner.poll() {
             match ev {
+                ModEvent::Started { id, .. } if id == SHARE_MODULE => self.share_started(),
+                ModEvent::Failed { id, error } if id == SHARE_MODULE => self.share_failed(&error),
+                ModEvent::Exited { id } if id == SHARE_MODULE => self.share_exited(),
                 ModEvent::Started { id, url } => {
                     let name = self.module_label(&id);
                     self.notices.push(Notice::Success(
                         self.loc
                             .tr_args("module-started", &[("name", Arg::from(name))]),
                     ));
-                    self.open_browser(&url);
+                    if !self.screenshot_mode() {
+                        self.open_browser(&url);
+                    }
                 }
                 ModEvent::Failed { id, error } => {
                     let reason = self.loc.error(&error);
@@ -1196,6 +1278,7 @@ impl FunklochApp {
             ui.label(style::note(line));
         }
         style::scale_bar(ui);
+        self.share_panel(ui);
 
         if self.state.modules.is_empty() && self.state.packs.is_empty() {
             ui.label(style::h2(self.loc.tr("library-empty")));
@@ -1278,6 +1361,12 @@ impl FunklochApp {
         if acts.remove.is_some() {
             self.confirm = acts.remove;
         }
+        if acts.share_on {
+            self.share_turn_on();
+        }
+        if acts.share_off {
+            self.share_stop(false);
+        }
     }
 
     /// Kopfzeile eines Inhalts-Abschnitts in der Bibliothek: Anzahl und Gesamtgröße.
@@ -1313,13 +1402,15 @@ impl FunklochApp {
         info: &mut Option<(String, String)>,
         acts: &mut LibraryActions,
     ) {
-        let has_packs = !self.packs_for(m).is_empty();
+        let is_share = m.id == SHARE_MODULE;
+        let has_packs = is_share || funkloch_core::launch::can_start(m, self.state.packs.values());
         let run_state = self.runner.state(&m.id);
         let name = display_name(&m.name, &m.id, self.loc.lang());
         let size = self.sizes.get(&format!("m:{}", m.id)).copied().unwrap_or(0);
         let size_text = format::size(&self.loc, size);
         let busy = self.is_busy_with(&m.id);
         let sub = match &run_state {
+            _ if is_share => Some((self.share_row_sub(), false)),
             Some(ModState::Running(p)) => Some((
                 self.loc
                     .tr_args("module-running", &[("url", Arg::from(p.url()))]),
@@ -1351,6 +1442,24 @@ impl FunklochApp {
                 info_hint: &hint,
             },
             |ui| match &run_state {
+                _ if is_share => {
+                    let (on, key) = match run_state {
+                        Some(_) => (true, "share-action-off"),
+                        None => (false, "share-action-on"),
+                    };
+                    let emph = if on {
+                        style::Emph::Outline
+                    } else {
+                        style::Emph::Filled
+                    };
+                    if style::compact(ui, emph, !busy, &self.loc.tr(key), w).clicked() {
+                        if on {
+                            acts.share_off = true;
+                        } else {
+                            acts.share_on = true;
+                        }
+                    }
+                }
                 Some(ModState::Running(p)) => {
                     if style::compact(
                         ui,
@@ -1418,6 +1527,15 @@ impl FunklochApp {
                 ))
                 .wrap(),
             );
+            if let Some(own) = self.module_data_path(m) {
+                ui.add(
+                    egui::Label::new(self.loc.tr_args(
+                        "module-data-kept",
+                        &[("path", Arg::from(own.display().to_string()))],
+                    ))
+                    .wrap(),
+                );
+            }
             if run_state.is_none() && !has_packs {
                 ui.add(egui::Label::new(self.loc.tr("module-needs-pack")).wrap());
                 if ui.link(self.loc.tr("library-go-catalog")).clicked() {
@@ -1425,6 +1543,7 @@ impl FunklochApp {
                 }
             }
             ui.horizontal(|ui| match &run_state {
+                Some(_) if is_share => {}
                 Some(ModState::Running(_)) => {
                     if style::secondary(ui, true, &self.loc.tr("action-stop")).clicked() {
                         acts.stop = Some(m.id.clone());
@@ -2226,6 +2345,7 @@ impl FunklochApp {
                 style::apply_choice(ui.ctx(), choice);
             }
         });
+        self.share_settings(ui);
         if let Some(installer) = &self.installer {
             style::card(ui, |ui| {
                 ui.label(style::h2(self.loc.tr("settings-storage-title")).strong());
@@ -2316,7 +2436,39 @@ impl FunklochApp {
                     );
                     ui.add_space(style::space(1.0));
                     ui.add(egui::Label::new(self.loc.tr("confirm-remove-text")).wrap());
+                    if let Confirm::Remove {
+                        task: Task::RemoveModule(id),
+                        ..
+                    } = confirm
+                    {
+                        let own = self
+                            .state
+                            .modules
+                            .get(id)
+                            .and_then(|m| self.module_data_path(m));
+                        if let Some(own) = own {
+                            ui.add(
+                                egui::Label::new(self.loc.tr_args(
+                                    "module-data-kept",
+                                    &[("path", Arg::from(own.display().to_string()))],
+                                ))
+                                .wrap(),
+                            );
+                        }
+                    }
                     ("confirm-remove-yes", true)
+                }
+                Confirm::Share => {
+                    ui.label(style::h2(self.loc.tr("share-confirm-title")).strong());
+                    ui.add_space(style::space(1.0));
+                    for key in [
+                        "share-confirm-who",
+                        "share-confirm-plain",
+                        "share-confirm-end",
+                    ] {
+                        ui.add(egui::Label::new(self.loc.tr(key)).wrap());
+                    }
+                    ("share-confirm-yes", true)
                 }
             };
             ui.add_space(style::space(2.0));
@@ -2333,14 +2485,13 @@ impl FunklochApp {
             }
         });
         match decision {
-            Some(true) => {
-                if let Some(
-                    Confirm::Install { label, task, .. } | Confirm::Remove { label, task },
-                ) = self.confirm.take()
-                {
-                    self.enqueue(label, task);
+            Some(true) => match self.confirm.take() {
+                Some(Confirm::Install { label, task, .. } | Confirm::Remove { label, task }) => {
+                    self.enqueue(label, task)
                 }
-            }
+                Some(Confirm::Share) => self.share_confirmed(),
+                None => {}
+            },
             Some(false) => self.confirm = None,
             None => {}
         }
@@ -2365,7 +2516,9 @@ impl FunklochApp {
             return;
         };
         self.picker = None;
+        let for_share = std::mem::take(&mut self.share.picking_folder);
         match result {
+            crate::picker::Picked::Folder(path) if for_share => self.share_folder_picked(path),
             crate::picker::Picked::Folder(path) => {
                 self.path_input = path.display().to_string();
                 self.add_source(path);
@@ -2416,6 +2569,7 @@ impl eframe::App for FunklochApp {
         self.poll_fetch();
         self.poll_worker();
         self.poll_modules();
+        self.sync_share();
         self.poll_picker();
         #[cfg(feature = "screenshot")]
         self.shot_stage();

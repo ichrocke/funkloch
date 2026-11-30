@@ -619,6 +619,8 @@ impl Installer {
             platform: platform.to_string(),
             executable: manifest.executable,
             accepts_packs: manifest.accepts_packs,
+            needs_packs: manifest.needs_packs,
+            data_dir: manifest.data_dir,
             installed_at: now_unix(),
         };
         let mut previous = None;

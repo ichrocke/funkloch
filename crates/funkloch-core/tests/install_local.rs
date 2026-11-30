@@ -223,9 +223,14 @@ fn end_to_end_module_and_pack() {
 
     // Entfernen
     inst.uninstall_pack("test-inhalt").unwrap();
+    // Eigene Daten des Moduls (moduldaten/<id>) überstehen das Entfernen.
+    let own = inst.data().module_data_dir(MODULE_ID).unwrap();
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("notiz.md"), b"bleibt").unwrap();
     inst.uninstall_module(MODULE_ID).unwrap();
     assert!(!pdir.exists());
     assert!(!mdir.exists());
+    assert_eq!(std::fs::read(own.join("notiz.md")).unwrap(), b"bleibt");
     let state = stick.state();
     assert!(state.modules.is_empty() && state.packs.is_empty());
     assert!(matches!(

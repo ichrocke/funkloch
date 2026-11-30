@@ -485,9 +485,9 @@ pub fn action_col() -> f32 {
     space(17.0)
 }
 
-/// Breite der Aktionsspalte in der Bibliothek.
+/// Breite der Aktionsspalte in der Bibliothek (passt für „Im Heimnetz freigeben“).
 pub fn action_col_wide() -> f32 {
-    space(22.0)
+    space(25.0)
 }
 
 /// Gewicht einer Schaltfläche in einer Listenzeile.
@@ -706,4 +706,63 @@ pub fn progress(ui: &mut egui::Ui, frac: f32, text: Option<String>, animate: boo
     if let Some(t) = text {
         ui.label(note(t));
     }
+}
+
+/// Seitenlänge eines QR-Codes (einschließlich Ruhezone) in Punkten.
+pub fn qr_side() -> f32 {
+    space(22.0)
+}
+
+/// QR-Code: `n`×`n` Module, `dark(x, y)`. Immer dunkel auf hell (Farben der
+/// hellen Palette, auch im dunklen Modus – manche Handy-Kameras lesen
+/// invertierte Codes nicht) mit einer Ruhezone von vier Modulen. Die
+/// Modulgröße wird auf ganze Bildschirmpixel gerundet, damit die Kanten scharf
+/// bleiben.
+pub fn qr(ui: &mut egui::Ui, n: usize, dark: impl Fn(usize, usize) -> bool) -> egui::Response {
+    const QUIET: usize = 4;
+    let t = theme::builtin();
+    let (ink, paper) = (col(t.light.text), col(t.light.bg));
+    let ppp = ui.ctx().pixels_per_point();
+    let total = n + 2 * QUIET;
+    let module_px = ((qr_side() * ppp) / total as f32).floor().max(1.0);
+    let module = module_px / ppp;
+    let side = module * total as f32;
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(side, side), Sense::hover());
+    // An Pixelraster ausrichten.
+    let origin = egui::pos2(
+        (rect.min.x * ppp).round() / ppp,
+        (rect.min.y * ppp).round() / ppp,
+    );
+    let painter = ui.painter();
+    painter.rect_filled(
+        egui::Rect::from_min_size(origin, egui::vec2(side, side)),
+        0.0,
+        paper,
+    );
+    for y in 0..n {
+        let mut x = 0;
+        while x < n {
+            if !dark(x, y) {
+                x += 1;
+                continue;
+            }
+            // Dunkle Module einer Zeile zu einem Rechteck zusammenfassen.
+            let start = x;
+            while x < n && dark(x, y) {
+                x += 1;
+            }
+            let min = origin + egui::vec2((start + QUIET) as f32, (y + QUIET) as f32) * module;
+            let r = egui::Rect::from_min_size(min, egui::vec2((x - start) as f32 * module, module));
+            painter.rect_filled(r, 0.0, ink);
+        }
+    }
+    resp
+}
+
+/// Adresse groß in Festbreite (die wichtigste Angabe der Freigabe).
+pub fn address(text: impl Into<String>) -> RichText {
+    RichText::new(text)
+        .family(FontFamily::Monospace)
+        .size(theme::builtin().font.size_h2 as f32)
+        .strong()
 }

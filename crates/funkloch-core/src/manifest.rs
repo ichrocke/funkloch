@@ -5,6 +5,14 @@
 //! version = "0.1.0"
 //! executable = "funkloch-wiki"   # unter Windows automatisch .exe
 //! accepts_packs = ["zim"]
+//!
+//! needs_packs = true             # optional: false = startet ohne Inhaltspaket
+//! data_dir = false               # optional: true = bekommt `--daten <ordner>`
+//!
+//! [freigabe]                     # optional: im Heimnetz freigebbar (docs/freigabe.md)
+//! pfad = "wiki"                  # Pfadsegment unter der Freigabe (a–z, 0–9, -)
+//! name = "Funkloch Wiki"         # Anzeigename
+//! schreibt = false               # true: Modul ändert Daten (nur mit Zugangscode)
 //! ```
 
 use std::path::Path;
@@ -13,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 use crate::names::{validate_file_name, validate_id, validate_version};
+use crate::share::{validate_share_name, validate_share_path};
 
 /// Dateiname der Modulbeschreibung.
 pub const MANIFEST_FILE: &str = "module.toml";
@@ -29,6 +38,42 @@ pub struct ModuleManifest {
     /// Dateitypen, die das Modul verarbeitet (z. B. `zim`).
     #[serde(default)]
     pub accepts_packs: Vec<String>,
+    /// Braucht das Modul ein Inhaltspaket zum Starten? (Standard: ja.)
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub needs_packs: bool,
+    /// Speichert das Modul eigene Daten? Dann übergibt der Launcher
+    /// `--daten <datenverzeichnis>/moduldaten/<id>` (Standard: nein).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub data_dir: bool,
+    /// Abschnitt `[freigabe]`: Das Modul kann über `funkloch-freigabe` im
+    /// Heimnetz erscheinen. Fehlt er, gilt ggf. eine eingebaute Vorgabe
+    /// ([`crate::share::share_spec`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freigabe: Option<ShareSpec>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
+/// Abschnitt `[freigabe]` in `module.toml`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShareSpec {
+    /// Pfadsegment unter der Freigabe, z. B. `wiki` (→ `/wiki/`).
+    pub pfad: String,
+    /// Anzeigename, z. B. `Funkloch Wiki`.
+    pub name: String,
+    /// Das Modul ändert Daten (z. B. Notizen) – nur mit Zugangscode freigeben.
+    #[serde(default)]
+    pub schreibt: bool,
 }
 
 impl ModuleManifest {
@@ -43,6 +88,10 @@ impl ModuleManifest {
         validate_id(&m.id).map_err(|_| invalid("id"))?;
         validate_version(&m.version).map_err(|_| invalid("version"))?;
         validate_file_name(&m.executable).map_err(|_| invalid("executable"))?;
+        if let Some(f) = &m.freigabe {
+            validate_share_path(&f.pfad).map_err(|_| invalid("freigabe.pfad"))?;
+            validate_share_name(&f.name).map_err(|_| invalid("freigabe.name"))?;
+        }
         Ok(m)
     }
 
@@ -77,6 +126,85 @@ accepts_packs = ["zim"]
         .unwrap();
         assert_eq!(m.id, "funkloch-wiki");
         assert_eq!(m.accepts_packs, vec!["zim"]);
+    }
+
+    #[test]
+    fn old_manifest_without_share_section_is_valid() {
+        let m = ModuleManifest::parse(
+            "id = \"funkloch-karte\"\nversion = \"0.2.0\"\nexecutable = \"funkloch-karte\"\n",
+        )
+        .unwrap();
+        assert_eq!(m.freigabe, None);
+        // Standard: braucht Pakete, keine eigenen Daten.
+        assert!(m.needs_packs);
+        assert!(!m.data_dir);
+    }
+
+    #[test]
+    fn parses_needs_packs_and_data_dir() {
+        let m = ModuleManifest::parse(
+            "id = \"funkloch-notizen\"\nversion = \"0.1.0\"\nexecutable = \"funkloch-notizen\"\naccepts_packs = []\nneeds_packs = false\ndata_dir = true\n",
+        )
+        .unwrap();
+        assert!(!m.needs_packs);
+        assert!(m.data_dir);
+    }
+
+    #[test]
+    fn parses_share_section() {
+        let m = ModuleManifest::parse(
+            r#"
+id = "funkloch-notizen"
+version = "0.1.0"
+executable = "funkloch-notizen"
+
+[freigabe]
+pfad = "notizen"
+name = "Funkloch Notizen"
+schreibt = true
+"#,
+        )
+        .unwrap();
+        let f = m.freigabe.unwrap();
+        assert_eq!(f.pfad, "notizen");
+        assert_eq!(f.name, "Funkloch Notizen");
+        assert!(f.schreibt);
+        // `schreibt` ist optional (Standard: false).
+        let m = ModuleManifest::parse(
+            "id = \"a\"\nversion = \"1\"\nexecutable = \"a\"\n[freigabe]\npfad = \"wiki\"\nname = \"Wiki\"\n",
+        )
+        .unwrap();
+        assert!(!m.freigabe.unwrap().schreibt);
+    }
+
+    #[test]
+    fn rejects_invalid_share_section() {
+        for (pfad, name) in [
+            ("Wiki", "W"),
+            ("wiki/x", "W"),
+            ("../x", "W"),
+            ("", "W"),
+            ("-wiki", "W"),
+            ("dateien", "W"),
+            ("health", "W"),
+            ("anmelden", "W"),
+            ("wiki", ""),
+            ("wiki", "a\nb"),
+        ] {
+            let text = format!(
+                "id = \"a\"\nversion = \"1\"\nexecutable = \"a\"\n[freigabe]\npfad = {pfad:?}\nname = {name:?}\n"
+            );
+            let r = ModuleManifest::parse(&text);
+            assert!(
+                matches!(r, Err(Error::ManifestInvalid { .. })),
+                "{pfad:?} {name:?}"
+            );
+        }
+        // Pfad fehlt.
+        let r = ModuleManifest::parse(
+            "id = \"a\"\nversion = \"1\"\nexecutable = \"a\"\n[freigabe]\nname = \"W\"\n",
+        );
+        assert!(matches!(r, Err(Error::ManifestInvalid { .. })));
     }
 
     #[test]

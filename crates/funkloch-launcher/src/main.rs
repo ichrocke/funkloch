@@ -25,6 +25,7 @@ mod modules;
 mod online;
 mod outline;
 mod picker;
+mod qr;
 mod restart;
 #[cfg(feature = "screenshot")]
 mod shot;

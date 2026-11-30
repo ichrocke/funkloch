@@ -109,12 +109,62 @@ action-reload = Neu laden
 
 module-running = Läuft: { $url }
 module-needs-pack = Lade zuerst ein Inhaltspaket im Katalog.
+module-data-kept = Deine eigenen Daten bleiben beim Aktualisieren und Entfernen erhalten. Sie liegen hier: { $path }
 module-started = „{ $name }“ läuft. Die Seite öffnet sich in deinem Browser.
 module-stopped = „{ $name }“ wurde beendet.
 module-exited = „{ $name }“ hat sich beendet.
 module-browser-failed = Der Browser ließ sich nicht öffnen. Öffne diese Adresse selbst: { $url }
 module-failed = { $reason } Letzte Meldung: { $log }
 pack-in-use = Beende zuerst das Programm, das diesen Inhalt anzeigt.
+
+## Freigabe im Heimnetz (Modul funkloch-freigabe)
+
+share-action-on = Im Heimnetz freigeben
+share-action-off = Freigabe beenden
+share-row-off = Wiki und Karte auf Handy und Tablet öffnen
+share-row-on = Im Heimnetz freigegeben
+share-row-restarting = Wird aktualisiert …
+share-title = Im Heimnetz erreichbar unter
+share-copy = Adresse kopieren
+share-copied = Adresse kopiert: { $url }
+share-scan = Mit dem Handy scannen oder die Adresse im Browser eingeben. Das Gerät muss im selben WLAN sein.
+share-more-addresses = Weitere Adressen dieses Rechners:
+share-open-here = Hier öffnen
+share-services = Freigegeben: { $names }
+share-no-services = Gerade ist nur die Startseite freigegeben. Starte ein Programm, damit es im Netz erscheint.
+share-folder-on = Außerdem dieser Ordner, nur zum Lesen (unter /dateien/):
+share-code-on = Wer die Seiten öffnet, muss zuerst den Zugangscode eingeben.
+share-code-off = Ohne Zugangscode: Jedes Gerät im Heimnetz kann die Seiten öffnen.
+share-held-writes = „{ $name }“ ist nicht freigegeben, weil es Daten ändern kann. Lege in den Einstellungen einen Zugangscode fest, dann erscheint es.
+share-held-duplicate = „{ $name }“ ist nicht freigegeben: Ein anderes Programm benutzt schon die Adresse /{ $path }/.
+share-held-old = „{ $name }“ ist nicht freigegeben. Aktualisiere das Programm oder starte es neu.
+share-firewall-windows = Windows fragt beim ersten Mal, ob Funkloch Freigabe im Netzwerk erreichbar sein darf. Erlaube das für private Netzwerke.
+share-started = Die Freigabe läuft. Die Adresse steht in der Bibliothek.
+share-stopped = Die Freigabe wurde beendet.
+share-exited = Die Freigabe hat sich beendet.
+share-port-busy = Port { $port } wird schon von einem anderen Programm benutzt. Beende es oder nimm einen freien Port.
+share-port-take-free = Freien Port nehmen
+share-confirm-title = Im Heimnetz freigeben?
+share-confirm-who = Alle Geräte im selben WLAN können dann deine laufenden Programme öffnen, etwa Wiki und Karte – ohne Anmeldung, solange du keinen Zugangscode festlegst.
+share-confirm-plain = Die Verbindung ist nicht verschlüsselt. Nutze die Freigabe nur in deinem eigenen Heimnetz, nicht im Café, Hotel oder Zug.
+share-confirm-end = Du kannst sie jederzeit beenden. Wenn du Funkloch schließt, endet sie auch.
+share-confirm-yes = Ja, freigeben
+
+settings-share-title = Freigabe im Heimnetz
+settings-share-port = Port
+settings-share-port-hint = Standard 8080. Bleibt gleich, damit die Adresse auf dem Handy stimmt.
+settings-share-port-invalid = Gib eine Zahl von 1024 bis 65535 ein.
+settings-share-code = Zugangscode
+settings-share-code-placeholder = leer = ohne Code
+settings-share-code-hint = Leer lassen heißt: Jedes Gerät im Heimnetz kann ohne Code zugreifen. Der Code steht unverschlüsselt in den Einstellungen dieses Rechners und wird im WLAN unverschlüsselt übertragen. Nimm mehr als 6 Zeichen und keinen Code, den du anderswo benutzt.
+settings-share-apply = Übernehmen
+settings-share-folder = Ordner mit Dateien
+settings-share-folder-none = Kein Ordner freigegeben.
+settings-share-folder-path = Freigegeben: { $path }
+settings-share-folder-hint = Nur lesen: Andere Geräte können die Dateien ansehen und herunterladen, aber nichts ändern oder löschen. Versteckte Dateien bleiben verborgen.
+settings-share-folder-pick = Ordner wählen …
+settings-share-folder-remove = Ordner nicht mehr freigeben
+settings-share-restart-note = Läuft die Freigabe, startet sie mit den neuen Einstellungen neu. Angemeldete Geräte müssen den Code dann neu eingeben.
 
 ## Quellen
 

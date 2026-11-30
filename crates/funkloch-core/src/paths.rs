@@ -97,6 +97,14 @@ impl DataDir {
         Ok(self.modules_dir().join(id).join(version))
     }
 
+    /// `moduldaten/<id>`: Daten, die ein Modul speichert (z. B. Notizen). Liegt
+    /// bewusst nicht unter `modules/`, damit Aktualisieren und Entfernen des
+    /// Moduls die Daten nicht löschen.
+    pub fn module_data_dir(&self, id: &str) -> Result<PathBuf> {
+        validate_id(id)?;
+        Ok(self.root.join("moduldaten").join(id))
+    }
+
     /// `packs/<id>/<version>` (ID und Version werden geprüft).
     pub fn pack_dir(&self, id: &str, version: &str) -> Result<PathBuf> {
         validate_id(id)?;

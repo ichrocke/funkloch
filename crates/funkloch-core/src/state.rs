@@ -64,6 +64,65 @@ pub struct Settings {
     /// Aussehen: dem System folgen, hell oder dunkel.
     #[serde(default)]
     pub theme: ThemeChoice,
+    /// Freigabe im Heimnetz (Modul `funkloch-freigabe`).
+    #[serde(default)]
+    pub freigabe: ShareSettings,
+}
+
+/// Einstellungen der Freigabe im Heimnetz.
+///
+/// Der Zugangscode steht im Klartext in `state.json` (die Freigabe braucht
+/// ihn beim Start). `Debug` gibt ihn nicht aus.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShareSettings {
+    /// Fester Port (Standard 8080), damit die Adresse auf dem Handy gleich bleibt.
+    #[serde(default = "default_share_port")]
+    pub port: u16,
+    /// Zugangscode; leer oder fehlend = offen für alle im Heimnetz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// Ordner, der zusätzlich nur lesend angeboten wird.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ordner: Option<PathBuf>,
+    /// Die Erklärung vor dem ersten Einschalten wurde bestätigt.
+    #[serde(default)]
+    pub explained: bool,
+}
+
+impl ShareSettings {
+    /// Der gesetzte Zugangscode (ohne Leerzeichen am Rand), sonst `None`.
+    pub fn code(&self) -> Option<&str> {
+        self.code
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+    }
+}
+
+impl Default for ShareSettings {
+    fn default() -> Self {
+        Self {
+            port: default_share_port(),
+            code: None,
+            ordner: None,
+            explained: false,
+        }
+    }
+}
+
+impl std::fmt::Debug for ShareSettings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ShareSettings")
+            .field("port", &self.port)
+            .field("code", &self.code().map(|_| "***"))
+            .field("ordner", &self.ordner)
+            .field("explained", &self.explained)
+            .finish()
+    }
+}
+
+fn default_share_port() -> u16 {
+    crate::share::DEFAULT_PORT
 }
 
 /// Wahl des Farbmodus.
@@ -89,6 +148,7 @@ impl Default for Settings {
             auto_update_check: true,
             default_source: true,
             theme: ThemeChoice::System,
+            freigabe: ShareSettings::default(),
         }
     }
 }
@@ -110,6 +170,12 @@ pub struct InstalledModule {
     /// Dateitypen, die das Modul verarbeitet.
     #[serde(default)]
     pub accepts_packs: Vec<String>,
+    /// Aus `module.toml`: Braucht das Modul ein Inhaltspaket? (Standard: ja.)
+    #[serde(default = "yes")]
+    pub needs_packs: bool,
+    /// Aus `module.toml`: Bekommt das Modul einen Datenordner (`--daten`)?
+    #[serde(default)]
+    pub data_dir: bool,
     /// Zeitpunkt der Installation (Sekunden seit 1970, UTC).
     #[serde(default)]
     pub installed_at: u64,
@@ -260,6 +326,36 @@ mod tests {
             serde_json::from_str(r#"{"format":1,"settings":{"auto_update_check":false}}"#).unwrap();
         assert!(!s.settings.auto_update_check);
         assert!(s.settings.default_source);
+    }
+
+    #[test]
+    fn share_settings_default_load_and_save() {
+        // Alte state.json ohne Freigabe-Felder lädt weiter.
+        let s: State = serde_json::from_str(r#"{"format":1,"settings":{"theme":"dark"}}"#).unwrap();
+        assert_eq!(s.settings.freigabe, ShareSettings::default());
+        assert_eq!(s.settings.freigabe.port, 8080);
+        assert_eq!(s.settings.freigabe.code(), None);
+        // Teilweise gesetzt.
+        let s: State =
+            serde_json::from_str(r#"{"format":1,"settings":{"freigabe":{"code":"abc"}}}"#).unwrap();
+        assert_eq!(s.settings.freigabe.port, 8080);
+        assert_eq!(s.settings.freigabe.code(), Some("abc"));
+        // Speichern und wieder laden.
+        let tmp = tempfile::tempdir().unwrap();
+        let data = DataDir::open(tmp.path()).unwrap();
+        let saved = State::update(&data, |s| {
+            s.settings.freigabe = ShareSettings {
+                port: 9123,
+                code: Some("geheim".into()),
+                ordner: Some(PathBuf::from("/srv/x")),
+                explained: true,
+            }
+        })
+        .unwrap();
+        assert_eq!(State::load(&data).unwrap(), saved);
+        // Debug verrät den Code nicht.
+        let dbg = format!("{:?}", saved.settings);
+        assert!(!dbg.contains("geheim"), "{dbg}");
     }
 
     #[test]

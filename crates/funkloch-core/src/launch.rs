@@ -1,7 +1,7 @@
 //! Start von Modulen (FUNKLOCH.md §6).
 //!
 //! 1. [`plan`] stellt die Befehlszeile zusammen:
-//!    `<exe> --bind 127.0.0.1 --port 0 --pack <datei> … --lang de`.
+//!    `<exe> --bind 127.0.0.1 --port 0 --pack <datei> … --lang de [--daten <ordner>]`.
 //! 2. [`start`] startet den Prozess, wartet (mit Zeitlimit) auf die Zeile
 //!    `{"event":"ready","url":"…"}` auf stdout und sammelt die letzten Zeilen
 //!    von stderr für verständliche Fehlermeldungen.
@@ -68,7 +68,7 @@ pub struct LaunchPlan {
 impl LaunchPlan {
     /// Ergänzt `--base-path <pfad>` (Modul hinter einem Reverse-Proxy unter
     /// einem Pfadpräfix, z. B. `/wiki`; siehe FUNKLOCH.md §6). Der Launcher
-    /// startet Module derzeit ohne Präfix.
+    /// startet Module mit Freigabe-Angabe immer so ([`crate::share`]).
     pub fn with_base_path(mut self, base_path: &str) -> Self {
         self.args.push("--base-path".into());
         self.args.push(base_path.into());
@@ -103,6 +103,15 @@ pub fn pack_files<'a>(module: &InstalledModule, pack: &'a InstalledPack) -> Vec<
     }
 }
 
+/// Kann das Modul mit diesen installierten Paketen starten? Ja, wenn es
+/// keine Pakete braucht (`needs_packs = false`) oder mindestens eins passt.
+pub fn can_start<'a>(
+    module: &InstalledModule,
+    packs: impl IntoIterator<Item = &'a InstalledPack>,
+) -> bool {
+    !module.needs_packs || !matching_packs(module, packs).is_empty()
+}
+
 /// Installierte Pakete, die zum Modul passen (mindestens eine passende Datei).
 pub fn matching_packs<'a>(
     module: &InstalledModule,
@@ -116,6 +125,8 @@ pub fn matching_packs<'a>(
 
 /// Stellt die Befehlszeile laut §6 zusammen:
 /// `<exe> --bind 127.0.0.1 --port 0 --pack <pfad> … --lang de`.
+/// Mit `data_dir = true` zusätzlich `--daten <datenverzeichnis>/moduldaten/<id>`
+/// (der Ordner wird angelegt).
 pub fn plan(
     data: &DataDir,
     module: &InstalledModule,
@@ -140,6 +151,12 @@ pub fn plan(
     }
     args.push("--lang".into());
     args.push(lang.into());
+    if module.data_dir {
+        let own = data.module_data_dir(&module.id)?;
+        std::fs::create_dir_all(&own).map_err(|e| Error::io(&own, e))?;
+        args.push("--daten".into());
+        args.push(own.into_os_string());
+    }
     Ok(LaunchPlan {
         module: module.id.clone(),
         program,
@@ -183,22 +200,70 @@ fn read_lines(stream: impl Read, mut each: impl FnMut(String)) {
     }
 }
 
-/// Wertet eine Zeile von stdout aus: die Adresse aus `{"event":"ready","url":…}`.
-/// Nur `http://` zu diesem Rechner wird akzeptiert – der Launcher öffnet
-/// keine beliebigen Adressen, die ein Modul nennt.
-pub fn parse_ready(line: &str) -> Option<String> {
+/// Inhalt einer `ready`-Zeile.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Ready {
+    /// Adresse auf diesem Rechner (zum Öffnen im Browser).
+    pub url: String,
+    /// Nur zur Anzeige: Adressen im Heimnetz (`funkloch-freigabe` nennt sie
+    /// in `url`/`urls`), Hauptadresse zuerst. Bei anderen Modulen leer.
+    pub addresses: Vec<String>,
+}
+
+/// `http://<host>:<port>/` auf diesem Rechner?
+fn is_local_http(url: &url::Url) -> bool {
+    let local = match url.host() {
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
+        None => false,
+    };
+    url.scheme() == "http" && local && url.port().is_some()
+}
+
+/// `http://<ip>:<port>/…` ohne Anmeldedaten (zur Anzeige im Heimnetz)?
+fn is_plain_ip_http(url: &url::Url) -> bool {
+    url.scheme() == "http"
+        && matches!(url.host(), Some(url::Host::Ipv4(_) | url::Host::Ipv6(_)))
+        && url.port().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
+/// Wertet eine Zeile von stdout aus: `{"event":"ready","url":…[,"urls":[…]]}`.
+///
+/// Zum Öffnen wird nur `http://` zu diesem Rechner akzeptiert – der Launcher
+/// öffnet keine beliebigen Adressen, die ein Modul nennt. Steht in `url` eine
+/// Adresse im Heimnetz (Freigabe), wird die Adresse auf diesem Rechner aus
+/// `urls` genommen; die übrigen `http://<ip>`-Adressen sind nur zur Anzeige.
+pub fn parse_ready_line(line: &str) -> Option<Ready> {
     let v: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
     if v.get("event")?.as_str()? != "ready" {
         return None;
     }
-    let url = v.get("url")?.as_str()?;
-    let parsed = url::Url::parse(url).ok()?;
-    let local = match parsed.host()? {
-        url::Host::Ipv4(ip) => ip.is_loopback(),
-        url::Host::Ipv6(ip) => ip.is_loopback(),
-        url::Host::Domain(d) => d.eq_ignore_ascii_case("localhost"),
-    };
-    (parsed.scheme() == "http" && local && parsed.port().is_some()).then(|| url.to_string())
+    let mut all = vec![v.get("url")?.as_str()?];
+    if let Some(list) = v.get("urls").and_then(|u| u.as_array()) {
+        all.extend(list.iter().filter_map(|u| u.as_str()).take(32));
+    }
+    let mut ready = Ready::default();
+    for text in all {
+        let Ok(parsed) = url::Url::parse(text) else {
+            continue;
+        };
+        if is_local_http(&parsed) {
+            if ready.url.is_empty() {
+                ready.url = text.to_string();
+            }
+        } else if is_plain_ip_http(&parsed) && !ready.addresses.iter().any(|a| a == text) {
+            ready.addresses.push(text.to_string());
+        }
+    }
+    (!ready.url.is_empty()).then_some(ready)
+}
+
+/// Nur die Adresse zum Öffnen aus der `ready`-Zeile (siehe [`parse_ready_line`]).
+pub fn parse_ready(line: &str) -> Option<String> {
+    parse_ready_line(line).map(|r| r.url)
 }
 
 /// Ein laufendes Modul.
@@ -208,6 +273,7 @@ pub struct ModuleProcess {
     child: Child,
     stdin: Option<ChildStdin>,
     url: String,
+    addresses: Vec<String>,
     log: Tail,
 }
 
@@ -239,7 +305,7 @@ pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
             .name(format!("{}-stderr", plan.module))
             .spawn(move || read_lines(err, |l| log.push(l)));
     }
-    let (tx, rx) = channel::<String>();
+    let (tx, rx) = channel::<Ready>();
     if let Some(out) = child.stdout.take() {
         let _ = std::thread::Builder::new()
             .name(format!("{}-stdout", plan.module))
@@ -248,9 +314,9 @@ pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
                 // Weiterlesen, damit das Modul nie an einer vollen Pipe hängt.
                 read_lines(out, |l| {
                     if !sent {
-                        if let Some(url) = parse_ready(&l) {
+                        if let Some(ready) = parse_ready_line(&l) {
                             sent = true;
-                            let _ = tx.send(url);
+                            let _ = tx.send(ready);
                         }
                     }
                 });
@@ -262,6 +328,7 @@ pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
         child,
         stdin,
         url: String::new(),
+        addresses: Vec::new(),
         log,
     };
     let deadline = Instant::now() + timeout;
@@ -270,8 +337,9 @@ pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
             .saturating_duration_since(Instant::now())
             .min(Duration::from_millis(100));
         match rx.recv_timeout(wait) {
-            Ok(url) => {
-                process.url = url;
+            Ok(ready) => {
+                process.url = ready.url;
+                process.addresses = ready.addresses;
                 return Ok(process);
             }
             Err(RecvTimeoutError::Timeout) => {
@@ -317,6 +385,11 @@ impl ModuleProcess {
     /// Die Adresse aus der `ready`-Zeile.
     pub fn url(&self) -> &str {
         &self.url
+    }
+
+    /// Adressen im Heimnetz aus der `ready`-Zeile (nur Freigabe; sonst leer).
+    pub fn addresses(&self) -> &[String] {
+        &self.addresses
     }
 
     /// Letzte Zeilen der Fehlerausgabe.
@@ -370,6 +443,8 @@ mod tests {
             platform: "linux-x86_64".into(),
             executable: "funkloch-wiki".into(),
             accepts_packs: accepts.iter().map(|s| s.to_string()).collect(),
+            needs_packs: true,
+            data_dir: false,
             installed_at: 0,
         }
     }
@@ -422,6 +497,37 @@ mod tests {
     }
 
     #[test]
+    fn module_without_packs_and_with_data_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = DataDir::open(tmp.path()).unwrap();
+        let mut m = module(&[]);
+        m.id = "funkloch-notizen".into();
+        let other = pack("x", "funkloch-wiki", &["a.zim"]);
+        // Braucht Pakete (Standard) und hat keins → nicht startbar.
+        assert!(!can_start(&m, [&other]));
+        m.needs_packs = false;
+        assert!(can_start(&m, [&other]));
+        assert!(can_start(&module(&["zim"]), [&other]));
+        // Ohne data_dir kein --daten.
+        let p = plan(&data, &m, &[], "de", Bind::Localhost).unwrap();
+        assert!(!p.args.iter().any(|a| a == "--daten"));
+        // Mit data_dir: Ordner außerhalb von modules/, wird angelegt.
+        m.data_dir = true;
+        let p = plan(&data, &m, &[], "de", Bind::Localhost).unwrap();
+        let n = p.args.len();
+        assert_eq!(p.args[n - 2], "--daten");
+        let dir = std::path::PathBuf::from(&p.args[n - 1]);
+        assert_eq!(dir, tmp.path().join("moduldaten").join("funkloch-notizen"));
+        assert!(dir.is_dir());
+        assert!(!dir.starts_with(data.modules_dir()));
+        // Alte state.json ohne die Felder: braucht Pakete, kein Datenordner.
+        let old: InstalledModule =
+            serde_json::from_str(r#"{"id":"a","version":"1","platform":"p","executable":"a"}"#)
+                .unwrap();
+        assert!(old.needs_packs && !old.data_dir);
+    }
+
+    #[test]
     fn pack_matching_by_extension_or_module() {
         let p = pack("x", "anderes", &["A.ZIM"]);
         assert_eq!(pack_files(&module(&["zim"]), &p), ["A.ZIM"]);
@@ -442,5 +548,26 @@ mod tests {
         assert!(parse_ready(r#"{"event":"ready","url":"file:///etc/passwd"}"#).is_none());
         assert!(parse_ready(r#"{"event":"started"}"#).is_none());
         assert!(parse_ready("Hallo").is_none());
+    }
+
+    #[test]
+    fn share_ready_line() {
+        let r = parse_ready_line(
+            r#"{"event":"ready","url":"http://192.168.178.20:8080/","urls":["http://192.168.178.20:8080/","http://10.0.0.5:8080/","http://user@10.0.0.6:8080/","https://10.0.0.7:8080/","http://evil.example:8080/","http://127.0.0.1:8080/"]}"#,
+        )
+        .unwrap();
+        assert_eq!(r.url, "http://127.0.0.1:8080/");
+        assert_eq!(
+            r.addresses,
+            ["http://192.168.178.20:8080/", "http://10.0.0.5:8080/"]
+        );
+        // Ohne Adresse auf diesem Rechner: nichts zum Öffnen.
+        assert!(
+            parse_ready_line(r#"{"event":"ready","url":"http://10.0.0.1:80/","urls":[]}"#)
+                .is_none()
+        );
+        // Normale Module: keine Anzeige-Adressen.
+        let r = parse_ready_line(r#"{"event":"ready","url":"http://127.0.0.1:5/"}"#).unwrap();
+        assert!(r.addresses.is_empty());
     }
 }

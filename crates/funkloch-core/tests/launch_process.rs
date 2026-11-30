@@ -79,3 +79,74 @@ fn module_lifecycle() {
     drop(p);
     std::env::remove_var("FAKE_MODE");
 }
+
+/// Wie der Launcher die Freigabe betreibt: Module mit `--base-path`, Freigabe
+/// mit `--dienst …` auf festem Port; ändert sich die Liste, wird sie beendet und
+/// mit derselben Befehlszeile bis auf die Dienste auf demselben Port neu gestartet.
+#[test]
+fn share_restart_on_same_port() {
+    use funkloch_core::manifest::ShareSpec;
+    use funkloch_core::share::{self, Service};
+    use funkloch_core::state::ShareSettings;
+
+    let with_mode = |mut args: Vec<std::ffi::OsString>| {
+        args.extend(["--fake-mode".into(), "listen".into()]);
+        LaunchPlan {
+            module: "fake".into(),
+            program: fake_module(),
+            args,
+            working_dir: std::env::temp_dir(),
+        }
+    };
+    // Modul mit Pfadpräfix starten.
+    let spec = ShareSpec {
+        pfad: "wiki".into(),
+        name: "Funkloch Wiki".into(),
+        schreibt: false,
+    };
+    let module =
+        with_mode(vec!["--port".into(), "0".into()]).with_base_path(&share::base_path(&spec));
+    let mut wiki = start(&module, Duration::from_secs(10)).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(wiki.log().contains("--base-path /wiki"), "{}", wiki.log());
+
+    // Freigabe mit einem Dienst auf festem Port.
+    let settings = ShareSettings {
+        port: share::free_port().unwrap(),
+        ..ShareSettings::default()
+    };
+    let services = vec![Service {
+        spec,
+        url: wiki.url().to_string(),
+    }];
+    let first = with_mode(share::args(&settings, &services, "de"));
+    let mut freigabe = start(&first, Duration::from_secs(10)).unwrap();
+    let port = settings.port;
+    assert_eq!(freigabe.url(), format!("http://127.0.0.1:{port}/"));
+    assert_eq!(
+        freigabe.addresses(),
+        [format!("http://192.168.1.2:{port}/")]
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(freigabe
+        .log()
+        .contains(&format!("--dienst wiki=Funkloch Wiki={}", wiki.url())));
+
+    // Ein zweiter Start auf demselben Port scheitert verständlich.
+    let err = start(&first, Duration::from_secs(10)).unwrap_err();
+    match &err {
+        Error::ModuleExited { log, .. } => assert!(log.contains("belegt"), "{log}"),
+        other => panic!("{other}"),
+    }
+
+    // Dienstliste ändert sich (Modul beendet) → beenden, neu starten, gleicher Port.
+    wiki.stop();
+    let second = with_mode(share::args(&settings, &[], "de"));
+    assert_ne!(first.args, second.args);
+    freigabe.stop();
+    let mut freigabe = start(&second, Duration::from_secs(10)).unwrap();
+    assert_eq!(freigabe.url(), format!("http://127.0.0.1:{port}/"));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(!freigabe.log().contains("--dienst"), "{}", freigabe.log());
+    freigabe.stop();
+}

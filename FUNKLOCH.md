@@ -204,7 +204,25 @@ id = "funkloch-wiki"
 version = "0.1.0"
 executable = "funkloch-wiki"          # unter Windows automatisch .exe
 accepts_packs = ["zim"]            # Dateitypen, die das Modul verarbeitet
+needs_packs = true                 # optional, Standard true; false = startet ohne Inhaltspaket
+data_dir = false                   # optional, Standard false; true = bekommt --daten <ordner>
+
+[freigabe]                         # optional: im Heimnetz freigebbar (docs/freigabe.md)
+pfad = "wiki"                      # Pfadsegment unter der Freigabe: a–z, 0–9, -; nicht
+                                   # "dateien", "health", "anmelden"
+name = "Funkloch Wiki"             # Anzeigename (höchstens 80 Zeichen)
+schreibt = false                   # optional, Standard false; true = ändert Daten
 ```
+
+- Unbekannte Felder werden ignoriert (ältere Launcher lesen neuere `module.toml`).
+- `needs_packs = false`: „Starten“ geht auch ohne installiertes Paket (z. B. Notizen).
+- `data_dir = true`: Der Launcher hängt `--daten <datenverzeichnis>/moduldaten/<id>` an
+  und legt den Ordner an. Er liegt bewusst nicht unter `modules/<id>/<version>/`:
+  Aktualisieren und Entfernen des Moduls lassen die Daten stehen (der Launcher sagt das
+  im Info-Bereich und beim Entfernen).
+- `[freigabe]`: Fehlt der Abschnitt, gelten eingebaute Vorgaben für schon ausgelieferte
+  Module: `funkloch-karte` ab 0.2.0 → `karte`/„Funkloch Karte“, `funkloch-wiki` ab 0.2.1 →
+  `wiki`/„Funkloch Wiki“ (Wiki-Testbuilds 0.2.0 nahmen nur Pfade ohne Präfix an).
 
 **Start durch den Launcher:**
 
@@ -233,9 +251,24 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   aber alle vom Modul erzeugten Adressen (Links, Formulare, `Location`, Ressourcen, `url` in
   `/api/search`) beginnen mit dem Präfix. `ready`-Zeile und `/health` bleiben unverändert.
   `/api/search` liefert `url` als Pfad ohne Rechner (z. B. `/wiki/lesen/…`).
+- **Module mit `[freigabe]`** (oder eingebauter Vorgabe) startet der Launcher **immer**
+  mit `--base-path /<pfad>`, auch wenn die Freigabe aus ist – so lässt sie sich zuschalten,
+  ohne die Module neu zu starten. Voraussetzung: Das Modul versteht Pfade mit **und** ohne
+  Präfix (der Launcher öffnet weiterhin die `ready`-Adresse ohne Präfix). Wer `[freigabe]`
+  in `module.toml` schreibt, sichert das zu.
 - Freigabe im lokalen Netz: **Entschieden (2026-11-30):** Kein Schalter im Launcher; das
   übernimmt ein eigenes Freigabe-Modul als Reverse-Proxy (siehe `--base-path`). Module
   prüfen `Host` streng (127.0.0.1/localhost) gegen DNS-Rebinding.
+  **Umgesetzt (Launcher):** Ist `funkloch-freigabe` installiert, zeigt die Bibliothek
+  „Im Heimnetz freigeben“ (beim ersten Mal mit Erklärung) und startet
+  `funkloch-freigabe --bind 0.0.0.0 --port <port> --lang de --dienst <pfad>=<name>=<url>…
+  [--ordner <pfad>] [--code <text>]` für alle laufenden freigebbaren Module. Ändert sich
+  die Liste (Modul gestartet/beendet) oder eine Einstellung, startet der Launcher die
+  Freigabe neu (alte erst beenden, dann gleicher Port). Module mit `schreibt = true`
+  erscheinen nur mit Zugangscode. Einstellungen in `state.json` unter
+  `settings.freigabe` (`port`, Standard 8080; `code`, im Klartext; `ordner`; `explained`).
+  Die `ready`-Zeile der Freigabe nennt in `url`/`urls` Heimnetz-Adressen; der Launcher
+  zeigt sie nur an (mit QR-Code) und öffnet selbst nur die Loopback-Adresse aus `urls`.
 
 ## 7. Module im Detail
 

@@ -2,7 +2,7 @@
 //!
 //! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen]
 //! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
-//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul]`
+//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul|freigabe|freigabe-erklaerung]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,
 //! speichert es und beendet das Programm. Das PNG schreiben wir selbst
@@ -27,7 +27,8 @@ pub struct Args {
     pub info: Option<String>,
     /// Fenstergröße (Breite × Höhe in Punkten).
     pub size: Option<[f32; 2]>,
-    /// Vorgeführter Zustand: `bestaetigen`, `laden`, `meldung`, `update`, `modul`.
+    /// Vorgeführter Zustand: `bestaetigen`, `laden`, `meldung`, `update`, `modul`,
+    /// `freigabe` (startet Wiki, Karte und Freigabe echt), `freigabe-erklaerung`.
     pub state: Option<String>,
 }
 
@@ -78,6 +79,7 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
 pub struct Shot {
     path: PathBuf,
     frame: u32,
+    held: u32,
     tx: std::sync::mpsc::Sender<std::sync::Arc<ColorImage>>,
     rx: std::sync::mpsc::Receiver<std::sync::Arc<ColorImage>>,
 }
@@ -88,8 +90,18 @@ impl Shot {
         Self {
             path,
             frame: 0,
+            held: 0,
             tx,
             rx,
+        }
+    }
+
+    /// Noch nicht aufnehmen (der vorgeführte Zustand ist noch nicht fertig,
+    /// z. B. weil Module starten). Nach 1500 Bildern wird trotzdem aufgenommen.
+    pub fn hold(&mut self) {
+        self.held += 1;
+        if self.held < 1500 {
+            self.frame = self.frame.min(5);
         }
     }
 

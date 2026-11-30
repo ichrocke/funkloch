@@ -15,6 +15,19 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Launcher: Freigabe im Heimnetz – ist „Funkloch Freigabe“ installiert, macht „Im Heimnetz
+  freigeben“ die laufenden Programme auf Handy und Tablet erreichbar. Die Adresse steht
+  groß in der Bibliothek, mit „Adresse kopieren“ und QR-Code. Beim ersten Mal erklärt der
+  Launcher, was das bedeutet. Startet oder endet ein Programm, aktualisiert sich die
+  Freigabe von selbst.
+- Launcher, Einstellungen: Abschnitt „Freigabe im Heimnetz“ mit Port (Standard 8080),
+  optionalem Zugangscode und optionalem Ordner, der nur lesend angeboten wird. Programme,
+  die Daten ändern, erscheinen nur mit Zugangscode.
+- Modul-Schnittstelle: `module.toml` kennt `[freigabe]`, `needs_packs` und `data_dir`.
+  Eigene Daten eines Moduls liegen unter `moduldaten/<id>` und bleiben beim Aktualisieren
+  und Entfernen erhalten.
+- Funkloch KI 0.1.0: Offline-KI-Chat als neues Modul in Release und Testkanal; das
+  Programm `llama-server` aus llama.cpp liegt bei (noch kein Sprachmodell im Katalog).
 - Funkloch Freigabe 0.1.0: neues Modul (Webserver fürs Heimnetz) – andere Geräte im
   selben WLAN greifen per Browser auf laufende Programme zu; optional ein Ordner
   nur zum Lesen und ein Zugangscode. Wird mit Release und Testkanal ausgeliefert.

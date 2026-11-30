@@ -44,6 +44,7 @@ mod tests {
         let sources = [
             include_str!("main.rs"),
             include_str!("app.rs"),
+            include_str!("app/share.rs"),
             include_str!("format.rs"),
             include_str!("worker.rs"),
             include_str!("online.rs"),

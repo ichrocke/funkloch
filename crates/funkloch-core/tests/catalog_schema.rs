@@ -191,8 +191,12 @@ fn base_template_is_valid() {
     let cat = Catalog::from_json(raw.as_bytes()).expect("Vorlage ist gültig");
     assert!(!cat.packs.is_empty());
     for p in &cat.packs {
-        assert_eq!(p.module, "funkloch-wiki");
-        assert_eq!(p.license, "CC BY-SA 4.0");
+        // Jedes Paket gehört zu einem bekannten Modul und trägt dessen Inhaltslizenz.
+        match p.module.as_str() {
+            "funkloch-wiki" => assert_eq!(p.license, "CC BY-SA 4.0", "{}", p.id),
+            "funkloch-karte" => assert_eq!(p.license, "ODbL 1.0", "{}", p.id),
+            other => assert!(!p.license.trim().is_empty(), "{} ({other})", p.id),
+        }
         assert!(p.attribution.is_some() && p.source.is_some());
         for f in &p.files {
             // Inhalte nie in unseren Releases: immer absolute https-Adressen.

@@ -12,6 +12,7 @@
 //! - [`net`] – HTTPS: Katalog laden, Downloads mit Fortsetzen
 //! - [`selfupdate`] – Selbstaktualisierung des Launchers
 //! - [`manifest`] – `module.toml`
+//! - [`share`] – Freigabe im Heimnetz (`funkloch-freigabe`)
 //! - [`i18n`] – Übersetzungen (Fluent)
 //! - [`theme`] – Design aus `design/theme.toml`
 //!
@@ -32,6 +33,7 @@ pub mod net;
 pub mod paths;
 pub mod platform;
 pub mod selfupdate;
+pub mod share;
 pub mod signature;
 pub mod state;
 pub mod theme;

@@ -7,7 +7,7 @@ use funkloch_wiki::cli::{self, Command};
 fn main() -> ExitCode {
     match cli::parse(std::env::args_os().skip(1)) {
         Ok(Command::Version) => {
-            println!("funkloch-wiki {}", env!("CARGO_PKG_VERSION"));
+            println!("funkloch-wiki {}", funkloch_wiki::pages::VERSION);
             ExitCode::SUCCESS
         }
         Ok(Command::Help) => {

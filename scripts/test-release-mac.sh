@@ -13,9 +13,12 @@
 #   https://github.com/ichrocke/funkloch/releases/download/test/catalog.json
 #   (im Launcher unter „Quellen“ einmal hinzufügen)
 #
-# Testbuilds heißen <Version aus Cargo.toml>.<laufende Nummer>, z. B. 0.1.1.3:
-# neuer als 0.1.1, älter als das nächste echte Release. Echte Releases für alle
-# Systeme entstehen weiterhin nur über einen Tag (siehe README).
+# Jedes Programm hat seine eigene Version (Cargo.toml des Crates). Testbuilds
+# heißen <eigene Version>.<laufende Nummer>, z. B. Launcher 0.2.0.3 und Wiki
+# 0.3.0.1: neuer als die Basisversion, älter als die nächste echte. Die Nummer
+# zählt je Programm und Basisversion getrennt. Der min_launcher je Modul kommt
+# aus dessen Cargo.toml. Echte Releases für alle Systeme entstehen weiterhin
+# nur über einen Tag (siehe README).
 set -eu
 
 repo="ichrocke/funkloch"
@@ -28,14 +31,26 @@ cd "$root"
 command -v cargo-about >/dev/null 2>&1 || {
   echo "cargo-about fehlt: cargo install cargo-about --locked --features cli" >&2; exit 1; }
 
-base="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-counter="$(dirname "$key")/test-$base.count"
-n=$(( $(cat "$counter" 2>/dev/null || echo 0) + 1 ))
-ver="$base.$n"
-echo "== Testbuild $ver"
+eval "$(packaging/modul-info.py --env)"
+keydir="$(dirname "$key")"
+# Nächste laufende Nummer für ein Programm: nummer <crate> <basisversion>
+nummer() {
+  f="$keydir/test-$1-$2.count"
+  echo $(( $(cat "$f" 2>/dev/null || echo 0) + 1 ))
+}
+n_launcher="$(nummer funkloch-launcher "$LAUNCHER_VERSION")"
+n_wiki="$(nummer funkloch-wiki "$WIKI_VERSION")"
+n_karte="$(nummer funkloch-karte "$KARTE_VERSION")"
+ver="$LAUNCHER_VERSION.$n_launcher"
+wiki_ver="$WIKI_VERSION.$n_wiki"
+karte_ver="$KARTE_VERSION.$n_karte"
+echo "== Testbuild: Launcher $ver, Funkloch Wiki $wiki_ver, Funkloch Karte $karte_ver"
 
 for t in aarch64-apple-darwin x86_64-apple-darwin; do
-  FUNKLOCH_VERSION_OVERRIDE="$ver" MACOSX_DEPLOYMENT_TARGET=10.13 \
+  FUNKLOCH_VERSION_OVERRIDE="$ver" \
+  FUNKLOCH_WIKI_VERSION_OVERRIDE="$wiki_ver" \
+  FUNKLOCH_KARTE_VERSION_OVERRIDE="$karte_ver" \
+  MACOSX_DEPLOYMENT_TARGET=10.13 \
     cargo build --release --locked -p funkloch-launcher -p funkloch-wiki -p funkloch-karte --target "$t"
 done
 cargo build --release --locked -p funkloch-pack
@@ -66,10 +81,10 @@ for m in funkloch-wiki funkloch-karte; do
   codesign --force -s - "$work/stage/$m"
   codesign --verify --strict "$work/stage/$m"
 done
-packaging/module/make-module.sh funkloch-wiki "$ver" macos-universal \
+packaging/module/make-module.sh funkloch-wiki "$wiki_ver" macos-universal \
   "$work/stage/funkloch-wiki" "$work/licenses/THIRD-PARTY-funkloch-wiki.txt" \
   "$work/dist" zim >/dev/null
-packaging/module/make-module.sh funkloch-karte "$ver" macos-universal \
+packaging/module/make-module.sh funkloch-karte "$karte_ver" macos-universal \
   "$work/stage/funkloch-karte" "$work/licenses/THIRD-PARTY-funkloch-karte.txt" \
   "$work/dist" pmtiles >/dev/null
 
@@ -77,15 +92,15 @@ pack="target/release/funkloch-pack"
 base_url="https://github.com/$repo/releases/download/test/"
 "$pack" launcher --dir "$work/dist" --version "$ver" --name "Funkloch Testkanal" \
   --base-url "$base_url" --out "$work/dist/catalog.json"
-"$pack" module --dir "$work/dist" --id funkloch-wiki --version "$ver" \
+"$pack" module --dir "$work/dist" --id funkloch-wiki --version "$wiki_ver" \
   --name "Funkloch Wiki" \
   --description "Liest Wikipedia und andere ZIM-Archive offline im Browser." \
-  --min-launcher "$ver" --base-url "$base_url" \
+  --min-launcher "$WIKI_MIN_LAUNCHER" --base-url "$base_url" \
   --catalog "$work/dist/catalog.json" --out "$work/dist/catalog.json"
-"$pack" module --dir "$work/dist" --id funkloch-karte --version "$ver" \
+"$pack" module --dir "$work/dist" --id funkloch-karte --version "$karte_ver" \
   --name "Funkloch Karte" \
   --description "Zeigt Offline-Karten (PMTiles) im Browser." \
-  --min-launcher "$ver" --base-url "$base_url" \
+  --min-launcher "$KARTE_MIN_LAUNCHER" --base-url "$base_url" \
   --catalog "$work/dist/catalog.json" --out "$work/dist/catalog.json"
 "$pack" packs --template catalog/catalog.base.json \
   --catalog "$work/dist/catalog.json" --out "$work/dist/catalog.json"
@@ -103,6 +118,8 @@ gh release upload test --repo "$repo" --clobber \
   "$work/dist/funkloch-karte-macos-universal.tar.gz" \
   "$work/dist/catalog.json" "$work/dist/catalog.json.sig"
 
-echo "$n" > "$counter"
-echo "== Fertig: $ver ist im Testkanal (Launcher, Funkloch Wiki, Funkloch Karte, Wikipedia-Pakete)."
+echo "$n_launcher" > "$keydir/test-funkloch-launcher-$LAUNCHER_VERSION.count"
+echo "$n_wiki" > "$keydir/test-funkloch-wiki-$WIKI_VERSION.count"
+echo "$n_karte" > "$keydir/test-funkloch-karte-$KARTE_VERSION.count"
+echo "== Fertig im Testkanal: Launcher $ver, Funkloch Wiki $wiki_ver, Funkloch Karte $karte_ver (und Wikipedia-Pakete)."
 echo "   Lokal: $work/stage/Funkloch.app"

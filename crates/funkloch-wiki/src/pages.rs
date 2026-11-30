@@ -10,8 +10,9 @@ use crate::library::{Book, Library};
 use crate::web::{encode_path, encode_query, esc, number_text, size_text};
 use crate::zim::SearchHit;
 
-/// Version für Adressen der eigenen Dateien (`?v=…`) und den Fuß.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Version dieses Programms; auch für Adressen der eigenen Dateien (`?v=…`) und
+/// den Fuß. Testbuilds setzen `FUNKLOCH_WIKI_VERSION_OVERRIDE`.
+pub const VERSION: &str = funkloch_core::programm_version!("FUNKLOCH_WIKI_VERSION_OVERRIDE");
 
 /// Rahmen jeder Seite. `base` ist das Pfadpräfix (`--base-path`, ohne
 /// abschließenden Schrägstrich, leer = `/`); alle eigenen Adressen beginnen damit.

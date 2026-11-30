@@ -1,7 +1,8 @@
 [package]
 name = "funkloch-core"
 description = "Gemeinsame Bausteine von Funkloch: Katalog, Signaturen, Installation, Pfade"
-version.workspace = true
+# Intern, wird nicht ausgeliefert: die Version hat keine Bedeutung.
+version = "0.0.0"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true

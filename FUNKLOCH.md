@@ -86,6 +86,11 @@ Im Stil der anderen Chaosinstitut-Projekte: kostenlos, werbefrei, ohne Account, 
 - ZIM-Inhalte sind HTML, Karten laufen mit MapLibre GL JS → beides braucht ohnehin einen Browser.
 - Andere Geräte im WLAN (Handy, Tablet) können dann ohne Installation mitlesen.
 - Module bleiben unabhängig voneinander und vom Launcher (eigene Versionen, eigene Releases).
+  **Festgelegt (2026-11-30):** Jedes Programm hat seine eigene Version im `Cargo.toml`
+  seines Crates; der Release-Tag `vX.Y.Z` ist die Launcher-Version. Jedes Modul bestimmt
+  selbst (`[package.metadata.funkloch] min_launcher`), welchen Launcher es mindestens braucht.
+  Ein Modul mit geändertem Inhalt bekommt eine neue Version (prüft `scripts/versionen-pruefen.sh`),
+  ein unverändertes behält seine und wird nicht als Update angeboten.
 
 ### 4.1 Cargo-Workspace (Vorschlag)
 

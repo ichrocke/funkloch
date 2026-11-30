@@ -41,3 +41,25 @@ pub use error::{Error, Result};
 
 /// Re-Export, damit Programme keine eigene Abhängigkeit brauchen.
 pub use ed25519_dalek::{SigningKey, VerifyingKey};
+
+/// Version des aufrufenden Programms: die `version` aus dessen `Cargo.toml`
+/// oder, falls beim Bauen die angegebene Umgebungsvariable gesetzt ist, deren
+/// Wert (nur für Testbuilds, z. B. `0.2.0.3`; siehe `scripts/test-release-mac.sh`).
+///
+/// Jedes Programm hat eine eigene Variable, damit ein Testbuild nur das
+/// betrifft, was gemeint ist: `FUNKLOCH_VERSION_OVERRIDE` (Launcher),
+/// `FUNKLOCH_WIKI_VERSION_OVERRIDE`, `FUNKLOCH_KARTE_VERSION_OVERRIDE`.
+///
+/// ```
+/// const VERSION: &str = funkloch_core::programm_version!("FUNKLOCH_BEISPIEL_OVERRIDE");
+/// assert!(!VERSION.is_empty());
+/// ```
+#[macro_export]
+macro_rules! programm_version {
+    ($variable:literal) => {
+        match option_env!($variable) {
+            Some(v) if !v.is_empty() => v,
+            _ => env!("CARGO_PKG_VERSION"),
+        }
+    };
+}

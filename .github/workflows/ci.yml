@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Ein neuer Push macht ältere Läufe desselben Zweigs überflüssig (spart macOS-Runner).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -50,3 +55,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  versionen:
+    name: Modulversionen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # Tags und Verlauf für den Vergleich mit dem letzten Release
+      - uses: dtolnay/rust-toolchain@stable
+      # Geändertes Modul ohne neue Version seit dem letzten Release-Tag → Fehler.
+      - name: Geänderte Module brauchen eine neue Version
+        run: scripts/versionen-pruefen.sh

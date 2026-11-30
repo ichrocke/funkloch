@@ -1108,7 +1108,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-core"
-version = "0.2.0"
+version = "0.0.0"
 dependencies = [
  "directories",
  "ed25519-dalek",
@@ -1161,7 +1161,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-pack"
-version = "0.2.0"
+version = "0.0.0"
 dependencies = [
  "clap",
  "flate2",

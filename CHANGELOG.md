@@ -5,10 +5,22 @@ Alle nennenswerten Änderungen an Funkloch stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+Jedes Programm hat seine eigene Version (Launcher, Funkloch Wiki, Funkloch
+Karte). Die Abschnitte tragen die **Launcher-Version** (= Release-Tag). Einträge,
+die nur ein Modul betreffen, beginnen mit dessen Namen und Version, z. B.
+„Funkloch Wiki 0.2.1: …“; ohne Zusatz gilt ein Eintrag für den Launcher oder
+das ganze Projekt.
+
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
 
+- `scripts/versionen-pruefen.sh` (auch in der CI und im Release-Workflow): schlägt
+  fehl, wenn sich Dateien eines Moduls seit dem letzten Release-Tag geändert
+  haben, seine Version aber gleich geblieben ist. Warnt bei Änderungen an
+  `funkloch-core` und `design/theme.toml`.
+- `packaging/modul-info.py` liest Programmversionen und `min_launcher` aus den
+  `Cargo.toml` (für Release-Workflow und Testskript).
 - Katalog: neue Pakete „Medizin und Gesundheit“ (Wikipedia-Auswahl), „Reiseführer“
   (Wikivoyage), „Wörterbuch“ (Wiktionary) und „Lehrbücher und Anleitungen“
   (Wikibooks), alle deutsch und ohne Bilder.
@@ -34,6 +46,16 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Geändert
 
+- **Eigene Versionen je Programm:** Launcher, Funkloch Wiki und Funkloch Karte
+  tragen ihre Version jeweils in ihrem eigenen `Cargo.toml` (alle starten bei
+  0.2.0). Der Tag `vX.Y.Z` bezeichnet die Launcher-Version. Jedes Modul trägt
+  seine eigene Version und seinen eigenen `min_launcher` (`[package.metadata.funkloch]`)
+  in den Katalog ein; ein unverändertes Modul wird nicht erneut als Update
+  angeboten. Testbuilds hängen die laufende Nummer je Programm an dessen
+  eigene Version an. `funkloch-core` und `funkloch-pack` sind intern (Version 0.0.0).
+- Funkloch Wiki und Funkloch Karte melden bei `--version` und `/health` bei
+  Testbuilds dieselbe Version wie im Katalog (`FUNKLOCH_WIKI_VERSION_OVERRIDE`,
+  `FUNKLOCH_KARTE_VERSION_OVERRIDE`; die Karte ignoriert das nicht mehr).
 - Funkloch Wiki: Die Vorschlagsliste unter dem Suchfeld schließt sich jetzt zuverlässig
   (Esc, Klick daneben, Absenden, Zurück) und scrollt ab etwa 8 Einträgen. Trefferliste
   und Archivliste sind kompakte Textzeilen statt Kästen.

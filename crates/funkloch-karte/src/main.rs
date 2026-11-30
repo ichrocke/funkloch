@@ -39,7 +39,7 @@ fn main() {
             return;
         }
         args::Command::Version => {
-            println!("funkloch-karte {}", env!("CARGO_PKG_VERSION"));
+            println!("funkloch-karte {}", server::VERSION);
             return;
         }
         args::Command::Run(a) => a,

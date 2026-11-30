@@ -25,6 +25,9 @@ base-uri 'self'; form-action 'none'; frame-ancestors 'none'";
 
 /// Leere Glyphen-Datei (gültiges, leeres Protobuf) für nicht mitgelieferte
 /// Unicode-Bereiche: Diese Zeichen fehlen dann, statt dass Fehler entstehen.
+/// Version dieses Programms (Testbuilds: `FUNKLOCH_KARTE_VERSION_OVERRIDE`).
+pub const VERSION: &str = funkloch_core::programm_version!("FUNKLOCH_KARTE_VERSION_OVERRIDE");
+
 const EMPTY_PBF: &[u8] = b"";
 
 const INDEX_TEMPLATE: &str = include_str!("../web/index.html");
@@ -142,7 +145,7 @@ impl App {
         let theme = theme::builtin().clone();
         let colors = MapColorSet::builtin();
         let karten = json!({
-            "version": env!("CARGO_PKG_VERSION"),
+            "version": VERSION,
             "debug": cfg!(debug_assertions),
             "karten": packs.iter().map(|p| {
                 let h = &p.header;
@@ -270,10 +273,8 @@ impl App {
                 "text/plain; charset=utf-8",
                 assets::THIRD_PARTY.as_bytes(),
             ),
-            "/health" => {
-                Reply::json(&json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))
-                    .header("Cache-Control", "no-store")
-            }
+            "/health" => Reply::json(&json!({ "status": "ok", "version": VERSION }))
+                .header("Cache-Control", "no-store"),
             "/api/karten" => Reply::bytes(200, "application/json", self.karten_json.clone()),
             "/theme.css" => Reply::bytes(
                 200,
@@ -478,7 +479,7 @@ pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "Funkloch Karte",
-        env!("CARGO_PKG_VERSION"),
+        VERSION,
         "MIT OR Apache-2.0",
         "dieses Programm",
     ),
@@ -786,7 +787,7 @@ mod tests {
         let Body::Bytes(b) = r.body else { panic!() };
         let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
         assert_eq!(v["status"], "ok");
-        assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(v["version"], VERSION);
         for m in ["hell", "dunkel"] {
             let r = a.handle("GET", &format!("/stil/leer/{m}.json"), h);
             assert_eq!(r.status, 200);

@@ -1,6 +1,9 @@
 name: Release
 
-# Ausgelöst durch einen Tag wie v0.2.0. Baut den Launcher und die Module
+# Ausgelöst durch einen Tag wie v0.2.0. Der Tag bezeichnet die Version des
+# LAUNCHERS (crates/funkloch-launcher/Cargo.toml). Jedes Modul hat eine eigene
+# Version und einen eigenen min_launcher in seinem Cargo.toml; beides landet so
+# im Katalog (gelesen mit packaging/modul-info.py). Baut den Launcher und die Module
 # funkloch-wiki und funkloch-karte für alle Plattformen, erzeugt und signiert catalog.json
 # (Launcher + Module + Pakete aus catalog/catalog.base.json) und legt ein
 # GitHub-Release an. Inhalte (ZIM-Dateien) liegen NICHT im Release – die
@@ -33,25 +36,33 @@ env:
 
 jobs:
   version:
-    name: Version prüfen
+    name: Versionen prüfen
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.v.outputs.version }}
+      version: ${{ steps.v.outputs.LAUNCHER_VERSION }}
+      wiki_version: ${{ steps.v.outputs.WIKI_VERSION }}
+      wiki_min_launcher: ${{ steps.v.outputs.WIKI_MIN_LAUNCHER }}
+      karte_version: ${{ steps.v.outputs.KARTE_VERSION }}
+      karte_min_launcher: ${{ steps.v.outputs.KARTE_MIN_LAUNCHER }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # Tags und Verlauf für den Vergleich mit dem letzten Release
       - uses: dtolnay/rust-toolchain@stable
       - id: v
-        name: Tag muss zur Workspace-Version passen
+        name: Tag muss zur Launcher-Version passen
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 \
-            | jq -r '.packages[] | select(.name == "funkloch-launcher") | .version')
+          packaging/modul-info.py --env | tee versionen.txt
+          . ./versionen.txt
           tag="${GITHUB_REF_NAME}"
-          echo "Workspace-Version: $version, Tag: $tag"
-          if [ "v$version" != "$tag" ]; then
-            echo "::error::Tag $tag passt nicht zur Version $version in Cargo.toml"
+          echo "Launcher-Version: $LAUNCHER_VERSION, Tag: $tag"
+          if [ "v$LAUNCHER_VERSION" != "$tag" ]; then
+            echo "::error::Tag $tag passt nicht zur Launcher-Version $LAUNCHER_VERSION in crates/funkloch-launcher/Cargo.toml"
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cat versionen.txt >> "$GITHUB_OUTPUT"
+      - name: Geänderte Module brauchen eine neue Version
+        run: scripts/versionen-pruefen.sh --release
 
   licenses:
     name: Lizenzen der Bibliotheken
@@ -108,7 +119,10 @@ jobs:
             os: windows-latest
             target: x86_64-pc-windows-msvc
     env:
+      # VERSION = Launcher; Module tragen ihre eigene Version.
       VERSION: ${{ needs.version.outputs.version }}
+      WIKI_VERSION: ${{ needs.version.outputs.wiki_version }}
+      KARTE_VERSION: ${{ needs.version.outputs.karte_version }}
     steps:
       - uses: actions/checkout@v5
 
@@ -148,10 +162,10 @@ jobs:
           cp packaging/icon/funkloch-256.png stage/funkloch.png
           tar -czf dist/funkloch-${{ matrix.platform }}.tar.gz -C stage \
             funkloch LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt funkloch.desktop funkloch.png
-          packaging/module/make-module.sh funkloch-wiki "$VERSION" ${{ matrix.platform }} \
+          packaging/module/make-module.sh funkloch-wiki "$WIKI_VERSION" ${{ matrix.platform }} \
             target/${{ matrix.target }}/release/funkloch-wiki \
             licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
-          packaging/module/make-module.sh funkloch-karte "$VERSION" ${{ matrix.platform }} \
+          packaging/module/make-module.sh funkloch-karte "$KARTE_VERSION" ${{ matrix.platform }} \
             target/${{ matrix.target }}/release/funkloch-karte \
             licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
           echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
@@ -186,9 +200,9 @@ jobs:
             codesign --force -s - "stage/$m"
             codesign --verify --strict "stage/$m"
           done
-          packaging/module/make-module.sh funkloch-wiki "$VERSION" macos-universal \
+          packaging/module/make-module.sh funkloch-wiki "$WIKI_VERSION" macos-universal \
             stage/funkloch-wiki licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
-          packaging/module/make-module.sh funkloch-karte "$VERSION" macos-universal \
+          packaging/module/make-module.sh funkloch-karte "$KARTE_VERSION" macos-universal \
             stage/funkloch-karte licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
 
       - name: Packen (Windows)
@@ -201,10 +215,10 @@ jobs:
           cp licenses/THIRD-PARTY-funkloch-launcher.txt stage/THIRD-PARTY-LICENSES.txt
           (cd stage && 7z a -tzip ../dist/funkloch-windows-x86_64.zip \
             funkloch.exe LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt)
-          packaging/module/make-module.sh funkloch-wiki "$VERSION" windows-x86_64 \
+          packaging/module/make-module.sh funkloch-wiki "$WIKI_VERSION" windows-x86_64 \
             target/${{ matrix.target }}/release/funkloch-wiki.exe \
             licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
-          packaging/module/make-module.sh funkloch-karte "$VERSION" windows-x86_64 \
+          packaging/module/make-module.sh funkloch-karte "$KARTE_VERSION" windows-x86_64 \
             target/${{ matrix.target }}/release/funkloch-karte.exe \
             licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
 
@@ -223,6 +237,10 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      WIKI_VERSION: ${{ needs.version.outputs.wiki_version }}
+      WIKI_MIN_LAUNCHER: ${{ needs.version.outputs.wiki_min_launcher }}
+      KARTE_VERSION: ${{ needs.version.outputs.karte_version }}
+      KARTE_MIN_LAUNCHER: ${{ needs.version.outputs.karte_min_launcher }}
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v5
@@ -256,25 +274,27 @@ jobs:
             --name "Funkloch" \
             --base-url "$base" \
             --out dist/catalog.json
-          # Prüft module.toml und Programm in jedem Archiv. Ältere Launcher
-          # können Module noch nicht starten → min_launcher = diese Version.
+          # Prüft module.toml und Programm in jedem Archiv. Jedes Modul trägt
+          # seine eigene Version und seinen eigenen min_launcher ein (aus dem
+          # Cargo.toml des Moduls); ein unverändertes Modul behält seine Version
+          # und wird bestehenden Nutzern nicht erneut angeboten.
           target/release/funkloch-pack module \
             --dir dist \
             --id funkloch-wiki \
-            --version "$VERSION" \
+            --version "$WIKI_VERSION" \
             --name "Funkloch Wiki" \
             --description "Liest Wikipedia und andere ZIM-Archive offline im Browser." \
-            --min-launcher "$VERSION" \
+            --min-launcher "$WIKI_MIN_LAUNCHER" \
             --base-url "$base" \
             --catalog dist/catalog.json \
             --out dist/catalog.json
           target/release/funkloch-pack module \
             --dir dist \
             --id funkloch-karte \
-            --version "$VERSION" \
+            --version "$KARTE_VERSION" \
             --name "Funkloch Karte" \
             --description "Zeigt Offline-Karten (PMTiles) im Browser." \
-            --min-launcher "$VERSION" \
+            --min-launcher "$KARTE_MIN_LAUNCHER" \
             --base-url "$base" \
             --catalog dist/catalog.json \
             --out dist/catalog.json

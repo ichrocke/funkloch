@@ -8,8 +8,10 @@ members = [
     "tools/funkloch-pack",
 ]
 
+# Hinweis: Absichtlich KEINE gemeinsame Version. Jedes ausgelieferte Programm
+# (Launcher, Funkloch Wiki, Funkloch Karte) trägt seine eigene Version in seinem
+# Cargo.toml; siehe README, Abschnitt „Versionen“.
 [workspace.package]
-version = "0.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Chaosinstitut <https://chaosinstitut.de>"]

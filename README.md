@@ -106,8 +106,8 @@ Die Prüfsummen aller Dateien stehen in `SHA256SUMS` beim jeweiligen [Release](h
 
 Ein Release baut der Workflow `.github/workflows/release.yml` automatisch:
 
-1. **Version erhöhen** in `Cargo.toml` (`[workspace.package] version`, z. B. `0.2.0`), `cargo build` laufen lassen (aktualisiert `Cargo.lock`) und in `CHANGELOG.md` den Abschnitt „[Unveröffentlicht]“ in „[0.2.0] – Datum“ umbenennen. Committen und pushen.
-2. **Tag setzen und pushen:** `git tag v0.2.0 && git push origin v0.2.0` – der Tag muss genau `v` + Version sein, sonst bricht der Workflow ab.
+1. **Versionen erhöhen** (siehe „Versionen“ unten): mindestens die Launcher-Version in `crates/funkloch-launcher/Cargo.toml` (`version = "0.2.0"`), dazu jedes Modul, das sich seit dem letzten Release geändert hat. Danach `scripts/versionen-pruefen.sh --release` ausführen, `cargo build` laufen lassen (aktualisiert `Cargo.lock`) und in `CHANGELOG.md` den Abschnitt „[Unveröffentlicht]“ in „[0.2.0] – Datum“ umbenennen. Committen und pushen.
+2. **Tag setzen und pushen:** `git tag v0.2.0 && git push origin v0.2.0` – der Tag bezeichnet die **Launcher-Version** und muss genau `v` + die Version in `crates/funkloch-launcher/Cargo.toml` sein, sonst bricht der Workflow ab.
 3. **Workflow abwarten:** Er baut für Linux (x86_64, aarch64), macOS (universell, als `Funkloch.app`) und Windows, erzeugt `catalog.json` mit Größen und SHA-256, signiert ihn mit dem Secret `FUNKLOCH_SIGNING_KEY`, prüft die Signatur gegen den im Launcher eingebauten Release-Schlüssel und legt das GitHub-Release an.
 
 Voraussetzung: Das Repository-Secret `FUNKLOCH_SIGNING_KEY` enthält den geheimen Release-Schlüssel (`funkloch-ed25519-secret:…`), passend zum öffentlichen Schlüssel in `crates/funkloch-core/src/trusted_keys.rs`. Der geheime Schlüssel gehört nie ins Repository.
@@ -118,11 +118,22 @@ Was sich mit dem Wiki-Modul am Release geändert hat:
 
 - Der Workflow baut auch `funkloch-wiki` und `funkloch-karte` (macOS universell, ad hoc signiert) und packt es mit `packaging/module/make-module.sh` (enthält `module.toml`, Programm, Lizenzen).
 - Jedes Archiv enthält `THIRD-PARTY-LICENSES.txt` mit den Lizenztexten der eingebauten Bibliotheken (erzeugt mit `cargo-about`, Einstellungen in `packaging/licenses/`). Beim Kartenmodul hängen Workflow und Testskript zusätzlich `crates/funkloch-karte/assets/THIRD-PARTY.txt` an (MapLibre, pmtiles.js, Noto Sans).
-- Der Katalog entsteht in drei Schritten: `funkloch-pack launcher`, `funkloch-pack module` (je Modul einmal, `funkloch-wiki` und `funkloch-karte`; prüft `module.toml` in jedem Archiv; `min_launcher` = diese Version, weil ältere Launcher Module nicht starten können) und `funkloch-pack packs --template catalog/catalog.base.json`.
+- Der Katalog entsteht in drei Schritten: `funkloch-pack launcher`, `funkloch-pack module` (je Modul einmal, `funkloch-wiki` und `funkloch-karte`; prüft `module.toml` in jedem Archiv; trägt Version und `min_launcher` des jeweiligen Moduls aus dessen `Cargo.toml` ein, nicht die Release-Version) und `funkloch-pack packs --template catalog/catalog.base.json`.
 - **Kartenpakete pflegen:** `.pmtiles`-Pakete (`"module": "funkloch-karte"`, `"license": "ODbL 1.0"`, Namensnennung „© OpenStreetMap-Mitwirkende“) gehören ebenfalls in `catalog/catalog.base.json`; Ausschnitte baut man mit `pmtiles extract` (siehe `docs/karte.md`). Ohne Einträge dort bleibt das Modul im Katalog, aber ohne Karten.
 - **Inhaltspakete pflegen:** `catalog/catalog.base.json` enthält die Wikipedia-Pakete mit absoluter Adresse bei Kiwix, Größe und SHA-256 (Kiwix veröffentlicht neben jeder Datei eine `.sha256`). Kiwix löscht alte Monatsstände nach einiger Zeit – dann schlägt der Download fehl. Vor jedem Release prüfen und auf den neuesten Stand bringen (Dateiname, `version`, `size`, `sha256`); `cargo test` prüft die Datei gegen das Schema.
 
 Einen Katalog von Hand erzeugen und signieren geht auch lokal mit `funkloch-pack launcher …` und `funkloch-pack sign …` (`--help` zeigt die Optionen; ohne `--key` liest `sign` den Schlüssel aus der Umgebungsvariable `FUNKLOCH_SIGNING_KEY`).
+
+### Versionen
+
+Jedes ausgelieferte Programm hat seine **eigene Version** in seinem `Cargo.toml`: `crates/funkloch-launcher`, `crates/funkloch-wiki`, `crates/funkloch-karte` (alle begannen bei 0.2.0). `funkloch-core` und `funkloch-pack` sind intern und nicht ausgeliefert (Version `0.0.0`, ohne Bedeutung); Edition, Lizenz und Repository kommen weiter aus `[workspace.package]`.
+
+- **Launcher erhöhen:** `version` in `crates/funkloch-launcher/Cargo.toml`. Das ist zugleich der Release-Tag (`vX.Y.Z`). Ein Release entsteht nur so; auch ein reines Modul-Update braucht deshalb einen neuen Launcher-Stand.
+- **Modul erhöhen:** `version` in `crates/funkloch-wiki/Cargo.toml` bzw. `crates/funkloch-karte/Cargo.toml`. Jedes Release baut zwar alle Module neu, trägt aber deren eigene Version in den Katalog ein. Bleibt die Modulversion gleich, sieht ein Nutzer mit dem installierten Modul kein Update.
+- **`min_launcher`:** Jedes Modul legt in `[package.metadata.funkloch] min_launcher = "0.2.0"` fest, welchen Launcher es mindestens braucht. Nur erhöhen, wenn das Modul wirklich etwas Neues vom Launcher verlangt (und nie über die aktuelle Launcher-Version, das prüft `packaging/modul-info.py`).
+- **Die Regel (`scripts/versionen-pruefen.sh`, läuft in der CI und vor jedem Release):** Verglichen wird mit dem letzten Release-Tag (`v*`, der nicht auf dem aktuellen Stand liegt). Sind Dateien eines Moduls geändert (`crates/<modul>/`, `i18n/<modul>.*.ftl`), seine Version aber gleich geblieben, schlägt die Prüfung fehl und nennt die Version, die zu erhöhen ist. So gibt es nie zwei verschiedene Programme unter derselben Modulversion. Änderungen an `crates/funkloch-core` oder `design/theme.toml` stecken in jedem Programm, führen aber nur zu einer **Warnung**: Eine Pflicht würde bei fast jeder Änderung alle Module zum Erhöhen zwingen. Wirkt die Änderung auf ein Modul, erhöhst Du dessen Version trotzdem. Gibt es noch keinen früheren Tag oder hatte ein Crate dort noch keinen Stand, wird nichts verglichen. Mit `--release` (Release-Workflow) muss außerdem die Launcher-Version über der des vorigen Tags liegen.
+- **Änderungsprotokoll:** Einträge in `CHANGELOG.md`, die nur ein Modul betreffen, beginnen mit dessen Namen und Version („Funkloch Wiki 0.2.1: …“), die Abschnittsüberschriften tragen die Launcher-Version.
+- Die Release-Dateien kommen aus `packaging/modul-info.py` (nur Python 3 und `cargo`, kein `jq`): `packaging/modul-info.py --env` gibt alle Versionen und `min_launcher`-Werte aus.
 
 ### Katalog pflegen
 
@@ -142,7 +153,7 @@ Viertelstunde. Zum Ausprobieren geht es schneller:
 scripts/test-release-mac.sh
 ```
 
-Das baut `Funkloch.app` und die Module Funkloch Wiki und Funkloch Karte, übernimmt die Pakete aus
+Das baut `Funkloch.app` und die Module Funkloch Wiki und Funkloch Karte, jedes mit seiner eigenen Version plus laufender Nummer (z. B. Launcher 0.2.0.3, Wiki 0.2.1.1; die Nummer zählt je Programm und Basisversion getrennt, ein Testbuild ist neuer als die Basisversion und älter als die nächste echte). Die Testversion gelangt über `FUNKLOCH_VERSION_OVERRIDE` (Launcher), `FUNKLOCH_WIKI_VERSION_OVERRIDE` und `FUNKLOCH_KARTE_VERSION_OVERRIDE` in die Programme; `--version` und `/health` melden dieselbe Version wie der Katalog. Das Skript übernimmt die Pakete aus
 `catalog/catalog.base.json`, signiert mit dem lokalen Schlüssel
 (`~/.config/funkloch-release/release-secret.key`) und lädt in das Vorab-Release
 `test` hoch. Voraussetzung: `cargo install cargo-about --locked --features cli`. Damit ein installierter Launcher diese Builds anbietet, trägst Du

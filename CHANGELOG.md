@@ -46,6 +46,11 @@ das ganze Projekt.
 
 ### Geändert
 
+- Funkloch Wiki, Funkloch Karte: Feinschliff im Stil des Launchers – schlichtere
+  Kopfleisten und Hinweise, kleinere Maßstabsbalken, zurückhaltende Bedienelemente
+  auf der Karte, einzeilige Kopfleiste auf dem Handy, lesbare Lizenzzeile im Wiki.
+- Funkloch Wiki: Mit `--base-path` funktionieren die eigenen Links auch beim
+  direkten Aufruf ohne vorgeschaltete Freigabe.
 - Launcher: Listen sind dichter (bis zu 40 % mehr Einträge pro Bildschirm), „Installieren“
   ist schlicht umrandet statt blau gefüllt, „Info“ und Statusanzeige sind ruhiger, Sätze
   stehen nicht mehr in Festbreitenschrift, der Scrollbalken überdeckt keine Schaltflächen

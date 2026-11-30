@@ -257,3 +257,53 @@ fn behind_proxy_with_real_zim() {
     let query = std::env::var("FUNKLOCH_TEST_QUERY").unwrap_or_else(|_| "Berlin".into());
     click_path_through_proxy(std::path::Path::new(&zim), &query);
 }
+
+/// Mit `--base-path` direkt (ohne Proxy) geöffnet: Die eigenen Links mit
+/// Präfix funktionieren, ebenso die ready-Adresse ohne Präfix.
+#[test]
+fn base_path_directly_without_proxy() {
+    let dir = tempfile::tempdir().unwrap();
+    let zim = dir.path().join("a.zim");
+    sample_zim(&zim, &Options::default());
+    let (mut child, direct) = spawn(&[
+        "--port".as_ref(),
+        "0".as_ref(),
+        "--pack".as_ref(),
+        zim.as_os_str(),
+        "--base-path".as_ref(),
+        "/wiki".as_ref(),
+    ]);
+    let agent = ureq::Agent::new_with_defaults();
+    let root = direct.trim_end_matches('/').to_string();
+    // ready-Adresse und Präfix-Adresse liefern beide die Startseite.
+    assert_eq!(fetch(&agent, &direct).0, 200);
+    let (status, _, home) = fetch(&agent, &format!("{root}/wiki/"));
+    assert_eq!(status, 200);
+    assert_eq!(fetch(&agent, &format!("{root}/wiki")).0, 200);
+    // Alle Adressen der Startseite (Stylesheet, Archiv) sind erreichbar.
+    let book = addresses(&home)
+        .into_iter()
+        .find(|a| a.starts_with("/wiki/lesen/"))
+        .unwrap();
+    for a in addresses(&home)
+        .into_iter()
+        .filter(|a| a.starts_with("/wiki/"))
+    {
+        let r = agent.get(&format!("{root}{a}")).call();
+        assert!(r.is_ok(), "{a}");
+    }
+    // Suche, dann dem Artikel-Link folgen.
+    let (status, _, page) = fetch(&agent, &format!("{root}/wiki/suche?q=Berlin"));
+    assert_eq!(status, 200);
+    let frame = addresses(&page)
+        .into_iter()
+        .find(|a| a.starts_with("/wiki/inhalt/"))
+        .expect("Artikelrahmen");
+    let (status, ct, _) = fetch(&agent, &format!("{root}{frame}"));
+    assert_eq!(status, 200);
+    assert!(ct.starts_with("text/html"));
+    let (status, _, _) = fetch(&agent, &format!("{root}{book}"));
+    assert_eq!(status, 200);
+    drop(child.stdin.take());
+    let _ = child.wait();
+}

@@ -240,9 +240,21 @@ impl App {
         }
         let (raw_path, query) = req.url.split_once('?').unwrap_or((req.url, ""));
         let raw_path = raw_path.split('#').next().unwrap_or("");
-        let Some(path) = web::decode(raw_path, false) else {
+        let Some(mut path) = web::decode(raw_path, false) else {
             return self.bad_request();
         };
+        // Mit Pfadpräfix: Der Proxy entfernt es normalerweise. Kommt eine Anfrage
+        // trotzdem mit Präfix an (direkter Aufruf ohne Proxy, die eigenen Links
+        // tragen das Präfix), wird es hier entfernt.
+        if !self.base.is_empty() {
+            if let Some(base) = web::decode(&self.base, false) {
+                if path == base {
+                    path = "/".into();
+                } else if let Some(rest) = path.strip_prefix(&format!("{base}/")) {
+                    path = format!("/{rest}");
+                }
+            }
+        }
         match path.as_str() {
             "/" => Reply::html(200, pages::home(self.loc(), &self.base, &self.lib)),
             "/health" => Reply::json(&serde_json::json!({"status": "ok", "version": VERSION})),

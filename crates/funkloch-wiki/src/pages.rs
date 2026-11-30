@@ -301,7 +301,7 @@ sandbox=\"allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-to
 /// Einfache Hinweisseite (Fehler).
 pub fn message(loc: &Localizer, base: &str, title_key: &str, text: &str) -> String {
     let main = format!(
-        "<main class=\"content\"><h1>{}</h1><p class=\"lead\">{}</p><p><a class=\"button\" href=\"{}/\" target=\"_top\">{}</a></p></main>",
+        "<main class=\"content\"><h1>{}</h1><p class=\"lead\">{}</p><p><a class=\"button primary\" href=\"{}/\" target=\"_top\">{}</a></p></main>",
         esc(&loc.tr(title_key)),
         esc(text),
         esc(base),

@@ -13,6 +13,13 @@ publish.workspace = true
 [package.metadata.funkloch]
 min_launcher = "0.2.0"
 
+# Lässt sich das Modul im Heimnetz freigeben (funkloch-freigabe)? Landet als
+# Abschnitt [freigabe] in module.toml (packaging/module/make-module.sh).
+[package.metadata.funkloch.freigabe]
+pfad = "karte"
+name = "Funkloch Karte"
+schreibt = false
+
 [dependencies]
 funkloch-core.workspace = true
 serde.workspace = true

@@ -20,7 +20,7 @@ size-tb = { $value } TB
 ## Kopfleiste
 
 search-label = Titel suchen
-search-placeholder = Titel suchen, z. B. Berlin
+search-placeholder = Titel suchen
 search-button = Suchen
 search-suggestions = Vorschläge
 nav-overview = Übersicht

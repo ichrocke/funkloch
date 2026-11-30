@@ -1,0 +1,62 @@
+/* Funkloch Freigabe – Design „Kartenblatt“. Farben und Maße kommen als
+   CSS-Variablen aus design/theme.toml (davor eingefügt). */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:var(--size-body);line-height:1.5}
+a{color:var(--accent);text-decoration-thickness:var(--line-width);text-underline-offset:calc(var(--space) / 4)}
+:focus-visible{outline:calc(var(--line-width) * 2) solid var(--accent);outline-offset:calc(var(--line-width) * 2)}
+
+/* Kopfleiste mit feinen Teilstrichen wie ein Kartenrand */
+.kopf{position:relative;display:flex;align-items:center;gap:calc(var(--space) * 2);padding:calc(var(--space) * 1.75) calc(var(--space) * 2) var(--space);border-bottom:var(--line-width) solid var(--line)}
+.kopf::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--space) * 0.75);background:repeating-linear-gradient(90deg,var(--line) 0 var(--line-width),transparent var(--line-width) var(--space))}
+.marke{display:flex;align-items:center;gap:var(--space);font-weight:700;color:var(--text);text-decoration:none;min-height:calc(var(--space) * 5)}
+.logo{width:calc(var(--space) * 3);height:calc(var(--space) * 3);flex:none}
+.logo .halo{stroke:var(--bg)}
+.kopf form{margin:0 0 0 auto}
+
+/* Inhalt */
+.text{max-width:calc(var(--content-max) + var(--space) * 4);padding:calc(var(--space) * 3) calc(var(--space) * 2) calc(var(--space) * 5)}
+h1{font-size:var(--size-h1);line-height:1.2;margin:0 0 var(--space)}
+h2{font-size:var(--size-h2);line-height:1.3;margin:0 0 var(--space)}
+p{margin:0 0 var(--space)}
+section{padding:calc(var(--space) * 2) 0;border-top:var(--line-width) solid var(--line)}
+.neben{color:var(--muted);font-size:var(--size-small)}
+.wert{font-family:var(--font-mono);font-size:var(--size-small)}
+.warnung{border-left:calc(var(--space) / 2) solid var(--warn);padding:var(--space) calc(var(--space) * 1.5);background:var(--surface);color:var(--text)}
+
+/* Liste der Dienste: große Tippziele */
+.dienste{list-style:none;margin:calc(var(--space) * 2) 0 calc(var(--space) * 4);padding:0;border-top:var(--line-width) solid var(--line)}
+.dienste li{border-bottom:var(--line-width) solid var(--line)}
+.dienste .neben{text-align:right}
+.dienste+section{border-top:0;padding-top:0}
+.dienste a{display:flex;align-items:center;gap:calc(var(--space) * 2);min-height:calc(var(--space) * 7);padding:var(--space) 0;text-decoration:none;color:var(--text)}
+.dienste .name{font-weight:700;color:var(--accent);flex:1;min-width:0}
+.dienste .pfad{font-family:var(--font-mono);font-size:var(--size-small);color:var(--muted)}
+.dienste a:hover .name{text-decoration:underline}
+.adressen{list-style:none;margin:0 0 var(--space);padding:0}
+.adressen li{font-family:var(--font-mono);font-size:var(--size-small);overflow-wrap:anywhere}
+
+/* Knöpfe und Felder */
+.knopf,input{font:inherit;color:var(--text);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);padding:var(--space) calc(var(--space) * 1.5);min-height:calc(var(--space) * 6)}
+.knopf{cursor:pointer}
+.knopf.haupt{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.knopf.klein{min-height:calc(var(--space) * 5);font-size:var(--size-small);padding:calc(var(--space) / 2) var(--space)}
+.anmelden{display:flex;flex-wrap:wrap;gap:var(--space);margin:calc(var(--space) * 2) 0}
+.anmelden label{flex-basis:100%;font-weight:700}
+.anmelden input{flex:1;min-width:0}
+
+/* Dateiliste */
+.tabelle{width:100%;border-collapse:collapse;margin:calc(var(--space) * 2) 0}
+.tabelle th{text-align:left;font-size:var(--size-small);color:var(--muted);font-weight:400;padding:var(--space) var(--space) var(--space) 0;border-bottom:var(--line-width) solid var(--line)}
+.tabelle td{padding:0 var(--space) 0 0;border-bottom:var(--line-width) solid var(--line);vertical-align:middle}
+.tabelle td a{display:block;padding:calc(var(--space) * 1.5) 0;overflow-wrap:anywhere}
+.tabelle .zahl{font-family:var(--font-mono);font-size:var(--size-small);white-space:nowrap;color:var(--muted)}
+.tabelle th.zahl,.tabelle td.zahl{text-align:right}
+.tabelle th.zahl{font-family:var(--font-sans)}
+.tabelle td.zahl{padding-left:var(--space)}
+.tabelle .ordner a{font-weight:700}
+
+@media (max-width:480px){
+.kopf{padding-left:var(--space);padding-right:var(--space)}
+.text{padding-left:var(--space);padding-right:var(--space)}
+}

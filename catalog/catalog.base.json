@@ -56,6 +56,78 @@
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
       "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+    },
+    {
+      "id": "wikipedia-de-medizin",
+      "module": "funkloch-wiki",
+      "name": { "de": "Medizin und Gesundheit (aus der Wikipedia, ohne Bilder)" },
+      "description": { "de": "Empfohlen: Artikel zu Medizin, Krankheiten, Körper und Erster Hilfe aus der deutschen Wikipedia. Eine Auswahl, kein Ersatz für ärztlichen Rat." },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_medicine_nopic_2026-10.zim",
+          "sha256": "c06f760f72ebed04a434eb341364dcd6572553edf175bb5ca93d10a587870e07",
+          "size": 166755299
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+    },
+    {
+      "id": "wikivoyage-de",
+      "module": "funkloch-wiki",
+      "name": { "de": "Reiseführer (Wikivoyage, ohne Bilder)" },
+      "description": { "de": "Reiseführer zu Städten, Regionen und Ländern der Welt mit Sehenswürdigkeiten, Anreise und Tipps." },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikivoyage/wikivoyage_de_all_nopic_2026-10.zim",
+          "sha256": "8bec5c58f10971d10e464a50a8c7cea77751f424b31cd7eabe81adaa0fc17c69",
+          "size": 217192710
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikivoyage/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus Wikivoyage, Wikivoyage-Autorinnen und -Autoren"
+    },
+    {
+      "id": "wiktionary-de",
+      "module": "funkloch-wiki",
+      "name": { "de": "Wörterbuch (Wiktionary, ohne Bilder)" },
+      "description": { "de": "Wörterbuch mit Bedeutung, Rechtschreibung, Wortformen und Herkunft deutscher Wörter, auch Fremdwörter." },
+      "version": "2026-10a",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wiktionary/wiktionary_de_all_nopic_2026-10a.zim",
+          "sha256": "042342c4a9e16a01c81f94bb2971966020bfd2fee2051017a5f5a9d7d1773b57",
+          "size": 1603897031
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wiktionary/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus dem Wiktionary, Wiktionary-Autorinnen und -Autoren"
+    },
+    {
+      "id": "wikibooks-de",
+      "module": "funkloch-wiki",
+      "name": { "de": "Lehrbücher und Anleitungen (Wikibooks, ohne Bilder)" },
+      "description": { "de": "Freie Lehr-, Koch- und Sachbücher sowie Anleitungen zum Selbstlernen. Die Qualität schwankt von Buch zu Buch." },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikibooks/wikibooks_de_all_nopic_2026-10.zim",
+          "sha256": "992780f47d6a664477559d5e13ce81e504d84f4327ab9421231b24598852f920",
+          "size": 2824007274
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikibooks/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus Wikibooks, Wikibooks-Autorinnen und -Autoren"
     }
   ]
 }

@@ -1,0 +1,58 @@
+name: Katalog pflegen
+
+# Prüft wöchentlich, ob es neuere Kiwix-Stände für die Paketeinträge in
+# catalog/catalog.base.json gibt, und öffnet dann einen Pull Request.
+# Es wird nichts automatisch gemergt und nichts signiert (das passiert erst
+# beim Release).
+#
+# Einmalig nötig: Einstellungen > Actions > Allgemein > "Allow GitHub Actions
+# to create and approve pull requests" aktivieren.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # montags, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: katalog-pflege
+  cancel-in-progress: false
+
+jobs:
+  pflegen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Katalog aktualisieren
+        run: python3 scripts/katalog-pflegen.py --schreiben | tee "$RUNNER_TEMP/bericht.txt"
+
+      - name: Beschreibung vorbereiten
+        run: |
+          {
+            echo "Automatische Pflege der Kiwix-Paketeinträge (\`scripts/katalog-pflegen.py --schreiben\`)."
+            echo
+            echo "Geänderte Stände (alt → neu):"
+            echo
+            grep '^\[VERALTET\]' "$RUNNER_TEMP/bericht.txt" | sed 's/^\[VERALTET\] /- /; s/ -> / → /' || true
+            echo
+            echo "URL, SHA-256 (von Kiwix veröffentlicht, \`.sha256\`), Größe (Content-Length) und Version wurden übernommen; nichts wurde heruntergeladen oder signiert."
+            echo "Bitte vor dem Merge prüfen: Diff, Lizenzen und ob der neue Stand wirklich erreichbar ist. Signiert wird erst beim Release."
+          } > "$RUNNER_TEMP/pr-text.md"
+
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          add-paths: catalog/catalog.base.json
+          branch: automatisch/katalog-pflege
+          delete-branch: true
+          commit-message: "Katalog: Kiwix-Pakete auf neuesten Stand gebracht"
+          title: "Katalog: Kiwix-Pakete aktualisieren"
+          body-path: ${{ runner.temp }}/pr-text.md

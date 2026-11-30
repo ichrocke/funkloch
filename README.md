@@ -124,6 +124,15 @@ Was sich mit dem Wiki-Modul am Release geändert hat:
 
 Einen Katalog von Hand erzeugen und signieren geht auch lokal mit `funkloch-pack launcher …` und `funkloch-pack sign …` (`--help` zeigt die Optionen; ohne `--key` liest `sign` den Schlüssel aus der Umgebungsvariable `FUNKLOCH_SIGNING_KEY`).
 
+### Katalog pflegen
+
+`python3 scripts/katalog-pflegen.py --pruefen` meldet veraltete oder tote
+Kiwix-Einträge (Exit 2 = neuere Stände, Exit 1 = Fehler oder toter Link);
+`--schreiben` aktualisiert `catalog/catalog.base.json`. Der Workflow
+`katalog-pflege.yml` macht das wöchentlich und öffnet einen Pull Request. Dafür
+muss in den Repository-Einstellungen „Allow GitHub Actions to create and approve
+pull requests“ eingeschaltet sein. Signiert wird erst beim Release.
+
 ### Schneller Testbuild (nur macOS)
 
 Ein echtes Release braucht wegen der Warteschlange bei GitHub oft eine

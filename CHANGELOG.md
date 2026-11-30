@@ -9,6 +9,11 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Hinzugefügt
 
+- Katalog: neue Pakete „Medizin und Gesundheit“ (Wikipedia-Auswahl), „Reiseführer“
+  (Wikivoyage), „Wörterbuch“ (Wiktionary) und „Lehrbücher und Anleitungen“
+  (Wikibooks), alle deutsch und ohne Bilder.
+- Pflegeskript `scripts/katalog-pflegen.py` und wöchentlicher Workflow
+  `katalog-pflege.yml`, der neue Kiwix-Stände per Pull Request vorschlägt.
 - Launcher, Katalog: **Suche** („Im Katalog suchen …“). Sie filtert beim Tippen
   nach Name, Beschreibung, Sprache, Lizenz und Kennung; Groß/Klein und Umlaute
   sind egal („koeln“ findet „Köln“), mehrere Wörter müssen alle vorkommen.

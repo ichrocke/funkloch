@@ -41,7 +41,8 @@ select{max-width:100%;min-width:0}
 
 /* Ein Beitrag: Beschriftung, Text, feine Linie darüber – keine Sprechblasen */
 .beitrag{padding:calc(var(--space) * 2) 0;border-top:var(--line-width) solid var(--line)}
-.beitrag:first-child{border-top:0}
+.beitrag:first-of-type{border-top:0}
+.status.hinweis{margin:0 0 var(--space)}
 .wer{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--space);margin:0 0 calc(var(--space) / 2);font-size:var(--size-small);font-weight:700;color:var(--muted)}
 .beitrag.ki .wer{color:var(--accent)}
 .wer .wert{font-weight:400;color:var(--muted)}

@@ -191,11 +191,13 @@ function zeigeText(b) {
 }
 
 function statuszeile(b, text, zeit) {
-  let s = b.el.querySelector('.status');
+  let s = b.el.querySelector('.status:not(.hinweis)');
   if (!text) { if (s) s.remove(); return; }
+  const unten = amEnde();
   if (!s) { s = el('p', 'status'); b.el.append(s); }
   s.replaceChildren(text);
   if (zeit != null) s.append(' ', el('span', 'wert', tx('ki-laedt-zeit', { sekunden: zeit })));
+  if (unten) nachUnten();
 }
 
 function fehler(b, text, detail) {
@@ -252,8 +254,11 @@ function zeigeZustand(inhalt, warnung) {
 }
 
 // Fragt nach, wenn der Arbeitsspeicher knapp ist. Ergebnis: true = laden.
+let ramAntwort = null;  // offene Nachfrage (Abbrechen beantwortet sie mit „nein“)
 function frageRam(text) {
-  return new Promise((fertig) => {
+  return new Promise((ende) => {
+    const fertig = (ja) => { ramAntwort = null; ende(ja); };
+    ramAntwort = fertig;
     const ja = el('button', 'knopf', T['ram-trotzdem']);
     const nein = el('button', 'knopf haupt', T['ram-lieber-nicht']);
     ja.type = nein.type = 'button';
@@ -274,7 +279,9 @@ async function sicherGeladen(b) {
   if (!(s.zustand.art === 'laedt' && s.zustand.modell === id)) {
     let r = await api('api/laden', { modell: id, trotzdem: false });
     if (r.j && r.j.warnung) {
+      if (b) statuszeile(b, null);
       if (!(await frageRam(r.j.text))) return false;
+      if (b) statuszeile(b, T['ki-laedt'], 0);
       r = await api('api/laden', { modell: id, trotzdem: true });
     }
     if (!r.ok) {
@@ -383,7 +390,7 @@ async function antworte(b) {
       } else if (e.art === 'denkt') {
         statuszeile(b, T['ki-denkt']);
       } else if (e.art === 'hinweis') {
-        const h = el('p', 'status', T[e.schluessel] || e.schluessel);
+        const h = el('p', 'status hinweis', T[e.schluessel] || e.schluessel);
         b.el.insertBefore(h, b.inhalt);
       } else if (e.art === 'quellen') {
         b.quellen = e.liste;
@@ -403,6 +410,7 @@ async function antworte(b) {
 function stopp() {
   if (!laufend) return;
   laufend.abgebrochen = true;
+  if (ramAntwort) { zeigeZustand(null); ramAntwort(false); }
   laufend.controller.abort();
   api('api/abbrechen', {}).catch(() => {});
 }

@@ -15,6 +15,15 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Funkloch Freigabe 0.1.0: neues Modul (Webserver fürs Heimnetz) – andere Geräte im
+  selben WLAN greifen per Browser auf laufende Programme zu; optional ein Ordner
+  nur zum Lesen und ein Zugangscode. Wird mit Release und Testkanal ausgeliefert.
+- Funkloch Notizen 0.1.0: neues Modul für einfache Notizen als Markdown-Dateien
+  (noch nicht im Katalog).
+- Katalog: Kartenpakete für Funkloch Karte – Weltübersicht, Europa, DACH,
+  Deutschland, alle 16 Bundesländer und eine Probe (Bielefeld).
+- Zentrale Modulliste `packaging/module.list`; Module melden über `[freigabe]` in
+  `module.toml`, dass sie im Heimnetz freigegeben werden können.
 - `scripts/versionen-pruefen.sh` (auch in der CI und im Release-Workflow): schlägt
   fehl, wenn sich Dateien eines Moduls seit dem letzten Release-Tag geändert
   haben, seine Version aber gleich geblieben ist. Warnt bei Änderungen an

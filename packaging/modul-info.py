@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """Liest Versionen aus den Cargo.toml der ausgelieferten Programme.
 
-Jedes Programm hat seine eigene Version (Launcher, Funkloch Wiki, Funkloch
-Karte); jedes Modul legt in `[package.metadata.funkloch] min_launcher` fest,
+Jedes Programm hat seine eigene Version (Launcher und jedes Modul aus
+packaging/module.list); jedes Modul legt in `[package.metadata.funkloch] min_launcher` fest,
 welchen Launcher es mindestens braucht. Release-Workflow, Testskript und
 scripts/versionen-pruefen.sh lesen alles von hier, damit nirgends eine
 Version von Hand eingetragen wird.
 
   packaging/modul-info.py --env
-      KEY=wert-Zeilen: LAUNCHER_VERSION, WIKI_VERSION, WIKI_MIN_LAUNCHER,
-      KARTE_VERSION, KARTE_MIN_LAUNCHER (für `eval` oder $GITHUB_OUTPUT)
+      KEY=wert-Zeilen: LAUNCHER_VERSION und je Modul der Liste <KURZ>_VERSION
+      und <KURZ>_MIN_LAUNCHER (z. B. WIKI_VERSION, FREIGABE_MIN_LAUNCHER; für
+      `eval` oder $GITHUB_OUTPUT)
   packaging/modul-info.py <crate> version|min_launcher
       ein einzelner Wert
+  packaging/modul-info.py <crate> freigabe
+      der Abschnitt `[freigabe]` für module.toml aus
+      `[package.metadata.funkloch.freigabe]` (pfad, name, schreibt); leer,
+      wenn das Modul sich nicht freigeben lässt
+  packaging/modul-info.py --freigabe-dir <ordner>
+      schreibt <ordner>/<crate>.freigabe.toml für jedes Modul (leere Datei,
+      wenn keine Freigabe) – für Plattformen ohne Python (Windows-Runner)
   packaging/modul-info.py --bei <git-stand> <crate>
       die Version des Crates an einem Git-Stand (Tag); leer + Exit 3, wenn
       es das Crate dort nicht gab
@@ -23,19 +31,38 @@ import re
 import subprocess
 import sys
 
+import os
+
 LAUNCHER = "funkloch-launcher"
-MODULE = {"funkloch-wiki": "WIKI", "funkloch-karte": "KARTE"}
-PFADE = {
-    "funkloch-launcher": "crates/funkloch-launcher/Cargo.toml",
-    "funkloch-wiki": "crates/funkloch-wiki/Cargo.toml",
-    "funkloch-karte": "crates/funkloch-karte/Cargo.toml",
-}
+LISTE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "module.list")
 FORM = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+FREIGABE_PFAD = re.compile(r"^[a-z0-9-]+$")
 
 
 def fehler(text):
     print("Fehler: " + text, file=sys.stderr)
     sys.exit(1)
+
+
+def modulliste():
+    """{crate: KURZ} aus packaging/module.list (Spalten 1 und 2)."""
+    module = {}
+    try:
+        zeilen = open(LISTE, encoding="utf-8").read().splitlines()
+    except OSError as e:
+        fehler("module.list nicht lesbar: %s" % e)
+    for z in zeilen:
+        if not z.strip() or z.lstrip().startswith("#"):
+            continue
+        felder = z.split("|")
+        if len(felder) != 6 or not felder[0] or not felder[1]:
+            fehler("module.list: Zeile braucht 6 Felder mit '|': %r" % z)
+        module[felder[0]] = felder[1].upper()
+    return module
+
+
+MODULE = modulliste()
+PFADE = {n: "crates/%s/Cargo.toml" % n for n in [LAUNCHER] + list(MODULE)}
 
 
 def als_zahlen(version):
@@ -82,6 +109,39 @@ def lesen():
     return werte
 
 
+def freigabe_abschnitt(paket, name):
+    """`[freigabe]`-Text für module.toml oder "" (Modul nicht freigebbar)."""
+    meta = (paket.get("metadata") or {}).get("funkloch") or {}
+    f = meta.get("freigabe")
+    if f is None:
+        return ""
+    where = "%s: [package.metadata.funkloch.freigabe]" % name
+    if not isinstance(f, dict):
+        fehler("%s muss eine Tabelle sein" % where)
+    unbekannt = set(f) - {"pfad", "name", "schreibt"}
+    if unbekannt:
+        fehler("%s: unbekannte Felder %s" % (where, sorted(unbekannt)))
+    pfad = f.get("pfad")
+    if not isinstance(pfad, str) or not FREIGABE_PFAD.match(pfad):
+        fehler("%s: pfad fehlt oder ist kein Pfadsegment (a-z, 0-9, -)" % where)
+    anzeige = f.get("name")
+    if (
+        not isinstance(anzeige, str)
+        or not anzeige.strip()
+        or any(c in anzeige for c in '"\\')
+        or any(ord(c) < 32 for c in anzeige)
+    ):
+        fehler("%s: name fehlt oder enthält Anführungszeichen, \\ oder Steuerzeichen" % where)
+    schreibt = f.get("schreibt", False)
+    if not isinstance(schreibt, bool):
+        fehler("%s: schreibt muss true oder false sein" % where)
+    return '[freigabe]\npfad = "%s"\nname = "%s"\nschreibt = %s\n' % (
+        pfad,
+        anzeige,
+        "true" if schreibt else "false",
+    )
+
+
 def version_bei(rev, crate):
     def git_show(pfad):
         r = subprocess.run(
@@ -119,6 +179,19 @@ def main(argv):
         for name, kurz in MODULE.items():
             print("%s_VERSION=%s" % (kurz, w[name]["version"]))
             print("%s_MIN_LAUNCHER=%s" % (kurz, w[name]["min_launcher"]))
+    elif len(argv) == 2 and argv[0] == "--freigabe-dir":
+        pakete = cargo_metadata()
+        os.makedirs(argv[1], exist_ok=True)
+        for name in MODULE:
+            if name not in pakete:
+                fehler("Crate %s fehlt im Workspace" % name)
+            with open(os.path.join(argv[1], name + ".freigabe.toml"), "w", encoding="utf-8") as d:
+                d.write(freigabe_abschnitt(pakete[name], name))
+    elif len(argv) == 2 and argv[1] == "freigabe":
+        pakete = cargo_metadata()
+        if argv[0] not in MODULE or argv[0] not in pakete:
+            fehler("unbekanntes Modul: %s" % argv[0])
+        sys.stdout.write(freigabe_abschnitt(pakete[argv[0]], argv[0]))
     elif len(argv) == 3 and argv[0] == "--bei":
         if argv[2] not in PFADE:
             fehler("unbekanntes Crate: %s" % argv[2])

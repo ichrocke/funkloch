@@ -3,8 +3,8 @@ name: Release
 # Ausgelöst durch einen Tag wie v0.2.0. Der Tag bezeichnet die Version des
 # LAUNCHERS (crates/funkloch-launcher/Cargo.toml). Jedes Modul hat eine eigene
 # Version und einen eigenen min_launcher in seinem Cargo.toml; beides landet so
-# im Katalog (gelesen mit packaging/modul-info.py). Baut den Launcher und die Module
-# funkloch-wiki und funkloch-karte für alle Plattformen, erzeugt und signiert catalog.json
+# im Katalog (gelesen mit packaging/modul-info.py). Baut den Launcher und alle Module
+# aus packaging/module.list (Wiki, Karte, Freigabe, …) für alle Plattformen, erzeugt und signiert catalog.json
 # (Launcher + Module + Pakete aus catalog/catalog.base.json) und legt ein
 # GitHub-Release an. Inhalte (ZIM-Dateien) liegen NICHT im Release – die
 # Paketeinträge zeigen auf download.kiwix.org.
@@ -17,6 +17,9 @@ name: Release
 #   funkloch-wiki-macos-universal.tar.gz, funkloch-wiki-windows-x86_64.zip,
 #   funkloch-karte-linux-x86_64.tar.gz, funkloch-karte-linux-aarch64.tar.gz,
 #   funkloch-karte-macos-universal.tar.gz, funkloch-karte-windows-x86_64.zip,
+#   funkloch-freigabe-linux-x86_64.tar.gz, funkloch-freigabe-linux-aarch64.tar.gz,
+#   funkloch-freigabe-macos-universal.tar.gz, funkloch-freigabe-windows-x86_64.zip,
+#   (jedes weitere Modul der Liste ebenso: <crate>-<plattform>.tar.gz bzw. .zip)
 #   catalog.json, catalog.json.sig, SHA256SUMS
 
 on:
@@ -40,10 +43,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.LAUNCHER_VERSION }}
-      wiki_version: ${{ steps.v.outputs.WIKI_VERSION }}
-      wiki_min_launcher: ${{ steps.v.outputs.WIKI_MIN_LAUNCHER }}
-      karte_version: ${{ steps.v.outputs.KARTE_VERSION }}
-      karte_min_launcher: ${{ steps.v.outputs.KARTE_MIN_LAUNCHER }}
+      # Alle KEY=wert-Zeilen aus modul-info.py --env (je Modul <KURZ>_VERSION
+      # und <KURZ>_MIN_LAUNCHER); die Jobs lesen sie mit eval.
+      versionen: ${{ steps.v.outputs.versionen }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -60,7 +62,21 @@ jobs:
             echo "::error::Tag $tag passt nicht zur Launcher-Version $LAUNCHER_VERSION in crates/funkloch-launcher/Cargo.toml"
             exit 1
           fi
-          cat versionen.txt >> "$GITHUB_OUTPUT"
+          {
+            echo "LAUNCHER_VERSION=$LAUNCHER_VERSION"
+            echo "versionen<<VERSIONEN_ENDE"
+            cat versionen.txt
+            echo "VERSIONEN_ENDE"
+          } >> "$GITHUB_OUTPUT"
+      - name: Freigabe-Angaben der Module einsammeln
+        run: packaging/modul-info.py --freigabe-dir meta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meta
+          path: meta/*
+          retention-days: 7
+          # Leere Dateien (Modul ohne Freigabe) sind erlaubt und gewollt.
+          if-no-files-found: error
       - name: Geänderte Module brauchen eine neue Version
         run: scripts/versionen-pruefen.sh --release
 
@@ -76,19 +92,23 @@ jobs:
       - name: THIRD-PARTY-LICENSES erzeugen (je Programm)
         run: |
           mkdir -p licenses
-          for crate in funkloch-launcher funkloch-wiki funkloch-karte; do
+          . packaging/module/liste.sh
+          for crate in funkloch-launcher $MODUL_CRATES; do
             cargo about generate --locked --fail \
               -c packaging/licenses/about.toml \
               -m "crates/$crate/Cargo.toml" \
               packaging/licenses/about.hbs \
               -o "licenses/THIRD-PARTY-$crate.txt"
           done
-          # Die Karte bettet zusätzlich MapLibre, pmtiles.js und Noto Sans ein
-          # (keine Rust-Abhängigkeiten) → deren Lizenztexte hinten anhängen.
-          {
-            printf '\n\n'
-            cat crates/funkloch-karte/assets/THIRD-PARTY.txt
-          } >> licenses/THIRD-PARTY-funkloch-karte.txt
+          # Module mit eingebetteten Dateien ohne Rust-Abhängigkeiten (Karte: MapLibre,
+          # pmtiles.js, Noto Sans) haben in Spalte 6 der Modulliste zusätzliche
+          # Lizenztexte → hinten anhängen.
+          while IFS='|' read -r crate _ _ _ _ extra; do
+            case "$crate" in ''|'#'*) continue ;; esac
+            if [ "$extra" != "-" ]; then
+              { printf '\n\n'; cat "$extra"; } >> "licenses/THIRD-PARTY-$crate.txt"
+            fi
+          done < "$MODUL_LISTE"
           ls -l licenses
       - uses: actions/upload-artifact@v4
         with:
@@ -121,8 +141,7 @@ jobs:
     env:
       # VERSION = Launcher; Module tragen ihre eigene Version.
       VERSION: ${{ needs.version.outputs.version }}
-      WIKI_VERSION: ${{ needs.version.outputs.wiki_version }}
-      KARTE_VERSION: ${{ needs.version.outputs.karte_version }}
+      VERSIONEN: ${{ needs.version.outputs.versionen }}
     steps:
       - uses: actions/checkout@v5
 
@@ -144,13 +163,24 @@ jobs:
           name: licenses
           path: licenses
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: meta
+          path: meta
+
       - name: Bauen
         shell: bash
-        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki -p funkloch-karte --target ${{ matrix.target }}
+        run: |
+          . packaging/module/liste.sh
+          # shellcheck disable=SC2086
+          cargo build --release --locked -p funkloch-launcher $MODUL_P --target ${{ matrix.target }}
 
       - name: Zweites Ziel bauen (macOS Intel)
         if: matrix.platform == 'macos-universal'
-        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki -p funkloch-karte --target x86_64-apple-darwin
+        run: |
+          . packaging/module/liste.sh
+          # shellcheck disable=SC2086
+          cargo build --release --locked -p funkloch-launcher $MODUL_P --target x86_64-apple-darwin
 
       - name: Packen (Linux)
         if: runner.os == 'Linux'
@@ -162,15 +192,21 @@ jobs:
           cp packaging/icon/funkloch-256.png stage/funkloch.png
           tar -czf dist/funkloch-${{ matrix.platform }}.tar.gz -C stage \
             funkloch LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt funkloch.desktop funkloch.png
-          packaging/module/make-module.sh funkloch-wiki "$WIKI_VERSION" ${{ matrix.platform }} \
-            target/${{ matrix.target }}/release/funkloch-wiki \
-            licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
-          packaging/module/make-module.sh funkloch-karte "$KARTE_VERSION" ${{ matrix.platform }} \
-            target/${{ matrix.target }}/release/funkloch-karte \
-            licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
+          . packaging/module/liste.sh
+          eval "$VERSIONEN"
+          bins="stage/funkloch"
+          for crate in $MODUL_CRATES; do
+            kurz="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f2)"
+            typen="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f5)"
+            # shellcheck disable=SC2046
+            FREIGABE_DATEI="meta/$crate.freigabe.toml" \
+            packaging/module/make-module.sh "$crate" "$(modul_var "$kurz" VERSION)" ${{ matrix.platform }} \
+              "target/${{ matrix.target }}/release/$crate" \
+              "licenses/THIRD-PARTY-$crate.txt" dist $(modul_typen "$typen")
+            bins="$bins target/${{ matrix.target }}/release/$crate"
+          done
           echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
-          for b in stage/funkloch target/${{ matrix.target }}/release/funkloch-wiki \
-                   target/${{ matrix.target }}/release/funkloch-karte; do
+          for b in $bins; do
             echo "$b: $(objdump -T "$b" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
           done
 
@@ -190,7 +226,9 @@ jobs:
       - name: Module packen (macOS, universell, ad hoc signiert)
         if: runner.os == 'macOS'
         run: |
-          for m in funkloch-wiki funkloch-karte; do
+          . packaging/module/liste.sh
+          eval "$VERSIONEN"
+          for m in $MODUL_CRATES; do
             lipo -create -output "stage/$m" \
               "target/aarch64-apple-darwin/release/$m" \
               "target/x86_64-apple-darwin/release/$m"
@@ -199,11 +237,13 @@ jobs:
             # (Apple Silicon startet unsignierte Programme nicht).
             codesign --force -s - "stage/$m"
             codesign --verify --strict "stage/$m"
+            kurz="$(grep "^$m|" "$MODUL_LISTE" | cut -d'|' -f2)"
+            typen="$(grep "^$m|" "$MODUL_LISTE" | cut -d'|' -f5)"
+            # shellcheck disable=SC2046
+            FREIGABE_DATEI="meta/$m.freigabe.toml" \
+            packaging/module/make-module.sh "$m" "$(modul_var "$kurz" VERSION)" macos-universal \
+              "stage/$m" "licenses/THIRD-PARTY-$m.txt" dist $(modul_typen "$typen")
           done
-          packaging/module/make-module.sh funkloch-wiki "$WIKI_VERSION" macos-universal \
-            stage/funkloch-wiki licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
-          packaging/module/make-module.sh funkloch-karte "$KARTE_VERSION" macos-universal \
-            stage/funkloch-karte licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
 
       - name: Packen (Windows)
         if: runner.os == 'Windows'
@@ -215,12 +255,17 @@ jobs:
           cp licenses/THIRD-PARTY-funkloch-launcher.txt stage/THIRD-PARTY-LICENSES.txt
           (cd stage && 7z a -tzip ../dist/funkloch-windows-x86_64.zip \
             funkloch.exe LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt)
-          packaging/module/make-module.sh funkloch-wiki "$WIKI_VERSION" windows-x86_64 \
-            target/${{ matrix.target }}/release/funkloch-wiki.exe \
-            licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
-          packaging/module/make-module.sh funkloch-karte "$KARTE_VERSION" windows-x86_64 \
-            target/${{ matrix.target }}/release/funkloch-karte.exe \
-            licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
+          . packaging/module/liste.sh
+          eval "$VERSIONEN"
+          for crate in $MODUL_CRATES; do
+            kurz="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f2)"
+            typen="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f5)"
+            # shellcheck disable=SC2046
+            FREIGABE_DATEI="meta/$crate.freigabe.toml" \
+            packaging/module/make-module.sh "$crate" "$(modul_var "$kurz" VERSION)" windows-x86_64 \
+              "target/${{ matrix.target }}/release/$crate.exe" \
+              "licenses/THIRD-PARTY-$crate.txt" dist $(modul_typen "$typen")
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -237,10 +282,7 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      WIKI_VERSION: ${{ needs.version.outputs.wiki_version }}
-      WIKI_MIN_LAUNCHER: ${{ needs.version.outputs.wiki_min_launcher }}
-      KARTE_VERSION: ${{ needs.version.outputs.karte_version }}
-      KARTE_MIN_LAUNCHER: ${{ needs.version.outputs.karte_min_launcher }}
+      VERSIONEN: ${{ needs.version.outputs.versionen }}
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v5
@@ -259,12 +301,11 @@ jobs:
       - name: Katalog erzeugen
         run: |
           ls -l dist
+          . packaging/module/liste.sh
+          eval "$VERSIONEN"
           for f in funkloch-linux-x86_64.tar.gz funkloch-linux-aarch64.tar.gz \
                    funkloch-macos-universal.zip funkloch-windows-x86_64.zip \
-                   funkloch-wiki-linux-x86_64.tar.gz funkloch-wiki-linux-aarch64.tar.gz \
-                   funkloch-wiki-macos-universal.tar.gz funkloch-wiki-windows-x86_64.zip \
-                   funkloch-karte-linux-x86_64.tar.gz funkloch-karte-linux-aarch64.tar.gz \
-                   funkloch-karte-macos-universal.tar.gz funkloch-karte-windows-x86_64.zip; do
+                   $(modul_dateien); do
             test -f "dist/$f" || { echo "::error::$f fehlt"; exit 1; }
           done
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/"
@@ -278,26 +319,19 @@ jobs:
           # seine eigene Version und seinen eigenen min_launcher ein (aus dem
           # Cargo.toml des Moduls); ein unverändertes Modul behält seine Version
           # und wird bestehenden Nutzern nicht erneut angeboten.
-          target/release/funkloch-pack module \
-            --dir dist \
-            --id funkloch-wiki \
-            --version "$WIKI_VERSION" \
-            --name "Funkloch Wiki" \
-            --description "Liest Wikipedia und andere ZIM-Archive offline im Browser." \
-            --min-launcher "$WIKI_MIN_LAUNCHER" \
-            --base-url "$base" \
-            --catalog dist/catalog.json \
-            --out dist/catalog.json
-          target/release/funkloch-pack module \
-            --dir dist \
-            --id funkloch-karte \
-            --version "$KARTE_VERSION" \
-            --name "Funkloch Karte" \
-            --description "Zeigt Offline-Karten (PMTiles) im Browser." \
-            --min-launcher "$KARTE_MIN_LAUNCHER" \
-            --base-url "$base" \
-            --catalog dist/catalog.json \
-            --out dist/catalog.json
+          while IFS='|' read -r crate kurz name beschr _ _; do
+            case "$crate" in ''|'#'*) continue ;; esac
+            target/release/funkloch-pack module \
+              --dir dist \
+              --id "$crate" \
+              --version "$(modul_var "$kurz" VERSION)" \
+              --name "$name" \
+              --description "$beschr" \
+              --min-launcher "$(modul_var "$kurz" MIN_LAUNCHER)" \
+              --base-url "$base" \
+              --catalog dist/catalog.json \
+              --out dist/catalog.json
+          done < "$MODUL_LISTE"
           # Inhaltspakete aus der gepflegten Vorlage (Adressen zeigen auf Kiwix).
           target/release/funkloch-pack packs \
             --template catalog/catalog.base.json \
@@ -324,6 +358,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          . packaging/module/liste.sh
+          # shellcheck disable=SC2046
           gh release create "$TAG" \
             --verify-tag \
             --title "Funkloch $VERSION" \
@@ -332,14 +368,7 @@ jobs:
             dist/funkloch-linux-aarch64.tar.gz \
             dist/funkloch-macos-universal.zip \
             dist/funkloch-windows-x86_64.zip \
-            dist/funkloch-wiki-linux-x86_64.tar.gz \
-            dist/funkloch-wiki-linux-aarch64.tar.gz \
-            dist/funkloch-wiki-macos-universal.tar.gz \
-            dist/funkloch-wiki-windows-x86_64.zip \
-            dist/funkloch-karte-linux-x86_64.tar.gz \
-            dist/funkloch-karte-linux-aarch64.tar.gz \
-            dist/funkloch-karte-macos-universal.tar.gz \
-            dist/funkloch-karte-windows-x86_64.zip \
+            $(modul_dateien | sed 's|^|dist/|') \
             dist/catalog.json \
             dist/catalog.json.sig \
             dist/SHA256SUMS

@@ -6,8 +6,12 @@
     {
       "id": "wikipedia-de-probe",
       "module": "funkloch-wiki",
-      "name": { "de": "Wikipedia Deutsch – Probe" },
-      "description": { "de": "Zum Ausprobieren: rund 50.000 wichtige Artikel, jeweils nur die Einleitung, ohne Bilder." },
+      "name": {
+        "de": "Wikipedia Deutsch – Probe"
+      },
+      "description": {
+        "de": "Zum Ausprobieren: rund 50.000 wichtige Artikel, jeweils nur die Einleitung, ohne Bilder."
+      },
       "version": "2026-10",
       "language": "de",
       "files": [
@@ -24,8 +28,12 @@
     {
       "id": "wikipedia-de-wichtig",
       "module": "funkloch-wiki",
-      "name": { "de": "Wikipedia Deutsch – Wichtigste Artikel (ohne Bilder)" },
-      "description": { "de": "Empfohlen: rund 50.000 wichtige Artikel vollständig, ohne Bilder." },
+      "name": {
+        "de": "Wikipedia Deutsch – Wichtigste Artikel (ohne Bilder)"
+      },
+      "description": {
+        "de": "Empfohlen: rund 50.000 wichtige Artikel vollständig, ohne Bilder."
+      },
       "version": "2026-10",
       "language": "de",
       "files": [
@@ -42,8 +50,12 @@
     {
       "id": "wikipedia-de-alle",
       "module": "funkloch-wiki",
-      "name": { "de": "Wikipedia Deutsch – Alle Artikel (ohne Bilder)" },
-      "description": { "de": "Die ganze deutsche Wikipedia ohne Bilder. Sehr groß – passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)." },
+      "name": {
+        "de": "Wikipedia Deutsch – Alle Artikel (ohne Bilder)"
+      },
+      "description": {
+        "de": "Die ganze deutsche Wikipedia ohne Bilder. Sehr groß – passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)."
+      },
       "version": "2026-10",
       "language": "de",
       "files": [
@@ -60,8 +72,12 @@
     {
       "id": "wikipedia-de-medizin",
       "module": "funkloch-wiki",
-      "name": { "de": "Medizin und Gesundheit (aus der Wikipedia, ohne Bilder)" },
-      "description": { "de": "Empfohlen: Artikel zu Medizin, Krankheiten, Körper und Erster Hilfe aus der deutschen Wikipedia. Eine Auswahl, kein Ersatz für ärztlichen Rat." },
+      "name": {
+        "de": "Medizin und Gesundheit (aus der Wikipedia, ohne Bilder)"
+      },
+      "description": {
+        "de": "Empfohlen: Artikel zu Medizin, Krankheiten, Körper und Erster Hilfe aus der deutschen Wikipedia. Eine Auswahl, kein Ersatz für ärztlichen Rat."
+      },
       "version": "2026-10",
       "language": "de",
       "files": [
@@ -78,8 +94,12 @@
     {
       "id": "wikivoyage-de",
       "module": "funkloch-wiki",
-      "name": { "de": "Reiseführer (Wikivoyage, ohne Bilder)" },
-      "description": { "de": "Reiseführer zu Städten, Regionen und Ländern der Welt mit Sehenswürdigkeiten, Anreise und Tipps." },
+      "name": {
+        "de": "Reiseführer (Wikivoyage, ohne Bilder)"
+      },
+      "description": {
+        "de": "Reiseführer zu Städten, Regionen und Ländern der Welt mit Sehenswürdigkeiten, Anreise und Tipps."
+      },
       "version": "2026-10",
       "language": "de",
       "files": [
@@ -96,8 +116,12 @@
     {
       "id": "wiktionary-de",
       "module": "funkloch-wiki",
-      "name": { "de": "Wörterbuch (Wiktionary, ohne Bilder)" },
-      "description": { "de": "Wörterbuch mit Bedeutung, Rechtschreibung, Wortformen und Herkunft deutscher Wörter, auch Fremdwörter." },
+      "name": {
+        "de": "Wörterbuch (Wiktionary, ohne Bilder)"
+      },
+      "description": {
+        "de": "Wörterbuch mit Bedeutung, Rechtschreibung, Wortformen und Herkunft deutscher Wörter, auch Fremdwörter."
+      },
       "version": "2026-10a",
       "language": "de",
       "files": [
@@ -114,8 +138,12 @@
     {
       "id": "wikibooks-de",
       "module": "funkloch-wiki",
-      "name": { "de": "Lehrbücher und Anleitungen (Wikibooks, ohne Bilder)" },
-      "description": { "de": "Freie Lehr-, Koch- und Sachbücher sowie Anleitungen zum Selbstlernen. Die Qualität schwankt von Buch zu Buch." },
+      "name": {
+        "de": "Lehrbücher und Anleitungen (Wikibooks, ohne Bilder)"
+      },
+      "description": {
+        "de": "Freie Lehr-, Koch- und Sachbücher sowie Anleitungen zum Selbstlernen. Die Qualität schwankt von Buch zu Buch."
+      },
       "version": "2026-10",
       "language": "de",
       "files": [
@@ -128,6 +156,468 @@
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikibooks/ (Kiwix/openZIM)",
       "attribution": "Inhalte aus Wikibooks, Wikibooks-Autorinnen und -Autoren"
+    },
+    {
+      "id": "karte-welt",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Welt – Übersicht"
+      },
+      "description": {
+        "de": "Die ganze Erde als grobe Übersicht: Länder, große Städte, Küsten. Gut als Grundkarte unter den genaueren Karten."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-welt-2026-11.pmtiles",
+          "sha256": "b115a7716226d8e6eef53e9bfca1b44651e78039722ec0b11d015692546dd106",
+          "size": 45149563
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-deutschland",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Deutschland"
+      },
+      "description": {
+        "de": "Ganz Deutschland mit Straßen, Wegen und Orten. Hausnummern und kleinste Details fehlen – dafür gibt es die Karten der Bundesländer."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-deutschland-2026-11.pmtiles",
+          "sha256": "fb522a39b00c5c925a3631e48365d25cf560863ab57b758d7e02af8ab7d1c621",
+          "size": 2549805783
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-dach",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Deutschland, Österreich, Schweiz"
+      },
+      "description": {
+        "de": "Die drei Länder mit Straßen und Orten, etwas gröber als die Deutschlandkarte."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-dach-2026-11.pmtiles",
+          "sha256": "f1d42e878ab2cbf0e61d3f95bfffe1e7c8b89ede70b70e9375276bad101c077f",
+          "size": 1743865310
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-europa",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Europa – Übersicht"
+      },
+      "description": {
+        "de": "Europa mit Städten, Fernstraßen und Landschaften. Zum Planen und Orientieren, nicht für Stadtpläne."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-europa-2026-11.pmtiles",
+          "sha256": "1bdf08d167c2e8d46740a30b2a4734588c6b8dccea1ad0677d6436173fa2e354",
+          "size": 1398617950
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-bielefeld",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Probe – Bielefeld"
+      },
+      "description": {
+        "de": "Zum Ausprobieren: eine Stadt in voller Genauigkeit."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-bielefeld-2026-11.pmtiles",
+          "sha256": "d5b32c51bbb91719d62de0843cc6a5ba12fc0f80274a905003e589711922e871",
+          "size": 22735143
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-baden-wuerttemberg",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Baden-Württemberg"
+      },
+      "description": {
+        "de": "Baden-Württemberg in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-baden-wuerttemberg-2026-11.pmtiles",
+          "sha256": "56e8853d2c10036e91006f80526eb5836f732f511da6a01a23654a453ea1941f",
+          "size": 697787080
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-bayern",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Bayern"
+      },
+      "description": {
+        "de": "Bayern in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-bayern-2026-11.pmtiles",
+          "sha256": "50ec7a7a239cfee5f9cf6f6fde8516b552908181f1104228ce4a33040c640cdc",
+          "size": 996139803
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-berlin",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Berlin"
+      },
+      "description": {
+        "de": "Berlin in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-berlin-2026-11.pmtiles",
+          "sha256": "9c6d952b20d6df9215ac0b4e4921edac54fb7a982d3a65a2181af569944753ce",
+          "size": 67829692
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-brandenburg",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Brandenburg"
+      },
+      "description": {
+        "de": "Brandenburg in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-brandenburg-2026-11.pmtiles",
+          "sha256": "5b0851e08cb02bd12f35e0906bb247c9416d140eefc277126f8aedc8bdb8fd14",
+          "size": 335100397
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-bremen",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Bremen"
+      },
+      "description": {
+        "de": "Bremen in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-bremen-2026-11.pmtiles",
+          "sha256": "49d2a228db77e5d77ffd51e10b8f9e02c71164acef1311a95fa383461f5eaa89",
+          "size": 23164386
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-hamburg",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Hamburg"
+      },
+      "description": {
+        "de": "Hamburg in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-hamburg-2026-11.pmtiles",
+          "sha256": "283f91e8c4e3ae4f395890312f6f2137736bfecba4418df0af33d81e1209cf9d",
+          "size": 45320852
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-hessen",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Hessen"
+      },
+      "description": {
+        "de": "Hessen in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-hessen-2026-11.pmtiles",
+          "sha256": "935bcc11a453f0d7f64294e9b3edced6d5d2b92ec16e49430f0260680c16701a",
+          "size": 388903734
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-mecklenburg-vorpommern",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Mecklenburg-Vorpommern"
+      },
+      "description": {
+        "de": "Mecklenburg-Vorpommern in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-mecklenburg-vorpommern-2026-11.pmtiles",
+          "sha256": "8813aa046e46112236b449703fdbface98ff1aad82178770bc04583dbb8e2511",
+          "size": 209542185
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-niedersachsen",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Niedersachsen"
+      },
+      "description": {
+        "de": "Niedersachsen in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-niedersachsen-2026-11.pmtiles",
+          "sha256": "d3a8e7248cfd2795fcfcf69d772611b53c2944ac5abc5efab6f7f49b676c5561",
+          "size": 665546140
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-nordrhein-westfalen",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Nordrhein-Westfalen"
+      },
+      "description": {
+        "de": "Nordrhein-Westfalen in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-nordrhein-westfalen-2026-11.pmtiles",
+          "sha256": "b6f8b2b357d0ea3533083f68648c85a6099bab5d5d14a385f6783146404f25e9",
+          "size": 882844400
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-rheinland-pfalz",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Rheinland-Pfalz"
+      },
+      "description": {
+        "de": "Rheinland-Pfalz in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-rheinland-pfalz-2026-11.pmtiles",
+          "sha256": "c7d6fee45e9a537248e72cc914bd6f59de89e89686eaee112732a7cbf82ea1c7",
+          "size": 342873306
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-saarland",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Saarland"
+      },
+      "description": {
+        "de": "Saarland in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-saarland-2026-11.pmtiles",
+          "sha256": "676764f6a99bcb1f8da39b9c954c62a643700a53afb1cb45aaabf3a72094770e",
+          "size": 60928090
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-sachsen",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Sachsen"
+      },
+      "description": {
+        "de": "Sachsen in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-sachsen-2026-11.pmtiles",
+          "sha256": "11304e810ac878b1e65205f814f4e925e5ea006fd86984cb99331011f076053e",
+          "size": 305438362
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-sachsen-anhalt",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Sachsen-Anhalt"
+      },
+      "description": {
+        "de": "Sachsen-Anhalt in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-sachsen-anhalt-2026-11.pmtiles",
+          "sha256": "a5ba9a4c595dc7e04e68934ba94bbedb1eb7a1918c392a46f403d6542a7c9da4",
+          "size": 234047349
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-schleswig-holstein",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Schleswig-Holstein"
+      },
+      "description": {
+        "de": "Schleswig-Holstein in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-schleswig-holstein-2026-11.pmtiles",
+          "sha256": "0024946d417a10018ab798266a8db79b4a01b364fb1004c7d9fa9de9e2c39d0a",
+          "size": 220017496
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "karte-thueringen",
+      "module": "funkloch-karte",
+      "name": {
+        "de": "Karte Thüringen"
+      },
+      "description": {
+        "de": "Thüringen in voller Genauigkeit: alle Straßen, Wege, Gebäude und Hausnummern."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/karten/karte-thueringen-2026-11.pmtiles",
+          "sha256": "dfed7dd9e3e6655c5b988f116850e7be46765a56c8eaf50edc84101e1509a60b",
+          "size": 219687743
+        }
+      ],
+      "license": "ODbL 1.0",
+      "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
     }
   ]
 }

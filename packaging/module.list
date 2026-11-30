@@ -1,0 +1,18 @@
+# Zentrale Liste der ausgelieferten Module (ohne den Launcher).
+# Release-Workflow, scripts/test-release-mac.sh, scripts/versionen-pruefen.sh,
+# packaging/modul-info.py und packaging/module/liste.sh lesen sie.
+# Ein neues Modul = eine Zeile hier (plus Crate mit eigener Version und
+# [package.metadata.funkloch] min_launcher, siehe README, Abschnitt "Versionen").
+#
+# Spalten, getrennt durch "|" (keine "|" in den Texten, keine Leerzeichen um die "|"):
+#   1  Crate (zugleich Modul-ID und Programmname)
+#   2  Kürzel: Teil der Umgebungsvariablen (WIKI_VERSION, FUNKLOCH_WIKI_VERSION_OVERRIDE)
+#      und der Sprachdateien i18n/<kürzel>.*.ftl
+#   3  Anzeigename im Katalog
+#   4  Beschreibung im Katalog
+#   5  Pakettypen (accepts_packs), mit Komma getrennt; "-" = keine
+#   6  Datei mit zusätzlichen Lizenztexten, die an THIRD-PARTY-LICENSES.txt
+#      angehängt wird (Pfad ab Repo-Wurzel); "-" = keine
+funkloch-wiki|wiki|Funkloch Wiki|Liest Wikipedia und andere ZIM-Archive offline im Browser.|zim|-
+funkloch-karte|karte|Funkloch Karte|Zeigt Offline-Karten (PMTiles) im Browser.|pmtiles|crates/funkloch-karte/assets/THIRD-PARTY.txt
+funkloch-freigabe|freigabe|Funkloch Freigabe|Wiki, Karte und mehr auf Handy und Tablet im Heimnetz.|-|-

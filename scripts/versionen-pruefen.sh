@@ -3,7 +3,7 @@
 #
 #   scripts/versionen-pruefen.sh [--release] [<tag>]
 #
-# Jedes Modul (Funkloch Wiki, Funkloch Karte) hat seine eigene Version in
+# Jedes Modul aus packaging/module.list (Wiki, Karte, Freigabe, …) hat seine eigene Version in
 # crates/<modul>/Cargo.toml. Der Katalog bietet ein Modul nur dann als Update
 # an, wenn seine Version steigt. Damit nie zwei verschiedene Programme unter
 # derselben Modulversion in Umlauf kommen, vergleicht dieses Skript mit dem
@@ -70,11 +70,8 @@ if [ "$release" = 1 ]; then
   fi
 fi
 
-for modul in funkloch-wiki funkloch-karte; do
-  case "$modul" in
-    funkloch-wiki) kurz=wiki; name="Funkloch Wiki" ;;
-    funkloch-karte) kurz=karte; name="Funkloch Karte" ;;
-  esac
+while IFS='|' read -r modul kurz name _ _ _; do
+  case "$modul" in ''|'#'*) continue ;; esac
   neu="$("$info" "$modul" version)"
   if ! alt="$("$info" --bei "$tag" "$modul")"; then
     echo "$name: in $tag noch nicht vorhanden – übersprungen."
@@ -92,11 +89,11 @@ for modul in funkloch-wiki funkloch-karte; do
   else
     echo "$name: $alt -> $neu (geändert, Version erhöht) – in Ordnung."
   fi
-done
+done < packaging/module.list
 
 gemeinsam="$(git diff --name-only "$tag" -- crates/funkloch-core design/theme.toml | sort -u)"
 if [ -n "$gemeinsam" ]; then
-  meldung warning "Seit $tag haben sich gemeinsame Teile geändert (funkloch-core, design/theme.toml), die in jedem Programm stecken. Wirkt das auf Funkloch Wiki oder Funkloch Karte, bitte deren Version erhöhen (crates/<modul>/Cargo.toml)."
+  meldung warning "Seit $tag haben sich gemeinsame Teile geändert (funkloch-core, design/theme.toml), die in jedem Programm stecken. Wirkt das auf ein Modul, bitte dessen Version erhöhen (crates/<modul>/Cargo.toml)."
 fi
 
 exit "$fehler"

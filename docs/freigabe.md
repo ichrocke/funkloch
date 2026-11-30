@@ -5,8 +5,8 @@ Tablet öffnen `http://<adresse-des-rechners>:8080/` im Browser und sehen eine
 Übersicht „Funkloch im Netz“ mit Wiki, Karte usw. Es ist das einzige Modul, das
 absichtlich im lokalen Netz lauscht; alle anderen bleiben auf `127.0.0.1`.
 
-Stand: Stufe 1 (Modul selbst, eigene Version `0.1.0`). Einbindung in Launcher,
-Release und Katalog folgt.
+Stand: Stufe 1 (Modul selbst, eigene Version `0.1.0`). Release, Testkanal und
+Katalog sind eingebunden; die Einbindung in den Launcher folgt.
 
 ## Aufbau
 
@@ -174,16 +174,29 @@ Fehlt `[freigabe]`, wird das Modul nicht freigegeben. `ModuleManifest` lehnt
 unbekannte Felder nicht ab; alte Launcher ignorieren den Abschnitt also. Kommt
 derselbe Pfad doppelt vor, gewinnt das zuerst installierte Modul (Meldung).
 
-## Release und Katalog (offen)
+## Release und Katalog (Auslieferung eingebunden)
 
-- Workspace-Mitglied ist eingetragen; Build-Matrix in `.github/workflows`
-  (Linux x86_64/aarch64, macOS universal, Windows x86_64) um `funkloch-freigabe`
-  ergänzen, `module.toml` mit `id = "funkloch-freigabe"`, `accepts_packs = []`.
-- Katalogeintrag (Name „Funkloch Freigabe“, Beschreibung „Wiki, Karte und mehr
-  auf Handy und Tablet im Heimnetz“), eigene Version `0.1.0`, `min_launcher = "0.2.0"`.
+- **Modulliste:** `funkloch-freigabe` steht in `packaging/module.list`
+  (`funkloch-freigabe|freigabe|Funkloch Freigabe|Wiki, Karte und mehr auf Handy
+  und Tablet im Heimnetz.|-|-`). Daraus bauen Release-Workflow (Linux
+  x86_64/aarch64, macOS universal ad hoc signiert, Windows x86_64),
+  Testkanal-Skript und `scripts/versionen-pruefen.sh`. Archive:
+  `funkloch-freigabe-<plattform>.tar.gz` bzw. `.zip`, mit `module.toml`,
+  `LICENSE-*` und `THIRD-PARTY-LICENSES.txt` (cargo-about).
+- **module.toml** schreibt `packaging/module/make-module.sh`:
+  `id = "funkloch-freigabe"`, `accepts_packs = []` (das Modul braucht keine
+  Pakete; `ModuleManifest` und `funkloch-pack module` kommen damit ohne
+  Änderung zurecht), kein `[freigabe]`-Abschnitt.
+- **`[freigabe]` der anderen Module:** Der oben vorgeschlagene Abschnitt kommt
+  aus den Crate-Metadaten `[package.metadata.funkloch.freigabe]` (`pfad`,
+  `name`, `schreibt`, Standard `false`). Eingetragen für Wiki (`wiki`) und Karte
+  (`karte`); `make-module.sh` schreibt ihn in `module.toml`,
+  `packaging/modul-info.py` prüft die Werte (Pfadsegment a–z, 0–9, `-`).
+- Katalogeintrag mit **eigener Version** (`0.1.0`) und `min_launcher` aus
+  `[package.metadata.funkloch]` in `crates/funkloch-freigabe/Cargo.toml`.
 - Lizenzhinweise: neue Abhängigkeit `if-addrs` (MIT OR BSD-3-Clause), `libc`
-  direkt (MIT OR Apache-2.0, war schon im Baum).
-- Größe: Release-Build auf macOS arm64 rund 0,85 MB.
+  direkt (MIT OR Apache-2.0, war schon im Baum); beides erfasst `cargo about`.
+- Größe: Release-Build auf macOS arm64 rund 0,85 MB (universell, Archiv ~0,9 MB).
 
 ## Nächste Stufen
 

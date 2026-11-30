@@ -8,6 +8,15 @@
 #   packaging/module/make-module.sh funkloch-wiki 0.2.0 linux-x86_64 \
 #     target/release/funkloch-wiki target/THIRD-PARTY-LICENSES.txt dist zim
 #
+# Ohne Dateityp (z. B. funkloch-freigabe) steht `accepts_packs = []` in
+# module.toml: das Modul braucht keine Pakete.
+#
+# Hat das Modul in seinem Cargo.toml `[package.metadata.funkloch.freigabe]`,
+# kommt ein Abschnitt `[freigabe]` (pfad, name, schreibt) in module.toml. Er
+# stammt aus der Datei, auf die FREIGABE_DATEI zeigt (Release-Workflow:
+# `modul-info.py --freigabe-dir`), sonst fragt das Skript packaging/modul-info.py
+# (braucht Python 3 und cargo).
+#
 # Ergebnis (fester Name ohne Version): <zielordner>/<id>-<plattform>.tar.gz,
 # unter Windows .zip. Inhalt: module.toml, Programm, LICENSE-MIT,
 # LICENSE-APACHE, THIRD-PARTY-LICENSES.txt.
@@ -31,6 +40,12 @@ case "$platform" in
   windows-*) exe="$id.exe" ;;
 esac
 
+if [ -n "${FREIGABE_DATEI:-}" ]; then
+  freigabe="$(cat "$FREIGABE_DATEI")"
+else
+  freigabe="$("$root/packaging/modul-info.py" "$id" freigabe)"
+fi
+
 cp "$bin" "$work/$exe"
 chmod 755 "$work/$exe"
 cat > "$work/module.toml" <<TOML
@@ -39,6 +54,9 @@ version = "$version"
 executable = "$id"
 accepts_packs = [$accepts]
 TOML
+if [ -n "$freigabe" ]; then
+  printf '\n%s\n' "$freigabe" >> "$work/module.toml"
+fi
 cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$work/"
 cp "$third" "$work/THIRD-PARTY-LICENSES.txt"
 

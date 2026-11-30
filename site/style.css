@@ -83,3 +83,20 @@ footer p{margin:0 0 var(--space)}
 /* Rechtsseiten */
 .legal{padding-top:calc(var(--space) * 5);padding-bottom:calc(var(--space) * 4)}
 .legal h2{margin:calc(var(--space) * 4) 0 var(--space)}
+
+/* Anleitungsseite "Erster Start" */
+.guide{padding-bottom:calc(var(--space) * 4)}
+.guide-head{padding:calc(var(--space) * 5) 0 calc(var(--space) * 2)}
+.toc{display:flex;flex-wrap:wrap;gap:var(--space);list-style:none;margin:0 0 calc(var(--space) * 2)}
+.toc a{display:inline-block;padding:var(--space) calc(var(--space) * 2);border:var(--line-width) solid var(--line);border-radius:var(--radius);background:var(--surface);font-weight:700}
+.guide section{padding:calc(var(--space) * 3) 0;scroll-margin-top:var(--space)}
+.guide .steps p{color:var(--text);margin:0 0 var(--space)}
+.guide .steps li>:last-child{margin-bottom:0}
+.guide .steps h3{margin-bottom:calc(var(--space) / 2)}
+.guide .status{margin:0 0 calc(var(--space) * 2)}
+.guide .sub{margin:calc(var(--space) * 3) 0 var(--space)}
+.guide code{overflow-wrap:anywhere}
+kbd{font-family:var(--font-mono);font-size:var(--size-small);padding:calc(var(--space) / 4) calc(var(--space) / 1.5);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);overflow-wrap:anywhere}
+pre{margin:0 0 calc(var(--space) * 2);padding:var(--space) calc(var(--space) * 1.5);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);overflow-x:auto;max-width:100%}
+pre code{white-space:pre;overflow-wrap:normal}
+pre:focus-visible{outline:calc(var(--line-width) * 2) solid var(--accent);outline-offset:calc(var(--space) / 4)}

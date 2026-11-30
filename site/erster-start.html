@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erster Start: Funkloch trotz Warnung öffnen – Funkloch</title>
+<meta name="description" content="Schritt für Schritt: So öffnest Du Funkloch unter macOS, Windows und Linux, wenn das System beim ersten Start warnt. Ohne Terminal, wo es geht.">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Funkloch">
+<meta property="og:title" content="Erster Start – so öffnest Du Funkloch trotz Warnung">
+<meta property="og:description" content="Anleitung für macOS, Windows und Linux, wenn das System beim ersten Start von Funkloch warnt.">
+<meta property="og:url" content="https://funkloch.chaosinstitut.de/erster-start.html">
+<link rel="canonical" href="https://funkloch.chaosinstitut.de/erster-start.html">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="Funkloch, Startseite">
+<svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M12 28a28 28 0 0 1 40 0"/><path d="M20 37a16 16 0 0 1 24 0"/><path class="halo" d="M10 56L54 8" stroke-width="10"/><path d="M10 56L54 8"/></g><circle cx="32" cy="46" r="3" fill="currentColor"/></svg>
+funkloch</a>
+<span class="tag">Frühe Entwicklung</span>
+</div>
+</header>
+<main>
+<div class="wrap guide">
+<div class="guide-head">
+<h1>Erster Start – so öffnest Du Funkloch trotz Warnung</h1>
+<p class="lead">Beim ersten Start warnen macOS und Windows. Das liegt daran, dass die Programme noch nicht offiziell signiert sind. Hier steht, was Du anklickst.</p>
+<p>Die Warnung kommt nur ein Mal. Danach aktualisiert sich der Launcher selbst, und Du musst nichts mehr bestätigen.</p>
+<nav aria-label="Sprungmarken">
+<ul class="toc">
+<li><a href="#macos">macOS</a></li>
+<li><a href="#windows">Windows</a></li>
+<li><a href="#linux">Linux</a></li>
+</ul>
+</nav>
+<p class="small">Du hast die Datei noch nicht? Sie liegt im Bereich <a href="index.html#download">Herunterladen</a> auf der Startseite.</p>
+</div>
+
+<section id="macos">
+<h2>macOS</h2>
+<ol class="steps">
+<li>
+<h3>Zip entpacken</h3>
+<p>Öffne <code>funkloch-macos-universal.zip</code> per Doppelklick im Ordner „Downloads“. Es entsteht <strong>Funkloch.app</strong>.</p>
+</li>
+<li>
+<h3>In den Ordner „Programme“ ziehen</h3>
+<p>Ziehe <strong>Funkloch.app</strong> in den Ordner <strong>Programme</strong>. Den findest Du im Finder in der Seitenleiste.</p>
+<p>Mach das vor dem ersten Start. Sonst startet macOS die App von einem geschützten Zwischenort, und die Selbstaktualisierung schlägt fehl.</p>
+</li>
+<li>
+<h3>Doppelklicken</h3>
+<p>Öffne Funkloch aus dem Ordner „Programme“. macOS zeigt eine Warnung und startet die App nicht. Schließe die Meldung, ohne die App in den Papierkorb zu legen.</p>
+</li>
+<li>
+<h3>Systemeinstellungen öffnen</h3>
+<p>Wähle im Apple-Menü <strong>Systemeinstellungen</strong> und klicke in der Seitenleiste auf <strong>Datenschutz &amp; Sicherheit</strong>. Scrolle nach unten bis zum Bereich <strong>Sicherheit</strong>.</p>
+</li>
+<li>
+<h3>„Dennoch öffnen“ klicken</h3>
+<p>Dort steht ein Hinweis zu Funkloch. Klicke auf <kbd>Dennoch öffnen</kbd> und bestätige. Dazu fragt macOS nach Deinem Anmeldepasswort. Eventuell erscheint die Warnung noch einmal, dann klickst Du auf <kbd>Öffnen</kbd>.</p>
+<p>Die Schaltfläche steht nur etwa eine Stunde da. Fehlt sie, versuche zuerst noch einmal, die App zu öffnen (Schritt 3).</p>
+</li>
+<li>
+<h3>Fertig</h3>
+<p>macOS merkt sich die Ausnahme. Ab jetzt öffnest Du Funkloch wie jedes andere Programm per Doppelklick.</p>
+</li>
+</ol>
+
+<div class="status" role="note">
+<strong>Ältere macOS-Versionen: Rechtsklick</strong>
+<p>Bis macOS 14 (Sonoma) ging es auch so: Rechtsklick (oder Ctrl-Klick) auf die App, <kbd>Öffnen</kbd> wählen, in der Warnung noch einmal <kbd>Öffnen</kbd>. Ab macOS 15 (Sequoia) hat Apple diesen Weg entfernt. Dort bleibt nur „Dennoch öffnen“ in den Systemeinstellungen. Bis macOS 12 (Monterey) heißt der Bereich „Sicherheit &amp; Datenschutz“ (Reiter „Allgemein“) statt „Datenschutz &amp; Sicherheit“.</p>
+</div>
+
+<h3 class="sub">Meldung „ist beschädigt und kann nicht geöffnet werden“</h3>
+<p>Manchmal zeigt macOS statt der normalen Warnung diese Meldung, und es gibt kein „Dennoch öffnen“. Die App ist dann in der Regel nicht kaputt. macOS hat die Datei als „aus dem Internet geladen“ markiert und lehnt sie ab.</p>
+<p>Für diesen Fall gibt es einen Ausweg im Terminal. Das Terminal findest Du im Ordner „Dienstprogramme“ innerhalb von „Programme“. Gib diesen Befehl ein (Funkloch muss dafür schon im Ordner „Programme“ liegen):</p>
+<pre><code>xattr -dr com.apple.quarantine /Applications/Funkloch.app</code></pre>
+<p>Der Befehl entfernt nur die Markierung „aus dem Internet geladen“ von dieser einen App. Er schaltet keinen Schutz Deines Macs aus und ändert nichts an anderen Programmen. Danach öffnest Du Funkloch per Doppelklick.</p>
+</section>
+
+<section id="windows">
+<h2>Windows</h2>
+<ol class="steps">
+<li>
+<h3>Zip vollständig entpacken</h3>
+<p>Klicke mit der rechten Maustaste auf <code>funkloch-windows-x86_64.zip</code> und wähle <kbd>Alle extrahieren…</kbd>. Starte das Programm nicht direkt aus der Zip-Datei heraus.</p>
+</li>
+<li>
+<h3>An einen festen Ort legen</h3>
+<p>Lege <strong>funkloch.exe</strong> in einen eigenen Ordner, zum Beispiel <code>Dokumente\Funkloch</code>. Dort soll sie dauerhaft bleiben, damit sich der Launcher selbst aktualisieren kann.</p>
+</li>
+<li>
+<h3>Doppelklicken</h3>
+<p>Windows zeigt ein blaues Fenster: <strong>Der Computer wurde durch Windows geschützt</strong> (englisch „Windows protected your PC“). Es nennt den Herausgeber „Unbekannt“.</p>
+</li>
+<li>
+<h3>„Weitere Informationen“ klicken</h3>
+<p>Klicke im Fenster auf <kbd>Weitere Informationen</kbd>. Darunter erscheint eine zweite Schaltfläche.</p>
+</li>
+<li>
+<h3>„Trotzdem ausführen“ klicken</h3>
+<p>Klicke auf <kbd>Trotzdem ausführen</kbd>. Funkloch startet. Windows merkt sich die Entscheidung für diese Datei.</p>
+</li>
+</ol>
+
+<h3 class="sub">Es gibt kein „Trotzdem ausführen“: Smart App Control</h3>
+<p>Auf manchen Windows-11-Geräten ist <strong>Smart App Control</strong> eingeschaltet. Diese Funktion lässt nur Programme zu, die Microsoft kennt oder die mit einem anerkannten Zertifikat signiert sind. Unsignierte Programme blockiert sie ganz, ohne „Trotzdem ausführen“. Funkloch ist im Moment so ein Programm.</p>
+<p>So erkennst Du, ob sie aktiv ist: Öffne <strong>Einstellungen</strong>, dann <strong>Windows-Sicherheit</strong>, dann <strong>App- &amp; Browsersteuerung</strong>. Gibt es dort den Bereich <strong>Smart App Control</strong>? Dann zeigt er den Zustand an: <kbd>On</kbd> (aktiv), <kbd>Evaluation</kbd> (Testphase, Windows prüft noch, ob die Funktion zu Dir passt) oder <kbd>Off</kbd> (aus). Die deutschen Beschriftungen können davon abweichen.</p>
+<div class="status" role="note">
+<strong>Lieber nicht leichtfertig abschalten</strong>
+<p>Smart App Control schützt Dein Gerät. Wenn Du sie ausschaltest, brauchst Du sie womöglich nicht mehr zurück: Microsoft schreibt, dass neuere Windows-Updates das Wiedereinschalten ohne Neuinstallation erlauben. Auf älteren Ständen oder mit ausgeschalteten optionalen Diagnosedaten musste Windows dafür zurückgesetzt oder neu installiert werden. Welcher Fall bei Dir gilt, weißt Du vorher nicht sicher.</p>
+<p>Unser Rat: Warte lieber, bis es signierte Versionen gibt, oder nutze ein anderes Gerät. Schalte Smart App Control nur aus, wenn Du das Risiko kennst.</p>
+</div>
+
+<h3 class="sub">Der Virenscanner schlägt an</h3>
+<p>Unbekannte, unsignierte Programme erkennen Virenscanner manchmal fälschlich als verdächtig. Das passiert selten. Prüfe in dem Fall die Datei wie unter <a href="#pruefen">Datei prüfen</a> beschrieben. Stimmt die Prüfsumme, ist die Datei unverändert.</p>
+</section>
+
+<section id="linux">
+<h2>Linux</h2>
+<p>Unter Linux gibt es keine solche Warnung. Du brauchst <code>funkloch-linux-x86_64.tar.gz</code> oder, für ARM-Geräte, <code>funkloch-linux-aarch64.tar.gz</code>.</p>
+<ol class="steps">
+<li>
+<h3>Entpacken</h3>
+<p>Der Dateimanager entpackt das Archiv per Rechtsklick. Im Terminal geht es so:</p>
+<pre><code>tar -xzf funkloch-linux-x86_64.tar.gz</code></pre>
+<p>Darin liegen das Programm <code>funkloch</code>, <code>funkloch.desktop</code> und <code>funkloch.png</code>.</p>
+</li>
+<li>
+<h3>Ausführbar machen</h3>
+<p>Meist ist das Programm schon ausführbar. Wenn nicht:</p>
+<pre><code>chmod +x funkloch</code></pre>
+</li>
+<li>
+<h3>Starten</h3>
+<p>Starte <code>funkloch</code> per Doppelklick oder im Terminal mit <code>./funkloch</code>.</p>
+</li>
+<li>
+<h3>Optional: ins Startmenü</h3>
+<p>Kopiere das Programm nach <code>~/.local/bin/</code> und die Datei <code>funkloch.desktop</code> nach <code>~/.local/share/applications/</code>. Dann erscheint Funkloch im Anwendungsmenü.</p>
+<pre><code>mkdir -p ~/.local/bin ~/.local/share/applications
+cp funkloch ~/.local/bin/
+cp funkloch.desktop ~/.local/share/applications/</code></pre>
+</li>
+</ol>
+<p>Für die Oberfläche braucht Dein System die üblichen Desktop-Bibliotheken. Auf gängigen Desktops ist das meist schon der Fall. Fehlt eine, nennt die Fehlermeldung ihren Namen. Du installierst sie dann über die Paketverwaltung Deiner Distribution.</p>
+</section>
+
+<section id="warum">
+<h2>Warum warnt mein System?</h2>
+<p>Offizielle Signaturen kosten jedes Jahr Geld. Bei Apple sind es rund 99 US-Dollar. Funkloch ist ein kostenloses Hobbyprojekt, deshalb sind die Programme bisher nicht signiert.</p>
+<p>Die Warnung sagt nur „Hersteller unbekannt“. Sie sagt nicht „schädlich“.</p>
+<p>Wer sichergehen will: Der <a href="https://github.com/ichrocke/funkloch">Quellcode</a> ist offen, und jede Datei lässt sich prüfen.</p>
+</section>
+
+<section id="pruefen">
+<h2>Datei prüfen (für Vorsichtige)</h2>
+<p>Auf der <a href="https://github.com/ichrocke/funkloch/releases/latest">Release-Seite</a> liegt die Datei <code>SHA256SUMS</code>. Sie enthält zu jeder Datei eine Prüfsumme. Berechne die Prüfsumme Deiner heruntergeladenen Datei und vergleiche beide Werte. Sind sie gleich, ist die Datei unverändert.</p>
+<p>macOS und Linux, im Terminal:</p>
+<pre><code>shasum -a 256 funkloch-macos-universal.zip</code></pre>
+<p>Windows, in der PowerShell:</p>
+<pre><code>Get-FileHash funkloch-windows-x86_64.zip -Algorithm SHA256</code></pre>
+<p>Ersetze den Dateinamen durch den Deiner Datei. Auf manchen Linux-Systemen heißt der Befehl <code>sha256sum</code> statt <code>shasum -a 256</code>.</p>
+<p>Spätere Updates prüft der Launcher selbst, mit Signatur und Prüfsumme.</p>
+</section>
+
+<section id="hilfe">
+<h2>Wenn es nicht klappt</h2>
+<p>Beschreibe Dein Problem in den <a href="https://github.com/ichrocke/funkloch/issues">GitHub-Issues</a>. Nenne Dein System mit Version und, wenn möglich, den genauen Text der Meldung.</p>
+</section>
+</div>
+</main>
+
+<footer>
+<div class="wrap">
+<p>Ein Projekt des <a href="https://chaosinstitut.de">Chaosinstituts</a>. Kostenlos, werbefrei, ohne Cookies und ohne Tracking.</p>
+<nav aria-label="Rechtliches">
+<a href="impressum.html">Impressum</a> ·
+<a href="datenschutz.html">Datenschutz</a> ·
+<a href="https://github.com/ichrocke/funkloch">Quellcode</a> ·
+<a class="coffee" href="https://paypal.me/marc85444" target="_blank" rel="noopener noreferrer">♥ Spendier mir einen Kaffee</a>
+</nav>
+</div>
+</footer>
+</body>
+</html>

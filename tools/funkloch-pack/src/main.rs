@@ -939,10 +939,11 @@ mod tests {
         let cat = Catalog::from_json(&std::fs::read(&out).unwrap()).unwrap();
         assert!(cat.module("funkloch-wiki").is_some());
         assert!(cat.pack("wikipedia-de-probe").is_some());
-        assert!(cat
-            .packs
-            .iter()
-            .all(|p| p.files[0].url.starts_with("https://download.kiwix.org/")));
+        assert!(cat.packs.iter().all(|p| {
+            let url = &p.files[0].url;
+            url.starts_with("https://download.kiwix.org/")
+                || url.starts_with("https://funkloch.chaosinstitut.de/karten/")
+        }));
     }
 
     #[test]

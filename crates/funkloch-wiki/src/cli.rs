@@ -181,9 +181,7 @@ fn stdin_is_pipe() -> bool {
         }
         const FILE_TYPE_PIPE: u32 = 3;
         // SAFETY: GetFileType liest nur den Typ eines gültigen Handles.
-        unsafe {
-            GetFileType(std::io::stdin().as_raw_handle()) == FILE_TYPE_PIPE
-        }
+        unsafe { GetFileType(std::io::stdin().as_raw_handle()) == FILE_TYPE_PIPE }
     }
     #[cfg(not(any(unix, windows)))]
     {

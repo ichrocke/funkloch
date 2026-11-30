@@ -25,8 +25,10 @@ section{padding:calc(var(--space) * 2) 0;border-top:var(--line-width) solid var(
 .warnung{border-left:calc(var(--space) / 2) solid var(--warn);padding:var(--space) calc(var(--space) * 1.5);background:var(--surface);color:var(--text)}
 
 /* Liste der Dienste: große Tippziele */
-.dienste{list-style:none;margin:calc(var(--space) * 2) 0 calc(var(--space) * 3);padding:0;border-top:var(--line-width) solid var(--line)}
+.dienste{list-style:none;margin:calc(var(--space) * 2) 0 calc(var(--space) * 4);padding:0;border-top:var(--line-width) solid var(--line)}
 .dienste li{border-bottom:var(--line-width) solid var(--line)}
+.dienste .neben{text-align:right}
+.dienste+section{border-top:0;padding-top:0}
 .dienste a{display:flex;align-items:center;gap:calc(var(--space) * 2);min-height:calc(var(--space) * 7);padding:var(--space) 0;text-decoration:none;color:var(--text)}
 .dienste .name{font-weight:700;color:var(--accent);flex:1;min-width:0}
 .dienste .pfad{font-family:var(--font-mono);font-size:var(--size-small);color:var(--muted)}
@@ -50,10 +52,11 @@ section{padding:calc(var(--space) * 2) 0;border-top:var(--line-width) solid var(
 .tabelle td a{display:block;padding:calc(var(--space) * 1.5) 0;overflow-wrap:anywhere}
 .tabelle .zahl{font-family:var(--font-mono);font-size:var(--size-small);white-space:nowrap;color:var(--muted)}
 .tabelle th.zahl,.tabelle td.zahl{text-align:right}
+.tabelle th.zahl{font-family:var(--font-sans)}
+.tabelle td.zahl{padding-left:var(--space)}
 .tabelle .ordner a{font-weight:700}
 
 @media (max-width:480px){
 .kopf{padding-left:var(--space);padding-right:var(--space)}
 .text{padding-left:var(--space);padding-right:var(--space)}
-.tabelle .datum{display:none}
 }

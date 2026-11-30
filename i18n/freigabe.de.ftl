@@ -6,6 +6,7 @@
 
 ## Allgemein
 
+freigabe-marke = Funkloch
 freigabe-titel = Funkloch im Netz
 zur-uebersicht = Zur Übersicht
 abmelden = Abmelden

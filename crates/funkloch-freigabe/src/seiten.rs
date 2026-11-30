@@ -55,7 +55,7 @@ const LOGO: &str = "<svg class=\"logo\" viewBox=\"0 0 64 64\" aria-hidden=\"true
 
 /// Rahmen jeder Seite. `abmelden`: Knopf zum Abmelden zeigen.
 pub fn seite(t: &Localizer, titel: &str, inhalt: &str, abmelden: bool) -> String {
-    let marke = t.tr("freigabe-titel");
+    let marke = t.tr("freigabe-marke");
     let knopf = if abmelden {
         format!(
             "<form method=\"post\" action=\"/_freigabe/abmelden\"><button class=\"knopf klein\" type=\"submit\">{}</button></form>",
@@ -64,10 +64,11 @@ pub fn seite(t: &Localizer, titel: &str, inhalt: &str, abmelden: bool) -> String
     } else {
         String::new()
     };
-    let titel = if titel == marke {
-        html(&marke)
+    let haupt = t.tr("freigabe-titel");
+    let titel = if titel == haupt {
+        html(&haupt)
     } else {
-        format!("{} – {}", html(titel), html(&marke))
+        format!("{} – {}", html(titel), html(&haupt))
     };
     format!(
         "<!doctype html>\n<html lang=\"{lang}\">\n<head>\n<meta charset=\"utf-8\">\n\
@@ -120,7 +121,7 @@ pub fn start(t: &Localizer, s: &Start<'_>) -> String {
         }
         if s.dateien {
             inhalt.push_str(&format!(
-                "<li><a href=\"/dateien/\"><span class=\"name\">{}</span><span class=\"pfad\">{}</span></a></li>\n",
+                "<li><a href=\"/dateien/\"><span class=\"name\">{}</span><span class=\"neben\">{}</span></a></li>\n",
                 html(&t.tr("start-dateien")),
                 html(&t.tr("start-dateien-hinweis"))
             ));

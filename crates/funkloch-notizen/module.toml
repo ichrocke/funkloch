@@ -1,0 +1,8 @@
+# Modulbeschreibung (FUNKLOCH.md §6). Beim Release erzeugt
+# packaging/module/make-module.sh diese Datei (ohne Dateityp-Argumente ergibt
+# das genau diesen Inhalt); sie steht hier als Vorlage und wird in den Tests
+# gegen funkloch_core::manifest und die Crate-Version geprüft.
+id = "funkloch-notizen"
+version = "0.1.0"
+executable = "funkloch-notizen"
+accepts_packs = []

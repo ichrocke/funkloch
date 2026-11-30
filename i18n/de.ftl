@@ -44,8 +44,8 @@ library-empty = Noch nichts installiert. Schau in den Katalog.
 library-go-catalog = Zum Katalog
 library-modules = Programme
 library-no-modules = Noch keine Programme installiert.
-library-packs = Inhalte
-library-no-packs = Noch keine Inhalte installiert.
+library-packs-for = Inhalte für { $name } · { $count } · { $size }
+library-packs-other = Weitere Inhalte · { $count } · { $size }
 
 ## Katalog
 
@@ -55,7 +55,21 @@ catalog-go-sources = Quelle hinzufügen
 catalog-cached = Du siehst den zuletzt geprüften Stand dieser Quelle. Grund: { $reason }
 catalog-loading = Katalog wird aus dem Internet geladen …
 catalog-no-entries = In diesem Katalog gibt es noch keine Programme oder Inhalte.
+catalog-search-hint = Im Katalog suchen …
+catalog-search-clear = Leeren
+catalog-search-count = { $hits } von { $total }
+catalog-search-none = Nichts gefunden für „{ $query }“.
+catalog-packs-for = Inhalte für { $name } · { $count } · { $size }
+catalog-packs-for-filtered = Inhalte für { $name } · { $shown } von { $total } · { $size }
+catalog-packs-other = Weitere Inhalte · { $count } · { $size }
+catalog-sort-name = Sortiert nach Name
+catalog-sort-size = Sortiert nach Größe
+catalog-needs-module = Zum Öffnen brauchst du „{ $name }“. Das ist noch nicht installiert.
 kind-module = Programm
+row-unavailable = Nicht für dein System
+row-update = Update verfügbar
+row-needs-pack = Braucht Inhalte
+row-module-missing = Programm fehlt
 kind-pack = Inhalt
 
 ## Beschriftungen
@@ -66,6 +80,9 @@ label-download-size = Größe: { $size }
 label-language = Sprache: { $language }
 label-installed-version = Installiert: Version { $version }
 label-needs-module = Zum Anzeigen brauchst du das Programm „{ $module }“.
+label-id = Kennung: { $id }
+label-location = Speicherort: { $path }
+label-platform = System: { $platform }
 label-license = Lizenz: { $license }
 label-attribution = Namensnennung: { $attribution }
 label-source = Herkunft: { $source }
@@ -75,6 +92,9 @@ label-source = Herkunft: { $source }
 action-install = Installieren
 action-update = Aktualisieren
 action-installed = Installiert
+action-info = Info
+action-info-hint = Weitere Angaben ein- oder ausblenden
+action-install-module = Programm installieren
 action-unavailable = Nicht verfügbar
 action-busy = Bitte warten …
 action-start = Starten

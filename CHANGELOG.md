@@ -7,6 +7,26 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- Launcher, Katalog: **Suche** („Im Katalog suchen …“). Sie filtert beim Tippen
+  nach Name, Beschreibung, Sprache, Lizenz und Kennung; Groß/Klein und Umlaute
+  sind egal („koeln“ findet „Köln“), mehrere Wörter müssen alle vorkommen.
+  Strg/Cmd+F springt ins Suchfeld, Esc leert es; dezent „3 von 12“.
+- Launcher, Katalog und Bibliothek: Gliederung **nach Programm**. Unter jedem
+  Programm klappen „Inhalte für …“ auf (Anzahl und Gesamtgröße schon in der
+  Kopfzeile); Inhalte ohne Programm im Katalog stehen unter „Weitere Inhalte“.
+  Fehlt das Programm noch, bietet der Katalog „Programm installieren“ an.
+- Launcher: Katalog und Bibliothek als **kompakte Tabelle**: eine Zeile pro
+  Eintrag mit Name, Version, Größe, Hauptaktion und „Info“. Beschreibung, Lizenz,
+  Namensnennung, Herkunft, Speicherort und „Entfernen“ stehen im Detailbereich
+  unter der Zeile. Nur sichtbare Zeilen werden gezeichnet (auch mit mehreren
+  hundert Einträgen flüssig). Inhalte lassen sich nach Name oder Größe sortieren.
+- Launcher: Bestätigung beim Installieren eines Inhalts zeigt Lizenz und
+  Namensnennung.
+- Entwicklung: `--debug-screenshot` kennt `--suche`, `--aufklappen`,
+  `--zuklappen` und `--info <kennung>`.
+
 ## [0.2.0] – 2026-11-30
 
 ### Hinzugefügt

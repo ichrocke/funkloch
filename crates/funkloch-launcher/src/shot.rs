@@ -1,6 +1,7 @@
 //! Nur mit Cargo-Feature `screenshot`: Oberfläche ohne Bildschirmfreigabe als PNG rendern.
 //!
-//! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen]`
+//! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen]
+//! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,
 //! speichert es und beendet das Programm. Das PNG schreiben wir selbst
@@ -17,12 +18,19 @@ pub struct Args {
     pub path: PathBuf,
     pub theme: Option<ThemeChoice>,
     pub view: Option<String>,
+    /// Suchbegriff im Katalog vorbelegen.
+    pub search: Option<String>,
+    /// `Some(true)`: alle Abschnitte auf, `Some(false)`: alle zu (ohne Suche).
+    pub open: Option<bool>,
+    /// Detailbereich dieser Kennung von Anfang an öffnen.
+    pub info: Option<String>,
 }
 
 /// Liest die Schalter; `None`, wenn `--debug-screenshot` fehlt.
 pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
     let mut it = args.iter().map(|a| a.to_string_lossy().into_owned());
-    let (mut path, mut theme, mut view) = (None, None, None);
+    let (mut path, mut theme, mut view, mut search, mut open, mut info) =
+        (None, None, None, None, None, None);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--debug-screenshot" => path = it.next().map(PathBuf::from),
@@ -34,10 +42,21 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
                 }
             }
             "--ansicht" => view = it.next(),
+            "--suche" => search = it.next(),
+            "--info" => info = it.next(),
+            "--aufklappen" => open = Some(true),
+            "--zuklappen" => open = Some(false),
             _ => {}
         }
     }
-    path.map(|path| Args { path, theme, view })
+    path.map(|path| Args {
+        path,
+        theme,
+        view,
+        search,
+        open,
+        info,
+    })
 }
 
 /// Zustand der Aufnahme.

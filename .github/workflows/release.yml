@@ -1,7 +1,7 @@
 name: Release
 
-# Ausgelöst durch einen Tag wie v0.2.0. Baut den Launcher und das Modul
-# funkloch-wiki für alle Plattformen, erzeugt und signiert catalog.json
+# Ausgelöst durch einen Tag wie v0.2.0. Baut den Launcher und die Module
+# funkloch-wiki und funkloch-karte für alle Plattformen, erzeugt und signiert catalog.json
 # (Launcher + Module + Pakete aus catalog/catalog.base.json) und legt ein
 # GitHub-Release an. Inhalte (ZIM-Dateien) liegen NICHT im Release – die
 # Paketeinträge zeigen auf download.kiwix.org.
@@ -12,6 +12,8 @@ name: Release
 #   funkloch-macos-universal.zip, funkloch-windows-x86_64.zip,
 #   funkloch-wiki-linux-x86_64.tar.gz, funkloch-wiki-linux-aarch64.tar.gz,
 #   funkloch-wiki-macos-universal.tar.gz, funkloch-wiki-windows-x86_64.zip,
+#   funkloch-karte-linux-x86_64.tar.gz, funkloch-karte-linux-aarch64.tar.gz,
+#   funkloch-karte-macos-universal.tar.gz, funkloch-karte-windows-x86_64.zip,
 #   catalog.json, catalog.json.sig, SHA256SUMS
 
 on:
@@ -63,13 +65,19 @@ jobs:
       - name: THIRD-PARTY-LICENSES erzeugen (je Programm)
         run: |
           mkdir -p licenses
-          for crate in funkloch-launcher funkloch-wiki; do
+          for crate in funkloch-launcher funkloch-wiki funkloch-karte; do
             cargo about generate --locked --fail \
               -c packaging/licenses/about.toml \
               -m "crates/$crate/Cargo.toml" \
               packaging/licenses/about.hbs \
               -o "licenses/THIRD-PARTY-$crate.txt"
           done
+          # Die Karte bettet zusätzlich MapLibre, pmtiles.js und Noto Sans ein
+          # (keine Rust-Abhängigkeiten) → deren Lizenztexte hinten anhängen.
+          {
+            printf '\n\n'
+            cat crates/funkloch-karte/assets/THIRD-PARTY.txt
+          } >> licenses/THIRD-PARTY-funkloch-karte.txt
           ls -l licenses
       - uses: actions/upload-artifact@v4
         with:
@@ -124,11 +132,11 @@ jobs:
 
       - name: Bauen
         shell: bash
-        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki --target ${{ matrix.target }}
+        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki -p funkloch-karte --target ${{ matrix.target }}
 
       - name: Zweites Ziel bauen (macOS Intel)
         if: matrix.platform == 'macos-universal'
-        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki --target x86_64-apple-darwin
+        run: cargo build --release --locked -p funkloch-launcher -p funkloch-wiki -p funkloch-karte --target x86_64-apple-darwin
 
       - name: Packen (Linux)
         if: runner.os == 'Linux'
@@ -143,8 +151,12 @@ jobs:
           packaging/module/make-module.sh funkloch-wiki "$VERSION" ${{ matrix.platform }} \
             target/${{ matrix.target }}/release/funkloch-wiki \
             licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
+          packaging/module/make-module.sh funkloch-karte "$VERSION" ${{ matrix.platform }} \
+            target/${{ matrix.target }}/release/funkloch-karte \
+            licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
           echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
-          for b in stage/funkloch target/${{ matrix.target }}/release/funkloch-wiki; do
+          for b in stage/funkloch target/${{ matrix.target }}/release/funkloch-wiki \
+                   target/${{ matrix.target }}/release/funkloch-karte; do
             echo "$b: $(objdump -T "$b" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
           done
 
@@ -161,19 +173,23 @@ jobs:
           ditto -c -k --keepParent --norsrc --noextattr stage/Funkloch.app \
             dist/funkloch-macos-universal.zip
 
-      - name: Modul packen (macOS, universell, ad hoc signiert)
+      - name: Module packen (macOS, universell, ad hoc signiert)
         if: runner.os == 'macOS'
         run: |
-          lipo -create -output stage/funkloch-wiki \
-            target/aarch64-apple-darwin/release/funkloch-wiki \
-            target/x86_64-apple-darwin/release/funkloch-wiki
-          lipo -info stage/funkloch-wiki
-          # lipo macht die Signatur der Einzelteile ungültig → ad hoc neu signieren
-          # (Apple Silicon startet unsignierte Programme nicht).
-          codesign --force -s - stage/funkloch-wiki
-          codesign --verify --strict stage/funkloch-wiki
+          for m in funkloch-wiki funkloch-karte; do
+            lipo -create -output "stage/$m" \
+              "target/aarch64-apple-darwin/release/$m" \
+              "target/x86_64-apple-darwin/release/$m"
+            lipo -info "stage/$m"
+            # lipo macht die Signatur der Einzelteile ungültig → ad hoc neu signieren
+            # (Apple Silicon startet unsignierte Programme nicht).
+            codesign --force -s - "stage/$m"
+            codesign --verify --strict "stage/$m"
+          done
           packaging/module/make-module.sh funkloch-wiki "$VERSION" macos-universal \
             stage/funkloch-wiki licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
+          packaging/module/make-module.sh funkloch-karte "$VERSION" macos-universal \
+            stage/funkloch-karte licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
 
       - name: Packen (Windows)
         if: runner.os == 'Windows'
@@ -188,6 +204,9 @@ jobs:
           packaging/module/make-module.sh funkloch-wiki "$VERSION" windows-x86_64 \
             target/${{ matrix.target }}/release/funkloch-wiki.exe \
             licenses/THIRD-PARTY-funkloch-wiki.txt dist zim
+          packaging/module/make-module.sh funkloch-karte "$VERSION" windows-x86_64 \
+            target/${{ matrix.target }}/release/funkloch-karte.exe \
+            licenses/THIRD-PARTY-funkloch-karte.txt dist pmtiles
 
       - uses: actions/upload-artifact@v4
         with:
@@ -225,7 +244,9 @@ jobs:
           for f in funkloch-linux-x86_64.tar.gz funkloch-linux-aarch64.tar.gz \
                    funkloch-macos-universal.zip funkloch-windows-x86_64.zip \
                    funkloch-wiki-linux-x86_64.tar.gz funkloch-wiki-linux-aarch64.tar.gz \
-                   funkloch-wiki-macos-universal.tar.gz funkloch-wiki-windows-x86_64.zip; do
+                   funkloch-wiki-macos-universal.tar.gz funkloch-wiki-windows-x86_64.zip \
+                   funkloch-karte-linux-x86_64.tar.gz funkloch-karte-linux-aarch64.tar.gz \
+                   funkloch-karte-macos-universal.tar.gz funkloch-karte-windows-x86_64.zip; do
             test -f "dist/$f" || { echo "::error::$f fehlt"; exit 1; }
           done
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/"
@@ -243,6 +264,16 @@ jobs:
             --version "$VERSION" \
             --name "Funkloch Wiki" \
             --description "Liest Wikipedia und andere ZIM-Archive offline im Browser." \
+            --min-launcher "$VERSION" \
+            --base-url "$base" \
+            --catalog dist/catalog.json \
+            --out dist/catalog.json
+          target/release/funkloch-pack module \
+            --dir dist \
+            --id funkloch-karte \
+            --version "$VERSION" \
+            --name "Funkloch Karte" \
+            --description "Zeigt Offline-Karten (PMTiles) im Browser." \
             --min-launcher "$VERSION" \
             --base-url "$base" \
             --catalog dist/catalog.json \
@@ -285,6 +316,10 @@ jobs:
             dist/funkloch-wiki-linux-aarch64.tar.gz \
             dist/funkloch-wiki-macos-universal.tar.gz \
             dist/funkloch-wiki-windows-x86_64.zip \
+            dist/funkloch-karte-linux-x86_64.tar.gz \
+            dist/funkloch-karte-linux-aarch64.tar.gz \
+            dist/funkloch-karte-macos-universal.tar.gz \
+            dist/funkloch-karte-windows-x86_64.zip \
             dist/catalog.json \
             dist/catalog.json.sig \
             dist/SHA256SUMS

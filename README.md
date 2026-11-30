@@ -11,7 +11,15 @@ Ein Projekt des [Chaosinstituts](https://chaosinstitut.de). Geplante Projektseit
 
 ## Status
 
-Frühe Entwicklung. Der Launcher lässt sich installieren und aktualisiert sich selbst. Das erste Modul, **Funkloch Wiki**, ist da; die Karte folgt noch.
+Frühe Entwicklung. Der Launcher lässt sich installieren und aktualisiert sich selbst. Die Module **Funkloch Wiki** und **Funkloch Karte** sind da.
+
+## Funkloch Karte (Karten ohne Internet)
+
+1. Im Launcher unter **Katalog** „Funkloch Karte“ installieren.
+2. Dazu ein Kartenpaket (`.pmtiles`) installieren, sobald der Katalog welche anbietet. Eigene Pakete lassen sich auch über eine Quelle (Ordner) einbinden.
+3. In der **Bibliothek** bei Funkloch Karte auf **Starten** klicken. Die Karte öffnet sich in deinem Browser und lädt nichts aus dem Internet.
+
+Die Kartendaten stehen unter der ODbL 1.0 (© OpenStreetMap-Mitwirkende); die Namensnennung zeigt die Karte unten und unter „weitere Quellen und Lizenzen“. Technik und Kartenpakete selbst bauen: [docs/karte.md](docs/karte.md).
 
 ## Funkloch Wiki (Wikipedia ohne Internet)
 
@@ -104,13 +112,14 @@ Ein Release baut der Workflow `.github/workflows/release.yml` automatisch:
 
 Voraussetzung: Das Repository-Secret `FUNKLOCH_SIGNING_KEY` enthält den geheimen Release-Schlüssel (`funkloch-ed25519-secret:…`), passend zum öffentlichen Schlüssel in `crates/funkloch-core/src/trusted_keys.rs`. Der geheime Schlüssel gehört nie ins Repository.
 
-Die Dateinamen sind fest (ohne Version), damit Links wie `https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-windows-x86_64.zip` immer auf die neueste Version zeigen: `funkloch-linux-x86_64.tar.gz`, `funkloch-linux-aarch64.tar.gz`, `funkloch-macos-universal.zip`, `funkloch-windows-x86_64.zip`, das Modul `funkloch-wiki-<plattform>.tar.gz` (Windows `.zip`), dazu `catalog.json`, `catalog.json.sig` und `SHA256SUMS`.
+Die Dateinamen sind fest (ohne Version), damit Links wie `https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-windows-x86_64.zip` immer auf die neueste Version zeigen: `funkloch-linux-x86_64.tar.gz`, `funkloch-linux-aarch64.tar.gz`, `funkloch-macos-universal.zip`, `funkloch-windows-x86_64.zip`, die Module `funkloch-wiki-<plattform>.tar.gz` und `funkloch-karte-<plattform>.tar.gz` (Windows `.zip`), dazu `catalog.json`, `catalog.json.sig` und `SHA256SUMS`.
 
 Was sich mit dem Wiki-Modul am Release geändert hat:
 
-- Der Workflow baut auch `funkloch-wiki` (macOS universell, ad hoc signiert) und packt es mit `packaging/module/make-module.sh` (enthält `module.toml`, Programm, Lizenzen).
-- Jedes Archiv enthält `THIRD-PARTY-LICENSES.txt` mit den Lizenztexten der eingebauten Bibliotheken (erzeugt mit `cargo-about`, Einstellungen in `packaging/licenses/`).
-- Der Katalog entsteht in drei Schritten: `funkloch-pack launcher`, `funkloch-pack module` (prüft `module.toml` in jedem Archiv; `min_launcher` = diese Version, weil ältere Launcher Module nicht starten können) und `funkloch-pack packs --template catalog/catalog.base.json`.
+- Der Workflow baut auch `funkloch-wiki` und `funkloch-karte` (macOS universell, ad hoc signiert) und packt es mit `packaging/module/make-module.sh` (enthält `module.toml`, Programm, Lizenzen).
+- Jedes Archiv enthält `THIRD-PARTY-LICENSES.txt` mit den Lizenztexten der eingebauten Bibliotheken (erzeugt mit `cargo-about`, Einstellungen in `packaging/licenses/`). Beim Kartenmodul hängen Workflow und Testskript zusätzlich `crates/funkloch-karte/assets/THIRD-PARTY.txt` an (MapLibre, pmtiles.js, Noto Sans).
+- Der Katalog entsteht in drei Schritten: `funkloch-pack launcher`, `funkloch-pack module` (je Modul einmal, `funkloch-wiki` und `funkloch-karte`; prüft `module.toml` in jedem Archiv; `min_launcher` = diese Version, weil ältere Launcher Module nicht starten können) und `funkloch-pack packs --template catalog/catalog.base.json`.
+- **Kartenpakete pflegen:** `.pmtiles`-Pakete (`"module": "funkloch-karte"`, `"license": "ODbL 1.0"`, Namensnennung „© OpenStreetMap-Mitwirkende“) gehören ebenfalls in `catalog/catalog.base.json`; Ausschnitte baut man mit `pmtiles extract` (siehe `docs/karte.md`). Ohne Einträge dort bleibt das Modul im Katalog, aber ohne Karten.
 - **Inhaltspakete pflegen:** `catalog/catalog.base.json` enthält die Wikipedia-Pakete mit absoluter Adresse bei Kiwix, Größe und SHA-256 (Kiwix veröffentlicht neben jeder Datei eine `.sha256`). Kiwix löscht alte Monatsstände nach einiger Zeit – dann schlägt der Download fehl. Vor jedem Release prüfen und auf den neuesten Stand bringen (Dateiname, `version`, `size`, `sha256`); `cargo test` prüft die Datei gegen das Schema.
 
 Einen Katalog von Hand erzeugen und signieren geht auch lokal mit `funkloch-pack launcher …` und `funkloch-pack sign …` (`--help` zeigt die Optionen; ohne `--key` liest `sign` den Schlüssel aus der Umgebungsvariable `FUNKLOCH_SIGNING_KEY`).
@@ -124,7 +133,7 @@ Viertelstunde. Zum Ausprobieren geht es schneller:
 scripts/test-release-mac.sh
 ```
 
-Das baut `Funkloch.app` und das Modul Funkloch Wiki, übernimmt die Pakete aus
+Das baut `Funkloch.app` und die Module Funkloch Wiki und Funkloch Karte, übernimmt die Pakete aus
 `catalog/catalog.base.json`, signiert mit dem lokalen Schlüssel
 (`~/.config/funkloch-release/release-secret.key`) und lädt in das Vorab-Release
 `test` hoch. Voraussetzung: `cargo install cargo-about --locked --features cli`. Damit ein installierter Launcher diese Builds anbietet, trägst Du
@@ -133,7 +142,7 @@ unter „Quellen“ einmal diese Adresse ein:
 `https://github.com/ichrocke/funkloch/releases/download/test/catalog.json`
 
 Windows und Linux bekommen Testbuilds nicht. Zum Ausprobieren danach im
-Launcher (Testversion) unter „Katalog“ Funkloch Wiki und „Wikipedia Deutsch –
+Launcher (Testversion) unter „Katalog“ Funkloch Wiki, Funkloch Karte und „Wikipedia Deutsch –
 Probe“ installieren und in der Bibliothek starten.
 
 ## Lizenz

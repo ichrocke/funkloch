@@ -52,11 +52,6 @@ pub fn one_action() -> f32 {
     big_button().x
 }
 
-/// Breite für Hauptaktion plus Nebenaktion rechts in einer Zeile.
-pub fn two_actions() -> f32 {
-    big_button().x + space(13.0)
-}
-
 /// Größte Breite des Inhalts (Webseite: `content_max`).
 pub fn content_max() -> f32 {
     theme::builtin().shape.content_max as f32
@@ -392,6 +387,243 @@ pub fn scale_bar(ui: &mut egui::Ui) {
         egui::StrokeKind::Inside,
     );
     ui.add_space(space(2.0));
+}
+
+/// Aufklappzeile: kleines Dreieck (zu: nach rechts, offen: nach unten) und Text.
+pub fn disclosure(ui: &mut egui::Ui, open: bool, text: &str) -> egui::Response {
+    let p = pal(ui);
+    let font = TextStyle::Body.resolve(ui.style());
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), space(4.0)), Sense::click());
+    let ink = if resp.hovered() || resp.has_focus() {
+        col(p.text)
+    } else {
+        col(p.muted)
+    };
+    let m = space(1.0);
+    let c = egui::pos2(rect.min.x + m, rect.center().y);
+    let points = if open {
+        vec![
+            egui::pos2(c.x - m * 0.5, c.y - m * 0.25),
+            egui::pos2(c.x + m * 0.5, c.y - m * 0.25),
+            egui::pos2(c.x, c.y + m * 0.5),
+        ]
+    } else {
+        vec![
+            egui::pos2(c.x - m * 0.25, c.y - m * 0.5),
+            egui::pos2(c.x - m * 0.25, c.y + m * 0.5),
+            egui::pos2(c.x + m * 0.5, c.y),
+        ]
+    };
+    ui.painter()
+        .add(egui::Shape::convex_polygon(points, ink, Stroke::NONE));
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, ink);
+    ui.painter().galley(
+        egui::pos2(
+            rect.min.x + m * 2.5,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        ink,
+    );
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect,
+            radius(),
+            Stroke::new(line_width(), col(p.text)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    resp
+}
+
+/// Eingerückter Bereich mit feiner Linie links (Inhalte eines Programms).
+pub fn nested(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let line = col(pal(ui).line);
+    let resp = egui::Frame::new()
+        .inner_margin(Margin {
+            left: margin(2.0),
+            right: 0,
+            top: 0,
+            bottom: 0,
+        })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+    let r = resp.response.rect;
+    let x = r.min.x + space(0.5);
+    ui.painter().line_segment(
+        [egui::pos2(x, r.min.y), egui::pos2(x, r.max.y - space(1.0))],
+        Stroke::new(line_width(), line),
+    );
+}
+
+// ----------------------------------------------------------------------
+// Tabellenzeilen (Katalog und Bibliothek)
+
+/// Einheitliche Höhe einer Listenzeile.
+pub fn row_height() -> f32 {
+    space(6.0)
+}
+
+/// Breite der Aktionsspalte im Katalog.
+pub fn action_col() -> f32 {
+    space(17.0)
+}
+
+/// Breite der Aktionsspalte in der Bibliothek.
+pub fn action_col_wide() -> f32 {
+    space(22.0)
+}
+
+/// Schaltfläche in einer Listenzeile (feste Breite, damit die Spalten fluchten).
+pub fn compact(ui: &mut egui::Ui, main: bool, enabled: bool, text: &str, w: f32) -> egui::Response {
+    let p = pal(ui);
+    let size = egui::vec2(w, space(4.0));
+    let button = if main && enabled {
+        egui::Button::new(RichText::new(text).color(col(p.on_accent)))
+            .fill(col(p.accent))
+            .stroke(Stroke::new(line_width(), col(p.accent)))
+    } else {
+        egui::Button::new(text)
+    };
+    ui.add_enabled(enabled, button.min_size(size))
+}
+
+/// Inhalt einer Listenzeile.
+pub struct ListRow<'a> {
+    /// Eindeutig unter den Zeilen (für Widget-Kennungen).
+    pub key: &'a str,
+    pub name: &'a str,
+    /// Programm (größer, mit Fläche) oder Inhalt (schlichte Zeile).
+    pub program: bool,
+    /// Zweite Zeile: Text und ob Warnfarbe.
+    pub sub: Option<(&'a str, bool)>,
+    pub version: &'a str,
+    pub size: &'a str,
+    pub action_w: f32,
+    pub info_open: bool,
+    pub info_label: &'a str,
+    pub info_hint: &'a str,
+}
+
+/// Zeichnet eine Zeile: Name | Version | Größe | Aktion | Info. Liefert `true`, wenn „Info“ geklickt wurde.
+pub fn list_row(ui: &mut egui::Ui, r: &ListRow<'_>, action: impl FnOnce(&mut egui::Ui)) -> bool {
+    let p = pal(ui);
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), row_height()),
+        Sense::hover(),
+    );
+    let stroke = Stroke::new(line_width(), col(p.line));
+    let pad = if r.program { space(1.5) } else { 0.0 };
+    if r.program {
+        ui.painter().rect(
+            rect,
+            radius(),
+            col(p.surface),
+            stroke,
+            egui::StrokeKind::Inside,
+        );
+    } else {
+        ui.painter()
+            .hline(rect.x_range(), rect.max.y - line_width() / 2.0, stroke);
+    }
+    let gap = space(1.0);
+    let (info_w, size_w, ver_w) = (space(7.0), space(9.0), space(10.0));
+    let inner = rect.shrink2(egui::vec2(pad, 0.0));
+    let col_rect = |right: f32, w: f32| {
+        egui::Rect::from_min_max(
+            egui::pos2(right - w, inner.min.y),
+            egui::pos2(right, inner.max.y),
+        )
+    };
+    let mut x = inner.max.x;
+    let info_r = col_rect(x, info_w);
+    x -= info_w + gap;
+    let action_r = col_rect(x, r.action_w);
+    x -= r.action_w + gap;
+    let size_r = col_rect(x, size_w);
+    x -= size_w + gap;
+    let ver_r = col_rect(x, ver_w);
+    x -= ver_w + gap;
+    let name_r = egui::Rect::from_min_max(
+        inner.min,
+        egui::pos2(x.max(inner.min.x + space(8.0)), inner.max.y),
+    );
+    let child = |ui: &mut egui::Ui, rect, layout, tag: &str| {
+        ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt((r.key, tag))
+                .max_rect(rect)
+                .layout(layout),
+        )
+    };
+    // Name (und kleine zweite Zeile)
+    {
+        let mut ui = child(ui, name_r, Layout::top_down(Align::Min), "name");
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let name_text = if r.program {
+            h2(r.name).strong()
+        } else {
+            RichText::new(r.name)
+        };
+        let mut h = TextStyle::Body.resolve(ui.style()).size * 1.4;
+        if r.program {
+            h = theme::builtin().font.size_h2 as f32 * 1.4;
+        }
+        if r.sub.is_some() {
+            h += theme::builtin().font.size_small as f32 * 1.4;
+        }
+        ui.add_space(((row_height() - h) / 2.0).max(0.0));
+        ui.add(egui::Label::new(name_text).truncate())
+            .on_hover_text(r.name);
+        if let Some((text, warn)) = r.sub {
+            let t = RichText::new(text).small();
+            let t = if warn {
+                t.color(ui.visuals().error_fg_color)
+            } else {
+                t.weak()
+            };
+            ui.add(egui::Label::new(t).truncate()).on_hover_text(text);
+        }
+    }
+    {
+        let mut ui = child(ui, ver_r, Layout::left_to_right(Align::Center), "ver");
+        ui.add(egui::Label::new(value(r.version)).truncate());
+    }
+    {
+        let mut ui = child(ui, size_r, Layout::right_to_left(Align::Center), "size");
+        ui.add(egui::Label::new(value(r.size)).truncate());
+    }
+    {
+        let mut ui = child(ui, action_r, Layout::right_to_left(Align::Center), "act");
+        action(&mut ui);
+    }
+    let clicked;
+    {
+        let mut ui = child(ui, info_r, Layout::right_to_left(Align::Center), "info");
+        let b = egui::Button::new(r.info_label)
+            .selected(r.info_open)
+            .min_size(egui::vec2(info_w, space(4.0)));
+        clicked = ui.add(b).on_hover_text(r.info_hint).clicked();
+    }
+    clicked
+}
+
+/// Fläche für den Detailbereich unter einer Zeile.
+pub fn detail(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new()
+        .fill(col(pal(ui).surface))
+        .stroke(Stroke::new(line_width(), col(pal(ui).line)))
+        .corner_radius(radius())
+        .inner_margin(Margin::same(margin(2.0)))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = space(1.0);
+            add(ui);
+        });
+    ui.add_space(space(1.0));
 }
 
 /// Statusmarke: gefülltes Quadrat = verbunden, leeres = nicht verbunden.

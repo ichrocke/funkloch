@@ -8,7 +8,8 @@
 //! - `--version`: Version ausgeben und beenden (wird auch beim Probestart
 //!   einer neuen Version während der Selbstaktualisierung benutzt).
 //! - `--data-dir <ordner>`: anderes Datenverzeichnis.
-//! - nur mit Feature `screenshot`: `--debug-screenshot <datei.png> [--theme hell|dunkel]
+//! - nur mit Feature `screenshot`: `--debug-screenshot <datei.png> [--theme hell|dunkel] [--suche <text>]
+//!   [--aufklappen|--zuklappen]
 //!   [--ansicht bibliothek|katalog|quellen|einstellungen]` rendert die Oberfläche in ein PNG.
 //! - nur Debug-Builds: `--debug-self-update` aktualisiert ohne Oberfläche
 //!   (für lokale Ende-zu-Ende-Tests, siehe `FUNKLOCH_CATALOG_URL`).
@@ -22,6 +23,7 @@ mod format;
 mod i18n;
 mod modules;
 mod online;
+mod outline;
 mod picker;
 mod restart;
 #[cfg(feature = "screenshot")]

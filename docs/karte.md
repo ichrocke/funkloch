@@ -141,32 +141,29 @@ Namensnennung: Daten © OpenStreetMap-Mitwirkende (ODbL 1.0); die Schicht `landc
 und Lizenzen“; `/lizenzen` nennt alles vollständig sowie die `attribution` aus den
 Metadaten jedes geladenen Pakets (als Text, HTML entfernt und maskiert).
 
-## Noch zu tun für die Einbindung
+## Einbindung (erledigt, Stand Auslieferung)
 
-**module.toml** (im Modul-Archiv neben dem Binary):
-
-```toml
-id = "funkloch-karte"
-version = "0.1.1"
-executable = "funkloch-karte"
-accepts_packs = ["pmtiles"]
-```
-
-- **Katalog** (`catalog/`): Modul `funkloch-karte` mit Builds pro Plattform
-  (`funkloch-karte-<version>-<plattform>.tar.gz` bzw. `.zip` unter Windows,
-  wie beim Wiki), Pakete mit `"module": "funkloch-karte"`, Dateien
-  `*.pmtiles`, `"license": "ODbL 1.0"`, `"attribution": "© OpenStreetMap-Mitwirkende"`.
-- **Release-Workflow** (`.github/`): `cargo build --release -p funkloch-karte` für
-  alle Plattformen, Archiv mit Binary + `module.toml`. Keine C-Abhängigkeiten im
-  Modul selbst (der Kern zieht `ring` über `ureq` mit, das ist im Workflow schon gelöst).
-- **Testkanal/Testskript** (`scripts/`): Modul in den Testkatalog aufnehmen;
-  Kartenpaket für Tests per `pmtiles extract` (siehe oben), nicht im Repo.
-- **Launcher**: Modul wie das Wiki starten; stdin als Pipe offen halten (siehe oben);
-  `--base-path` nur durch das Freigabe-Modul setzen lassen.
+- **module.toml** wird von `packaging/module/make-module.sh` erzeugt
+  (`id = "funkloch-karte"`, `executable = "funkloch-karte"`,
+  `accepts_packs = ["pmtiles"]`), kein Vorlagen-File im Crate nötig.
+- **Release-Workflow** (`.github/workflows/release.yml`): baut `funkloch-karte`
+  für Linux x86_64/aarch64, macOS (universell, ad hoc signiert und geprüft) und
+  Windows und packt `funkloch-karte-<plattform>.tar.gz` bzw. `.zip` (feste Namen
+  ohne Version) mit `module.toml`, `LICENSE-*` und `THIRD-PARTY-LICENSES.txt`.
+  Letztere = `cargo about`-Ausgabe für die Rust-Abhängigkeiten plus
+  `assets/THIRD-PARTY.txt` (MapLibre, pmtiles.js, Noto Sans). Eintrag im Katalog
+  über `funkloch-pack module` mit `min_launcher` = Release-Version.
+- **Testkanal** (`scripts/test-release-mac.sh`): Kartenmodul (macOS) ist drin.
+- **Launcher**: `funkloch-core::launch::start` startet Module mit stdin/stdout/stderr
+  als Pipes und hält die stdin-Pipe bis `stop()` offen; das passt zur Beendigungs-
+  Logik der Karte (geprüft, keine Änderung im Kern nötig).
+- **Noch offen**: Kartenpakete im Katalog (`catalog/catalog.base.json`, je
+  `"module": "funkloch-karte"`, Dateien `*.pmtiles`, `"license": "ODbL 1.0"`,
+  `"attribution": "© OpenStreetMap-Mitwirkende"`); `--base-path` setzt nur das
+  spätere Freigabe-Modul.
 - **deny.toml**: keine Änderung nötig. Neu im Lockfile sind nur `tiny_http`,
   `ascii`, `chunked_transfer`, `httpdate` und `ctrlc` (alle MIT/Apache-2.0;
   `ctrlc` schreibt die alte Form `MIT/Apache-2.0`, die cargo-deny als ODER liest).
-  `nix`, `dispatch2` und `windows-sys 0.61` waren schon vorhanden.
 
 ## Offene Punkte
 
@@ -186,7 +183,5 @@ accepts_packs = ["pmtiles"]
   weggelassen.
 - Kursive Schrift für Gewässernamen, Hausnummern, Einbahnstraßen-Pfeile.
 - Abgeschnittene Namen an Kachelrändern bei „Alle zusammen“ (siehe oben).
-- Rust-Abhängigkeiten (MIT/Apache) sind noch nicht in einer Lizenzübersicht für
-  die Binaries aufgeführt (z. B. per `cargo about`) – betrifft alle Programme.
 - Nicht auf echten Geräten geprüft: Windows, Linux, Touch-Gesten auf einem Handy
   (nur Handy-Emulation in Headless-Chrome), Safari/Firefox.

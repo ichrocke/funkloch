@@ -19,6 +19,9 @@ name: Release
 #   funkloch-karte-macos-universal.tar.gz, funkloch-karte-windows-x86_64.zip,
 #   funkloch-freigabe-linux-x86_64.tar.gz, funkloch-freigabe-linux-aarch64.tar.gz,
 #   funkloch-freigabe-macos-universal.tar.gz, funkloch-freigabe-windows-x86_64.zip,
+#   funkloch-ki-linux-x86_64.tar.gz, funkloch-ki-linux-aarch64.tar.gz,
+#   funkloch-ki-macos-aarch64.tar.gz, funkloch-ki-macos-x86_64.tar.gz (je Architektur,
+#   weil llama.cpp getrennte Dateien liefert), funkloch-ki-windows-x86_64.zip,
 #   (jedes weitere Modul der Liste ebenso: <crate>-<plattform>.tar.gz bzw. .zip)
 #   catalog.json, catalog.json.sig, SHA256SUMS
 
@@ -103,7 +106,7 @@ jobs:
           # Module mit eingebetteten Dateien ohne Rust-Abhängigkeiten (Karte: MapLibre,
           # pmtiles.js, Noto Sans) haben in Spalte 6 der Modulliste zusätzliche
           # Lizenztexte → hinten anhängen.
-          while IFS='|' read -r crate _ _ _ _ extra; do
+          while IFS='|' read -r crate _ _ _ _ extra _ _; do
             case "$crate" in ''|'#'*) continue ;; esac
             if [ "$extra" != "-" ]; then
               { printf '\n\n'; cat "$extra"; } >> "licenses/THIRD-PARTY-$crate.txt"
@@ -182,8 +185,22 @@ jobs:
           # shellcheck disable=SC2086
           cargo build --release --locked -p funkloch-launcher $MODUL_P --target x86_64-apple-darwin
 
+      # Gepinnte llama.cpp-Dateien für funkloch-ki (packaging/ki/llama-holen.sh prüft
+      # die SHA-256 immer, auch bei Treffern im Cache). Schlüssel = gepinnter Tag.
+      - name: llama.cpp-Stand lesen
+        id: llama
+        shell: bash
+        run: echo "tag=$(sed -n 's/^TAG="\([^"]*\)".*/\1/p' packaging/ki/llama-holen.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: llama-cache
+          key: llama-${{ steps.llama.outputs.tag }}-${{ matrix.platform }}
+
       - name: Packen (Linux)
         if: runner.os == 'Linux'
+        env:
+          FUNKLOCH_LLAMA_CACHE: llama-cache
         run: |
           mkdir -p stage dist
           cp target/${{ matrix.target }}/release/funkloch stage/
@@ -195,14 +212,11 @@ jobs:
           . packaging/module/liste.sh
           eval "$VERSIONEN"
           bins="stage/funkloch"
+          export MODUL_META=meta
           for crate in $MODUL_CRATES; do
-            kurz="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f2)"
-            typen="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f5)"
-            # shellcheck disable=SC2046
-            FREIGABE_DATEI="meta/$crate.freigabe.toml" \
-            packaging/module/make-module.sh "$crate" "$(modul_var "$kurz" VERSION)" ${{ matrix.platform }} \
+            modul_packen "$crate" ${{ matrix.platform }} \
               "target/${{ matrix.target }}/release/$crate" \
-              "licenses/THIRD-PARTY-$crate.txt" dist $(modul_typen "$typen")
+              "licenses/THIRD-PARTY-$crate.txt" dist
             bins="$bins target/${{ matrix.target }}/release/$crate"
           done
           echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
@@ -223,12 +237,24 @@ jobs:
           ditto -c -k --keepParent --norsrc --noextattr stage/Funkloch.app \
             dist/funkloch-macos-universal.zip
 
-      - name: Module packen (macOS, universell, ad hoc signiert)
+      - name: Module packen (macOS, ad hoc signiert)
         if: runner.os == 'macOS'
+        env:
+          FUNKLOCH_LLAMA_CACHE: llama-cache
         run: |
           . packaging/module/liste.sh
           eval "$VERSIONEN"
+          export MODUL_META=meta
           for m in $MODUL_CRATES; do
+            if [ "$(modul_macos "$m")" = "je-architektur" ]; then
+              # Zwei Archive ohne lipo (die Programme tragen die Ad-hoc-Signatur
+              # des Linkers); der Launcher sucht erst macos-<architektur>.
+              modul_packen "$m" macos-aarch64 \
+                "target/aarch64-apple-darwin/release/$m" "licenses/THIRD-PARTY-$m.txt" dist
+              modul_packen "$m" macos-x86_64 \
+                "target/x86_64-apple-darwin/release/$m" "licenses/THIRD-PARTY-$m.txt" dist
+              continue
+            fi
             lipo -create -output "stage/$m" \
               "target/aarch64-apple-darwin/release/$m" \
               "target/x86_64-apple-darwin/release/$m"
@@ -237,17 +263,15 @@ jobs:
             # (Apple Silicon startet unsignierte Programme nicht).
             codesign --force -s - "stage/$m"
             codesign --verify --strict "stage/$m"
-            kurz="$(grep "^$m|" "$MODUL_LISTE" | cut -d'|' -f2)"
-            typen="$(grep "^$m|" "$MODUL_LISTE" | cut -d'|' -f5)"
-            # shellcheck disable=SC2046
-            FREIGABE_DATEI="meta/$m.freigabe.toml" \
-            packaging/module/make-module.sh "$m" "$(modul_var "$kurz" VERSION)" macos-universal \
-              "stage/$m" "licenses/THIRD-PARTY-$m.txt" dist $(modul_typen "$typen")
+            modul_packen "$m" macos-universal \
+              "stage/$m" "licenses/THIRD-PARTY-$m.txt" dist
           done
 
       - name: Packen (Windows)
         if: runner.os == 'Windows'
         shell: bash
+        env:
+          FUNKLOCH_LLAMA_CACHE: llama-cache
         run: |
           mkdir -p stage dist
           cp target/${{ matrix.target }}/release/funkloch.exe stage/
@@ -257,14 +281,11 @@ jobs:
             funkloch.exe LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt)
           . packaging/module/liste.sh
           eval "$VERSIONEN"
+          export MODUL_META=meta
           for crate in $MODUL_CRATES; do
-            kurz="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f2)"
-            typen="$(grep "^$crate|" "$MODUL_LISTE" | cut -d'|' -f5)"
-            # shellcheck disable=SC2046
-            FREIGABE_DATEI="meta/$crate.freigabe.toml" \
-            packaging/module/make-module.sh "$crate" "$(modul_var "$kurz" VERSION)" windows-x86_64 \
+            modul_packen "$crate" windows-x86_64 \
               "target/${{ matrix.target }}/release/$crate.exe" \
-              "licenses/THIRD-PARTY-$crate.txt" dist $(modul_typen "$typen")
+              "licenses/THIRD-PARTY-$crate.txt" dist
           done
 
       - uses: actions/upload-artifact@v4
@@ -319,7 +340,7 @@ jobs:
           # seine eigene Version und seinen eigenen min_launcher ein (aus dem
           # Cargo.toml des Moduls); ein unverändertes Modul behält seine Version
           # und wird bestehenden Nutzern nicht erneut angeboten.
-          while IFS='|' read -r crate kurz name beschr _ _; do
+          while IFS='|' read -r crate kurz name beschr _ _ _ _; do
             case "$crate" in ''|'#'*) continue ;; esac
             target/release/funkloch-pack module \
               --dir dist \

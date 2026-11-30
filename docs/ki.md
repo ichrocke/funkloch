@@ -265,35 +265,32 @@ laufendes Wiki die Option weglassen.
   Die Beispiele baut `cargo test` mit; bei `--test modul` allein vorher
   `cargo build -p funkloch-ki --example attrappe`.
 
-## Was für die Einbindung noch zu tun ist (außerhalb dieses Moduls)
+## Einbindung (erledigt, Stand 30.11.2026)
 
-**release.yml**
-- Job `licenses`: `funkloch-ki` in die Schleife (`THIRD-PARTY-funkloch-ki.txt`).
-- Version des Moduls aus dem Crate lesen (eigener Stand!):
-  `cargo metadata --no-deps --format-version 1 | jq -r '.packages[]|select(.name=="funkloch-ki")|.version'`,
-  `min_launcher` aus `.metadata.funkloch.min_launcher`.
-- Bauen: `-p funkloch-ki` zu den `cargo build`-Aufrufen (alle vier Läufe; macOS beide Ziele).
-- Packen (pro Plattform, statt `make-module.sh`):
-  `packaging/ki/make-ki-module.sh "$KI_VERSION" <plattform> target/<ziel>/release/funkloch-ki[.exe] licenses/THIRD-PARTY-funkloch-ki.txt dist`
-  – Linux mit `linux-x86_64`/`linux-aarch64`, Windows `windows-x86_64` (Git-Bash hat
-  `curl`, `unzip`, `7z`), macOS **zweimal**: `macos-aarch64` mit
-  `target/aarch64-apple-darwin/…` und `macos-x86_64` mit `target/x86_64-apple-darwin/…`
-  (kein `lipo`; die Rust-Programme sind vom Linker ad hoc signiert).
-  Optional Cache für die llama-Dateien (6. Argument) per `actions/cache` mit Schlüssel `b12774`.
-- Release-Job: Dateiliste und `test -f` um die fünf `funkloch-ki-*`-Archive ergänzen;
-  `funkloch-pack module --dir dist --id funkloch-ki --version "$KI_VERSION" --name "Funkloch KI" --description "KI-Chat, der vollständig auf deinem Rechner läuft – ohne Internet." --min-launcher "$KI_MIN_LAUNCHER" --base-url "$base" --catalog dist/catalog.json --out dist/catalog.json`
-  (lokal mit den fünf Probe-Archiven ausprobiert: alle erkannt und geprüft);
-  `gh release create` um die Archive ergänzen. Hinweis: Linux-x86_64 wird auf
-  ubuntu-22.04 gebaut – passt zu llama.cpp (glibc 2.34).
+Das Modul steht in `packaging/module.list` (Spalte 7: eigenes Paketierskript
+`packaging/ki/make-ki-module.sh`, Spalte 8: `je-architektur`). Release-Workflow
+(`.github/workflows/release.yml`) und `scripts/test-release-mac.sh` bauen und packen
+es über `modul_packen` aus `packaging/module/liste.sh`; Version und `min_launcher`
+kommen wie bei den anderen Modulen aus `crates/funkloch-ki/Cargo.toml`.
 
-**scripts/test-release-mac.sh**: `-p funkloch-ki` bauen (beide Ziele), `cargo about` für
-`funkloch-ki`, zweimal `packaging/ki/make-ki-module.sh … macos-aarch64|macos-x86_64`,
-`funkloch-pack module … --id funkloch-ki --version "$ver"` (bzw. eigene KI-Version mit
-Testzähler, Build mit `FUNKLOCH_KI_VERSION_OVERRIDE`), Upload der beiden Archive.
+- **macOS je Architektur:** Der Launcher sucht auf macOS erst `macos-<eigene Architektur>`,
+  dann `macos-universal` (`platform_candidates` in `crates/funkloch-core/src/platform.rs`),
+  `funkloch-pack module` erkennt beide Namen. Deshalb gibt es `funkloch-ki-macos-aarch64.tar.gz`
+  (≈ 13,6 MB) und `funkloch-ki-macos-x86_64.tar.gz` (≈ 13,2 MB) statt eines universellen
+  Archivs (das wäre ≈ 26 MB, weil llama.cpp keine universellen Dateien liefert und `lipo`
+  die Ad-hoc-Signaturen ungültig machte).
+- **Download der llama.cpp-Dateien** beim Packen (`llama-holen.sh`, SHA-256-Prüfung, Cache
+  `FUNKLOCH_LLAMA_CACHE`); im Workflow mit `actions/cache` (Schlüssel = Tag + Plattform).
+- **Lizenzen:** `THIRD-PARTY-LICENSES.txt` (cargo-about) plus `llama/LIZENZEN.txt`.
+- **Prüfung ohne Upload** (macOS arm64): Archiv entpackt, alle Programme und Bibliotheken
+  `codesign --verify --strict` gültig, `--port 0` ohne Modell: ready-Zeile und `/health`;
+  mit dem 3B-Modell geladen, nach SIGTERM kein `llama-server` mehr in `pgrep`.
+- **Katalog:** Nur `ki-modell-klein` steht in `catalog/catalog.base.json` (zum Testen).
+  Mittel und groß siehe unten, der Inhaber entscheidet über die Auswahl. Die Pack-Dateiendung
+  `.gguf` passt zu `accepts_packs = ["gguf"]`; Hugging Face leitet auf `us.aws.cdn.hf.co`
+  weiter (https, `Range` wird bedient: 206).
 
-**packaging/module/make-module.sh**: bleibt für Wiki/Karte. Für die KI wird
-`packaging/ki/make-ki-module.sh` benutzt (braucht zusätzlich den Ordner `llama/`).
-Alternative: `make-module.sh` um einen optionalen Zusatzordner erweitern.
+## Noch zu tun (außerhalb dieses Moduls)
 
 **deny.toml**: keine Änderung nötig (`cargo deny check`: advisories/bans/licenses/sources ok).
 Neu im Lockfile ist nur `funkloch-ki`; `libc` stand schon drin und ist jetzt zusätzlich
@@ -305,7 +302,10 @@ funkloch-ki braucht bis zu ≈ 2,5 s, um llama-server zu beenden – innerhalb d
 Gnadenfrist. Pakete mit `"module": "funkloch-ki"` und Dateien `*.gguf` werden über
 `accepts_packs = ["gguf"]` als `--pack` übergeben.
 
-**Katalog** (`catalog/catalog.base.json`, Einträge in `packs` einfügen):
+**Katalog** (`catalog/catalog.base.json`, Einträge in `packs`): `ki-modell-klein` ist
+bereits eingetragen (Name dort: „Sprachmodell klein (für Rechner ab 8 GB Arbeitsspeicher)“).
+Fertige Einträge für alle drei Stufen, falls der Inhaber sie freigibt (die beiden größeren
+sind noch nicht eingetragen):
 
 ```json
 {

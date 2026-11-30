@@ -9,7 +9,8 @@
 # derselben Modulversion in Umlauf kommen, vergleicht dieses Skript mit dem
 # letzten Release-Tag (Standard: der jüngste Tag v*, der nicht auf HEAD zeigt):
 #
-#   FEHLER  Dateien des Moduls geändert (crates/<modul>/, i18n/<kurz>.*.ftl),
+#   FEHLER  Dateien des Moduls geändert (crates/<modul>/, i18n/<kurz>.*.ftl und
+#           der Ordner seines eigenen Paketierskripts, z. B. packaging/ki/),
 #           Modulversion aber gleich geblieben.
 #   WARNUNG funkloch-core oder design/theme.toml geändert (stecken in jedem
 #           Programm). Das erzwingt keine Erhöhung, weil sonst fast jede
@@ -70,14 +71,19 @@ if [ "$release" = 1 ]; then
   fi
 fi
 
-while IFS='|' read -r modul kurz name _ _ _; do
+while IFS='|' read -r modul kurz name _ _ _ skript _; do
   case "$modul" in ''|'#'*) continue ;; esac
   neu="$("$info" "$modul" version)"
   if ! alt="$("$info" --bei "$tag" "$modul")"; then
     echo "$name: in $tag noch nicht vorhanden – übersprungen."
     continue
   fi
-  geaendert="$(git diff --name-only "$tag" -- "crates/$modul" "i18n/$kurz.*.ftl" | sort -u)"
+  # Ein eigenes Paketierskript (z. B. packaging/ki/ mit der gepinnten llama.cpp-Version)
+  # gehört zum Inhalt des Moduls.
+  extra=""
+  [ "$skript" = "-" ] || extra="$(dirname "$skript")"
+  # shellcheck disable=SC2086
+  geaendert="$(git diff --name-only "$tag" -- "crates/$modul" "i18n/$kurz.*.ftl" $extra | sort -u)"
   if [ -z "$geaendert" ]; then
     echo "$name $neu: unverändert seit $tag ($alt)."
     continue

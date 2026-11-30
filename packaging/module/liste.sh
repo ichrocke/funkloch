@@ -7,7 +7,15 @@
 #   MODUL_P             "-p funkloch-wiki -p funkloch-karte …" für cargo build
 #   modul_var <kürzel> <SUFFIX>   Wert von ${KÜRZEL}_${SUFFIX} (z. B. WIKI VERSION)
 #   modul_typen <typen>           Pakettypen für make-module.sh ("-" → nichts)
-#   modul_dateien       Dateinamen aller Modul-Archive aller vier Plattformen
+#   modul_feld <crate> <n>        Spalte n der Modulliste
+#   modul_macos <crate>           "universal" oder "je-architektur" (Spalte 8)
+#   modul_dateien       Dateinamen aller Modul-Archive aller Plattformen
+#   modul_packen <crate> <plattform> <programm> <lizenzen.txt> <zielordner>
+#                       packt ein Archiv: mit make-module.sh oder dem eigenen
+#                       Paketierskript des Moduls (Spalte 7). Version aus
+#                       ${KÜRZEL}_VERSION, oder ${KÜRZEL}_TESTVERSION bei
+#                       MODUL_VERSION_ART=TESTVERSION. Ist MODUL_META gesetzt,
+#                       liegt dort <crate>.freigabe.toml (modul-info.py --freigabe-dir).
 
 MODUL_LISTE="packaging/module.list"
 
@@ -28,11 +36,42 @@ modul_typen() {
   [ "$1" = "-" ] || printf '%s' "$1" | tr ',' ' '
 }
 
+modul_feld() {
+  grep "^$1|" "$MODUL_LISTE" | cut -d'|' -f"$2"
+}
+
+modul_macos() {
+  modul_feld "$1" 8
+}
+
 modul_dateien() {
   for _c in $MODUL_CRATES; do
-    for _p in linux-x86_64 linux-aarch64 macos-universal; do
+    for _p in linux-x86_64 linux-aarch64; do
       echo "$_c-$_p.tar.gz"
     done
+    if [ "$(modul_macos "$_c")" = "je-architektur" ]; then
+      echo "$_c-macos-aarch64.tar.gz"
+      echo "$_c-macos-x86_64.tar.gz"
+    else
+      echo "$_c-macos-universal.tar.gz"
+    fi
     echo "$_c-windows-x86_64.zip"
   done
+}
+
+modul_packen() {
+  _crate="$1"; _plattform="$2"; _prog="$3"; _lizenz="$4"; _ziel="$5"
+  _version="$(modul_var "$(modul_feld "$_crate" 2)" "${MODUL_VERSION_ART:-VERSION}")"
+  _skript="$(modul_feld "$_crate" 7)"
+  if [ -n "${MODUL_META:-}" ]; then
+    FREIGABE_DATEI="$MODUL_META/$_crate.freigabe.toml"
+    export FREIGABE_DATEI
+  fi
+  if [ "$_skript" = "-" ]; then
+    # shellcheck disable=SC2046
+    packaging/module/make-module.sh "$_crate" "$_version" "$_plattform" \
+      "$_prog" "$_lizenz" "$_ziel" $(modul_typen "$(modul_feld "$_crate" 5)")
+  else
+    "$_skript" "$_version" "$_plattform" "$_prog" "$_lizenz" "$_ziel"
+  fi
 }

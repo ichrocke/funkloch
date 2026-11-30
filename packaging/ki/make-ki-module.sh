@@ -6,6 +6,10 @@
 #   packaging/ki/make-ki-module.sh <version> <plattform> <funkloch-ki> \
 #     <third-party-lizenzen.txt> <zielordner> [cache-ordner]
 #
+# Der Cache-Ordner (oder die Umgebungsvariable FUNKLOCH_LLAMA_CACHE) hält die
+# geladenen llama.cpp-Dateien; ohne ihn lädt llama-holen.sh nach $TMPDIR neu.
+# Aufruf aus packaging/module/liste.sh (modul_packen) ohne den 6. Parameter.
+#
 # Beispiel:
 #   packaging/ki/make-ki-module.sh 0.1.0 macos-aarch64 \
 #     target/aarch64-apple-darwin/release/funkloch-ki \
@@ -18,7 +22,7 @@
 set -eu
 export COPYFILE_DISABLE=1
 
-version="$1"; platform="$2"; bin="$3"; third="$4"; out="$5"; cache="${6:-}"
+version="$1"; platform="$2"; bin="$3"; third="$4"; out="$5"; cache="${6:-${FUNKLOCH_LLAMA_CACHE:-}}"
 id="funkloch-ki"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"

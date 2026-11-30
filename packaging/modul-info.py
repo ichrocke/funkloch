@@ -55,8 +55,10 @@ def modulliste():
         if not z.strip() or z.lstrip().startswith("#"):
             continue
         felder = z.split("|")
-        if len(felder) != 6 or not felder[0] or not felder[1]:
-            fehler("module.list: Zeile braucht 6 Felder mit '|': %r" % z)
+        if len(felder) != 8 or not felder[0] or not felder[1]:
+            fehler("module.list: Zeile braucht 8 Felder mit '|': %r" % z)
+        if felder[7] not in ("universal", "je-architektur"):
+            fehler("module.list: Spalte 8 muss universal oder je-architektur sein: %r" % z)
         module[felder[0]] = felder[1].upper()
     return module
 

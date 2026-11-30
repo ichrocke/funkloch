@@ -45,6 +45,30 @@ fn example_parses_into_rust_types() {
     let wiki = cat.pack("wikipedia-de-mini").unwrap();
     assert_eq!(wiki.license, "CC BY-SA 4.0");
     assert!(wiki.attribution.is_some());
+    let launcher = cat.launcher.expect("Beispiel enthält den Launcher");
+    assert_eq!(launcher.builds.len(), 4);
+}
+
+#[test]
+fn launcher_field_is_optional_in_schema() {
+    let mut without = example();
+    without.as_object_mut().unwrap().remove("launcher");
+    assert!(schema_errors(&without).is_empty());
+    let raw = serde_json::to_string(&without).unwrap();
+    assert!(Catalog::from_json(raw.as_bytes())
+        .unwrap()
+        .launcher
+        .is_none());
+
+    let mut bad = example();
+    bad["launcher"]["builds"]["linux-x86_64"]["url"] = "funkloch.exe".into();
+    assert!(!schema_errors(&bad).is_empty());
+    let mut no_version = example();
+    no_version["launcher"]
+        .as_object_mut()
+        .unwrap()
+        .remove("version");
+    assert!(!schema_errors(&no_version).is_empty());
 }
 
 #[test]

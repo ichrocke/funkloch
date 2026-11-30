@@ -25,6 +25,7 @@ thiserror.workspace = true
 fluent-bundle.workspace = true
 unic-langid.workspace = true
 fs4.workspace = true
+ureq.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

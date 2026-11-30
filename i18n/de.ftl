@@ -23,8 +23,17 @@ size-tb = { $value } TB
 nav-library = Bibliothek
 nav-catalog = Katalog
 nav-sources = Quellen
-status-offline-local = ● Offline – lokale Quellen
-status-offline-local-hint = Funkloch nutzt gerade nur Ordner auf deinem Gerät oder USB-Stick. Downloads aus dem Internet kommen in einer späteren Version.
+nav-settings = Einstellungen
+status-offline-local = ● Nur lokale Quellen
+status-offline-local-hint = Funkloch nutzt gerade nur Ordner auf deinem Gerät oder USB-Stick und geht nicht ins Internet.
+status-unknown = ● Noch nicht geprüft
+status-unknown-hint = Funkloch hat noch nicht im Internet nachgesehen. Unter „Einstellungen“ kannst du nach Updates suchen.
+status-checking = ● Verbinde …
+status-checking-hint = Funkloch lädt gerade den Katalog aus dem Internet.
+status-online = ● Online
+status-online-hint = Der letzte Abruf aus dem Internet hat geklappt.
+status-offline = ● Offline
+status-offline-hint = Gerade gibt es keine Verbindung zum Internet. Alles, was du installiert hast, funktioniert trotzdem.
 
 ## Bibliothek
 
@@ -43,7 +52,9 @@ library-no-packs = Noch keine Inhalte installiert.
 catalog-title = Katalog
 catalog-empty = Es ist noch kein Katalog da. Füge zuerst eine Quelle hinzu, zum Beispiel einen USB-Stick.
 catalog-go-sources = Quelle hinzufügen
-catalog-cached = Diese Quelle ist gerade nicht erreichbar. Du siehst den zuletzt geprüften Stand. Grund: { $reason }
+catalog-cached = Du siehst den zuletzt geprüften Stand dieser Quelle. Grund: { $reason }
+catalog-loading = Katalog wird aus dem Internet geladen …
+catalog-no-entries = In diesem Katalog gibt es noch keine Programme oder Inhalte.
 kind-module = Programm
 kind-pack = Inhalt
 
@@ -74,10 +85,10 @@ action-reload = Neu laden
 ## Quellen
 
 sources-title = Quellen
-sources-intro = Eine Quelle ist ein Ordner mit einem Funkloch-Katalog, zum Beispiel auf einem USB-Stick. Darin liegen die Dateien „catalog.json“ und „catalog.json.sig“.
-sources-add-title = Ordner hinzufügen
-sources-add-hint = Ziehe den Ordner einfach in dieses Fenster. Oder gib den Pfad hier ein:
-sources-path-placeholder = z. B. /Volumes/USB-STICK/funkloch oder E:\funkloch
+sources-intro = Eine Quelle ist ein Ort mit einem Funkloch-Katalog: im Internet oder ein Ordner, zum Beispiel auf einem USB-Stick. Dort liegen die Dateien „catalog.json“ und „catalog.json.sig“.
+sources-add-title = Quelle hinzufügen
+sources-add-hint = Ziehe einen Ordner einfach in dieses Fenster. Oder gib hier einen Pfad oder eine Internet-Adresse (https://…) ein:
+sources-path-placeholder = z. B. /Volumes/USB-STICK/funkloch, E:\funkloch oder https://…/catalog.json
 sources-add-button = Hinzufügen
 sources-list-title = Deine Quellen
 sources-none = Du hast noch keine Quelle hinzugefügt.
@@ -92,7 +103,12 @@ sources-status-cached = Du siehst den zuletzt geprüften Stand dieser Quelle.
 sources-not-a-folder = „{ $path }“ ist kein Ordner. Bitte prüfe den Pfad.
 sources-already-added = Diese Quelle ist schon in der Liste.
 sources-added = Die Quelle wurde hinzugefügt.
-sources-url-later = Quellen aus dem Internet kommen in einer späteren Version.
+sources-builtin-name = Funkloch (offizielle Quelle)
+sources-builtin-off = Diese Quelle ist ausgeschaltet. Funkloch sucht dann auch nicht nach neuen Versionen von sich selbst.
+sources-builtin-enable = Einschalten
+sources-builtin-disable = Ausschalten
+sources-status-loading = Wird geladen …
+sources-not-fetched = Noch nicht aus dem Internet geladen.
 
 ## Bestätigen
 
@@ -123,6 +139,36 @@ job-failed = „{ $name }“ hat nicht geklappt. { $reason }
 notice-dismiss = ✕
 notice-detail = Technische Einzelheiten: { $detail }
 
+## Einstellungen
+
+settings-title = Einstellungen
+settings-updates-title = Updates
+settings-version = Du hast Funkloch { $version }.
+settings-auto-check = Beim Start automatisch im Internet nach Updates und neuen Inhalten schauen
+settings-privacy = Funkloch lädt dabei nur den Katalog. Es werden keine Daten über dich gesendet.
+settings-storage-title = Speicherort
+settings-storage-path = Deine Daten liegen hier: { $path }
+
+## Selbstaktualisierung
+
+update-available = Neue Version { $version } ist da
+update-now = Jetzt aktualisieren
+update-busy = Wird aktualisiert …
+update-check = Nach Updates suchen
+update-checking = Suche läuft …
+update-up-to-date = Du hast die neueste Version ({ $version }).
+update-check-offline = Du bist offline. Funkloch sucht beim nächsten Mal wieder.
+update-check-no-source = Es gibt keine Quelle im Internet. Schalte die offizielle Quelle unter „Quellen“ ein.
+update-job-label = Funkloch { $version }
+update-installed = „{ $name }“ ist installiert. Funkloch startet gleich neu.
+update-restart-manually = Das Update ist installiert. Bitte schließe Funkloch und starte es neu.
+update-debug-done = Funkloch wurde auf Version { $version } aktualisiert.
+
+## Schwere Fehler
+
+fatal-crash = Funkloch ist abgestürzt. Das tut uns leid! Deine installierten Programme und Inhalte sind sicher.
+fatal-start-failed = Funkloch konnte nicht starten. Vielleicht fehlt eine Grafik-Unterstützung (OpenGL).
+
 ## Start-Fehler
 
 startup-error-title = Funkloch kann nicht starten
@@ -144,7 +190,7 @@ error-signature-invalid = Der Katalog ist nicht echt oder wurde verändert. Funk
 error-key-invalid = Der Schlüssel ist ungültig.
 error-url-invalid = Die Adresse „{ $url }“ ist ungültig.
 error-url-unsupported = Die Adresse „{ $url }“ kann Funkloch nicht öffnen.
-error-remote-not-supported = Downloads aus dem Internet kommen in einer späteren Version.
+error-remote-not-supported = Diese Datei kann Funkloch nicht aus dem Internet laden.
 error-no-build-for-platform = „{ $module }“ gibt es noch nicht für dein System ({ $platform }).
 error-launcher-too-old = Für „{ $module }“ brauchst du Funkloch { $required } oder neuer.
 error-size-mismatch = Die Datei „{ $file }“ ist unvollständig oder hat die falsche Größe.
@@ -159,6 +205,16 @@ error-invalid-name = Der Name „{ $value }“ ist nicht erlaubt.
 error-state-invalid = Die Liste der installierten Dinge („state.json“) ist beschädigt.
 error-not-installed = „{ $id }“ ist nicht installiert.
 error-cancelled = Abgebrochen.
+error-offline = Keine Verbindung zum Internet. Versuch es später noch einmal.
+error-network = Die Verbindung zu „{ $url }“ hat nicht geklappt.
+error-http-status = Der Server hat mit einem Fehler geantwortet (Code { $status }).
+error-http-not-found = Die Datei gibt es auf dem Server nicht (mehr). Lade den Katalog neu.
+error-url-insecure = Die Adresse „{ $url }“ ist nicht verschlüsselt. Funkloch lädt nur über „https://“.
+error-too-large = Die Datei von „{ $url }“ ist größer als erlaubt. Funkloch hat den Download abgebrochen.
+error-not-newer = Version { $offered } ist nicht neuer als deine Version { $current }.
+error-program-dir-not-writable = Funkloch darf sich im Ordner „{ $path }“ nicht selbst aktualisieren. Lade die neue Version von der Projektseite oder verschiebe Funkloch in einen Ordner, in den du schreiben darfst.
+error-app-translocated = macOS hat Funkloch an einen geschützten Ort kopiert. Zieh Funkloch in den Ordner „Programme“ und starte es von dort. Dann klappt das Update.
+error-update-test-failed = Die neue Version ließ sich nicht starten. Deine bisherige Version bleibt.
 
 ## funkloch-pack (Werkzeug für Katalog-Pflegende)
 
@@ -166,3 +222,4 @@ pack-keygen-done = Schlüssel erzeugt. Geheimer Schlüssel: { $secret } – gib 
 pack-sign-done = Signatur geschrieben: { $path }
 pack-sign-not-builtin = Hinweis: Dieser Schlüssel ist nicht im Launcher eingebaut. Der Launcher wird den Katalog ablehnen.
 pack-verify-ok = Die Signatur ist gültig und der Katalog ist in Ordnung.
+pack-launcher-done = Katalog geschrieben: { $path } – Launcher { $version } für { $platforms }

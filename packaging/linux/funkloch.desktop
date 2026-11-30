@@ -1,0 +1,11 @@
+[Desktop Entry]
+# Funkloch im Startmenü: diese Datei nach ~/.local/share/applications/ kopieren
+# und das Programm „funkloch“ nach ~/.local/bin/ (oder Exec= anpassen).
+Type=Application
+Name=Funkloch
+GenericName=Offline-Wissensstation
+Comment=Wissen, das auch dort funktioniert, wo nichts mehr geht
+Exec=funkloch
+Terminal=false
+Categories=Education;Utility;
+Keywords=Wikipedia;Karte;Offline;

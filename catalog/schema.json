@@ -12,7 +12,8 @@
     "generated": { "type": "string", "format": "date-time", "description": "Erstellungszeitpunkt (RFC 3339)." },
     "name": { "type": "string", "minLength": 1 },
     "modules": { "type": "array", "items": { "$ref": "#/$defs/module" } },
-    "packs": { "type": "array", "items": { "$ref": "#/$defs/pack" } }
+    "packs": { "type": "array", "items": { "$ref": "#/$defs/pack" } },
+    "launcher": { "$ref": "#/$defs/launcher" }
   },
   "$defs": {
     "id": {
@@ -40,6 +41,27 @@
         "size": { "type": "integer", "minimum": 0 }
       }
     },
+    "builds": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^(linux|macos|windows)-(x86_64|aarch64|universal)$" },
+      "additionalProperties": {
+        "allOf": [
+          { "$ref": "#/$defs/file" },
+          { "properties": { "url": { "pattern": "(\\.tar\\.gz|\\.tgz|\\.zip)([?#].*)?$" } } }
+        ]
+      }
+    },
+    "launcher": {
+      "type": "object",
+      "description": "Optional: der Launcher selbst (Selbstaktualisierung). Jedes Archiv enthält im Wurzelordner funkloch bzw. funkloch.exe, unter macOS das Bündel Funkloch.app.",
+      "required": ["version", "builds"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "builds": { "$ref": "#/$defs/builds" }
+      }
+    },
     "module": {
       "type": "object",
       "required": ["id", "name", "version", "builds"],
@@ -50,17 +72,7 @@
         "description": { "$ref": "#/$defs/localizedText" },
         "version": { "$ref": "#/$defs/version" },
         "min_launcher": { "$ref": "#/$defs/version" },
-        "builds": {
-          "type": "object",
-          "minProperties": 1,
-          "propertyNames": { "pattern": "^(linux|macos|windows)-(x86_64|aarch64|universal)$" },
-          "additionalProperties": {
-            "allOf": [
-              { "$ref": "#/$defs/file" },
-              { "properties": { "url": { "pattern": "(\\.tar\\.gz|\\.tgz|\\.zip)([?#].*)?$" } } }
-            ]
-          }
-        }
+        "builds": { "$ref": "#/$defs/builds" }
       }
     },
     "pack": {

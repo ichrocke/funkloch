@@ -46,6 +46,8 @@ mod tests {
             include_str!("app.rs"),
             include_str!("format.rs"),
             include_str!("worker.rs"),
+            include_str!("online.rs"),
+            include_str!("restart.rs"),
         ];
         let mut count = 0;
         for src in sources {
@@ -55,6 +57,30 @@ mod tests {
             }
         }
         assert!(count > 30, "zu wenige Schlüssel gefunden: {count}");
+    }
+
+    /// Schlüssel, die im Code zusammengesetzt werden (nicht als Literal in `tr("…")`).
+    #[test]
+    fn dynamic_keys_exist() {
+        let loc = load();
+        for base in [
+            "status-offline-local",
+            "status-unknown",
+            "status-checking",
+            "status-online",
+            "status-offline",
+        ] {
+            assert!(loc.has(base), "{base}");
+            assert!(loc.has(&format!("{base}-hint")), "{base}-hint");
+        }
+        for key in [
+            "update-check",
+            "update-checking",
+            "update-now",
+            "update-busy",
+        ] {
+            assert!(loc.has(key), "{key}");
+        }
     }
 
     #[test]

@@ -1,0 +1,33 @@
+/* Erzeugt aus design/theme.toml – nicht von Hand ändern. */
+:root{
+--bg:#EEF1EE;
+--surface:#FFFFFF;
+--text:#1A2629;
+--muted:#4C5E63;
+--line:#B9C4C2;
+--accent:#0A5A8C;
+--on-accent:#FFFFFF;
+--warn:#A8200F;
+--font-sans:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+--font-mono:ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+--size-small:13px;
+--size-body:16px;
+--size-h2:20px;
+--size-h1:28px;
+--radius:2px;
+--line-width:1px;
+--space:8px;
+--content-max:680px;
+}
+@media (prefers-color-scheme: dark){
+:root{
+--bg:#10181B;
+--surface:#182327;
+--text:#DDE6E6;
+--muted:#93A5A9;
+--line:#2F4046;
+--accent:#6CB8E6;
+--on-accent:#10181B;
+--warn:#FF8F7E;
+}
+}

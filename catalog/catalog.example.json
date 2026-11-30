@@ -2,6 +2,15 @@
   "schema": 1,
   "generated": "2026-12-01T12:00:00Z",
   "name": "Funkloch Hauptkatalog",
+  "launcher": {
+    "version": "0.2.0",
+    "builds": {
+      "linux-x86_64": { "url": "https://github.com/ichrocke/funkloch/releases/download/v0.2.0/funkloch-linux-x86_64.tar.gz", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 5200000 },
+      "linux-aarch64": { "url": "https://github.com/ichrocke/funkloch/releases/download/v0.2.0/funkloch-linux-aarch64.tar.gz", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "size": 5000000 },
+      "macos-universal": { "url": "https://github.com/ichrocke/funkloch/releases/download/v0.2.0/funkloch-macos-universal.zip", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "size": 10400000 },
+      "windows-x86_64": { "url": "https://github.com/ichrocke/funkloch/releases/download/v0.2.0/funkloch-windows-x86_64.zip", "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "size": 5400000 }
+    }
+  },
   "modules": [
     {
       "id": "funkloch-wiki",

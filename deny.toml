@@ -32,6 +32,7 @@ allow = [
     "BSL-1.0",
     "OFL-1.1",          # in egui eingebettete Schriften
     "Ubuntu-font-1.0",  # in egui eingebettete Schriften
+    "CDLA-Permissive-2.0",  # webpki-roots (Wurzelzertifikate für HTTPS)
 ]
 confidence-threshold = 0.8
 

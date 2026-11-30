@@ -19,6 +19,11 @@ pub const CATALOG_FILE: &str = "catalog.json";
 /// Dateiname der Signatur neben dem Katalog.
 pub const SIGNATURE_FILE: &str = "catalog.json.sig";
 
+/// Eingebaute Standardquelle: der Katalog des neuesten GitHub-Releases.
+/// Die Signatur liegt daneben (`catalog.json.sig`).
+pub const DEFAULT_CATALOG_URL: &str =
+    "https://github.com/ichrocke/funkloch/releases/latest/download/catalog.json";
+
 /// Text in mehreren Sprachen, z. B. `{ "de": "Karte", "en": "Map" }`.
 pub type LocalizedText = BTreeMap<String, String>;
 
@@ -48,6 +53,23 @@ pub struct Catalog {
     /// Verfügbare Inhaltspakete.
     #[serde(default)]
     pub packs: Vec<PackEntry>,
+    /// Der Launcher selbst (für die Selbstaktualisierung). Optional – ältere
+    /// Kataloge ohne dieses Feld bleiben gültig.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launcher: Option<LauncherEntry>,
+}
+
+/// Der Launcher (`funkloch`) im Katalog: neueste Version und Archive je Plattform.
+///
+/// Jedes Archiv (`.tar.gz` oder `.zip`) enthält im Wurzelordner das Programm
+/// `funkloch` bzw. `funkloch.exe` – unter macOS stattdessen das Bündel
+/// `Funkloch.app`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LauncherEntry {
+    /// Version des Launchers.
+    pub version: String,
+    /// Archive je Plattform-Kennung (siehe [`crate::platform`]).
+    pub builds: BTreeMap<String, FileRef>,
 }
 
 /// Ein Modul (Programm) im Katalog.
@@ -190,6 +212,16 @@ impl Catalog {
                     .map_err(|d| invalid(format!("module {} {platform}: {d}", m.id)))?;
             }
         }
+        if let Some(l) = &self.launcher {
+            validate_version(&l.version)
+                .map_err(|_| invalid(format!("launcher version {:?}", l.version)))?;
+            if l.builds.is_empty() {
+                return Err(invalid("launcher has no builds".into()));
+            }
+            for (platform, file) in &l.builds {
+                check_file_ref(file).map_err(|d| invalid(format!("launcher {platform}: {d}")))?;
+            }
+        }
         for p in &self.packs {
             validate_id(&p.id).map_err(|_| invalid(format!("pack id {:?}", p.id)))?;
             validate_id(&p.module).map_err(|_| invalid(format!("pack {} module", p.id)))?;
@@ -264,10 +296,16 @@ impl CatalogLocation {
     }
 
     /// Katalog unter einer Adresse (Adresse der Datei `catalog.json` selbst).
+    /// Endet die Adresse auf `/`, wird `catalog.json` angehängt.
     pub fn url(catalog_url: &str) -> Result<Self> {
-        let base = Url::parse(catalog_url).map_err(|_| Error::UrlInvalid {
+        let mut base = Url::parse(catalog_url.trim()).map_err(|_| Error::UrlInvalid {
             url: catalog_url.to_string(),
         })?;
+        if base.path().ends_with('/') {
+            base = base.join(CATALOG_FILE).map_err(|_| Error::UrlInvalid {
+                url: catalog_url.to_string(),
+            })?;
+        }
         match base.scheme() {
             "http" | "https" | "file" => Ok(Self { base }),
             _ => Err(Error::UrlUnsupported {
@@ -279,6 +317,16 @@ impl CatalogLocation {
     /// Adresse der Katalogdatei.
     pub fn catalog_url(&self) -> &Url {
         &self.base
+    }
+
+    /// Adresse der Signatur: Katalogadresse mit angehängtem `.sig`.
+    pub fn signature_url(&self) -> Url {
+        let mut u = self.base.clone();
+        u.set_query(None);
+        u.set_fragment(None);
+        let path = format!("{}.sig", u.path());
+        u.set_path(&path);
+        u
     }
 
     /// Ist das eine lokale Quelle?
@@ -345,6 +393,49 @@ pub fn load_local_catalog(dir: &Path, trusted: &[VerifyingKey]) -> Result<Verifi
     })
 }
 
+/// Höchstgröße von `catalog.json` aus dem Netz.
+pub const MAX_CATALOG_BYTES: u64 = 8 * 1024 * 1024;
+/// Höchstgröße von `catalog.json.sig` aus dem Netz.
+pub const MAX_SIGNATURE_BYTES: u64 = 4 * 1024;
+
+/// Lädt `catalog.json` und die Signatur daneben (`catalog.json.sig`) von einer
+/// HTTPS-Adresse, prüft die Signatur und danach den Inhalt.
+///
+/// Relative Adressen im Katalog werden gegen die angefragte Katalogadresse
+/// aufgelöst (nicht gegen das Ziel einer Weiterleitung).
+pub fn load_remote_catalog(
+    net: &crate::net::Net,
+    catalog_url: &str,
+    trusted: &[VerifyingKey],
+) -> Result<VerifiedCatalog> {
+    let location = CatalogLocation::url(catalog_url)?;
+    if location.is_local() {
+        return Err(Error::UrlUnsupported {
+            url: catalog_url.to_string(),
+        });
+    }
+    let raw = net.fetch_bytes(location.catalog_url(), MAX_CATALOG_BYTES)?;
+    let sig_url = location.signature_url();
+    let sig = match net.fetch_bytes(&sig_url, MAX_SIGNATURE_BYTES) {
+        Ok(b) => b,
+        Err(Error::HttpStatus { status: 404, .. }) => {
+            return Err(Error::SignatureMissing {
+                path: PathBuf::from(sig_url.as_str()),
+            })
+        }
+        Err(e) => return Err(e),
+    };
+    let raw_signature = String::from_utf8(sig).map_err(|_| Error::SignatureMalformed)?;
+    signature::verify(trusted, &raw, &raw_signature)?;
+    let catalog = Catalog::from_json(&raw)?;
+    Ok(VerifiedCatalog {
+        catalog,
+        location,
+        raw,
+        raw_signature,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,6 +468,23 @@ mod tests {
             ..f
         };
         assert!(enc.file_name().is_err());
+    }
+
+    #[test]
+    fn signature_url_and_directory_urls() {
+        let l = CatalogLocation::url(
+            "https://github.com/ichrocke/funkloch/releases/latest/download/catalog.json",
+        )
+        .unwrap();
+        assert_eq!(
+            l.signature_url().as_str(),
+            "https://github.com/ichrocke/funkloch/releases/latest/download/catalog.json.sig"
+        );
+        let d = CatalogLocation::url("https://example.org/funkloch/").unwrap();
+        assert_eq!(
+            d.catalog_url().as_str(),
+            "https://example.org/funkloch/catalog.json"
+        );
     }
 
     #[test]

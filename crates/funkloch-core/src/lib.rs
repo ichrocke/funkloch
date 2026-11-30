@@ -9,6 +9,8 @@
 //! - [`paths`] – Datenverzeichnis
 //! - [`state`] – `state.json`
 //! - [`install`] – atomare Installation mit SHA-256-Prüfung
+//! - [`net`] – HTTPS: Katalog laden, Downloads mit Fortsetzen
+//! - [`selfupdate`] – Selbstaktualisierung des Launchers
 //! - [`manifest`] – `module.toml`
 //! - [`i18n`] – Übersetzungen (Fluent)
 //!
@@ -25,8 +27,10 @@ pub mod install;
 pub mod launch;
 pub mod manifest;
 pub mod names;
+pub mod net;
 pub mod paths;
 pub mod platform;
+pub mod selfupdate;
 pub mod signature;
 pub mod state;
 pub mod trusted_keys;

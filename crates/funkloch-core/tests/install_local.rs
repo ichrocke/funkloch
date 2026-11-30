@@ -148,6 +148,7 @@ impl Stick {
             name: "Test-Stick".into(),
             modules,
             packs,
+            launcher: None,
         };
         let raw = serde_json::to_vec_pretty(&cat).unwrap();
         std::fs::write(self.dir.join(CATALOG_FILE), &raw).unwrap();

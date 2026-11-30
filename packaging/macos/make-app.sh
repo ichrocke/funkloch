@@ -1,0 +1,28 @@
+#!/bin/sh
+# Baut Funkloch.app aus einem fertigen (universellen) Programm und signiert
+# das Bündel ad hoc. Wird vom Release-Workflow benutzt, geht aber auch lokal.
+#
+#   packaging/macos/make-app.sh <programm> <version> <zielordner>
+#
+# Ergebnis: <zielordner>/Funkloch.app
+set -eu
+
+bin="$1"
+version="$2"
+out="$3"
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+app="$out/Funkloch.app"
+
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$bin" "$app/Contents/MacOS/funkloch"
+chmod 755 "$app/Contents/MacOS/funkloch"
+sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
+printf 'APPL????' > "$app/Contents/PkgInfo"
+cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$app/Contents/Resources/"
+
+# lipo und das Kopieren machen eine vorhandene Signatur ungültig → neu (ad hoc) signieren.
+codesign --force --deep -s - "$app"
+codesign --verify --deep --strict "$app"
+echo "$app"

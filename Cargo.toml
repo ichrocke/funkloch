@@ -35,6 +35,9 @@ tar = { version = "0.4.44", default-features = false }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
+# HTTPS (blockierend, ohne tokio; TLS über rustls/ring, Wurzelzertifikate von webpki-roots)
+ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
+
 # Sonstiges
 directories = "6"
 url = { version = "2.5.7", default-features = false, features = ["std"] }

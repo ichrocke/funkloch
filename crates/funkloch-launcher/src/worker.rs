@@ -8,7 +8,15 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use funkloch_core::catalog::{CatalogLocation, ModuleEntry, PackEntry};
 use funkloch_core::install::{Installer, Progress};
+use funkloch_core::selfupdate::{self, ApplyOptions, Target, UpdateOffer};
 use funkloch_core::Error;
+
+/// Eigene Version (für die Selbstaktualisierung).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Kennung des Update-Auftrags (kollidiert nicht mit Modul-IDs, die keine
+/// Doppelpunkte enthalten dürfen).
+pub const UPDATE_JOB_ID: &str = "funkloch:update";
 
 /// Was getan werden soll.
 #[derive(Debug, Clone)]
@@ -17,6 +25,8 @@ pub enum Task {
     InstallPack(CatalogLocation, Box<PackEntry>),
     RemoveModule(String),
     RemovePack(String),
+    /// Den Launcher selbst aktualisieren.
+    UpdateLauncher(Box<UpdateOffer>, Target),
 }
 
 /// Ein Auftrag mit Nummer und Anzeigename.
@@ -34,6 +44,7 @@ impl Job {
             Task::InstallModule(_, m) => &m.id,
             Task::InstallPack(_, p) => &p.id,
             Task::RemoveModule(id) | Task::RemovePack(id) => id,
+            Task::UpdateLauncher(..) => UPDATE_JOB_ID,
         }
     }
 }
@@ -108,6 +119,14 @@ impl Worker {
                         }
                         Task::RemoveModule(id) => installer.uninstall_module(id),
                         Task::RemovePack(id) => installer.uninstall_pack(id),
+                        Task::UpdateLauncher(offer, target) => selfupdate::apply(
+                            &installer,
+                            offer,
+                            VERSION,
+                            target,
+                            ApplyOptions::default(),
+                            &mut sink,
+                        ),
                     };
                     let event = match result {
                         Ok(()) => Event::Finished { id: job.id },

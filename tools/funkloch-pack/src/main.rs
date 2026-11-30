@@ -4,19 +4,37 @@
 //! - `sign`:   `catalog.json` signieren → `catalog.json.sig`
 //! - `verify`: Signatur prüfen
 //! - `hash`:   SHA-256 und Größe einer Datei ausgeben
+//! - `launcher`: aus fertigen Launcher-Archiven (`funkloch-<plattform>.tar.gz|zip`)
+//!   einen Katalog erzeugen bzw. dessen `launcher`-Eintrag aktualisieren
 //!
 //! Meldungen kommen aus `i18n/de.ftl`; die Hilfetexte von `--help` stehen
 //! (wie bei clap üblich) direkt im Code.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use funkloch_core::catalog::{Catalog, SIGNATURE_FILE};
+use funkloch_core::catalog::{Catalog, FileRef, LauncherEntry, SIGNATURE_FILE};
 use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::{install, signature, trusted_keys, Error};
 
 const FTL_DE: &str = include_str!("../../../i18n/de.ftl");
+
+/// Umgebungsvariable, aus der `sign` den geheimen Schlüssel liest, wenn
+/// `--key` fehlt (z. B. im Release-Workflow aus einem GitHub-Secret).
+const SIGNING_KEY_ENV: &str = "FUNKLOCH_SIGNING_KEY";
+
+/// Plattform-Kennungen, die `launcher` in Archivnamen erkennt.
+const PLATFORMS: &[&str] = &[
+    "linux-x86_64",
+    "linux-aarch64",
+    "macos-universal",
+    "macos-x86_64",
+    "macos-aarch64",
+    "windows-x86_64",
+    "windows-aarch64",
+];
 
 /// Werkzeug für Funkloch-Kataloge: Schlüssel, Signaturen, Prüfsummen.
 #[derive(Parser, Debug)]
@@ -38,10 +56,13 @@ enum Command {
         public: PathBuf,
     },
     /// Signiert eine catalog.json (prüft sie vorher).
+    ///
+    /// Ohne --key wird der geheime Schlüssel aus der Umgebungsvariable
+    /// FUNKLOCH_SIGNING_KEY gelesen (er wird nie ausgegeben).
     Sign {
-        /// Datei mit dem geheimen Schlüssel.
+        /// Datei mit dem geheimen Schlüssel (Standard: Umgebungsvariable FUNKLOCH_SIGNING_KEY).
         #[arg(long)]
-        key: PathBuf,
+        key: Option<PathBuf>,
         /// Die zu signierende catalog.json.
         catalog: PathBuf,
         /// Zieldatei der Signatur (Standard: catalog.json.sig daneben).
@@ -63,6 +84,33 @@ enum Command {
     Hash {
         /// Die Datei.
         file: PathBuf,
+    },
+    /// Erzeugt aus fertigen Launcher-Archiven einen Katalog (oder aktualisiert
+    /// den launcher-Eintrag eines bestehenden Katalogs).
+    ///
+    /// Erkannte Namen: funkloch-<plattform>.tar.gz bzw. .zip, z. B.
+    /// funkloch-linux-x86_64.tar.gz oder funkloch-windows-x86_64.zip.
+    Launcher {
+        /// Ordner mit den Archiven.
+        #[arg(long)]
+        dir: PathBuf,
+        /// Version des Launchers (z. B. 0.2.0).
+        #[arg(long)]
+        version: String,
+        /// Bestehender Katalog, dessen launcher-Eintrag ersetzt wird.
+        #[arg(long)]
+        catalog: Option<PathBuf>,
+        /// Name eines neuen Katalogs.
+        #[arg(long, default_value = "Funkloch")]
+        name: String,
+        /// Adresse, vor die die Archivnamen gesetzt werden (z. B.
+        /// https://github.com/ichrocke/funkloch/releases/download/v0.2.0/).
+        /// Ohne Angabe bleiben die Adressen relativ zur Katalogdatei.
+        #[arg(long)]
+        base_url: Option<String>,
+        /// Zieldatei (catalog.json).
+        #[arg(long)]
+        out: PathBuf,
     },
 }
 
@@ -133,7 +181,7 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
             Ok(())
         }
         Command::Sign { key, catalog, out } => {
-            let key = signature::decode_secret_key(&read_text(&key)?)?;
+            let key = load_signing_key(key.as_deref())?;
             let raw = std::fs::read(&catalog).map_err(|e| Error::io(&catalog, e))?;
             // Nur gültige Kataloge signieren.
             Catalog::from_json(&raw)?;
@@ -179,6 +227,51 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
             println!("{}", loc.tr("pack-verify-ok"));
             Ok(())
         }
+        Command::Launcher {
+            dir,
+            version,
+            catalog,
+            name,
+            base_url,
+            out,
+        } => {
+            let entry = launcher_entry(&dir, &version, base_url.as_deref())?;
+            let mut cat = match &catalog {
+                Some(path) => {
+                    let raw = std::fs::read(path).map_err(|e| Error::io(path, e))?;
+                    Catalog::from_json(&raw)?
+                }
+                None => Catalog {
+                    schema: funkloch_core::catalog::SUPPORTED_SCHEMA,
+                    generated: String::new(),
+                    name,
+                    modules: Vec::new(),
+                    packs: Vec::new(),
+                    launcher: None,
+                },
+            };
+            let platforms: Vec<String> = entry.builds.keys().cloned().collect();
+            cat.launcher = Some(entry);
+            cat.generated = rfc3339_utc(funkloch_core::state::now_unix());
+            cat.validate()?;
+            let mut json = serde_json::to_vec_pretty(&cat).map_err(|e| Error::CatalogInvalid {
+                detail: e.to_string(),
+            })?;
+            json.push(b'\n');
+            funkloch_core::state::write_atomic(&out, &json)?;
+            println!(
+                "{}",
+                loc.tr_args(
+                    "pack-launcher-done",
+                    &[
+                        ("path", Arg::from(out.display().to_string())),
+                        ("version", Arg::from(version)),
+                        ("platforms", Arg::from(platforms.join(", "))),
+                    ]
+                )
+            );
+            Ok(())
+        }
         Command::Hash { file } => {
             let (sha, size) = install::hash_file(&file)?;
             println!("sha256 {sha}");
@@ -187,6 +280,108 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
             Ok(())
         }
     }
+}
+
+/// Liest den geheimen Schlüssel aus einer Datei oder – ohne Datei – aus der
+/// Umgebungsvariable [`SIGNING_KEY_ENV`]. Der Schlüssel wird nie ausgegeben;
+/// Fehlermeldungen enthalten ihn nicht.
+fn load_signing_key(path: Option<&Path>) -> funkloch_core::Result<funkloch_core::SigningKey> {
+    let mut bytes = match path {
+        Some(p) => std::fs::read(p).map_err(|e| Error::io(p, e))?,
+        None => match std::env::var_os(SIGNING_KEY_ENV) {
+            Some(v) if !v.is_empty() => v.into_encoded_bytes(),
+            _ => {
+                return Err(Error::KeyInvalid {
+                    detail: format!("no --key given and {SIGNING_KEY_ENV} is not set"),
+                })
+            }
+        },
+    };
+    let result = match std::str::from_utf8(&bytes) {
+        Ok(text) => signature::decode_secret_key(text),
+        Err(_) => Err(Error::KeyInvalid {
+            detail: "secret key is not text".into(),
+        }),
+    };
+    // Kopie im Speicher überschreiben.
+    bytes.fill(0);
+    result
+}
+
+/// Erkennt `funkloch-<plattform>.tar.gz|zip` und liefert die Plattform.
+fn archive_platform(file_name: &str) -> Option<&'static str> {
+    let stem = file_name
+        .strip_suffix(".tar.gz")
+        .or_else(|| file_name.strip_suffix(".zip"))?;
+    let platform = stem.strip_prefix("funkloch-")?;
+    PLATFORMS.iter().copied().find(|p| *p == platform)
+}
+
+/// Baut den `launcher`-Eintrag aus den Archiven in `dir`.
+fn launcher_entry(
+    dir: &Path,
+    version: &str,
+    base_url: Option<&str>,
+) -> funkloch_core::Result<LauncherEntry> {
+    funkloch_core::names::validate_version(version)?;
+    let mut builds = BTreeMap::new();
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .map_err(|e| Error::io(dir, e))?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    for name in names {
+        let Some(platform) = archive_platform(&name) else {
+            continue;
+        };
+        let (sha256, size) = install::hash_file(&dir.join(&name))?;
+        let url = match base_url {
+            Some(b) if b.ends_with('/') => format!("{b}{name}"),
+            Some(b) => format!("{b}/{name}"),
+            None => name.clone(),
+        };
+        if builds
+            .insert(platform.to_string(), FileRef { url, sha256, size })
+            .is_some()
+        {
+            return Err(Error::CatalogInvalid {
+                detail: format!("two archives for {platform}"),
+            });
+        }
+    }
+    if builds.is_empty() {
+        return Err(Error::CatalogInvalid {
+            detail: format!("no funkloch-<platform>.tar.gz|zip in {}", dir.display()),
+        });
+    }
+    Ok(LauncherEntry {
+        version: version.to_string(),
+        builds,
+    })
+}
+
+/// Zeitpunkt als RFC 3339 in UTC (`2026-12-01T12:00:00Z`).
+fn rfc3339_utc(unix: u64) -> String {
+    let days = (unix / 86_400) as i64;
+    let secs = unix % 86_400;
+    // Umrechnung Tage → Datum (Howard Hinnant, „civil_from_days“).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        secs / 3600,
+        secs / 60 % 60,
+        secs % 60
+    )
 }
 
 #[cfg(test)]
@@ -207,6 +402,7 @@ mod tests {
             "pack-sign-done",
             "pack-sign-not-builtin",
             "pack-verify-ok",
+            "pack-launcher-done",
         ] {
             assert!(loc.has(key), "{key} fehlt in i18n/de.ftl");
         }
@@ -244,7 +440,7 @@ mod tests {
         .unwrap();
         run(
             Command::Sign {
-                key: secret,
+                key: Some(secret),
                 catalog: catalog.clone(),
                 out: None,
             },
@@ -269,5 +465,130 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(verify(&catalog), Err(Error::SignatureInvalid)));
+    }
+
+    #[test]
+    fn dates() {
+        assert_eq!(rfc3339_utc(0), "1970-01-01T00:00:00Z");
+        assert_eq!(rfc3339_utc(1_796_126_400), "2026-12-01T12:00:00Z");
+        assert_eq!(rfc3339_utc(951_782_400), "2000-02-29T00:00:00Z");
+    }
+
+    #[test]
+    fn archive_names() {
+        assert_eq!(
+            archive_platform("funkloch-linux-x86_64.tar.gz"),
+            Some("linux-x86_64")
+        );
+        assert_eq!(
+            archive_platform("funkloch-macos-universal.zip"),
+            Some("macos-universal")
+        );
+        assert_eq!(archive_platform("funkloch-amiga.zip"), None);
+        assert_eq!(archive_platform("funkloch-wiki-linux-x86_64.tar.gz"), None);
+        assert_eq!(archive_platform("SHA256SUMS"), None);
+    }
+
+    #[test]
+    fn launcher_catalog_new_and_update() {
+        let loc = Localizer::new("de", FTL_DE).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let dist = tmp.path().join("dist");
+        std::fs::create_dir_all(&dist).unwrap();
+        std::fs::write(dist.join("funkloch-linux-x86_64.tar.gz"), b"linux").unwrap();
+        std::fs::write(dist.join("funkloch-windows-x86_64.zip"), b"windows").unwrap();
+        std::fs::write(dist.join("SHA256SUMS"), b"egal").unwrap();
+        let out = tmp.path().join("catalog.json");
+        run(
+            Command::Launcher {
+                dir: dist.clone(),
+                version: "0.2.0".into(),
+                catalog: None,
+                name: "Funkloch".into(),
+                base_url: Some("https://example.org/v0.2.0".into()),
+                out: out.clone(),
+            },
+            &loc,
+        )
+        .unwrap();
+        let cat = Catalog::from_json(&std::fs::read(&out).unwrap()).unwrap();
+        let l = cat.launcher.unwrap();
+        assert_eq!(l.version, "0.2.0");
+        assert_eq!(l.builds.len(), 2);
+        let lin = &l.builds["linux-x86_64"];
+        assert_eq!(
+            lin.url,
+            "https://example.org/v0.2.0/funkloch-linux-x86_64.tar.gz"
+        );
+        assert_eq!(lin.size, 5);
+        assert_eq!(
+            lin.sha256,
+            install::hash_file(&dist.join("funkloch-linux-x86_64.tar.gz"))
+                .unwrap()
+                .0
+        );
+
+        // Bestehenden Katalog aktualisieren: Module bleiben erhalten.
+        let existing = tmp.path().join("alt.json");
+        std::fs::write(
+            &existing,
+            br#"{"schema":1,"name":"Haupt","modules":[],"packs":[]}"#,
+        )
+        .unwrap();
+        run(
+            Command::Launcher {
+                dir: dist,
+                version: "0.3.0".into(),
+                catalog: Some(existing),
+                name: "ignoriert".into(),
+                base_url: None,
+                out: out.clone(),
+            },
+            &loc,
+        )
+        .unwrap();
+        let cat = Catalog::from_json(&std::fs::read(&out).unwrap()).unwrap();
+        assert_eq!(cat.name, "Haupt");
+        let l = cat.launcher.unwrap();
+        assert_eq!(l.version, "0.3.0");
+        assert_eq!(
+            l.builds["windows-x86_64"].url,
+            "funkloch-windows-x86_64.zip"
+        );
+    }
+
+    #[test]
+    fn sign_reads_key_from_environment() {
+        let loc = Localizer::new("de", FTL_DE).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let key = signature::generate_signing_key().unwrap();
+        let catalog = tmp.path().join("catalog.json");
+        std::fs::write(
+            &catalog,
+            br#"{"schema":1,"name":"T","modules":[],"packs":[]}"#,
+        )
+        .unwrap();
+        // Nur dieser Test setzt die Variable.
+        std::env::set_var(SIGNING_KEY_ENV, signature::encode_secret_key(&key));
+        let result = run(
+            Command::Sign {
+                key: None,
+                catalog: catalog.clone(),
+                out: None,
+            },
+            &loc,
+        );
+        std::env::remove_var(SIGNING_KEY_ENV);
+        result.unwrap();
+        let sig = std::fs::read_to_string(tmp.path().join("catalog.json.sig")).unwrap();
+        signature::verify(
+            &[key.verifying_key()],
+            &std::fs::read(&catalog).unwrap(),
+            &sig,
+        )
+        .unwrap();
+        // Ohne Schlüssel: verständlicher Fehler, der keinen Schlüssel enthält.
+        let err = load_signing_key(None).unwrap_err();
+        assert!(matches!(err, Error::KeyInvalid { .. }));
     }
 }

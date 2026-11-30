@@ -1,0 +1,203 @@
+name: Release
+
+# Ausgelöst durch einen Tag wie v0.2.0. Baut den Launcher für alle Plattformen,
+# erzeugt und signiert catalog.json und legt ein GitHub-Release an.
+#
+# Feste Dateinamen (ohne Version), damit
+# https://github.com/<repo>/releases/latest/download/<name> dauerhaft funktioniert:
+#   funkloch-linux-x86_64.tar.gz, funkloch-linux-aarch64.tar.gz,
+#   funkloch-macos-universal.zip, funkloch-windows-x86_64.zip,
+#   catalog.json, catalog.json.sig, SHA256SUMS
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version prüfen
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - id: v
+        name: Tag muss zur Workspace-Version passen
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "funkloch-launcher") | .version')
+          tag="${GITHUB_REF_NAME}"
+          echo "Workspace-Version: $version, Tag: $tag"
+          if [ "v$version" != "$tag" ]; then
+            echo "::error::Tag $tag passt nicht zur Version $version in Cargo.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Bauen (${{ matrix.platform }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux-x86_64
+            # Ältere Ubuntu-Version → ältere glibc (2.35) → läuft auf mehr Systemen.
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - platform: linux-aarch64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - platform: macos-universal
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - platform: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Systempakete installieren (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-universal' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.target }}
+
+      # Bewusst ohne Build-Cache: Release-Builds sollen nichts aus anderen Läufen übernehmen.
+
+      - name: Bauen
+        shell: bash
+        run: cargo build --release --locked -p funkloch-launcher --target ${{ matrix.target }}
+
+      - name: Zweites Ziel bauen (macOS Intel)
+        if: matrix.platform == 'macos-universal'
+        run: cargo build --release --locked -p funkloch-launcher --target x86_64-apple-darwin
+
+      - name: Packen (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p stage dist
+          cp target/${{ matrix.target }}/release/funkloch stage/
+          cp LICENSE-MIT LICENSE-APACHE packaging/linux/funkloch.desktop stage/
+          tar -czf dist/funkloch-${{ matrix.platform }}.tar.gz -C stage \
+            funkloch LICENSE-MIT LICENSE-APACHE funkloch.desktop
+          echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
+          objdump -T stage/funkloch | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+
+      - name: Packen (macOS, Funkloch.app)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p stage dist
+          lipo -create -output stage/funkloch \
+            target/aarch64-apple-darwin/release/funkloch \
+            target/x86_64-apple-darwin/release/funkloch
+          lipo -info stage/funkloch
+          packaging/macos/make-app.sh stage/funkloch "$VERSION" stage
+          ditto -c -k --keepParent --norsrc --noextattr stage/Funkloch.app \
+            dist/funkloch-macos-universal.zip
+
+      - name: Packen (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p stage dist
+          cp target/${{ matrix.target }}/release/funkloch.exe stage/
+          cp LICENSE-MIT LICENSE-APACHE stage/
+          cd stage
+          7z a -tzip ../dist/funkloch-windows-x86_64.zip funkloch.exe LICENSE-MIT LICENSE-APACHE
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Katalog signieren und veröffentlichen
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: funkloch-pack bauen (Release, enthält nur den Release-Schlüssel)
+        run: cargo build --release --locked -p funkloch-pack
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Katalog erzeugen
+        run: |
+          ls -l dist
+          for f in funkloch-linux-x86_64.tar.gz funkloch-linux-aarch64.tar.gz \
+                   funkloch-macos-universal.zip funkloch-windows-x86_64.zip; do
+            test -f "dist/$f" || { echo "::error::$f fehlt"; exit 1; }
+          done
+          target/release/funkloch-pack launcher \
+            --dir dist \
+            --version "$VERSION" \
+            --name "Funkloch" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/" \
+            --out dist/catalog.json
+          cat dist/catalog.json
+
+      - name: Katalog signieren
+        env:
+          FUNKLOCH_SIGNING_KEY: ${{ secrets.FUNKLOCH_SIGNING_KEY }}
+        run: target/release/funkloch-pack sign dist/catalog.json
+
+      - name: Signatur gegen die eingebauten Schlüssel prüfen
+        # Schlägt fehl, wenn das Secret nicht zum eingebauten Release-Schlüssel passt.
+        run: target/release/funkloch-pack verify dist/catalog.json
+
+      - name: Prüfsummen
+        run: |
+          cd dist
+          sha256sum funkloch-* catalog.json catalog.json.sig > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "Funkloch $VERSION" \
+            --notes "Funkloch $VERSION – Änderungen siehe CHANGELOG.md. Installation: siehe README.md, Abschnitt „Installieren und aktualisieren“." \
+            dist/funkloch-linux-x86_64.tar.gz \
+            dist/funkloch-linux-aarch64.tar.gz \
+            dist/funkloch-macos-universal.zip \
+            dist/funkloch-windows-x86_64.zip \
+            dist/catalog.json \
+            dist/catalog.json.sig \
+            dist/SHA256SUMS

@@ -1,0 +1,48 @@
+# Funkloch – Design „Kartenblatt“
+#
+# Diese Datei ist die EINZIGE Quelle für das Aussehen von Launcher und Webseite.
+# Wer das Design tauschen will, ändert nur diese Datei:
+#   - Der Launcher bettet sie beim Bauen ein.
+#   - Die Webseite bekommt daraus `site/theme.css` (nur CSS-Variablen).
+#
+# Farben sind nach ihrer Aufgabe benannt, nicht nach ihrem Aussehen.
+# Textfarben müssen auf `bg` und `surface` mindestens 4,5:1 Kontrast haben (WCAG AA).
+
+name = "Kartenblatt"
+
+[light]
+bg        = "#EEF1EE"  # Seitengrund
+surface   = "#FFFFFF"  # Flächen: Listeneinträge, Eingabefelder
+text      = "#1A2629"
+muted     = "#4C5E63"  # Nebentext: Größen, Lizenzen, Hinweise
+line      = "#B9C4C2"  # Trennlinien, Rahmen
+accent    = "#0A5A8C"  # die eine Akzentfarbe: Hauptaktion, aktiver Reiter, Links
+on_accent = "#FFFFFF"  # Text auf Akzentfläche
+warn      = "#A8200F"  # Fehler und Warnungen
+
+[dark]
+bg        = "#10181B"
+surface   = "#182327"
+text      = "#DDE6E6"
+muted     = "#93A5A9"
+line      = "#2F4046"
+accent    = "#6CB8E6"
+on_accent = "#10181B"
+warn      = "#FF8F7E"
+
+[font]
+# Webseite: Systemschriften. Launcher: die eingebauten egui-Schriften
+# (eine Proportional-, eine Festbreitenschrift) – dort zählen nur die Größen.
+sans = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+mono = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+# Festbreitenschrift nur dort, wo sie etwas bedeutet: Größen, Versionen, Pfade, Befehle.
+size_small = 13   # Nebentext, Werte
+size_body  = 16   # Fließtext
+size_h2    = 20   # Abschnittsüberschrift
+size_h1    = 28   # Seitentitel
+
+[shape]
+radius      = 2   # Eckenrundung in px
+line_width  = 1   # Linienstärke in px
+space       = 8   # Grundabstand in px; alle Abstände sind Vielfache davon
+content_max = 680 # größte Textbreite der Webseite in px

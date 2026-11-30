@@ -1,7 +1,8 @@
-//! Hauptfenster: Bibliothek, Katalog und Quellen.
+//! Hauptfenster: Bibliothek, Katalog, Quellen und Einstellungen.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, Sender};
 
 use eframe::egui::{self, Color32, RichText};
 use funkloch_core::catalog::{
@@ -11,11 +12,18 @@ use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::install::Installer;
 use funkloch_core::names::compare_versions;
 use funkloch_core::paths::{available_space, dir_size, resolve_data_dir, DataDir};
+use funkloch_core::selfupdate::{self, Target, UpdateOffer};
 use funkloch_core::state::{Source, State};
-use funkloch_core::{cache, trusted_keys, Error, VerifyingKey};
+use funkloch_core::{cache, Error, VerifyingKey};
 
 use crate::format;
-use crate::worker::{Event, Job, Task, Worker};
+use crate::online::{self, Fetched, NetConfig};
+use crate::worker::{Event, Job, Task, Worker, UPDATE_JOB_ID, VERSION};
+
+/// Farben für Hinweise.
+const GREEN: Color32 = Color32::from_rgb(60, 160, 80);
+const ORANGE: Color32 = Color32::from_rgb(200, 140, 40);
+const RED: Color32 = Color32::from_rgb(220, 70, 60);
 
 /// Größe für wichtige Schaltflächen.
 const BIG_BUTTON: egui::Vec2 = egui::vec2(170.0, 44.0);
@@ -25,6 +33,22 @@ enum View {
     Library,
     Catalog,
     Sources,
+    Settings,
+}
+
+/// Verbindungszustand – Ergebnis des letzten Katalogabrufs aus dem Netz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NetStatus {
+    /// Es gibt keine Quelle im Netz.
+    LocalOnly,
+    /// Noch nicht abgerufen (z. B. automatische Suche ausgeschaltet).
+    Unknown,
+    /// Abruf läuft.
+    Checking,
+    /// Der letzte Abruf hat das Netz erreicht.
+    Online,
+    /// Der letzte Abruf hat keine Verbindung bekommen.
+    Offline,
 }
 
 /// Zustand einer Quelle.
@@ -35,13 +59,15 @@ enum SourceStatus {
     Cached(Box<VerifiedCatalog>, Message),
     /// Quelle nicht nutzbar.
     Failed(Message),
+    /// Wird gerade aus dem Netz geladen.
+    Loading,
 }
 
 impl SourceStatus {
     fn catalog(&self) -> Option<&VerifiedCatalog> {
         match self {
             SourceStatus::Ok(c) | SourceStatus::Cached(c, _) => Some(c),
-            SourceStatus::Failed(_) => None,
+            SourceStatus::Failed(_) | SourceStatus::Loading => None,
         }
     }
 }
@@ -49,6 +75,8 @@ impl SourceStatus {
 struct SourceView {
     source: Source,
     status: SourceStatus,
+    /// Die eingebaute Standardquelle.
+    builtin: bool,
 }
 
 /// Eine Meldung für die Nutzerin/den Nutzer plus technische Einzelheiten.
@@ -56,6 +84,8 @@ struct SourceView {
 struct Message {
     text: String,
     detail: Option<String>,
+    /// Nur „keine Verbindung“ – leise anzeigen, nicht als Fehler.
+    offline: bool,
 }
 
 impl Message {
@@ -63,11 +93,16 @@ impl Message {
         Self {
             text: loc.error(e),
             detail: Some(e.to_string()),
+            offline: e.is_offline(),
         }
     }
 
     fn plain(text: String) -> Self {
-        Self { text, detail: None }
+        Self {
+            text,
+            detail: None,
+            offline: false,
+        }
     }
 }
 
@@ -121,6 +156,20 @@ pub struct FunklochApp {
     path_input: String,
     confirm: Option<Confirm>,
     notices: Vec<Notice>,
+    // Netz und Selbstaktualisierung
+    net_cfg: NetConfig,
+    fetch_tx: Sender<Fetched>,
+    fetch_rx: Receiver<Fetched>,
+    generation: u64,
+    pending: usize,
+    reached: bool,
+    net_status: NetStatus,
+    manual_check: bool,
+    target: Option<Target>,
+    update: Option<UpdateOffer>,
+    update_blocker: Option<Message>,
+    restarting: bool,
+    ctx: Option<egui::Context>,
 }
 
 impl FunklochApp {
@@ -130,9 +179,11 @@ impl FunklochApp {
         data_dir: Option<PathBuf>,
     ) -> Self {
         setup_style(&cc.egui_ctx);
+        let net_cfg = NetConfig::from_env();
+        let (fetch_tx, fetch_rx) = channel();
         let mut app = Self {
             loc,
-            trusted: trusted_keys::builtin_keys(),
+            trusted: net_cfg.trusted.clone(),
             installer: None,
             startup_error: None,
             state: State::default(),
@@ -146,6 +197,19 @@ impl FunklochApp {
             path_input: String::new(),
             confirm: None,
             notices: Vec::new(),
+            net_cfg,
+            fetch_tx,
+            fetch_rx,
+            generation: 0,
+            pending: 0,
+            reached: false,
+            net_status: NetStatus::Unknown,
+            manual_check: false,
+            target: None,
+            update: None,
+            update_blocker: None,
+            restarting: false,
+            ctx: Some(cc.egui_ctx.clone()),
         };
         let root = match resolve_data_dir(data_dir) {
             Ok(r) => r,
@@ -161,7 +225,7 @@ impl FunklochApp {
                 return app;
             }
         };
-        let installer = Installer::new(data, env!("CARGO_PKG_VERSION"));
+        let installer = Installer::new(data, VERSION).with_net(app.net_cfg.net.clone());
         installer.clean_downloads();
         match Worker::spawn(installer.clone(), cc.egui_ctx.clone()) {
             Ok(w) => app.worker = Some(w),
@@ -172,8 +236,10 @@ impl FunklochApp {
             }
         }
         app.installer = Some(installer);
+        app.setup_self_update();
         app.reload_state();
-        app.reload_sources();
+        // Beim Start im Hintergrund nachsehen – außer, das ist ausgeschaltet.
+        app.reload_sources(app.state.settings.auto_update_check);
         if !app.state.modules.is_empty() || !app.state.packs.is_empty() {
             app.view = View::Library;
         } else if app.sources.is_empty() {
@@ -182,6 +248,30 @@ impl FunklochApp {
             app.view = View::Catalog;
         }
         app
+    }
+
+    /// Ermittelt das laufende Programm, räumt Reste früherer Updates auf und
+    /// prüft, ob sich Funkloch an seinem Ort selbst ersetzen darf.
+    fn setup_self_update(&mut self) {
+        match Target::current() {
+            Ok(target) => {
+                let t = target.clone();
+                // Unter Windows ist die alte .exe kurz nach dem Neustart evtl.
+                // noch in Benutzung – deshalb zweimal versuchen.
+                let _ = std::thread::Builder::new()
+                    .name("funkloch-cleanup".into())
+                    .spawn(move || {
+                        selfupdate::cleanup_leftovers(&t);
+                        std::thread::sleep(std::time::Duration::from_secs(5));
+                        selfupdate::cleanup_leftovers(&t);
+                    });
+                if let Err(e) = selfupdate::check_writable(&target) {
+                    self.update_blocker = Some(Message::from_error(&self.loc, &e));
+                }
+                self.target = Some(target);
+            }
+            Err(e) => self.update_blocker = Some(Message::from_error(&self.loc, &e)),
+        }
     }
 
     // ------------------------------------------------------------------
@@ -211,20 +301,268 @@ impl FunklochApp {
         }
     }
 
-    fn reload_sources(&mut self) {
+    /// Alle Quellen: zuerst die eingebaute Standardquelle (falls an), dann die eigenen.
+    fn effective_sources(&self) -> Vec<(Source, bool)> {
+        let mut out = Vec::new();
+        if self.state.settings.default_source {
+            out.push((
+                Source::Url {
+                    url: self.net_cfg.default_url.clone(),
+                },
+                true,
+            ));
+        }
+        for s in &self.state.sources {
+            if !out.iter().any(|(x, _)| x == s) {
+                out.push((s.clone(), false));
+            }
+        }
+        out
+    }
+
+    /// Lädt alle Quellen neu. Lokale Ordner sofort, Quellen im Netz im
+    /// Hintergrund – aber nur, wenn `fetch_remote` gesetzt ist. Sonst wird die
+    /// zuletzt geprüfte Kopie gezeigt (kein Netzzugriff).
+    fn reload_sources(&mut self, fetch_remote: bool) {
         let Some(installer) = &self.installer else {
             return;
         };
         let data = installer.data().clone();
-        self.sources = self
-            .state
+        self.generation += 1;
+        let mut urls = Vec::new();
+        let mut views = Vec::new();
+        for (source, builtin) in self.effective_sources() {
+            let status = match &source {
+                Source::LocalFolder { .. } => load_source(&self.loc, &data, &self.trusted, &source),
+                Source::Url { url } if fetch_remote => {
+                    urls.push(url.clone());
+                    SourceStatus::Loading
+                }
+                Source::Url { url } => {
+                    let msg = Message {
+                        offline: true,
+                        ..Message::plain(self.loc.tr("sources-not-fetched"))
+                    };
+                    match online::load_cached(&data, url, &self.trusted) {
+                        Some(vc) => SourceStatus::Cached(Box::new(vc), msg),
+                        None => SourceStatus::Failed(msg),
+                    }
+                }
+            };
+            views.push(SourceView {
+                source,
+                status,
+                builtin,
+            });
+        }
+        self.sources = views;
+        let has_remote = self
             .sources
             .iter()
-            .map(|s| SourceView {
-                source: s.clone(),
-                status: load_source(&self.loc, &data, &self.trusted, s),
-            })
-            .collect();
+            .any(|v| matches!(v.source, Source::Url { .. }));
+        if !urls.is_empty() {
+            self.pending = urls.len();
+            self.reached = false;
+            self.net_status = NetStatus::Checking;
+            if let Some(ctx) = self.ctx.clone() {
+                online::spawn_fetch(
+                    self.net_cfg.clone(),
+                    data,
+                    urls,
+                    self.generation,
+                    self.fetch_tx.clone(),
+                    ctx,
+                );
+            }
+        } else {
+            self.pending = 0;
+            if !has_remote {
+                self.net_status = NetStatus::LocalOnly;
+            } else if !matches!(self.net_status, NetStatus::Online | NetStatus::Offline) {
+                self.net_status = NetStatus::Unknown;
+            }
+        }
+        self.recompute_update();
+    }
+
+    /// Ergebnisse der Hintergrund-Abrufe übernehmen.
+    fn poll_fetch(&mut self) {
+        let results: Vec<Fetched> = self.fetch_rx.try_iter().collect();
+        for f in results {
+            if f.generation != self.generation {
+                continue;
+            }
+            let status = match f.result {
+                Ok(vc) => {
+                    self.reached = true;
+                    SourceStatus::Ok(Box::new(vc))
+                }
+                Err(e) => {
+                    if !e.is_offline() {
+                        self.reached = true;
+                    }
+                    let msg = Message::from_error(&self.loc, &e);
+                    match f.cached {
+                        Some(vc) => SourceStatus::Cached(Box::new(vc), msg),
+                        None => SourceStatus::Failed(msg),
+                    }
+                }
+            };
+            if let Some(v) = self
+                .sources
+                .iter_mut()
+                .find(|v| matches!(&v.source, Source::Url { url } if *url == f.url))
+            {
+                v.status = status;
+            }
+            self.pending = self.pending.saturating_sub(1);
+            if self.pending == 0 {
+                self.net_status = if self.reached {
+                    NetStatus::Online
+                } else {
+                    NetStatus::Offline
+                };
+                self.recompute_update();
+                if std::mem::take(&mut self.manual_check) {
+                    self.report_manual_check();
+                }
+            }
+        }
+    }
+
+    /// Neueste Launcher-Version aus allen geprüften Katalogen.
+    fn recompute_update(&mut self) {
+        self.update = match &self.target {
+            Some(_) => selfupdate::find_update(
+                VERSION,
+                self.sources.iter().filter_map(|s| s.status.catalog()),
+            ),
+            None => None,
+        };
+    }
+
+    /// „Nach Updates suchen“ (Schaltfläche).
+    fn check_for_updates(&mut self) {
+        self.manual_check = true;
+        self.reload_sources(true);
+        if self.pending == 0 {
+            // Keine Quelle im Netz – sofort Bescheid geben.
+            self.manual_check = false;
+            self.report_manual_check();
+        }
+    }
+
+    fn report_manual_check(&mut self) {
+        if let Some(u) = &self.update {
+            let text = self
+                .loc
+                .tr_args("update-available", &[("version", Arg::from(&u.version))]);
+            self.notices.push(Notice::Info(text));
+        } else if self.net_status == NetStatus::Offline {
+            // Leise: kein Fehler, nur ein Hinweis.
+            self.notices
+                .push(Notice::Info(self.loc.tr("update-check-offline")));
+        } else if self.net_status == NetStatus::LocalOnly {
+            self.notices
+                .push(Notice::Info(self.loc.tr("update-check-no-source")));
+        } else {
+            self.notices.push(Notice::Success(
+                self.loc
+                    .tr_args("update-up-to-date", &[("version", Arg::from(VERSION))]),
+            ));
+        }
+    }
+
+    fn set_settings(&mut self, change: impl FnOnce(&mut funkloch_core::state::Settings)) {
+        let Some(installer) = &self.installer else {
+            return;
+        };
+        match State::update(installer.data(), |s| change(&mut s.settings)) {
+            Ok(s) => self.state = s,
+            Err(e) => self
+                .notices
+                .push(Notice::Error(Message::from_error(&self.loc, &e))),
+        }
+    }
+
+    fn start_update(&mut self) {
+        let (Some(offer), Some(target)) = (self.update.clone(), self.target.clone()) else {
+            return;
+        };
+        let label = self.loc.tr_args(
+            "update-job-label",
+            &[("version", Arg::from(&offer.version))],
+        );
+        self.enqueue(label, Task::UpdateLauncher(Box::new(offer), target));
+    }
+
+    /// Nach erfolgreichem Austausch: neue Version starten, dieses Fenster schließen.
+    fn restart_after_update(&mut self, ctx: &egui::Context) {
+        let Some(target) = &self.target else {
+            return;
+        };
+        match crate::restart::restart(target) {
+            Ok(()) => {
+                self.restarting = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Err(e) => {
+                let err = Error::io(target.program(), e);
+                self.notices.push(Notice::Error(Message {
+                    text: self.loc.tr("update-restart-manually"),
+                    detail: Some(err.to_string()),
+                    offline: false,
+                }));
+            }
+        }
+    }
+
+    fn add_source_input(&mut self, input: &str) {
+        let input = input.trim();
+        let lower = input.to_ascii_lowercase();
+        if lower.starts_with("https://") || lower.starts_with("http://") {
+            self.add_url_source(input);
+        } else {
+            self.add_source(PathBuf::from(input));
+        }
+    }
+
+    fn add_url_source(&mut self, url: &str) {
+        let Some(installer) = &self.installer else {
+            return;
+        };
+        let checked = CatalogLocation::url(url).and_then(|l| {
+            self.net_cfg.net.check_url(l.catalog_url())?;
+            Ok(l)
+        });
+        let location = match checked {
+            Ok(l) => l,
+            Err(e) => {
+                self.notices
+                    .push(Notice::Error(Message::from_error(&self.loc, &e)));
+                return;
+            }
+        };
+        let source = Source::Url {
+            url: location.catalog_url().to_string(),
+        };
+        if self.effective_sources().iter().any(|(s, _)| *s == source) {
+            self.notices
+                .push(Notice::Info(self.loc.tr("sources-already-added")));
+            return;
+        }
+        match State::update(installer.data(), |s| s.sources.push(source)) {
+            Ok(s) => {
+                self.state = s;
+                self.path_input.clear();
+                self.notices
+                    .push(Notice::Success(self.loc.tr("sources-added")));
+                self.reload_sources(true);
+            }
+            Err(e) => self
+                .notices
+                .push(Notice::Error(Message::from_error(&self.loc, &e))),
+        }
     }
 
     fn add_source(&mut self, path: PathBuf) {
@@ -249,7 +587,7 @@ impl FunklochApp {
         match State::update(installer.data(), |s| s.sources.push(new_source)) {
             Ok(s) => {
                 self.state = s;
-                self.reload_sources();
+                self.reload_sources(false);
                 let ok = self
                     .sources
                     .iter()
@@ -325,6 +663,7 @@ impl FunklochApp {
             return;
         };
         let mut finished = false;
+        let mut updated = false;
         for ev in worker.poll() {
             match ev {
                 Event::Progress { id, done, total } => {
@@ -338,6 +677,10 @@ impl FunklochApp {
                         let key = match r.job.task {
                             Task::InstallModule(..) | Task::InstallPack(..) => "job-installed",
                             Task::RemoveModule(_) | Task::RemovePack(_) => "job-removed",
+                            Task::UpdateLauncher(..) => {
+                                updated = true;
+                                "update-installed"
+                            }
                         };
                         self.notices.push(Notice::Success(
                             self.loc.tr_args(key, &[("name", Arg::from(r.job.label))]),
@@ -363,6 +706,7 @@ impl FunklochApp {
                                     ],
                                 ),
                                 detail: Some(error.to_string()),
+                                offline: error.is_offline(),
                             }));
                         }
                     }
@@ -373,6 +717,11 @@ impl FunklochApp {
         if finished {
             self.reload_state();
             self.start_next();
+        }
+        if updated {
+            if let Some(ctx) = self.ctx.clone() {
+                self.restart_after_update(&ctx);
+            }
         }
     }
 
@@ -388,6 +737,7 @@ impl FunklochApp {
                 (View::Library, "nav-library"),
                 (View::Catalog, "nav-catalog"),
                 (View::Sources, "nav-sources"),
+                (View::Settings, "nav-settings"),
             ] {
                 let selected = self.view == view;
                 let text = RichText::new(self.loc.tr(key)).size(20.0);
@@ -399,15 +749,66 @@ impl FunklochApp {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // In M1 gibt es nur lokale Quellen → immer „offline/lokal“.
-                ui.label(
-                    RichText::new(self.loc.tr("status-offline-local"))
-                        .color(Color32::from_rgb(200, 140, 40)),
-                )
-                .on_hover_text(self.loc.tr("status-offline-local-hint"));
+                // Zeigt das Ergebnis des letzten Katalogabrufs aus dem Netz.
+                let (key, color) = match self.net_status {
+                    NetStatus::LocalOnly => ("status-offline-local", ORANGE),
+                    NetStatus::Unknown => ("status-unknown", ui.visuals().weak_text_color()),
+                    NetStatus::Checking => ("status-checking", ui.visuals().weak_text_color()),
+                    NetStatus::Online => ("status-online", GREEN),
+                    NetStatus::Offline => ("status-offline", ORANGE),
+                };
+                ui.label(RichText::new(self.loc.tr(key)).color(color))
+                    .on_hover_text(self.loc.tr(&format!("{key}-hint")));
             });
         });
         ui.add_space(6.0);
+        self.update_banner(ui);
+    }
+
+    /// Gut sichtbarer Hinweis auf eine neue Version mit EINER Schaltfläche.
+    fn update_banner(&mut self, ui: &mut egui::Ui) {
+        let Some(offer) = &self.update else {
+            return;
+        };
+        let version = offer.version.clone();
+        let busy = self.is_busy_with(UPDATE_JOB_ID);
+        let mut clicked = false;
+        egui::Frame::group(ui.style())
+            .fill(ui.visuals().selection.bg_fill.gamma_multiply(0.35))
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(
+                            self.loc
+                                .tr_args("update-available", &[("version", Arg::from(&version))]),
+                        )
+                        .size(20.0)
+                        .strong(),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if let Some(block) = &self.update_blocker {
+                            error_label(ui, &self.loc, block);
+                            return;
+                        }
+                        let text = if busy || self.restarting {
+                            "update-busy"
+                        } else {
+                            "update-now"
+                        };
+                        let button = egui::Button::new(RichText::new(self.loc.tr(text)).size(20.0))
+                            .min_size(BIG_BUTTON);
+                        if ui.add_enabled(!busy && !self.restarting, button).clicked() {
+                            clicked = true;
+                        }
+                    });
+                });
+            });
+        ui.add_space(6.0);
+        if clicked {
+            self.start_update();
+        }
     }
 
     fn bottom_bar(&mut self, ui: &mut egui::Ui) {
@@ -463,7 +864,7 @@ impl FunklochApp {
                     Notice::Info(t) => (t.as_str(), ui.visuals().text_color(), None),
                     Notice::Error(m) => (
                         m.text.as_str(),
-                        Color32::from_rgb(220, 70, 60),
+                        if m.offline { ORANGE } else { RED },
                         m.detail.as_deref(),
                     ),
                 };
@@ -647,7 +1048,7 @@ impl FunklochApp {
             ui.heading(self.loc.tr("catalog-title"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(self.loc.tr("action-reload")).clicked() {
-                    self.reload_sources();
+                    self.reload_sources(true);
                 }
             });
         });
@@ -659,7 +1060,24 @@ impl FunklochApp {
                 ));
             }
         }
+        if self
+            .sources
+            .iter()
+            .any(|s| matches!(s.status, SourceStatus::Loading))
+        {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(self.loc.tr("catalog-loading"));
+            });
+        }
         if self.sources.iter().all(|s| s.status.catalog().is_none()) {
+            if self
+                .sources
+                .iter()
+                .any(|s| matches!(s.status, SourceStatus::Loading))
+            {
+                return;
+            }
             ui.add_space(20.0);
             ui.label(RichText::new(self.loc.tr("catalog-empty")).size(20.0));
             ui.add_space(8.0);
@@ -689,8 +1107,11 @@ impl FunklochApp {
                         self.loc
                             .tr_args("catalog-cached", &[("reason", Arg::from(&msg.text))]),
                     )
-                    .color(Color32::from_rgb(200, 140, 40)),
+                    .color(ORANGE),
                 );
+            }
+            if vc.catalog.modules.is_empty() && vc.catalog.packs.is_empty() {
+                ui.label(RichText::new(self.loc.tr("catalog-no-entries")).italics());
             }
             let offers = vc
                 .catalog
@@ -865,8 +1286,8 @@ impl FunklochApp {
                     )
                     .clicked();
                 if (add || enter) && !self.path_input.trim().is_empty() {
-                    let path = PathBuf::from(self.path_input.trim());
-                    self.add_source(path);
+                    let input = self.path_input.clone();
+                    self.add_source_input(&input);
                 }
             });
         });
@@ -880,11 +1301,28 @@ impl FunklochApp {
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(self.loc.tr("action-reload")).clicked() {
-                    self.reload_sources();
+                    self.reload_sources(true);
                 }
             });
         });
-        if self.sources.is_empty() {
+        let mut toggle_builtin = None;
+        if !self.state.settings.default_source {
+            card(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(self.loc.tr("sources-builtin-name")).strong());
+                        ui.label(RichText::new(&self.net_cfg.default_url).small());
+                        ui.label(self.loc.tr("sources-builtin-off"));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button(self.loc.tr("sources-builtin-enable")).clicked() {
+                            toggle_builtin = Some(true);
+                        }
+                    });
+                });
+            });
+        }
+        if self.sources.is_empty() && self.state.settings.default_source {
             ui.label(self.loc.tr("sources-none"));
         }
         let mut to_remove = None;
@@ -892,7 +1330,12 @@ impl FunklochApp {
             card(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(source_label(&sv.source)).strong());
+                        if sv.builtin {
+                            ui.label(RichText::new(self.loc.tr("sources-builtin-name")).strong());
+                            ui.label(RichText::new(source_label(&sv.source)).small());
+                        } else {
+                            ui.label(RichText::new(source_label(&sv.source)).strong());
+                        }
                         match &sv.status {
                             SourceStatus::Ok(vc) => {
                                 ui.label(
@@ -912,10 +1355,20 @@ impl FunklochApp {
                                 ui.label(self.loc.tr("sources-status-cached"));
                             }
                             SourceStatus::Failed(msg) => error_label(ui, &self.loc, msg),
+                            SourceStatus::Loading => {
+                                ui.horizontal(|ui| {
+                                    ui.spinner();
+                                    ui.label(self.loc.tr("sources-status-loading"));
+                                });
+                            }
                         }
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(self.loc.tr("action-remove-source")).clicked() {
+                        if sv.builtin {
+                            if ui.button(self.loc.tr("sources-builtin-disable")).clicked() {
+                                toggle_builtin = Some(false);
+                            }
+                        } else if ui.button(self.loc.tr("action-remove-source")).clicked() {
                             to_remove = Some(sv.source.clone());
                         }
                     });
@@ -924,6 +1377,70 @@ impl FunklochApp {
         }
         if let Some(s) = to_remove {
             self.remove_source(&s);
+        }
+        if let Some(on) = toggle_builtin {
+            self.set_settings(|s| s.default_source = on);
+            self.reload_sources(on);
+        }
+    }
+
+    fn settings_view(&mut self, ui: &mut egui::Ui) {
+        ui.heading(self.loc.tr("settings-title"));
+        ui.add_space(8.0);
+        card(ui, |ui| {
+            ui.label(
+                RichText::new(self.loc.tr("settings-updates-title"))
+                    .size(20.0)
+                    .strong(),
+            );
+            ui.label(
+                self.loc
+                    .tr_args("settings-version", &[("version", Arg::from(VERSION))]),
+            );
+            ui.add_space(4.0);
+            let checking = self.net_status == NetStatus::Checking;
+            let button = egui::Button::new(
+                RichText::new(self.loc.tr(if checking {
+                    "update-checking"
+                } else {
+                    "update-check"
+                }))
+                .size(20.0),
+            )
+            .min_size(egui::vec2(260.0, 44.0));
+            if ui.add_enabled(!checking, button).clicked() {
+                self.check_for_updates();
+            }
+            ui.add_space(4.0);
+            let mut auto = self.state.settings.auto_update_check;
+            if ui
+                .checkbox(&mut auto, self.loc.tr("settings-auto-check"))
+                .changed()
+            {
+                self.set_settings(|s| s.auto_update_check = auto);
+            }
+            ui.add(egui::Label::new(RichText::new(self.loc.tr("settings-privacy")).small()).wrap());
+            if let Some(block) = &self.update_blocker {
+                ui.add_space(4.0);
+                error_label(ui, &self.loc, block);
+            }
+        });
+        if let Some(installer) = &self.installer {
+            card(ui, |ui| {
+                ui.label(
+                    RichText::new(self.loc.tr("settings-storage-title"))
+                        .size(20.0)
+                        .strong(),
+                );
+                ui.label(self.loc.tr_args(
+                    "settings-storage-path",
+                    &[(
+                        "path",
+                        Arg::from(installer.data().root().display().to_string()),
+                    )],
+                ));
+                ui.add(egui::Label::new(self.loc.tr("startup-error-hint")).wrap());
+            });
         }
     }
 
@@ -1087,6 +1604,7 @@ impl eframe::App for FunklochApp {
                 .show(ui, |ui| self.startup_error_view(ui, &msg, path.as_deref()));
             return;
         }
+        self.poll_fetch();
         self.poll_worker();
         self.handle_dropped_folders(&ctx);
 
@@ -1099,6 +1617,7 @@ impl eframe::App for FunklochApp {
                     View::Library => self.library_view(ui),
                     View::Catalog => self.catalog_view(ui),
                     View::Sources => self.sources_view(ui),
+                    View::Settings => self.settings_view(ui),
                 });
         });
         self.confirm_dialog(&ctx);
@@ -1130,7 +1649,8 @@ fn load_source(
                 }
             }
         },
-        Source::Url { .. } => SourceStatus::Failed(Message::plain(loc.tr("sources-url-later"))),
+        // Quellen im Netz lädt `reload_sources` im Hintergrund.
+        Source::Url { .. } => SourceStatus::Loading,
     }
 }
 
@@ -1161,9 +1681,8 @@ fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 fn error_label(ui: &mut egui::Ui, loc: &Localizer, msg: &Message) {
-    let label = ui.add(
-        egui::Label::new(RichText::new(&msg.text).color(Color32::from_rgb(220, 70, 60))).wrap(),
-    );
+    let color = if msg.offline { ORANGE } else { RED };
+    let label = ui.add(egui::Label::new(RichText::new(&msg.text).color(color)).wrap());
     if let Some(d) = &msg.detail {
         label.on_hover_text(loc.tr_args("notice-detail", &[("detail", Arg::from(d))]));
     }

@@ -167,6 +167,71 @@ pub enum Error {
     /// Der Vorgang wurde abgebrochen.
     #[error("cancelled")]
     Cancelled,
+    /// Keine Verbindung (Name nicht auflösbar, Verbindung abgelehnt, Zeitlimit …).
+    #[error("offline: {url}: {detail}")]
+    Offline {
+        /// Angefragte Adresse.
+        url: String,
+        /// Technische Einzelheiten.
+        detail: String,
+    },
+    /// Sonstiger Netzwerkfehler (TLS, Protokoll, zu viele Weiterleitungen …).
+    #[error("network error: {url}: {detail}")]
+    Network {
+        /// Angefragte Adresse.
+        url: String,
+        /// Technische Einzelheiten.
+        detail: String,
+    },
+    /// Der Server hat mit einem Fehlerstatus geantwortet.
+    #[error("HTTP status {status} for {url}")]
+    HttpStatus {
+        /// Angefragte Adresse.
+        url: String,
+        /// HTTP-Statuscode.
+        status: u16,
+    },
+    /// Unverschlüsselte Adresse (nur `https://` ist erlaubt).
+    #[error("insecure URL (https required): {url}")]
+    UrlInsecure {
+        /// Die Adresse.
+        url: String,
+    },
+    /// Die Antwort ist größer als erlaubt.
+    #[error("response too large: {url} (limit {limit} bytes)")]
+    TooLarge {
+        /// Angefragte Adresse.
+        url: String,
+        /// Erlaubte Größe in Bytes.
+        limit: u64,
+    },
+    /// Die angebotene Launcher-Version ist nicht neuer als die laufende.
+    #[error("version {offered} is not newer than {current}")]
+    NotNewer {
+        /// Laufende Version.
+        current: String,
+        /// Angebotene Version.
+        offered: String,
+    },
+    /// In den Programmordner darf nicht geschrieben werden.
+    #[error("program folder is not writable: {path}")]
+    ProgramDirNotWritable {
+        /// Ordner.
+        path: PathBuf,
+    },
+    /// macOS hat das Programm an einen schreibgeschützten Ort verschoben
+    /// (App Translocation), weil es noch nicht in „Programme“ liegt.
+    #[error("program runs from a translocated location: {path}")]
+    AppTranslocated {
+        /// Pfad, unter dem das Programm läuft.
+        path: PathBuf,
+    },
+    /// Das neue Programm ließ sich zur Probe nicht starten.
+    #[error("new program failed its start test: {detail}")]
+    UpdateTestFailed {
+        /// Technische Einzelheiten.
+        detail: String,
+    },
 }
 
 impl Error {
@@ -201,6 +266,16 @@ impl Error {
         "error-state-invalid",
         "error-not-installed",
         "error-cancelled",
+        "error-offline",
+        "error-network",
+        "error-http-status",
+        "error-http-not-found",
+        "error-url-insecure",
+        "error-too-large",
+        "error-not-newer",
+        "error-program-dir-not-writable",
+        "error-app-translocated",
+        "error-update-test-failed",
     ];
 
     /// Hilfsfunktion: I/O-Fehler mit Pfad versehen.
@@ -209,6 +284,12 @@ impl Error {
             path: path.as_ref().to_path_buf(),
             source,
         }
+    }
+
+    /// Liegt es nur daran, dass gerade keine Verbindung besteht?
+    /// (Dann zeigt die Oberfläche still „offline“ statt einer Fehlermeldung.)
+    pub fn is_offline(&self) -> bool {
+        matches!(self, Error::Offline { .. })
     }
 
     /// Übersetzungsschlüssel (Fluent-Nachrichten-ID) für diesen Fehler.
@@ -246,6 +327,16 @@ impl Error {
             Error::StateInvalid { .. } => "error-state-invalid",
             Error::NotInstalled { .. } => "error-not-installed",
             Error::Cancelled => "error-cancelled",
+            Error::Offline { .. } => "error-offline",
+            Error::Network { .. } => "error-network",
+            Error::HttpStatus { status: 404, .. } => "error-http-not-found",
+            Error::HttpStatus { .. } => "error-http-status",
+            Error::UrlInsecure { .. } => "error-url-insecure",
+            Error::TooLarge { .. } => "error-too-large",
+            Error::NotNewer { .. } => "error-not-newer",
+            Error::ProgramDirNotWritable { .. } => "error-program-dir-not-writable",
+            Error::AppTranslocated { .. } => "error-app-translocated",
+            Error::UpdateTestFailed { .. } => "error-update-test-failed",
         }
     }
 
@@ -292,6 +383,19 @@ impl Error {
             Error::ExecutableMissing { name } => vec![("name", name.clone())],
             Error::InvalidName { value } => vec![("value", value.clone())],
             Error::NotInstalled { id } => vec![("id", id.clone())],
+            Error::Offline { url, .. }
+            | Error::Network { url, .. }
+            | Error::UrlInsecure { url }
+            | Error::TooLarge { url, .. } => vec![("url", url.clone())],
+            Error::HttpStatus { url, status } => {
+                vec![("url", url.clone()), ("status", status.to_string())]
+            }
+            Error::NotNewer { current, offered } => {
+                vec![("current", current.clone()), ("offered", offered.clone())]
+            }
+            Error::ProgramDirNotWritable { path } | Error::AppTranslocated { path } => {
+                vec![("path", path.display().to_string())]
+            }
             _ => Vec::new(),
         };
         args.push(("detail", self.to_string()));

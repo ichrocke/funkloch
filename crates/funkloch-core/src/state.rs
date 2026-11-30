@@ -33,6 +33,9 @@ pub struct State {
     /// Eingetragene Quellen.
     #[serde(default)]
     pub sources: Vec<Source>,
+    /// Einstellungen.
+    #[serde(default)]
+    pub settings: Settings,
 }
 
 impl Default for State {
@@ -42,6 +45,33 @@ impl Default for State {
             modules: BTreeMap::new(),
             packs: BTreeMap::new(),
             sources: Vec::new(),
+            settings: Settings::default(),
+        }
+    }
+}
+
+/// Einstellungen des Launchers (in `state.json`). Fehlende Felder – etwa in
+/// einer `state.json` einer älteren Version – bekommen die Standardwerte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    /// Beim Start im Hintergrund die Kataloge aus dem Netz laden und nach
+    /// einer neuen Launcher-Version schauen.
+    #[serde(default = "yes")]
+    pub auto_update_check: bool,
+    /// Die eingebaute Standardquelle (GitHub Releases) benutzen.
+    #[serde(default = "yes")]
+    pub default_source: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            auto_update_check: true,
+            default_source: true,
         }
     }
 }
@@ -108,7 +138,7 @@ pub enum Source {
         /// Pfad des Ordners.
         path: PathBuf,
     },
-    /// Katalog-Adresse im Netz (wird ab Meilenstein M4 genutzt).
+    /// Katalog-Adresse im Netz (`https://…/catalog.json`).
     Url {
         /// Adresse von `catalog.json`.
         url: String,
@@ -202,6 +232,17 @@ mod tests {
         .unwrap();
         assert_eq!(State::load(&data).unwrap(), s);
         assert!(!data.root().join("state.json.tmp").exists());
+    }
+
+    #[test]
+    fn old_state_without_settings_gets_defaults() {
+        let s: State = serde_json::from_str(r#"{"format":1,"sources":[]}"#).unwrap();
+        assert!(s.settings.auto_update_check);
+        assert!(s.settings.default_source);
+        let s: State =
+            serde_json::from_str(r#"{"format":1,"settings":{"auto_update_check":false}}"#).unwrap();
+        assert!(!s.settings.auto_update_check);
+        assert!(s.settings.default_source);
     }
 
     #[test]

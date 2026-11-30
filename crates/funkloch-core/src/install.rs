@@ -1,8 +1,10 @@
-//! Installation von Modulen und Paketen (derzeit aus lokalen Ordnern).
+//! Installation von Modulen und Paketen (aus lokalen Ordnern oder per HTTPS).
 //!
 //! Ablauf – immer atomar:
-//! 1. Datei(en) nach `downloads/` kopieren und dabei SHA-256 berechnen
-//!    (in Blöcken, nie die ganze Datei im Arbeitsspeicher).
+//! 1. Datei(en) nach `downloads/` kopieren bzw. herunterladen und dabei SHA-256
+//!    berechnen (in Blöcken, nie die ganze Datei im Arbeitsspeicher).
+//!    Downloads landen erst in `downloads/dl-<sha>.part` und werden bei einem
+//!    Abbruch später fortgesetzt (siehe [`crate::net`]).
 //! 2. Größe und Prüfsumme vergleichen. Bei Abweichung: löschen, Fehler.
 //! 3. Module: Archiv in einen Arbeitsordner in `downloads/` entpacken,
 //!    `module.toml` prüfen.
@@ -22,6 +24,7 @@ use crate::catalog::{CatalogLocation, FileRef, ModuleEntry, PackEntry, Resolved}
 use crate::error::{Error, Result};
 use crate::manifest::{ModuleManifest, MANIFEST_FILE};
 use crate::names::{compare_versions, validate_id, validate_version};
+use crate::net::{part_path, Net};
 use crate::paths::DataDir;
 use crate::platform::{current_platform_label, executable_file_name, select_build};
 use crate::state::{now_unix, InstalledModule, InstalledPack, State};
@@ -156,7 +159,7 @@ impl Drop for Cleanup {
     }
 }
 
-fn remove_path(p: &Path) {
+pub(crate) fn remove_path(p: &Path) {
     match std::fs::symlink_metadata(p) {
         Ok(m) if m.is_dir() => {
             let _ = std::fs::remove_dir_all(p);
@@ -168,13 +171,74 @@ fn remove_path(p: &Path) {
     }
 }
 
-fn local_source(location: &CatalogLocation, file: &FileRef) -> Result<PathBuf> {
-    match location.resolve(&file.url)? {
-        Resolved::Local(p) => Ok(p),
-        Resolved::Remote(url) => Err(Error::RemoteNotSupported {
-            url: url.to_string(),
-        }),
+/// Fortschritt einer einzelnen Datei in den Gesamtfortschritt umrechnen.
+struct Offset<'a, 'b> {
+    tracker: &'a mut Tracker<'b>,
+    base: u64,
+}
+
+impl Progress for Offset<'_, '_> {
+    fn update(&mut self, done: u64, _total: u64) {
+        self.tracker.done = self.base + done;
+        self.tracker
+            .sink
+            .update(self.tracker.done, self.tracker.total);
     }
+    fn is_cancelled(&self) -> bool {
+        self.tracker.sink.is_cancelled()
+    }
+}
+
+/// Holt eine Datei aus dem Katalog nach `dst` – kopiert (lokal) oder lädt sie
+/// herunter (HTTPS, mit Fortsetzen) – und prüft Größe und SHA-256.
+fn fetch_verified(
+    net: &Net,
+    downloads: &Path,
+    source: &Resolved,
+    dst: &Path,
+    expected: &FileRef,
+    label: &str,
+    tracker: &mut Tracker<'_>,
+) -> Result<()> {
+    match source {
+        Resolved::Local(src) => copy_verified(src, dst, expected, label, tracker),
+        Resolved::Remote(url) => {
+            let part = part_path(downloads, expected);
+            let base = tracker.done;
+            let mut offset = Offset { tracker, base };
+            net.download(url, expected, label, &part, &mut offset)?;
+            tracker.done = base + expected.size;
+            std::fs::rename(&part, dst).map_err(|e| Error::io(dst, e))
+        }
+    }
+}
+
+/// Lädt eine einzelne Datei aus dem Katalog (lokal oder per HTTPS) geprüft
+/// nach `dst`. Für die Selbstaktualisierung des Launchers.
+pub(crate) fn fetch_file(
+    installer: &Installer,
+    location: &CatalogLocation,
+    file: &FileRef,
+    dst: &Path,
+    progress: &mut dyn Progress,
+) -> Result<()> {
+    let source = location.resolve(&file.url)?;
+    let label = file.file_name().unwrap_or_else(|_| file.url.clone());
+    let mut tracker = Tracker {
+        sink: progress,
+        done: 0,
+        total: file.size,
+    };
+    tracker.sink.update(0, file.size);
+    fetch_verified(
+        &installer.net,
+        &installer.data.downloads_dir(),
+        &source,
+        dst,
+        file,
+        &label,
+        &mut tracker,
+    )
 }
 
 /// Ersetzt `target` atomar durch `new_dir`. Ein vorhandener Zielordner wird
@@ -229,6 +293,14 @@ fn archive_kind(url: &str) -> Result<ArchiveKind> {
 fn archive_err(detail: impl std::fmt::Display) -> Error {
     Error::ArchiveInvalid {
         detail: detail.to_string(),
+    }
+}
+
+/// Entpackt ein Archiv (Art an der Endung von `url` erkannt).
+pub(crate) fn extract_archive(url: &str, archive: &Path, dest: &Path) -> Result<()> {
+    match archive_kind(url)? {
+        ArchiveKind::TarGz => extract_tar_gz(archive, dest),
+        ArchiveKind::Zip => extract_zip(archive, dest),
     }
 }
 
@@ -335,6 +407,7 @@ fn ensure_executable(path: &Path) -> Result<()> {
 pub struct Installer {
     data: DataDir,
     launcher_version: String,
+    net: Net,
 }
 
 impl Installer {
@@ -343,7 +416,19 @@ impl Installer {
         Self {
             data,
             launcher_version: launcher_version.into(),
+            net: Net::default(),
         }
+    }
+
+    /// Anderen Netz-Client verwenden (z. B. für Tests gegen `127.0.0.1`).
+    pub fn with_net(mut self, net: Net) -> Self {
+        self.net = net;
+        self
+    }
+
+    /// Der Netz-Client.
+    pub fn net(&self) -> &Net {
+        &self.net
     }
 
     /// Das Datenverzeichnis.
@@ -353,11 +438,16 @@ impl Installer {
 
     /// Räumt Reste abgebrochener Installationen in `downloads/` auf.
     ///
-    /// Nur aufrufen, wenn gerade keine Installation läuft. (Ab M4 bleiben
-    /// `.part`-Dateien für das Fortsetzen von Downloads erhalten.)
+    /// Nur aufrufen, wenn gerade keine Installation läuft. Angefangene
+    /// Downloads (`dl-*.part`) bleiben für das Fortsetzen erhalten.
     pub fn clean_downloads(&self) {
         if let Ok(rd) = std::fs::read_dir(self.data.downloads_dir()) {
             for entry in rd.flatten() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.starts_with("dl-") && name.ends_with(".part") {
+                    continue;
+                }
                 remove_path(&entry.path());
             }
         }
@@ -403,7 +493,7 @@ impl Installer {
                 platform: current_platform_label().to_string(),
             })?;
         let kind = archive_kind(&file.url)?;
-        let src = local_source(location, file)?;
+        let src = location.resolve(&file.url)?;
 
         let downloads = self.data.downloads_dir();
         let job = format!("module-{}-{}", entry.id, entry.version);
@@ -421,7 +511,15 @@ impl Installer {
         };
         tracker.sink.update(0, file.size);
         let label = file.file_name().unwrap_or_else(|_| file.url.clone());
-        copy_verified(&src, &archive, file, &label, &mut tracker)?;
+        fetch_verified(
+            &self.net,
+            &downloads,
+            &src,
+            &archive,
+            file,
+            &label,
+            &mut tracker,
+        )?;
 
         std::fs::create_dir_all(&staging).map_err(|e| Error::io(&staging, e))?;
         match kind {
@@ -492,7 +590,7 @@ impl Installer {
         // Erst alle Quellen auflösen, damit Fehler früh auffallen.
         let mut sources = Vec::with_capacity(entry.files.len());
         for f in &entry.files {
-            sources.push((f, f.file_name()?, local_source(location, f)?));
+            sources.push((f, f.file_name()?, location.resolve(&f.url)?));
         }
 
         let downloads = self.data.downloads_dir();
@@ -511,7 +609,15 @@ impl Installer {
         tracker.sink.update(0, tracker.total);
         let mut names = Vec::with_capacity(sources.len());
         for (file, name, src) in &sources {
-            copy_verified(src, &staging.join(name), file, name, &mut tracker)?;
+            fetch_verified(
+                &self.net,
+                &downloads,
+                src,
+                &staging.join(name),
+                file,
+                name,
+                &mut tracker,
+            )?;
             names.push(name.clone());
         }
         if tracker.sink.is_cancelled() {

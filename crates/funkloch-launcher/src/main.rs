@@ -1,8 +1,15 @@
 //! Funkloch – der Launcher.
 //!
 //! Zeigt den Katalog, installiert Module und Pakete aus lokalen Ordnern
-//! (z. B. USB-Stick) und verwaltet die Bibliothek. Alle Texte stammen aus
-//! `i18n/de.ftl`.
+//! (z. B. USB-Stick) oder aus dem Internet, verwaltet die Bibliothek und
+//! aktualisiert sich selbst. Alle Texte stammen aus `i18n/de.ftl`.
+//!
+//! Befehlszeile:
+//! - `--version`: Version ausgeben und beenden (wird auch beim Probestart
+//!   einer neuen Version während der Selbstaktualisierung benutzt).
+//! - `--data-dir <ordner>`: anderes Datenverzeichnis.
+//! - nur Debug-Builds: `--debug-self-update` aktualisiert ohne Oberfläche
+//!   (für lokale Ende-zu-Ende-Tests, siehe `FUNKLOCH_CATALOG_URL`).
 
 // Unter Windows im Release kein zusätzliches Konsolenfenster öffnen.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -10,9 +17,12 @@
 mod app;
 mod format;
 mod i18n;
+mod online;
+mod restart;
 mod worker;
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 /// Liest `--data-dir <pfad>` bzw. `--data-dir=<pfad>` von der Befehlszeile.
 fn data_dir_arg(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<PathBuf> {
@@ -28,9 +38,20 @@ fn data_dir_arg(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<Pa
     None
 }
 
-fn main() -> eframe::Result {
-    let data_dir = data_dir_arg(std::env::args_os().skip(1));
+fn main() -> ExitCode {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("funkloch {}", worker::VERSION);
+        return ExitCode::SUCCESS;
+    }
+    let data_dir = data_dir_arg(args.iter().cloned());
     let loc = i18n::load();
+    #[cfg(debug_assertions)]
+    if args.iter().any(|a| a == "--debug-self-update") {
+        return debug_self_update(&loc, data_dir);
+    }
+    install_panic_hook(loc.tr("fatal-crash"));
+    let failed_text = loc.tr("fatal-start-failed");
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(loc.tr("app-title"))
@@ -39,11 +60,116 @@ fn main() -> eframe::Result {
             .with_min_inner_size([640.0, 480.0]),
         ..Default::default()
     };
-    eframe::run_native(
+    match eframe::run_native(
         "funkloch",
         options,
         Box::new(move |cc| Ok(Box::new(app::FunklochApp::new(cc, loc, data_dir)))),
-    )
+    ) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            show_fatal(&format!("{failed_text}\n\n{e}"));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Zeigt einen schweren Fehler an. Unter Windows hat das Programm (Release)
+/// kein Konsolenfenster – deshalb dort zusätzlich ein Meldungsfenster, damit
+/// Startfehler nicht lautlos verschwinden.
+fn show_fatal(text: &str) {
+    eprintln!("{text}");
+    #[cfg(windows)]
+    win::message_box(text);
+}
+
+/// Bei einem Absturz (Panik) eine verständliche Meldung zeigen.
+fn install_panic_hook(text: String) {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        previous(info);
+        show_fatal(&format!("{text}\n\n{info}"));
+    }));
+}
+
+#[cfg(windows)]
+mod win {
+    use std::ffi::c_void;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(hwnd: *mut c_void, text: *const u16, caption: *const u16, kind: u32) -> i32;
+    }
+
+    const MB_OK: u32 = 0x0000_0000;
+    const MB_ICONERROR: u32 = 0x0000_0010;
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    pub fn message_box(text: &str) {
+        let text = wide(text);
+        let caption = wide("Funkloch");
+        // SAFETY: Beide Zeichenketten sind nullterminiert und leben während des Aufrufs.
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                caption.as_ptr(),
+                MB_OK | MB_ICONERROR,
+            );
+        }
+    }
+}
+
+/// Nur Debug-Build: Selbstaktualisierung ohne Oberfläche (für lokale Tests
+/// mit `FUNKLOCH_CATALOG_URL` und `FUNKLOCH_DEV_PUBLIC_KEY`).
+#[cfg(debug_assertions)]
+fn debug_self_update(loc: &funkloch_core::i18n::Localizer, data_dir: Option<PathBuf>) -> ExitCode {
+    use funkloch_core::catalog::load_remote_catalog;
+    use funkloch_core::install::{Installer, NoProgress};
+    use funkloch_core::paths::{resolve_data_dir, DataDir};
+    use funkloch_core::selfupdate::{self, ApplyOptions, Target};
+
+    let run = || -> funkloch_core::Result<Option<String>> {
+        let cfg = online::NetConfig::from_env();
+        let data = DataDir::open(resolve_data_dir(data_dir)?)?;
+        let installer = Installer::new(data, worker::VERSION).with_net(cfg.net.clone());
+        let vc = load_remote_catalog(&cfg.net, &cfg.default_url, &cfg.trusted)?;
+        let Some(offer) = selfupdate::find_update(worker::VERSION, [&vc]) else {
+            return Ok(None);
+        };
+        let target = Target::current()?;
+        selfupdate::apply(
+            &installer,
+            &offer,
+            worker::VERSION,
+            &target,
+            ApplyOptions::default(),
+            &mut NoProgress,
+        )?;
+        Ok(Some(offer.version))
+    };
+    match run() {
+        Ok(Some(v)) => {
+            println!(
+                "{}",
+                loc.tr_args("update-debug-done", &[("version", v.into())])
+            );
+            ExitCode::SUCCESS
+        }
+        Ok(None) => {
+            println!(
+                "{}",
+                loc.tr_args("update-up-to-date", &[("version", worker::VERSION.into())])
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{} ({e})", loc.error(&e));
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]

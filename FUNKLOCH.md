@@ -290,6 +290,11 @@ Jeden Meilenstein vollständig abschließen (Build + Tests grün), dann kurz zus
 
 ## 11. Offene Fragen (bei Bedarf beim Nutzer nachfragen)
 
-- Wo wird der Katalog gehostet (GitHub Releases, eigener Server)?
-- Soll der Launcher selbst sich auch aktualisieren können (Self-Update)?
+- ~~Wo wird der Katalog gehostet?~~ **Entschieden (2026-11-30):** über GitHub
+  (Releases des Repos `ichrocke/funkloch`).
+- ~~Self-Update des Launchers?~~ **Entschieden (2026-11-30):** Ja. Der Launcher
+  aktualisiert sich selbst über GitHub Releases (HTTPS, kein installiertes `git` nötig).
+  Der Launcher steht dazu wie ein Modul mit Builds pro Plattform im signierten Katalog;
+  es gelten dieselben Prüfungen (Ed25519-Signatur, SHA-256, atomarer Austausch).
+  Umsetzung mit M4/M5.
 - Welche deutschen Inhaltspakete kommen in die erste Version?

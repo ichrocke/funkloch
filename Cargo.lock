@@ -1160,6 +1160,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "funkloch-notizen"
+version = "0.1.0"
+dependencies = [
+ "ctrlc",
+ "funkloch-core",
+ "getrandom 0.4.3",
+ "hex",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tiny_http",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "funkloch-pack"
 version = "0.2.0"
 dependencies = [

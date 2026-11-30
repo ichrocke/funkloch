@@ -1,0 +1,220 @@
+/* Funkloch Notizen – Design „Kartenblatt“.
+   Nur CSS-Variablen aus design/theme.toml (/static/theme.css), keine eigenen
+   Farben oder Größen. Hell/dunkel folgt prefers-color-scheme. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  line-height: 1.5;
+}
+[hidden] { display: none !important; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: calc(var(--line-width) * 2) solid var(--accent);
+  outline-offset: var(--line-width);
+}
+h1 { font-size: var(--size-h1); line-height: 1.2; margin: calc(var(--space) * 2) 0 var(--space); font-weight: 600; overflow-wrap: anywhere; }
+p { margin: 0 0 var(--space); }
+.neben, .muted { color: var(--muted); font-size: var(--size-small); }
+.wert, code, pre, time { font-family: var(--font-mono); }
+.wert { font-size: var(--size-small); overflow-wrap: anywhere; }
+.warn { color: var(--warn); }
+
+/* Kopfleiste: Teilstriche wie ein Kartenrand, darunter eine Zeile. */
+.bar { background: var(--bg); border-bottom: var(--line-width) solid var(--line); }
+.ticks {
+  height: var(--space);
+  background-image: repeating-linear-gradient(to right,
+    var(--line) 0, var(--line) var(--line-width),
+    transparent var(--line-width), transparent var(--space));
+}
+.bar-inner {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 2);
+  padding: var(--space) calc(var(--space) * 2);
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+}
+.brand { color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.brand:hover { color: var(--accent); }
+.spacer { flex: 1; }
+.search { display: flex; flex: 1; gap: var(--space); min-width: 0; }
+input[type=search], input[type=text], textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) var(--space);
+}
+input:focus, textarea:focus { border-color: var(--text); }
+
+button, .button {
+  display: inline-block;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) calc(var(--space) * 2);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+button:hover, .button:hover { border-color: var(--text); }
+.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.primary:hover { border-color: var(--text); }
+.warn-knopf { color: var(--warn); border-color: var(--warn); }
+/* Knopf, der wie ein Link aussieht (Formulare mit nur einem Knopf). */
+form.inline { display: inline; margin: 0; }
+button.link {
+  border: 0; background: none; padding: 0; color: var(--accent);
+  text-decoration: underline; font-size: inherit;
+}
+
+/* Inhalt: eine Spalte, linksbündig. */
+.content {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: 0 calc(var(--space) * 2) calc(var(--space) * 4);
+}
+.zurueck { margin: calc(var(--space) * 2) 0 0; font-size: var(--size-small); }
+.kopfzeile { display: flex; align-items: baseline; gap: calc(var(--space) * 2); flex-wrap: wrap; }
+.anzahl { color: var(--muted); font-size: var(--size-small); }
+.zuruecksetzen { margin-top: calc(var(--space) * -0.5); }
+
+.hinweis, .leer {
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-left: calc(var(--space) * 0.5) solid var(--text);
+  border-radius: var(--radius);
+  padding: var(--space) calc(var(--space) * 2);
+  margin: calc(var(--space) * 2) 0;
+}
+.hinweis.warn { border-left-color: var(--warn); color: var(--text); }
+.hinweis.warn > p:first-child { color: var(--warn); }
+.hinweis p:last-child, .leer p:last-child { margin-bottom: 0; }
+
+/* Liste: eine Zeile je Notiz, feine Linie dazwischen. */
+.notizen { list-style: none; padding: 0; margin: var(--space) 0 0; border-top: var(--line-width) solid var(--line); }
+.notizen li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: calc(var(--space) * 2);
+  padding: calc(var(--space) * 0.5) 0;
+  border-bottom: var(--line-width) solid var(--line);
+  min-width: 0;
+}
+.notizen a {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.notizen a:hover { text-decoration: underline; }
+.notizen time { flex: none; color: var(--muted); font-size: var(--size-small); }
+.ausschnitt {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+.ausschnitt:empty { display: none; }
+.korb form.inline { flex: none; font-size: var(--size-small); }
+.nichts { color: var(--muted); padding: var(--space) 0; }
+.unten {
+  margin-top: calc(var(--space) * 3);
+  padding-top: var(--space);
+  border-top: var(--line-width) solid var(--line);
+}
+
+/* Eine Notiz */
+.aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space) calc(var(--space) * 2);
+  padding-bottom: var(--space);
+  margin-bottom: calc(var(--space) * 2);
+  border-bottom: var(--line-width) solid var(--line);
+  font-size: var(--size-small);
+}
+.aktionen .neben { margin-right: auto; }
+.aktionen .button { padding: calc(var(--space) * 0.5) calc(var(--space) * 1.5); }
+.notiz-text { line-height: 1.6; overflow-wrap: anywhere; }
+.notiz-text h2 { font-size: var(--size-h2); margin: calc(var(--space) * 3) 0 var(--space); line-height: 1.3; }
+.notiz-text h3, .notiz-text h4, .notiz-text h5, .notiz-text h6 { font-size: var(--size-body); margin: calc(var(--space) * 2) 0 calc(var(--space) * 0.5); }
+.notiz-text > :first-child { margin-top: 0; }
+.notiz-text ul, .notiz-text ol { margin: 0 0 var(--space); padding-left: calc(var(--space) * 3); }
+.notiz-text li { margin: calc(var(--space) * 0.25) 0; }
+.notiz-text li.aufgabe { list-style: none; margin-left: calc(var(--space) * -2.5); }
+.notiz-text li.aufgabe input { margin: 0 calc(var(--space) * 0.5) 0 0; accent-color: var(--accent); vertical-align: -0.1em; }
+.notiz-text li.erledigt { color: var(--muted); }
+.notiz-text code { font-size: 0.9em; background: var(--surface); border: var(--line-width) solid var(--line); border-radius: var(--radius); padding: 0 calc(var(--space) * 0.25); }
+.notiz-text pre {
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space);
+  overflow-x: auto;
+  font-size: var(--size-small);
+}
+.notiz-text pre code { border: 0; padding: 0; background: none; }
+.notiz-text blockquote { margin: 0 0 var(--space); padding: 0 0 0 calc(var(--space) * 1.5); border-left: calc(var(--space) * 0.5) solid var(--line); color: var(--muted); }
+.notiz-text hr { border: 0; border-top: var(--line-width) solid var(--line); margin: calc(var(--space) * 2) 0; }
+.link-ziel { color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
+.datei { margin-top: calc(var(--space) * 3); padding-top: var(--space); border-top: var(--line-width) solid var(--line); }
+
+/* Formulare */
+.editor label { display: block; font-weight: 600; margin: calc(var(--space) * 2) 0 calc(var(--space) * 0.5); }
+/* Textfeld füllt den Bildschirm, die Knöpfe bleiben unten sichtbar. */
+.editor textarea { height: max(14em, calc(100vh - 400px)); height: max(14em, calc(100dvh - 400px)); resize: vertical; line-height: 1.5; }
+.hilfe { margin-top: calc(var(--space) * 0.5); }
+.knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space) calc(var(--space) * 2); margin-top: calc(var(--space) * 2); }
+.editor .knoepfe {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  border-top: var(--line-width) solid var(--line);
+  padding: var(--space) 0;
+  margin-top: var(--space);
+}
+.status { color: var(--muted); font-size: var(--size-small); }
+.status.warn { color: var(--warn); }
+
+.foot {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: calc(var(--space) * 2);
+  border-top: var(--line-width) solid var(--line);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+/* Schmal (Handy): Suchfeld in eine eigene Zeile. */
+@media (max-width: 600px) {
+  .bar-inner { flex-wrap: wrap; gap: var(--space); padding: var(--space) calc(var(--space) * 2); }
+  .brand { flex: 1; }
+  .liste .search { order: 3; flex: 1 0 100%; }
+  .search button { display: none; }
+  .bar-inner .button { padding: calc(var(--space) * 0.5) calc(var(--space) * 1.5); }
+  h1 { font-size: var(--size-h2); }
+  .editor textarea { height: max(12em, calc(100dvh - 380px)); }
+  .aktionen .neben { flex: 1 0 100%; }
+}

@@ -5,6 +5,7 @@ members = [
     "crates/funkloch-launcher",
     "crates/funkloch-wiki",
     "crates/funkloch-karte",
+    "crates/funkloch-notizen",
     "tools/funkloch-pack",
 ]
 

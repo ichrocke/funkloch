@@ -23,18 +23,18 @@ h3{font-size:var(--size-body);line-height:1.4;font-weight:700;margin:0}
 .top .tag{margin-left:auto;font-size:var(--size-small);color:var(--muted)}
 
 /* Kopfbereich */
-.hero{padding:calc(var(--space) * 6) 0 calc(var(--space) * 4)}
+.hero{padding:calc(var(--space) * 6) 0 calc(var(--space) * 2)}
 .lead{margin:0 0 calc(var(--space) * 3)}
-.status{background:var(--surface);border:var(--line-width) solid var(--line);border-left-width:calc(var(--space) / 2);border-left-color:var(--text);border-radius:var(--radius);padding:calc(var(--space) * 2)}
+.status{border-left:calc(var(--space) / 2) solid var(--line);padding:var(--space) calc(var(--space) * 2);margin:0 0 calc(var(--space) * 4)}
 .status strong{display:block;margin-bottom:calc(var(--space) / 2)}
 .status p{margin:0}
-.btn{display:inline-block;margin-top:calc(var(--space) * 2);padding:var(--space) calc(var(--space) * 2);background:var(--accent);color:var(--on-accent);border-radius:var(--radius);font-weight:700;text-decoration:none}
+.btn{display:inline-block;min-width:calc(var(--space) * 12);text-align:center;padding:var(--space) calc(var(--space) * 2);background:var(--accent);color:var(--on-accent);border-radius:var(--radius);font-weight:700;text-decoration:none}
 .btn:hover{text-decoration:underline}
 .btn:focus-visible{outline-color:var(--text)}
 
 /* Abschnitte wie Legendeneinträge */
-section{padding:calc(var(--space) * 4) 0}
-section::before{content:"";display:block;width:calc(var(--space) * 20);height:var(--space);margin-bottom:calc(var(--space) * 3);border:var(--line-width) solid var(--text);background:linear-gradient(90deg,var(--text) 25%,transparent 25% 50%,var(--text) 50% 75%,transparent 75%)}
+section{padding:calc(var(--space) * 5) 0 0}
+section::before{content:"";display:block;width:calc(var(--space) * 10);height:calc(var(--space) / 2);margin-bottom:calc(var(--space) * 2);border:var(--line-width) solid var(--muted);background:linear-gradient(90deg,var(--muted) 25%,transparent 25% 50%,var(--muted) 50% 75%,transparent 75%)}
 section>div>:last-child{margin-bottom:0}
 @media (min-width:640px){
 section.entry{display:grid;grid-template-columns:calc(var(--space) * 20) 1fr;column-gap:calc(var(--space) * 3)}
@@ -54,7 +54,7 @@ ul,ol{margin:0 0 calc(var(--space) * 2);padding:0}
 .steps p{margin:0;color:var(--muted)}
 .mods li{display:grid;grid-template-columns:1fr auto;column-gap:calc(var(--space) * 2)}
 .mods p{grid-column:1 / -1;margin:0;color:var(--muted)}
-.state{font-family:var(--font-mono);font-size:var(--size-small);color:var(--muted)}
+.state{font-size:var(--size-small);color:var(--muted)}
 .inline{display:flex;flex-wrap:wrap;gap:var(--space) calc(var(--space) * 3);list-style:none}
 .inline li{padding:0;border:0}
 .inline li:last-child{border:0}
@@ -63,17 +63,39 @@ ul,ol{margin:0 0 calc(var(--space) * 2);padding:0}
 .chain{list-style:none;margin:calc(var(--space) * 2) 0;border-left:var(--line-width) solid var(--text);padding-left:calc(var(--space) * 2)}
 .chain li{padding:calc(var(--space) / 2) 0;border:0}
 .chain li:last-child{border:0}
-.chain b{font-family:var(--font-mono);font-size:var(--size-small)}
+.chain b{font-weight:700}
 .chain span{color:var(--muted)}
 
-/* Download-Bereich (im HTML auskommentiert bis zum ersten Release) */
-.download{padding:calc(var(--space) * 3) 0 0}
+/* Download-Bereich: das Wichtigste der Seite */
+.download{background:var(--surface);border:var(--line-width) solid var(--text);border-radius:var(--radius);padding:calc(var(--space) * 3)}
+.download h2{margin-bottom:var(--space)}
 .download ul{list-style:none;margin:0 0 calc(var(--space) * 2)}
-.download li{display:flex;flex-wrap:wrap;align-items:baseline;gap:calc(var(--space) / 2) calc(var(--space) * 2);padding:var(--space) 0;border-top:var(--line-width) solid var(--line)}
+.download li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space) calc(var(--space) * 2);padding:var(--space) 0;border-top:var(--line-width) solid var(--line)}
 .download li:last-child{border-bottom:var(--line-width) solid var(--line)}
-.download .os{font-weight:700;min-width:calc(var(--space) * 10)}
-.download .file{font-family:var(--font-mono);font-size:var(--size-small);color:var(--muted)}
+.download .file{font-family:var(--font-mono);font-size:var(--size-small);color:var(--muted);overflow-wrap:anywhere}
 .download .alt{font-size:var(--size-small)}
+.download .small{margin-bottom:var(--space)}
+.links{display:flex;flex-wrap:wrap;gap:var(--space) calc(var(--space) * 3);margin:0}
+.link{font-weight:400}
+
+/* Bilder */
+.shots figure{margin:0 0 calc(var(--space) * 3)}
+.shots img{display:block;max-width:100%;height:auto;border:var(--line-width) solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.shots figcaption{margin-top:var(--space);font-size:var(--size-small);color:var(--muted)}
+.shots h2{margin-bottom:calc(var(--space) * 3)}
+.pair{display:grid;gap:calc(var(--space) * 3)}
+.pair figure{margin:0}
+@media (min-width:640px){
+.pair{grid-template-columns:1fr calc(var(--space) * 30);align-items:start}
+}
+
+/* Tabelle */
+table{border-collapse:collapse;width:100%;margin:0 0 calc(var(--space) * 2)}
+caption{text-align:left;font-weight:700;padding-bottom:var(--space)}
+th,td{padding:var(--space) 0;border-top:var(--line-width) solid var(--line);text-align:left}
+tr:last-child>*{border-bottom:var(--line-width) solid var(--line)}
+th{font-weight:400}
+td.val{text-align:right;font-family:var(--font-mono);font-size:var(--size-small);color:var(--muted);white-space:nowrap}
 
 /* Fußbereich */
 footer{border-top:var(--line-width) solid var(--line);padding:calc(var(--space) * 3) 0;font-size:var(--size-small);color:var(--muted)}
@@ -100,3 +122,5 @@ kbd{font-family:var(--font-mono);font-size:var(--size-small);padding:calc(var(--
 pre{margin:0 0 calc(var(--space) * 2);padding:var(--space) calc(var(--space) * 1.5);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);overflow-x:auto;max-width:100%}
 pre code{white-space:pre;overflow-wrap:normal}
 pre:focus-visible{outline:calc(var(--line-width) * 2) solid var(--accent);outline-offset:calc(var(--space) / 4)}
+.download .btn{width:calc(var(--space) * 12)}
+.shots .tall img{max-width:calc(var(--space) * 30);width:100%}

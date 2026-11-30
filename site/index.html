@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Funkloch – Offline-Wissensstation</title>
-<meta name="description" content="Funkloch ist eine kostenlose Offline-Wissensstation: Wikipedia und Karten auf Deinem Rechner, auch ohne Internet. Frühe Entwicklung, quelloffen, ohne Account und Telemetrie.">
+<meta name="description" content="Funkloch ist eine kostenlose Offline-Wissensstation: Wikipedia und Karten auf Deinem Rechner, auch ohne Internet. Quelloffen, ohne Account und Telemetrie.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="de_DE">
 <meta property="og:site_name" content="Funkloch">
@@ -32,22 +32,78 @@ funkloch</a>
 <h1>Wissen, das auch dort funktioniert, wo nichts mehr geht.</h1>
 <p class="lead">Funkloch ist eine Offline-Wissensstation. Du lädst Wikipedia und Karten einmal herunter. Danach brauchst Du kein Internet mehr.</p>
 <div class="status" role="note">
-<strong>Stand: frühe Entwicklung</strong>
-<p>Den Launcher kannst Du schon laden. Er aktualisiert sich selbst, kann aber noch keine Inhalte anzeigen: Wikipedia und Karten sind in Arbeit. Vieles auf dieser Seite beschreibt, was geplant ist.</p>
-<a class="btn" href="https://github.com/ichrocke/funkloch">Quellcode auf GitHub</a>
+<strong>Stand</strong>
+<p>Der Launcher ist veröffentlicht und aktualisiert sich selbst. Funkloch Wiki und Funkloch Karte sind fertig gebaut und kommen mit Version 0.2.0. <!-- STATUS-0.2.0 --></p>
 </div>
 <div class="download" id="download">
 <h2>Herunterladen</h2>
 <ul>
-<li><a class="os" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-windows-x86_64.zip">Windows</a> <span class="file">funkloch-windows-x86_64.zip</span></li>
-<li><a class="os" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-macos-universal.zip">macOS</a> <span class="file">funkloch-macos-universal.zip</span></li>
-<li><a class="os" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-linux-x86_64.tar.gz">Linux</a> <span class="file">funkloch-linux-x86_64.tar.gz</span> <a class="alt" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-linux-aarch64.tar.gz">für ARM</a></li>
+<li><a class="btn" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-windows-x86_64.zip">Windows</a> <span class="file">funkloch-windows-x86_64.zip</span></li>
+<li><a class="btn" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-macos-universal.zip">macOS</a> <span class="file">funkloch-macos-universal.zip</span></li>
+<li><a class="btn" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-linux-x86_64.tar.gz">Linux</a> <span class="file">funkloch-linux-x86_64.tar.gz</span> <a class="alt" href="https://github.com/ichrocke/funkloch/releases/latest/download/funkloch-linux-aarch64.tar.gz">für ARM</a></li>
 </ul>
 <p class="small">Beim ersten Start warnen macOS und Windows, weil die Programme noch nicht signiert sind. Danach aktualisiert sich der Launcher selbst.</p>
-<a class="btn" href="erster-start.html">Anleitung: Erster Start</a>
+<p class="links"><a class="link" href="erster-start.html">Anleitung: Erster Start</a> <a class="link" href="https://github.com/ichrocke/funkloch">Quellcode auf GitHub</a></p>
+</div>
 </div>
 
+<section class="entry" id="module">
+<h2>Module</h2>
+<div>
+<p>Der Launcher enthält selbst keine Inhalte. Die Module lädst Du darüber nach.</p>
+<ul class="plain mods">
+<li><h3>Funkloch Wiki</h3><span class="state">kommt mit Version 0.2.0 <!-- STATUS-0.2.0 --></span><p>Liest Wikipedia und ähnliche Archive offline. Die Suche findet Artikel nach dem Titel, eine Volltextsuche gibt es nicht.</p></li>
+<li><h3>Funkloch Karte</h3><span class="state">kommt mit Version 0.2.0 <!-- STATUS-0.2.0 --></span><p>Zeigt OpenStreetMap-Karten offline an. Beim Ansehen lädt sie nichts aus dem Internet.</p></li>
+<li><h3>KI-Chat</h3><span class="state">in Arbeit</span><p>Ein Chat, der vollständig auf Deinem Rechner läuft. Noch nicht fertig.</p></li>
+<li><h3>Notizen</h3><span class="state">in Arbeit</span><p>Einfache Notizen, lokal gespeichert. Noch nicht fertig.</p></li>
+<li><h3>Freigabe im Heimnetz</h3><span class="state">in Arbeit</span><p>Andere Geräte im WLAN greifen per Browser zu. Noch nicht fertig.</p></li>
+</ul>
 </div>
+</section>
+
+<section class="shots" id="bilder">
+<h2>So sieht es aus</h2>
+<figure>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="bilder/launcher-bibliothek-dunkel.png">
+<img src="bilder/launcher-bibliothek-hell.png" width="1300" height="480" loading="lazy" alt="Der Launcher zeigt die Bibliothek: das Programm Funkloch Wiki mit der Schaltfläche Starten und darunter vier installierte Inhaltspakete mit Größe.">
+</picture>
+<figcaption>Der Launcher: die Bibliothek mit einem Programm und seinen Inhalten (Testdaten).</figcaption>
+</figure>
+<div class="pair">
+<figure class="wide">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="bilder/wiki-artikel-dunkel.png">
+<img src="bilder/wiki-artikel-hell.png" width="730" height="480" loading="lazy" alt="Funkloch Wiki zeigt den Anfang des Artikels Berlin mit Suchfeld oben.">
+</picture>
+<figcaption>Funkloch Wiki: ein Artikel, ohne Internet gelesen. Artikeltext: Wikipedia, CC BY-SA 4.0.</figcaption>
+</figure>
+<figure class="tall">
+<img src="bilder/karte-handy.jpg" width="480" height="947" loading="lazy" alt="Funkloch Karte auf dem Handy: Kartenausschnitt um Bielefeld mit Straßen, Orten und Maßstabsleiste.">
+<figcaption>Funkloch Karte auf dem Handy. © OpenStreetMap-Mitwirkende</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="entry" id="inhalte">
+<h2>Inhalte</h2>
+<div>
+<p>Inhalte laden Funkloch Wiki und Funkloch Karte als Pakete. Sie stammen von Kiwix bzw. OpenStreetMap.</p>
+<table>
+<caption>Wikipedia Deutsch</caption>
+<tbody>
+<tr><th scope="row">Probe</th><td class="val">136 MB</td></tr>
+<tr><th scope="row">Wichtigste Artikel, ohne Bilder</th><td class="val">1,3 GB</td></tr>
+<tr><th scope="row">Alle Artikel, ohne Bilder</th><td class="val">18,6 GB</td></tr>
+</tbody>
+</table>
+<ul class="plain">
+<li><strong>Weitere Wikis:</strong> Medizin-Auswahl, Reiseführer (Wikivoyage), Wörterbuch (Wiktionary), Lehrbücher (Wikibooks).</li>
+<li><strong>Karten:</strong> Weltübersicht, Deutschland, einzelne Bundesländer, DACH, Europa-Übersicht.</li>
+</ul>
+<p class="small">Große Pakete (über 4 GB) passen nicht auf USB-Sticks mit FAT32. Die Module dazu kommen mit Version 0.2.0. <!-- STATUS-0.2.0 --></p>
+</div>
+</section>
 
 <section class="entry" id="wofuer">
 <h2>Wofür ist das gut?</h2>
@@ -64,13 +120,13 @@ funkloch</a>
 </section>
 
 <section class="entry" id="funktion">
-<h2>So soll es funktionieren</h2>
+<h2>So funktioniert es</h2>
 <div>
 <ol class="steps">
 <li><h3>Launcher installieren</h3><p>Der Launcher ist ein kleines Programm. Er enthält selbst keine Inhalte.</p></li>
 <li><h3>Module und Inhalte nachladen</h3><p>Mit Internet lädst Du darüber Module (Programme) und Inhaltspakete (zum Beispiel Wikipedia oder eine Karte) herunter. Jeder Download wird auf Fehler geprüft.</p></li>
 <li><h3>Offline nutzen</h3><p>Was einmal installiert ist, läuft ohne Internet. Das Netzkabel kann ruhig draußen bleiben.</p></li>
-<li><h3>Weitergeben</h3><p>Du kannst Programme und Inhalte auf einen USB-Stick kopieren und so an andere weitergeben. Auch Installieren vom Stick ist geplant.</p></li>
+<li><h3>Weitergeben</h3><p>Du kannst Programme und Inhalte auf einen USB-Stick kopieren und so an andere weitergeben.</p></li>
 </ol>
 <ul class="chain" aria-label="Schema: Der Launcher lädt Module nach, die Module nutzen Pakete.">
 <li><b>Launcher</b> <span>lädt nach</span></li>
@@ -78,19 +134,6 @@ funkloch</a>
 <li><b>Pakete</b> <span>Inhalte (Wikipedia, Karten)</span></li>
 </ul>
 <p class="small">Funkloch braucht kein Docker. Die Programme laufen direkt auf Deinem System.</p>
-</div>
-</section>
-
-<section class="entry" id="module">
-<h2>Geplante Module</h2>
-<div>
-<p>Alles hier ist <strong>geplant</strong>. Nichts davon kannst Du heute herunterladen.</p>
-<ul class="plain mods">
-<li><h3>Funkloch Wiki</h3><span class="state">geplant</span><p>Liest Wikipedia und ähnliche Archive offline.</p></li>
-<li><h3>Funkloch Karte</h3><span class="state">geplant</span><p>Zeigt Karten an, ohne etwas aus dem Internet nachzuladen.</p></li>
-<li><h3>Funkloch KI</h3><span class="state">später</span><p>Ein KI-Chat. Noch ohne festen Plan, wie genau.</p></li>
-<li><h3>Funkloch Notizen</h3><span class="state">später</span><p>Einfache Notizen, lokal gespeichert.</p></li>
-</ul>
 </div>
 </section>
 
@@ -128,7 +171,7 @@ funkloch</a>
 <li><strong>Wikipedia-Inhalte:</strong> <code>CC BY-SA 4.0</code>, von den Wikipedia-Autorinnen und -Autoren.</li>
 <li><strong>Karten:</strong> © OpenStreetMap-Mitwirkende, Lizenz <code>ODbL</code>.</li>
 </ul>
-<p class="small">Inhalte, die Du über Funkloch lädst, gehören nicht zum Code und haben eigene Lizenzen. Die nötige Namensnennung soll Funkloch bei den jeweiligen Paketen anzeigen.</p>
+<p class="small">Inhalte, die Du über Funkloch lädst, gehören nicht zum Code und haben eigene Lizenzen. Die nötige Namensnennung zeigt Funkloch bei den Inhalten an.</p>
 </div>
 </section>
 

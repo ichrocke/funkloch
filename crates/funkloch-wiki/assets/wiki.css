@@ -184,15 +184,8 @@ button:hover, .button:hover { border-color: var(--text); }
 .muted { color: var(--muted); font-size: var(--size-small); }
 
 /* Maßstabsbalken als Trenner: klein und gedämpft. */
-.scale {
-  display: flex;
-  width: calc(var(--space) * 10);
-  height: calc(var(--space) * 0.5);
-  border: var(--line-width) solid var(--muted);
-  margin: calc(var(--space) * 2) 0 calc(var(--space) * 3);
-}
-.scale span { flex: 1; }
-.scale span:nth-child(odd) { background: var(--muted); }
+/* Der Maßstabsbalken des alten Designs entfällt. */
+.scale { display: none; }
 
 /* Archive: schlichte Zeilen, feine Linie dazwischen. */
 .books, .failures { list-style: none; padding: 0; margin: 0; }

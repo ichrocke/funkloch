@@ -387,8 +387,8 @@ Alle Zahlen als Varint (LEB128), vorzeichenbehaftete als ZigZag; Koordinaten in 
 | Kopf | 16 × u64 (little-endian): Offset und Länge von Kopftext, Orten, Verzeichnisblöcken, Blockindex, Adressdaten; Zahl der Adressen, Gruppen, Blöcke, Orte; CRC-32; Dateilänge | RAM |
 | Kopftext | UTF-8, Zeilen `schluessel=wert`: `gebiet`, `stand` (Zeitstempel des OSM-Auszugs), `quelle`, `lizenz`, `werkzeug` | RAM |
 | Orte | sortierte Liste der Ortsnamen (`addr:city`), frontkodiert | RAM |
-| Blockindex | je Verzeichnisblock: erster vereinheitlichter Name, Offset des Blocks | RAM |
-| Verzeichnisblöcke | je Block bis 32 Gruppen, sortiert nach (vereinheitlichter Name, Name, PLZ, Ort): Name frontkodiert, Originalname (oder „wie vorige Gruppe“), PLZ als Text, Ortsnummer, Ausdehnung (West/Süd absolut, Breite/Höhe), Zahl der Adressen, Länge der Adressdaten | Platte |
+| Blockindex | je Verzeichnisblock: erster vereinheitlichter Name, Länge des Blocks | RAM |
+| Verzeichnisblöcke | je Block bis 32 Gruppen, sortiert nach (vereinheitlichter Name, Name, PLZ, Ort); Blockkopf: Zahl der Gruppen, Anfang ihrer Adressdaten; je Gruppe: Straßenname wie in OSM (frontkodiert gegen die vorige Gruppe; den vereinheitlichten Namen berechnet der Leser), PLZ als Text, Ortsnummer, Ausdehnung (West/Süd absolut, Breite/Höhe), Zahl der Adressen, Länge der Adressdaten | Platte |
 | Adressdaten | je Gruppe hintereinander, nach Hausnummer sortiert: Hausnummer, Position als Differenz zur vorigen (erste zur Südwestecke der Gruppe) | Platte |
 
 - **Gruppe** = (Straßenname, PLZ); ohne PLZ zusätzlich nach Ort getrennt. Der Ort einer
@@ -407,6 +407,65 @@ Alle Zahlen als Varint (LEB128), vorzeichenbehaftete als ZigZag; Koordinaten in 
   Gruppe für den Index (erster Name je 32 Gruppen, ~20 Byte) plus die Ortsliste:
   Deutschland mit geschätzt 1–2 Mio. Gruppen ≈ 1–2 MB. Eine Abfrage liest nur die Blöcke
   zum Namen und die Adressdaten der passenden Gruppen (`read_at`/`seek_read`, kein mmap).
+
+#### Leser (`funkloch_karte::adressen`)
+
+- `Adressen::oeffnen(pfad)` / `aus_bytes(vec)`; `kopf()`, `anzahl()`, `gruppen_anzahl()`.
+- `gruppen(name, bereich)`: Gruppen zum Straßennamen (vereinheitlicht wie die
+  Straßensuche), optional nur die, deren Ausdehnung `bereich` [West, Süd, Ost, Nord]
+  schneidet; `erweitert(ausdehnung, 100.0)` erweitert die Ausdehnung einer Straße um 100 m.
+- `adressen(&gruppe)`: alle Adressen einer Gruppe.
+- `suchen(&gruppen, "12", bereich)`: Rangfolge `Genau` („12“) vor `GleicheZahl` („12a“) vor
+  `Enthalten` (Bereich „10-14“, Liste „11;12“, „58/59“, „50a-c“, „Anleger 1“); gibt es
+  davon nichts, je Gruppe die nächstliegende Nummer als `Naechste(abstand)` (gleiche
+  Straßenseite – gerade/ungerade – bevorzugt). Eine Abfrage für „12“ mit Zusatz („12 a“)
+  findet „12a“ genau und „12“ als `GleicheZahl`.
+- Die Suche in der Oberfläche ist noch nicht angebunden.
+
+#### Bauwerkzeug `tools/funkloch-adressen`
+
+```sh
+cargo run --release -p funkloch-adressen -- bauen bremen-latest.osm.pbf bremen.adressen
+cargo run --release -p funkloch-adressen -- pruefen bremen.adressen [--anzahl 1000]
+cargo run --release -p funkloch-adressen -- pruefen bremen.adressen --suche "Obernstraße" 12
+```
+
+Eigenes Crate, damit die Abhängigkeit `osmpbf` (MIT OR Apache-2.0, reines Rust) nicht in
+das Karten-Modul gelangt; Format und Namensvereinheitlichung nutzt es aus dem
+Bibliotheksteil von `funkloch-karte`. Zwei Durchgänge über die PBF-Datei (parallel je
+Block), Bericht auf stderr (gelesen, verworfen und warum, Dubletten), gleiche Eingabe
+ergibt eine byte-gleiche Datei. Der Datenstand kommt aus dem PBF-Kopf
+(`osmosis_replication_timestamp`).
+
+#### Messwerte (MacBook, Apple Silicon, Release, Geofabrik-Auszüge vom 30.11.2026)
+
+| | Bremen | Reg.-Bez. Detmold |
+|---|---|---|
+| PBF | 21 MB | 137 MB |
+| Adressen geschrieben (Dubletten verworfen) | 147 174 (4 574) | 583 747 (19 094) |
+| verworfen: Relationen / ohne Straße | 165 / 148 | 350 / 142 |
+| Gruppen / Straßennamen | 6 270 / 4 498 | 34 082 / 19 324 |
+| Datei | 724 KB = 4,9 Byte je Adresse | 3,07 MB = 5,3 Byte je Adresse |
+| davon Adressdaten / Verzeichnis | 3,7 B je Adresse / 28 B je Gruppe | 3,7 B je Adresse / 26 B je Gruppe |
+| Bauzeit / Arbeitsspeicher (max. RSS) | 0,4 s / 133 MB | 1,0 s / 291 MB |
+| Öffnen mit Prüfsumme | 0,1 ms | 0,4 ms (Seitencache) |
+| Leser im Speicher (Blockindex, Orte) | ~5 KB | ~27 KB |
+| 1000 zufällige Abfragen (Gruppen + Hausnummer) | 14 ms (14 µs je Abfrage) | 19 ms (19 µs je Abfrage) |
+| Prozess `pruefen` gesamt (max. RSS) | 7,5 MB | 7,6 MB |
+
+Hochgerechnet auf Deutschland (~20 Mio. Adressen): Datei ~100–110 MB, Leser ~1–2 MB im
+Speicher, Öffnen mit Prüfsumme einmal ~0,1 s im Seitencache. Der Bau braucht grob
+200–250 Byte je Adresse (Detmold), für Deutschland also ~5 GB – auf einem Rechner mit
+wenig Speicher besser je Bundesland bauen.
+
+#### Grenzen
+
+- Gruppen ohne PLZ und ohne Ort können weit verstreut liegen (Detmold: „Detmolder
+  Straße“ ohne PLZ, 12 Adressen über 50 km). Die Suche prüft deshalb jede Adresse
+  einzeln gegen den Bereich um die gefundene Straße.
+- Relationen mit Hausnummer (Multipolygon-Gebäude) fehlen noch (Bremen 165, Detmold 350).
+- Die Zuordnung hängt an `canon(name, false)`: ändert sich die Vereinheitlichung der
+  Straßensuche, müssen die Adresspakete neu gebaut werden (Blockindex und Sortierung).
 
 
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt
@@ -541,8 +600,9 @@ Metadaten jedes geladenen Pakets (als Text, HTML entfernt und maskiert).
   der Launcher im Info-Bereich und beim Entfernen auf liegenbleibende Moduldaten hin –
   das sollte zusammen mit dem Launcher entschieden werden. Ältere Launcher ignorieren das
   Feld; das Modul läuft dann ohne `--daten`.)
-- **Straßensuche** (umgesetzt in 0.2.1, siehe oben). Offen: Hausnummern (eigenes
-  Adresspaket), Gemeindegrenzen für eine genauere Ortszuordnung.
+- **Straßensuche** (umgesetzt in 0.2.1, siehe oben). Offen: Hausnummern (Format,
+  Bauwerkzeug und Leser seit 0.2.3; Suche, Oberfläche und Auffinden des Adresspakets fehlen),
+  Gemeindegrenzen für eine genauere Ortszuordnung.
 - **Höhenlinien/Relief**: bräuchten ein eigenes Höhenpaket (Raster-DEM als
   PMTiles, z. B. aus Copernicus GLO-30, Lizenz prüfen) und `raster-dem`/`hillshade`
   im Stil; Höhenlinien per `maplibre-contour` (BSD-3) wären möglich, kosten aber Größe.

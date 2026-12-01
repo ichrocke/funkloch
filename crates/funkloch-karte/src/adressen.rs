@@ -638,27 +638,20 @@ pub fn schreiben<W: Write>(mut w: W, kopf: &Kopf, s: Sammler) -> io::Result<Gesc
         let start = blocks.len();
         put(&mut blocks, chunk.len() as u64);
         put(&mut blocks, data.len() as u64);
-        let mut prev_canon: &[u8] = b"";
-        let mut prev_strasse = u32::MAX;
+        // Der Straßenname steht frontkodiert gegen den der vorigen Gruppe im
+        // Block; den vereinheitlichten Namen berechnet der Leser daraus.
+        let mut prev: &[u8] = b"";
         for g in chunk {
             if last_canon != Some(g.canon.as_str()) {
                 namen += 1;
                 last_canon = Some(&g.canon);
             }
-            let c = g.canon.as_bytes();
-            let k = shared(prev_canon, c);
+            let c = txt(&strassen, g.strasse).as_bytes();
+            let k = shared(prev, c);
             put(&mut blocks, k as u64);
             put(&mut blocks, (c.len() - k) as u64);
             blocks.extend_from_slice(&c[k..]);
-            prev_canon = c;
-            if g.strasse == prev_strasse {
-                put(&mut blocks, 0);
-            } else {
-                let s = txt(&strassen, g.strasse);
-                put(&mut blocks, s.len() as u64 + 1);
-                blocks.extend_from_slice(s.as_bytes());
-            }
-            prev_strasse = g.strasse;
+            prev = c;
             put_str(&mut blocks, txt(&plz, g.plz));
             put(
                 &mut blocks,
@@ -946,18 +939,20 @@ impl Adressen {
         let ob = read(head[2], head[3])?;
         let mut c = Cur { b: &ob, pos: 0 };
         let mut orte: Vec<String> = Vec::with_capacity(n_orte as usize);
-        let mut prev = String::new();
+        // Frontkodiert auf Byte-Ebene: Der gemeinsame Anfang kann mitten in
+        // einem UTF-8-Zeichen enden („Löhne“/„Lügde“), erst der ganze Name ist
+        // gültiges UTF-8.
+        let mut prev: Vec<u8> = Vec::new();
         for _ in 0..n_orte {
             let e = || bad("Orte");
             let k = c.upto(prev.len() as u64).ok_or_else(e)? as usize;
-            let rest = c.text(MAX_NAME).ok_or_else(e)?;
-            let mut s = prev.get(..k).ok_or_else(e)?.to_string();
-            s.push_str(rest);
-            if s.len() > MAX_NAME {
+            let l = c.upto(MAX_NAME as u64).ok_or_else(e)?;
+            prev.truncate(k);
+            prev.extend_from_slice(c.bytes(l).ok_or_else(e)?);
+            if prev.len() > MAX_NAME {
                 return Err(e());
             }
-            prev.clone_from(&s);
-            orte.push(s);
+            orte.push(std::str::from_utf8(&prev).map_err(|_| e())?.to_string());
         }
         if !c.done() {
             return Err(bad("Orte"));
@@ -1024,6 +1019,12 @@ impl Adressen {
             + self.orte.iter().map(|s| s.capacity() + 24).sum::<usize>()
     }
 
+    /// Erster vereinheitlichter Name jedes Verzeichnisblocks (für Prüf- und
+    /// Messwerkzeuge).
+    pub fn blockanfaenge(&self) -> impl Iterator<Item = &str> + '_ {
+        (0..self.bkey_ends.len()).filter_map(|i| std::str::from_utf8(self.bkey(i)).ok())
+    }
+
     fn bkey(&self, i: usize) -> &[u8] {
         let s = if i == 0 {
             0
@@ -1083,19 +1084,18 @@ impl Adressen {
         let mut doff = c.upto(self.head[9])?;
         let mut name: Vec<u8> = Vec::new();
         let mut strasse = String::new();
+        let mut key = String::new();
         for _ in 0..n {
             let s = c.upto(name.len() as u64)? as usize;
             let l = c.upto(MAX_NAME as u64)?;
-            name.truncate(s);
-            name.extend_from_slice(c.bytes(l)?);
-            if name.len() > MAX_NAME {
-                return None;
-            }
-            let sl = c.upto(MAX_NAME as u64 + 1)?;
-            if sl > 0 {
-                strasse = std::str::from_utf8(c.bytes(sl - 1)?).ok()?.to_string();
-            } else if strasse.is_empty() {
-                return None;
+            if s != name.len() || l > 0 || strasse.is_empty() {
+                name.truncate(s);
+                name.extend_from_slice(c.bytes(l)?);
+                if name.is_empty() || name.len() > MAX_NAME {
+                    return None;
+                }
+                strasse = std::str::from_utf8(&name).ok()?.to_string();
+                key = canon(&strasse, false);
             }
             let plz = c.text(MAX_PLZ)?;
             let ort = match c.upto(self.orte.len() as u64)? {
@@ -1118,7 +1118,7 @@ impl Adressen {
                 (w + dw) as f64 / SKALA,
                 (s + dh) as f64 / SKALA,
             ];
-            if name == k && bereich.is_none_or(|b| schneidet(&aus, &b)) {
+            if key.as_bytes() == k && bereich.is_none_or(|b| schneidet(&aus, &b)) {
                 out.push(Gruppe {
                     name: strasse.clone(),
                     plz: plz.to_string(),

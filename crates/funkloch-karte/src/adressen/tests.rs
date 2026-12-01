@@ -112,16 +112,22 @@ fn hausnummern_lesen() {
 fn rundreise() {
     let (b, w) = bauen(&[
         adr("Musterstraße", "12", "33602", "Bielefeld", 8.53, 52.02),
+        adr("Мира улица", "3", "", "Київ", 30.5, 50.4),
         adr("Musterstraße", "10", "33602", "Bielefeld", 8.5301, 52.0201),
         adr("Musterstraße", "12a", "33602", "Bielefeld", 8.5302, 52.0202),
         adr("Anderer Weg", "1", "33602", "Bielefeld", 8.54, 52.03),
     ]);
-    assert_eq!(w.adressen, 4);
-    assert_eq!(w.gruppen, 2);
-    assert_eq!(w.namen, 2);
+    assert_eq!(w.adressen, 5);
+    assert_eq!(w.gruppen, 3);
+    assert_eq!(w.namen, 3);
     let a = Adressen::aus_bytes(b).unwrap();
     assert_eq!(a.kopf(), &kopf());
-    assert_eq!(a.anzahl(), 4);
+    assert_eq!(a.anzahl(), 5);
+    let g = a.gruppen("Мира улица", None).unwrap();
+    assert_eq!(
+        (g[0].name.as_str(), g[0].ort.as_str()),
+        ("Мира улица", "Київ")
+    );
     // Gleiche Vereinheitlichung wie die Straßensuche: „Musterstr.“ findet „Musterstraße“.
     let g = a.gruppen("Musterstr.", None).unwrap();
     assert_eq!(g.len(), 1);
@@ -284,6 +290,36 @@ fn fehlende_plz() {
     assert!(g.iter().all(|g| g.plz.is_empty()));
     let orte: Vec<&str> = g.iter().map(|g| g.ort.as_str()).collect();
     assert_eq!(orte, ["", "Bremen", "Bremerhaven"]);
+}
+
+#[test]
+fn orte_mit_umlauten() {
+    // Gemeinsamer Anfang endet mitten in „ö“/„ü“ (gleiches erstes Byte).
+    let orte = [
+        "Löhne",
+        "Lügde",
+        "Lübbecke",
+        "Ölde",
+        "Örlinghausen",
+        "Ürdingen",
+    ];
+    let v: Vec<Adresse> = orte
+        .iter()
+        .enumerate()
+        .map(|(i, o)| adr("Weg", "1", "", o, 8.0 + i as f64, 52.0))
+        .collect();
+    let (b, _) = bauen(&v);
+    let a = Adressen::aus_bytes(b).unwrap();
+    let mut got: Vec<String> = a
+        .gruppen("Weg", None)
+        .unwrap()
+        .into_iter()
+        .map(|g| g.ort)
+        .collect();
+    got.sort();
+    let mut want: Vec<String> = orte.iter().map(|s| s.to_string()).collect();
+    want.sort();
+    assert_eq!(got, want);
 }
 
 #[test]

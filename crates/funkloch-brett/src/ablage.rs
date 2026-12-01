@@ -53,17 +53,59 @@ impl From<io::Error> for UploadFehler {
     }
 }
 
+/// Unsichtbare Zeichen ohne Breite (Formatzeichen, Variantenwähler, „Tags“):
+/// Mit ihnen sähen zwei verschiedene Namen gleich aus.
+fn unsichtbar(c: char) -> bool {
+    matches!(c,
+        '\u{00AD}' | '\u{034F}' | '\u{17B4}' | '\u{17B5}' | '\u{180B}'..='\u{180F}'
+        | '\u{200B}'..='\u{200D}' | '\u{2060}'..='\u{2065}' | '\u{206A}'..='\u{206F}'
+        | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}'
+        | '\u{1D173}'..='\u{1D17A}' | '\u{E0000}'..='\u{E0FFF}')
+}
+
+/// Zeichen, die wie ein Leerzeichen aussehen, aber als Buchstabe gelten: Mit
+/// vielen davon ließe sich die echte Endung aus dem Blick schieben
+/// (`Rechnung.pdf            .exe`). Sie zählen hier als Leerraum.
+fn leer_aussehend(c: char) -> bool {
+    matches!(
+        c,
+        '\u{115F}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{FFA0}'
+    )
+}
+
+/// Gerätenamen, die Windows in jedem Ordner anders behandelt (mit und ohne Endung).
+fn reserviert(name: &str) -> bool {
+    let stamm = name.split('.').next().unwrap_or("").trim().to_uppercase();
+    let nummer = |vor: &str| {
+        stamm.strip_prefix(vor).is_some_and(|r| {
+            let mut z = r.chars();
+            matches!(
+                (z.next(), z.next()),
+                (Some('0'..='9' | '\u{00B9}' | '\u{00B2}' | '\u{00B3}'), None)
+            )
+        })
+    };
+    matches!(
+        stamm.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$"
+    ) || nummer("COM")
+        || nummer("LPT")
+}
+
 /// Macht aus einem mitgeschickten Dateinamen einen sicheren: nur der letzte
-/// Pfadteil, ohne Steuer-, Richtungs- und Sonderzeichen, ohne führende Punkte
-/// (keine versteckten Dateien), gekürzt mit Endung, Windows-tauglich.
+/// Pfadteil, ohne Steuer-, Richtungs- und Sonderzeichen, ohne unsichtbare
+/// Zeichen, ohne führende Punkte (keine versteckten Dateien), gekürzt mit
+/// Endung, Windows-tauglich.
 pub fn name_bereinigen(roh: &str) -> String {
     let letzter = roh.rsplit(['/', '\\']).next().unwrap_or("");
     let n: String = letzter
         .chars()
-        .filter(|&c| !richtungszeichen(c))
+        .filter(|&c| !richtungszeichen(c) && !unsichtbar(c))
         .map(|c| {
             if c.is_control() || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|') {
                 '_'
+            } else if leer_aussehend(c) {
+                ' '
             } else {
                 c
             }
@@ -93,17 +135,7 @@ pub fn name_bereinigen(roh: &str) -> String {
             stamm.pop();
         }
     }
-    let stamm = n
-        .split('.')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_ascii_uppercase();
-    let reserviert = matches!(stamm.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (stamm.len() == 4
-            && (stamm.starts_with("COM") || stamm.starts_with("LPT"))
-            && stamm.as_bytes()[3].is_ascii_digit());
-    if reserviert {
+    if reserviert(&n) {
         n.insert(0, '_');
     }
     if n.is_empty() {
@@ -114,13 +146,53 @@ pub fn name_bereinigen(roh: &str) -> String {
 }
 
 /// Darf dieser Name aus der Ablage ausgeliefert werden? Genau ein Dateiname,
-/// nicht versteckt (auch keine Zwischendateien), ohne Steuerzeichen.
+/// nicht versteckt (auch keine Zwischendateien), ohne Steuerzeichen. Unter
+/// Windows auch ohne `:` (`C:name` wäre ein Pfad auf einem Laufwerk,
+/// `name:strom` ein zweiter Datenstrom derselben Datei).
 pub fn gueltiger_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('.')
         && !name.contains(['/', '\\'])
         && !name.chars().any(char::is_control)
         && name != ".."
+        && !(cfg!(windows) && name.contains(':'))
+}
+
+/// Markiert eine empfangene Datei als „aus dem Netz“, so wie es ein Browser beim
+/// Herunterladen tut: unter macOS die Quarantäne-Kennung, unter Windows die
+/// Zonen-Kennung (`Zone.Identifier`, Zone 3 = Internet). Öffnet jemand die Datei
+/// per Doppelklick im Dateimanager, fragt das System bei Programmen, Skripten und
+/// Verknüpfungen erst nach bzw. lässt sie prüfen, statt sie still auszuführen.
+/// Geht das nicht (Dateisystem ohne solche Angaben), bleibt die Datei ohne.
+#[allow(unused_variables)]
+fn als_fremd_markieren(f: &fs::File, pfad: &std::path::Path) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        let jetzt = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        // Aufbau wie bei Browsern: Kennzeichen; Zeit (hex); Programm; (leer).
+        let wert = format!("0083;{jetzt:08x};funkloch-brett;");
+        // SAFETY: gültiger Deskriptor, nullterminierter Name, Zeiger und Länge
+        // gehören zu `wert`.
+        unsafe {
+            libc::fsetxattr(
+                f.as_raw_fd(),
+                c"com.apple.quarantine".as_ptr(),
+                wert.as_ptr().cast(),
+                wert.len(),
+                0,
+                0,
+            );
+        }
+    }
+    #[cfg(windows)]
+    {
+        let mut strom = pfad.as_os_str().to_owned();
+        strom.push(":Zone.Identifier");
+        let _ = fs::write(strom, b"[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
 }
 
 impl Brett {
@@ -163,9 +235,22 @@ impl Brett {
         v
     }
 
+    /// Steht genau dieser Name als Eintrag in der Ablage? Nur solche Namen
+    /// werden geöffnet: Was das Dateisystem sonst noch auf eine Datei abbildet
+    /// (andere Groß-/Kleinschreibung, Kurznamen, Punkt oder Leerzeichen am Ende,
+    /// Gerätenamen, Laufwerks- und Datenstrom-Schreibweisen unter Windows),
+    /// kommt in keiner Verzeichnisliste vor.
+    pub fn datei_vorhanden(&self, name: &str) -> bool {
+        gueltiger_name(name)
+            && fs::read_dir(self.ablage_ordner()).is_ok_and(|rd| {
+                rd.filter_map(Result::ok)
+                    .any(|e| e.file_name().to_str() == Some(name))
+            })
+    }
+
     /// Öffnet eine Datei zum Herunterladen: (Datei, Größe).
     pub fn datei_oeffnen(&self, name: &str) -> Result<(fs::File, u64), Fehler> {
-        if !gueltiger_name(name) {
+        if !self.datei_vorhanden(name) {
             return Err(Fehler::NichtGefunden);
         }
         let p = self.ablage_ordner().join(name);
@@ -180,10 +265,10 @@ impl Brett {
 
     /// Verschiebt eine Datei nach `entfernt/`.
     pub fn datei_entfernen(&self, name: &str) -> Result<(), Fehler> {
-        if !gueltiger_name(name) {
+        let _s = self.sperren();
+        if !self.datei_vorhanden(name) {
             return Err(Fehler::NichtGefunden);
         }
-        let _s = self.sperren();
         let p = self.ablage_ordner().join(name);
         match fs::symlink_metadata(&p) {
             Ok(m) if m.is_file() => {}
@@ -227,6 +312,7 @@ impl Brett {
             if name.trim().is_empty() && n == 0 {
                 return Err(UploadFehler::KeineDatei);
             }
+            als_fremd_markieren(&f, &tmp);
             f.sync_all()?;
             drop(f);
             let name = name_bereinigen(&name);
@@ -495,6 +581,21 @@ mod tests {
             ("com1", "_com1"),
             ("x\u{202E}gpj.exe", "xgpj.exe"),
             ("zeile\nzwei", "zeile_zwei"),
+            // Unsichtbares und Leer-Aussehendes: Die Endung bleibt im Blick.
+            (
+                "Rechnung.pdf\u{3164}\u{3164}\u{2800}\u{3164}.exe",
+                "Rechnung.pdf .exe",
+            ),
+            ("a\u{200B}b\u{FEFF}\u{00AD}.txt", "ab.txt"),
+            ("\u{061C}x\u{E0041}.txt", "x.txt"),
+            ("\u{3164}.exe", "exe"),
+            // Weitere Gerätenamen unter Windows.
+            ("CONIN$", "_CONIN$"),
+            ("conout$.txt", "_conout$.txt"),
+            ("COM\u{00B9}.txt", "_COM\u{00B9}.txt"),
+            ("lpt\u{00B3}", "_lpt\u{00B3}"),
+            ("COM10.txt", "COM10.txt"),
+            ("Computer.txt", "Computer.txt"),
         ] {
             assert_eq!(name_bereinigen(roh), gut, "{roh:?}");
         }
@@ -537,6 +638,26 @@ mod tests {
             b.datei_oeffnen("../aushaenge"),
             Err(Fehler::NichtGefunden)
         ));
+        // Nur der Name genau wie im Ordner, keine andere Schreibweise.
+        assert!(b.datei_oeffnen(&name2).is_ok());
+        for anders in [
+            "BÖSE (2).HTML".to_string(),
+            format!("{name2}."),
+            format!("{name2} "),
+            format!("C:{name2}"),
+            format!("{name2}::$DATA"),
+            "NUL".to_string(),
+        ] {
+            assert!(
+                matches!(b.datei_oeffnen(&anders), Err(Fehler::NichtGefunden)),
+                "{anders}"
+            );
+            assert!(matches!(
+                b.datei_entfernen(&anders),
+                Err(Fehler::NichtGefunden)
+            ));
+        }
+        assert_eq!(b.dateien().len(), 1);
     }
 
     #[test]

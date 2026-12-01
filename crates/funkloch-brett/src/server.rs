@@ -11,9 +11,14 @@
 //!   Anfrage mit `X-Forwarded-Host`/`-Proto` an (vom Browser gesetzte Werte
 //!   verwirft die Freigabe).
 //! - Strenge Content-Security-Policy, keine externen Ressourcen.
+//! - Große Antworten (Dateien, lange Seiten) schickt je ein eigener Thread
+//!   ([`MAX_SENDER`]): Ein Empfänger, der nicht liest, hält sonst einen der
+//!   wenigen Arbeits-Threads fest.
 
 use std::io::Read;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use funkloch_core::i18n::Arg;
 use funkloch_core::theme::{self, Palette};
@@ -31,6 +36,18 @@ form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 /// Größter angenommener Formular-Inhalt (Formular-Kodierung bläht bis zu 9× auf:
 /// ein Zeichen aus 3 Byte UTF-8 wird zu `%XX%XX%XX`).
 pub const MAX_FORMULAR: usize = 256 * 1024;
+
+/// Antworten bis zu dieser Größe schickt der Arbeits-Thread selbst: Sie passen
+/// immer in den Sendepuffer der Verbindung, das Senden kann also nicht hängen.
+const KLEIN: usize = 16 * 1024;
+
+/// Höchstens so viele große Antworten (Dateien, lange Seiten) werden gleichzeitig
+/// gesendet; jede hat ihren eigenen Thread. Darüber: 503.
+pub const MAX_SENDER: usize = 64;
+
+/// Spielraum eines Uploads über die Dateigröße hinaus (Formularrahmen, Dateiname,
+/// weitere Felder).
+const UPLOAD_RAHMEN: u64 = 64 * 1024;
 
 /// Kopf, mit dem die Freigabe meldet: Diese Anfrage kommt von einem anderen Gerät,
 /// und das Modul ist ohne Zugangscode nur lesend freigegeben.
@@ -237,6 +254,10 @@ pub struct App {
     token: String,
     theme_css: String,
     favicon: String,
+    /// Wird beendet (dann ist ein Fehler beim Annehmen kein Ausfall).
+    endet: AtomicBool,
+    /// Laufende Sende-Threads für große Antworten.
+    sender: Arc<AtomicUsize>,
 }
 
 impl App {
@@ -252,7 +273,14 @@ impl App {
             token: neues_token(),
             theme_css: theme::css(th),
             favicon: favicon(&th.light, &th.dark),
+            endet: AtomicBool::new(false),
+            sender: Arc::new(AtomicUsize::new(0)),
         }
+    }
+
+    /// Meldet, dass das Programm jetzt beendet wird (vor `Server::unblock`).
+    pub fn beenden(&self) {
+        self.endet.store(true, Ordering::SeqCst);
     }
 
     /// Lädt die Texte der eingestellten Sprache.
@@ -459,7 +487,10 @@ impl App {
                 Antwort::neu(200, "image/svg+xml", self.favicon.as_bytes())
             }
             ["ablage"] => {
-                let m = if let Some(n) = q("hochgeladen") {
+                // Nur für Dateien, die es gibt: sonst ließe sich über die Adresse
+                // beliebiger Text als Meldung der Seite ausgeben.
+                let m = if let Some(n) = q("hochgeladen").filter(|n| self.brett.datei_vorhanden(n))
+                {
                     seiten::meldung(
                         &t.tr_args("brett-hochgeladen", &[("name", Arg::from(n))]),
                         false,
@@ -600,11 +631,14 @@ impl App {
             }
             let max = self.brett.grenzen().max_datei;
             // Formularrahmen und Dateiname brauchen einige hundert Byte.
-            if laenge.is_some_and(|l| l as u64 > max + 64 * 1024) {
+            if laenge.is_some_and(|l| l as u64 > max + UPLOAD_RAHMEN) {
                 let m = seiten::meldung(&self.upload_fehlertext(t, &UploadFehler::ZuGross), true);
                 return self.ablage_seite(t, &z, 413, &m);
             }
-            match self.brett.hochladen(koerper, &grenze) {
+            // Auch ohne Längenangabe (chunked) wird nie mehr gelesen: Sonst könnte
+            // ein Formular aus endlos vielen kleinen Feldern den Thread festhalten.
+            let mut begrenzt = koerper.take(max + UPLOAD_RAHMEN);
+            match self.brett.hochladen(&mut begrenzt, &grenze) {
                 Ok(name) => Antwort::weiter(
                     self.ctx(t, &z)
                         .url(&format!("/ablage?hochgeladen={}", kodieren(&name))),
@@ -680,6 +714,23 @@ pub fn status_fuer(e: &Fehler) -> u16 {
     }
 }
 
+/// Antwort auf eine zu große Anfrage (vor jeder weiteren Prüfung).
+fn zu_gross() -> Antwort {
+    sicherheitskoepfe(Antwort::text(413, "Anfrage zu groß\n"))
+}
+
+/// Antwort, wenn schon [`MAX_SENDER`] große Antworten unterwegs sind.
+fn ausgelastet() -> Antwort {
+    sicherheitskoepfe(
+        Antwort::text(
+            503,
+            "Gerade ist zu viel los. Bitte gleich noch einmal versuchen.\n",
+        )
+        .mit("Retry-After", "5")
+        .mit("Cache-Control", "no-store"),
+    )
+}
+
 /// Sicherheitsköpfe für jede Antwort.
 fn sicherheitskoepfe(mut a: Antwort) -> Antwort {
     if a.kopfzeile("Content-Security-Policy").is_none() {
@@ -740,7 +791,21 @@ fn verwerfen(req: &mut tiny_http::Request, hoechstens: u64) {
 /// Beantwortet Anfragen, bis der Server beendet wird (`unblock`).
 pub fn serve(server: &tiny_http::Server, app: &App) {
     let t = app.texte();
-    while let Ok(mut req) = server.recv() {
+    loop {
+        let mut req = match server.recv() {
+            Ok(req) => req,
+            Err(e) => {
+                // Beim Beenden normal. Sonst nimmt der Server nichts mehr an
+                // (etwa: zu viele offene Dateien) und erholt sich nicht: lieber
+                // sichtbar enden, als ohne lauschenden Server weiterzulaufen.
+                if !app.endet.load(Ordering::SeqCst) {
+                    eprintln!("funkloch-brett: Server nimmt nichts mehr an ({e}); beende");
+                    let _sperre = app.brett.sperren();
+                    std::process::exit(1);
+                }
+                return;
+            }
+        };
         let methode = req.method().as_str().to_ascii_uppercase();
         let url = req.url().to_string();
         let kopf = KopfListe(
@@ -759,13 +824,13 @@ pub fn serve(server: &tiny_http::Server, app: &App) {
             let antwort = app.hochladen(&t, &url, &kopf, req.as_reader(), laenge);
             // Rest begrenzt lesen, damit der Browser die Antwort sieht.
             verwerfen(&mut req, 32 * 1024 * 1024);
-            senden(req, antwort);
+            abgeben(req, antwort, &app.sender);
             continue;
         }
         let laenge = req.body_length().unwrap_or(0);
         let antwort = if laenge > MAX_FORMULAR {
             verwerfen(&mut req, MAX_FORMULAR as u64 * 4);
-            Antwort::text(413, "Anfrage zu groß\n")
+            zu_gross()
         } else {
             let mut koerper = Vec::new();
             let gelesen = req
@@ -776,12 +841,45 @@ pub fn serve(server: &tiny_http::Server, app: &App) {
                 continue;
             }
             if koerper.len() > MAX_FORMULAR {
-                Antwort::text(413, "Anfrage zu groß\n")
+                zu_gross()
             } else {
                 app.handle(&t, &methode, &url, &kopf, &koerper)
             }
         };
-        senden(req, antwort);
+        abgeben(req, antwort, &app.sender);
+    }
+}
+
+/// Zählt einen Sende-Thread, solange er läuft.
+struct Platz(Arc<AtomicUsize>);
+
+impl Drop for Platz {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Schickt die Antwort: Kleines sofort, Großes (Dateien, lange Seiten) in einem
+/// eigenen Thread. tiny_http kennt kein Zeitlimit beim Senden; liest der
+/// Empfänger nicht, hängt das Senden – das darf keinen Arbeits-Thread treffen.
+fn abgeben(req: tiny_http::Request, antwort: Antwort, sender: &Arc<AtomicUsize>) {
+    if antwort.datei.is_none() && antwort.inhalt.len() <= KLEIN {
+        return senden(req, antwort);
+    }
+    let platz = Platz(Arc::clone(sender));
+    if sender.fetch_add(1, Ordering::SeqCst) >= MAX_SENDER {
+        drop(platz);
+        return senden(req, ausgelastet());
+    }
+    // Startet der Thread nicht, fallen Anfrage und Platz weg (Verbindung zu).
+    let gestartet = std::thread::Builder::new()
+        .name("senden".into())
+        .spawn(move || {
+            let _platz = platz;
+            senden(req, antwort);
+        });
+    if let Err(e) = gestartet {
+        eprintln!("funkloch-brett: Thread startet nicht: {e}");
     }
 }
 
@@ -978,6 +1076,42 @@ mod tests {
         }
         assert_eq!(a.handle(&t, "GET", "/gibtsnicht", &[HOST], b"").status, 404);
         assert_eq!(a.handle(&t, "DELETE", "/", &[HOST], b"").status, 405);
+    }
+
+    /// Liefert endlos Formularfelder ohne Datei und zählt mit.
+    struct Endlos(usize);
+    impl Read for Endlos {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            const TEIL: &[u8] =
+                b"--XyZ\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nwert\r\n";
+            if self.0 > 256 * 1024 * 1024 {
+                return Err(std::io::ErrorKind::Other.into());
+            }
+            let ab = self.0 % TEIL.len();
+            let n = buf.len().min(TEIL.len() - ab);
+            buf[..n].copy_from_slice(&TEIL[ab..ab + n]);
+            self.0 += n;
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn upload_ohne_laenge_liest_nicht_endlos() {
+        let (_d, a) = app(false, "");
+        let t = a.texte();
+        let url = format!("/ablage/hochladen?token={}", a.token);
+        let mut quelle = Endlos(0);
+        let r = a.hochladen(
+            &t,
+            &url,
+            &[HOST, ("Content-Type", "multipart/form-data; boundary=XyZ")],
+            &mut quelle,
+            None,
+        );
+        assert_eq!(r.status, 400);
+        let max = a.brett.grenzen().max_datei + UPLOAD_RAHMEN;
+        assert!(quelle.0 as u64 <= max, "{} Byte gelesen", quelle.0);
+        assert!(a.brett.dateien().is_empty());
     }
 
     #[test]

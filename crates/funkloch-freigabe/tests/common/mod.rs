@@ -32,7 +32,18 @@ impl Freigabe {
 
     /// Wie `start_mit`, mit zusätzlichen Umgebungsvariablen.
     pub fn start_env(basis: &[&str], args: &[&str], env: &[(&str, &str)]) -> Self {
-        let mut child = Command::new(EXE)
+        Self::start_befehl(Command::new(EXE), basis, args, env)
+    }
+
+    /// Wie `start_env`, aber mit vorbereitetem Aufruf (z. B. über `sh` mit
+    /// kleiner Grenze für offene Dateien).
+    pub fn start_befehl(
+        mut befehl: Command,
+        basis: &[&str],
+        args: &[&str],
+        env: &[(&str, &str)],
+    ) -> Self {
+        let mut child = befehl
             .args(basis)
             .args(args)
             .env_remove("FUNKLOCH_FREIGABE_CODE")

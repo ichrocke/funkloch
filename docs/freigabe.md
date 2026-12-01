@@ -194,7 +194,22 @@ Grenzen (ehrlich):
 - Ein Modul, das mitten in einer Antwort mit bekannter Länge abbricht: Der Browser
   merkt das erst an seinem eigenen Zeitlimit (`tiny_http` lässt sich die
   Verbindung nicht aus der Hand nehmen).
-- Langsame Clients (Handy im Ruhezustand) halten einen Thread, bis TCP aufgibt.
+- Langsame Clients (Handy im Ruhezustand) halten einen Thread, bis TCP aufgibt. Das
+  lässt sich ausnutzen (Sicherheitsprüfung zum Brett, noch offen): Ein Gerät, das große
+  Antworten anfordert und nicht liest, belegt Plätze, bis alle 256 voll sind (dann 503
+  für alle); auch die Verbindung zum Modul bleibt so lange offen. Es fehlt ein Zeitlimit
+  für stockende Empfänger und eine Grenze je Gerät.
+- Jede weitergereichte Anfrage wird erst ganz gelesen (bis 16 MiB). 256 gleichzeitige
+  große Anfragen brauchen also bis zu 4 GiB Arbeitsspeicher (gemessen: 12 hängende
+  Anfragen ≈ 200 MB). Bei schreibenden Modulen braucht es dafür den Zugangscode, bei
+  nur lesenden Modulen ohne Code nicht.
+- Offene Verbindungen (ab 0.1.5 entschärft): tiny_http beendet seine Annahme-Schleife
+  beim ersten Fehler endgültig. Unter macOS (256 offene Dateien je Programm, zwei je
+  Verbindung) reichten dafür rund 127 offene Verbindungen eines beliebigen Geräts, auch
+  ohne Zugangscode; das Programm lief dann weiter, ohne erreichbar zu sein. Jetzt hebt
+  es die Grenze beim Start auf 2048 an und beendet sich mit Meldung und Status 1, wenn
+  trotzdem nichts mehr angenommen wird. Rechnerisch legen rund 1000 offene Verbindungen die
+  Freigabe also weiterhin lahm (sie endet dann sichtbar); eine Grenze je Gerät fehlt.
 - macOS: Die Anwendungs-Firewall fragt beim ersten Start, ob eingehende
   Verbindungen erlaubt sind; ohne Zustimmung erreicht kein anderes Gerät die
   Freigabe (Loopback geht weiter). Bei einem signierten Release fragt sie einmal.

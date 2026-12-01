@@ -513,3 +513,53 @@ fn forwarded_headers_set_and_origin_passed() {
         .collect();
     assert_eq!(alle.len(), 2, "genau Host und Proto: {alle:?}");
 }
+
+/// Startet das Programm über `sh` mit kleiner Grenze für offene Dateien.
+#[cfg(unix)]
+fn mit_grenze(ulimit: &str) -> Freigabe {
+    let mut c = std::process::Command::new("sh");
+    c.arg("-c")
+        .arg(format!("{ulimit}; exec \"$0\" \"$@\""))
+        .arg(EXE);
+    Freigabe::start_befehl(c, &["--bind", "127.0.0.1", "--port", "0"], &[], &[])
+}
+
+/// Gut hundert offene Verbindungen eines Geräts dürfen die Freigabe nicht still
+/// sterben lassen (macOS erlaubt Programmen sonst nur 256 offene Dateien, jede
+/// Verbindung braucht zwei): Das Programm hebt seine Grenze beim Start an.
+#[cfg(unix)]
+#[test]
+fn viele_verbindungen_ueberlebt() {
+    let f = mit_grenze("ulimit -S -n 64");
+    let offen: Vec<std::net::TcpStream> = (0..100)
+        .filter_map(|_| std::net::TcpStream::connect(("127.0.0.1", f.port)).ok())
+        .collect();
+    std::thread::sleep(Duration::from_millis(500));
+    drop(offen);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(f.get("/health").status, 200);
+}
+
+/// Reicht auch die angehobene Grenze nicht, beendet sich das Programm mit einer
+/// Meldung, statt ohne lauschenden Server weiterzulaufen.
+#[cfg(unix)]
+#[test]
+fn ohne_annahme_beendet_es_sich() {
+    let mut f = mit_grenze("ulimit -n 40");
+    let offen: Vec<std::net::TcpStream> = (0..60)
+        .filter_map(|_| std::net::TcpStream::connect(("127.0.0.1", f.port)).ok())
+        .collect();
+    let start = Instant::now();
+    let status = loop {
+        if let Some(s) = f.child.try_wait().unwrap() {
+            break s;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "läuft ohne Server weiter"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(status.code(), Some(1));
+    drop(offen);
+}

@@ -65,8 +65,38 @@ nosniff`, CSP `default-src 'none'; sandbox` – eine hochgeladene HTML-Datei lä
 nie im Browser. Dateinamen werden bereinigt: nur der letzte Pfadteil, keine Steuer- und
 Sonderzeichen (`/ \ : * ? " < > |`), keine führenden Punkte (keine versteckten Dateien
 wie `.htaccess`), höchstens 120 Zeichen (Endung bleibt), reservierte Windows-Namen
-bekommen ein `_`, doppelte Namen werden zu `Name (2).ext`. Gelesen werden nur normale
-Dateien direkt in `ablage/` (keine Unterordner, keine Verknüpfungen).
+bekommen ein `_` (auch `CONIN$`, `CONOUT$`, `COM¹` …), doppelte Namen werden zu
+`Name (2).ext`. Unsichtbare Zeichen (Breite null, Richtungszeichen, Variantenwähler)
+fallen weg, leer aussehende Buchstaben (z. B. U+3164, U+2800) zählen als Leerraum – so
+lässt sich die echte Endung nicht aus dem Blick schieben (`Rechnung.pdf      .exe`).
+Gelesen werden nur normale Dateien direkt in `ablage/` (keine Unterordner, keine
+Verknüpfungen), und nur unter **genau dem Namen aus der Verzeichnisliste**: Andere
+Schreibweisen, die das Dateisystem auf dieselbe Datei abbildet (Groß-/Kleinschreibung,
+Punkt oder Leerzeichen am Ende, Kurznamen, unter Windows `C:name`, `name:strom`,
+Gerätenamen), geben 404.
+
+**Doppelklick am Rechner.** Die Dateien liegen unverändert im Datenordner. Damit ein
+Doppelklick im Dateimanager nichts still ausführt, markiert das Brett jede empfangene
+Datei wie ein Browser einen Download: unter macOS mit der Quarantäne-Kennung
+(`com.apple.quarantine`), unter Windows mit der Zonen-Kennung (`Zone.Identifier`,
+Zone 3). Das System fragt dann bei Programmen, Skripten und Verknüpfungen nach bzw.
+prüft sie. Unter Linux und macOS haben die Dateien kein Ausführungsrecht. Das ist
+ein Netz, kein Freibrief: Auf Datenträgern ohne solche Angaben (FAT/exFAT) fehlt die
+Markierung, und Dokumente mit Makros oder Lücken im öffnenden Programm bleiben ein
+Risiko – Dateien von Unbekannten mit derselben Vorsicht öffnen wie einen Mail-Anhang.
+
+**Auslastung.** Vier Arbeits-Threads nehmen Anfragen an; kleine Antworten schicken sie
+selbst. Große Antworten (Dateien, Seiten über 16 KiB) schickt je ein eigener Thread,
+höchstens 64 zugleich, darüber gibt es 503 mit `Retry-After`. So hält ein Gerät, das
+einen Download anfordert und nicht liest, keinen Arbeits-Thread fest (vorher reichten
+vier solche Verbindungen, um das Brett für alle anzuhalten). Ein Upload liest auch ohne
+Längenangabe nie mehr als Dateigrenze plus 64 KiB. Beim Start hebt das Programm seine
+Grenze für offene Dateien auf 2048 an (macOS: sonst 256); nimmt der Server trotzdem
+nichts mehr an (tiny_http beendet seine Annahme-Schleife beim ersten Fehler endgültig),
+beendet sich das Programm mit einer Meldung und Status 1, statt unerreichbar
+weiterzulaufen. Jede Antwort trägt die Sicherheitsköpfe, auch 413 und 503. Die Meldung
+„Abgelegt als …“ erscheint nur für Dateien, die es gibt (kein frei wählbarer Text über
+die Adresse).
 
 **Privates.** Die Seite sagt deutlich: Alle im Netz können mitlesen, die Verbindung
 ist unverschlüsselt (`http://`) – nichts Privates aushängen oder ablegen.
@@ -130,11 +160,30 @@ Weiterleitungsköpfe, Upload mit bösen Namen (`../../x.html`, `.htaccess`, 400 
 doppelt), HTML-Datei nur als `application/octet-stream`-Anhang mit `sandbox`, kein
 Pfadausbruch beim Herunterladen, Größengrenze mit `Content-Length` und ohne
 (`Transfer-Encoding: chunked`, Abbruch beim Strömen, keine Reste), Beenden.
+Aus der Sicherheitsprüfung: hängende Downloads (8 und 78 Verbindungen, die nicht lesen:
+Brett antwortet weiter, 503 an der Obergrenze, danach wieder frei), Sicherheitsköpfe
+bei 413, Meldung nur für vorhandene Dateien, nur genaue Namen (404 für `liste.txt`
+statt `Liste.txt`, `C:…`, `…::$DATA`), Quarantäne-Kennung unter macOS, viele offene
+Verbindungen bei kleiner Deskriptor-Grenze (Unix), Ende mit Status 1, wenn der Server
+nichts mehr annimmt, endloses Formular ohne Längenangabe, unsichtbare Zeichen und
+weitere Gerätenamen in Dateinamen.
 
 ## Grenzen dieser Fassung
 
 - Kein Schutz gegen Fluten innerhalb der Grenzen (keine Begrenzung je Gerät): Wer den
   Code kennt, kann das Brett bis zur Obergrenze füllen. Abhilfe am Rechner: entfernen.
+- Kein Zeitlimit beim Senden (tiny_http gibt die Verbindung nicht aus der Hand): Wer 64
+  große Antworten anfordert und nicht liest, sperrt Downloads und lange Seiten für
+  alle, solange er die Verbindungen hält – dafür reicht Lesezugriff. Kurze Seiten,
+  Aushängen und `/health` gehen weiter. Wirklich beheben lässt sich das nur in der
+  Freigabe (Zeitlimit für stockende Empfänger, Grenze je Gerät) oder mit einem anderen
+  HTTP-Server.
+- Direkt auf Loopback (nicht über die Freigabe) kann ein Programm auf dem eigenen
+  Rechner die vier Arbeits-Threads mit langsam gesendeten Anfragen belegen. Über die
+  Freigabe geht das nicht: Sie liest jede Anfrage erst ganz und reicht sie dann weiter.
+- Der Name eines Aushangs ist frei wählbar; es gibt keine Konten. Wer schreiben darf,
+  kann unter jedem Namen schreiben.
+- Die Markierung „aus dem Netz“ ist unter Windows nicht getestet (nur übersetzt).
 - Gleichzeitige Uploads können die Gesamtgröße um bis zu vier Dateien überschreiten
   (vier Arbeits-Threads, geprüft wird vor dem Empfang).
 - Über die Freigabe gehen höchstens 16 MiB je Anfrage (`MAX_KOERPER` der Freigabe, die

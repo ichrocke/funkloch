@@ -86,6 +86,7 @@ fn main() {
         }
     };
     brett.aufraeumen();
+    mehr_offene_dateien();
     eprintln!(
         "funkloch-brett: Daten in {}{}",
         ordner.display(),
@@ -132,12 +133,58 @@ fn main() {
     }
     eprintln!("funkloch-brett: bereit unter {url}");
 
+    annahme_ueberwachen(SocketAddr::new(args.bind, port), Arc::clone(&app));
     let (tx, rx) = std::sync::mpsc::channel();
     wache::start(tx);
     let reason = rx.recv().unwrap_or("Wächter beendet");
     eprintln!("funkloch-brett: beende ({reason})");
+    app.beenden();
     server.unblock();
     // Laufendes Speichern abwarten.
     let _sperre = app.brett().sperren();
     std::process::exit(0);
+}
+
+/// Hebt die Grenze für offene Dateien an (macOS gibt Programmen sonst nur 256):
+/// Jede Verbindung braucht zwei, jeder Download eine weitere. Ist die Grenze
+/// erreicht, nimmt der Server nichts mehr an und erholt sich nicht.
+#[cfg(unix)]
+fn mehr_offene_dateien() {
+    const ZIEL: libc::rlim_t = 2048;
+    let mut g = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `g` ist ein gültiger, beschreibbarer `rlimit`.
+    if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut g) } != 0 {
+        return;
+    }
+    let neu = ZIEL.min(g.rlim_max);
+    if g.rlim_cur < neu {
+        g.rlim_cur = neu;
+        // SAFETY: `g` ist gültig; ein Fehlschlag ändert nichts.
+        unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &g) };
+    }
+}
+
+#[cfg(not(unix))]
+fn mehr_offene_dateien() {}
+
+/// Prüft regelmäßig, ob der eigene Port noch Verbindungen annimmt. tiny_http
+/// beendet seine Annahme-Schleife beim ersten Fehler (etwa: zu viele offene
+/// Dateien) endgültig; das Programm liefe dann weiter, ohne erreichbar zu sein.
+/// Dann lieber mit einer Meldung enden – der Launcher sieht, dass es nicht läuft.
+fn annahme_ueberwachen(addr: SocketAddr, app: Arc<server::App>) {
+    use std::time::Duration;
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(3));
+        let versuch = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(2));
+        // Nur „abgelehnt“ heißt: Niemand lauscht mehr. Andere Fehler (z. B. selbst
+        // gerade keine freie Datei) sagen darüber nichts.
+        if versuch.is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused) {
+            eprintln!("funkloch-brett: Server nimmt nichts mehr an; beende");
+            let _sperre = app.brett().sperren();
+            std::process::exit(1);
+        }
+    });
 }

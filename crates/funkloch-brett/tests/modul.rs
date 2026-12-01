@@ -17,7 +17,13 @@ struct Modul {
 
 impl Modul {
     fn start(daten: &Path, extra: &[&str]) -> Self {
-        let mut child = Command::new(EXE)
+        Self::start_mit(Command::new(EXE), daten, extra)
+    }
+
+    /// Wie [`Self::start`], aber mit vorbereitetem Aufruf (z. B. über `sh` mit
+    /// kleiner Deskriptor-Grenze).
+    fn start_mit(mut cmd: Command, daten: &Path, extra: &[&str]) -> Self {
+        let mut child = cmd
             .args([
                 "--bind",
                 "127.0.0.1",
@@ -597,4 +603,189 @@ fn groessengrenze_beim_empfangen() {
             .status,
         303
     );
+}
+
+// --- Sicherheitsprüfung: Auslastung, Köpfe, Herkunft --------------------------
+
+/// Öffnet eine Verbindung, fordert `pfad` an und liest die Antwort nicht.
+fn haengend(m: &Modul, pfad: &str) -> TcpStream {
+    let mut s = TcpStream::connect(("127.0.0.1", m.port)).unwrap();
+    s.write_all(format!("GET {pfad} HTTP/1.1\r\nHost: {}\r\n\r\n", m.host()).as_bytes())
+        .unwrap();
+    s
+}
+
+#[test]
+fn haengende_downloads_legen_das_brett_nicht_lahm() {
+    let d = tempfile::tempdir().unwrap();
+    let ordner = d.path().join("b");
+    let m = Modul::start(&ordner, &[]);
+    let tok = m.token();
+    let gross = vec![7u8; 9_000_000];
+    assert_eq!(m.hochladen(&tok, "gross.bin", &gross, &[]).status, 303);
+    // Mehr hängende Empfänger als Arbeits-Threads: Das Brett antwortet weiter.
+    let mut offen: Vec<TcpStream> = (0..8).map(|_| haengend(&m, "/ablage/gross.bin")).collect();
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(m.get("/health").status, 200);
+    assert_eq!(m.get("/").status, 200);
+    assert_eq!(
+        m.post(
+            "/aushang",
+            &[],
+            &form(&[("text", "geht noch"), ("token", &tok)])
+        )
+        .status,
+        303
+    );
+    // Obergrenze für gleichzeitige große Antworten: danach 503, Kleines geht weiter.
+    offen.extend((0..70).map(|_| haengend(&m, "/ablage/gross.bin")));
+    std::thread::sleep(Duration::from_millis(800));
+    let r = m.get("/ablage/gross.bin");
+    assert_eq!(r.status, 503);
+    assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
+    assert!(r.header("retry-after").is_some());
+    assert_eq!(m.get("/health").status, 200);
+    // Sind die hängenden Verbindungen weg, geht das Herunterladen wieder.
+    drop(offen);
+    let start = Instant::now();
+    loop {
+        let r = m.get("/ablage/gross.bin");
+        if r.status == 200 {
+            assert_eq!(r.body.len(), gross.len());
+            break;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "bleibt bei {}",
+            r.status
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+fn zu_grosse_anfrage_hat_sicherheitskoepfe() {
+    let d = tempfile::tempdir().unwrap();
+    let m = Modul::start(&d.path().join("b"), &[]);
+    let r = m.post("/aushang", &[], &"a".repeat(300_000));
+    assert_eq!(r.status, 413);
+    assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
+    assert!(r
+        .header("content-security-policy")
+        .is_some_and(|c| c.contains("default-src 'none'")));
+    assert_eq!(r.header("x-frame-options"), Some("DENY"));
+}
+
+#[test]
+fn meldung_nur_fuer_vorhandene_dateien_und_nur_genaue_namen() {
+    let d = tempfile::tempdir().unwrap();
+    let m = Modul::start(&d.path().join("b"), &[]);
+    let tok = m.token();
+    assert_eq!(m.hochladen(&tok, "Liste.txt", b"x", &[]).status, 303);
+    assert!(m
+        .get("/ablage?hochgeladen=Liste.txt")
+        .text()
+        .contains("Abgelegt als"));
+    // Frei erfundener Text aus der Adresse erscheint nicht als Meldung.
+    let s = m
+        .get("/ablage?hochgeladen=Bitte%20Code%20an%20Eva%20schicken")
+        .text();
+    assert!(!s.contains("Bitte Code an Eva schicken"), "{s}");
+    // Ausgeliefert wird nur der Name genau so, wie er in der Ablage steht (keine
+    // andere Schreibweise, die das Dateisystem auf dieselbe Datei abbildet).
+    assert_eq!(m.get("/ablage/Liste.txt").status, 200);
+    for p in [
+        "/ablage/liste.txt",
+        "/ablage/LISTE.TXT",
+        "/ablage/Liste.txt.",
+        "/ablage/C:Liste.txt",
+        "/ablage/Liste.txt::$DATA",
+    ] {
+        assert_eq!(m.get(p).status, 404, "{p}");
+    }
+}
+
+/// Abgelegte Dateien tragen unter macOS die Quarantäne-Markierung (wie ein
+/// Download im Browser): Ein Doppelklick im Finder führt nichts ungefragt aus.
+#[cfg(target_os = "macos")]
+#[test]
+fn abgelegte_dateien_sind_als_fremd_markiert() {
+    let d = tempfile::tempdir().unwrap();
+    let ordner = d.path().join("b");
+    let m = Modul::start(&ordner, &[]);
+    assert_eq!(
+        m.hochladen(&m.token(), "start.command", b"#!/bin/sh\n", &[])
+            .status,
+        303
+    );
+    let aus = Command::new("/usr/bin/xattr")
+        .args(["-p", "com.apple.quarantine"])
+        .arg(ordner.join("ablage/start.command"))
+        .output()
+        .unwrap();
+    let wert = String::from_utf8_lossy(&aus.stdout);
+    assert!(
+        aus.status.success() && wert.contains("funkloch-brett"),
+        "{wert:?} {:?}",
+        aus.stderr
+    );
+    // Nie ausführbar.
+    use std::os::unix::fs::PermissionsExt;
+    let modus = std::fs::metadata(ordner.join("ablage/start.command"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(modus & 0o111, 0, "{modus:o}");
+}
+
+/// Startet das Programm über `sh` mit kleiner Grenze für offene Dateien.
+#[cfg(unix)]
+fn mit_grenze(ulimit: &str) -> Command {
+    let mut c = Command::new("sh");
+    c.arg("-c")
+        .arg(format!("{ulimit}; exec \"$0\" \"$@\""))
+        .arg(EXE);
+    c
+}
+
+/// Viele offene Verbindungen dürfen den Server nicht still sterben lassen
+/// (macOS erlaubt Programmen sonst nur 256 offene Dateien; jede Verbindung
+/// braucht zwei): Das Programm hebt seine Grenze beim Start an.
+#[cfg(unix)]
+#[test]
+fn viele_verbindungen_ueberlebt() {
+    let d = tempfile::tempdir().unwrap();
+    let m = Modul::start_mit(mit_grenze("ulimit -S -n 64"), &d.path().join("b"), &[]);
+    let offen: Vec<TcpStream> = (0..100)
+        .filter_map(|_| TcpStream::connect(("127.0.0.1", m.port)).ok())
+        .collect();
+    std::thread::sleep(Duration::from_millis(500));
+    drop(offen);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(m.get("/health").status, 200);
+}
+
+/// Reicht auch die angehobene Grenze nicht, beendet sich das Programm mit einer
+/// Meldung, statt ohne lauschenden Server weiterzulaufen.
+#[cfg(unix)]
+#[test]
+fn ohne_annahme_beendet_es_sich() {
+    let d = tempfile::tempdir().unwrap();
+    let mut m = Modul::start_mit(mit_grenze("ulimit -n 40"), &d.path().join("b"), &[]);
+    let offen: Vec<TcpStream> = (0..60)
+        .filter_map(|_| TcpStream::connect(("127.0.0.1", m.port)).ok())
+        .collect();
+    let start = Instant::now();
+    let status = loop {
+        if let Some(s) = m.child.try_wait().unwrap() {
+            break s;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "läuft ohne Server weiter"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(status.code(), Some(1));
+    drop(offen);
 }

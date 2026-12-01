@@ -62,6 +62,7 @@ fn main() {
         );
     }
 
+    mehr_offene_dateien();
     let addr = SocketAddr::new(args.bind, args.port);
     let listener = match TcpListener::bind(addr) {
         Ok(l) => l,
@@ -184,6 +185,7 @@ fn main() {
         urls.join(", ")
     );
 
+    annahme_ueberwachen(args.bind, port);
     let (tx, rx) = std::sync::mpsc::channel();
     wache::start(tx);
     let grund = rx.recv().unwrap_or("Wächter beendet");
@@ -218,4 +220,55 @@ fn verteilen(server: &tiny_http::Server, app: &Arc<server::App>) {
             eprintln!("funkloch-freigabe: Thread startet nicht: {e}");
         }
     }
+}
+
+/// Hebt die Grenze für offene Dateien an (macOS gibt Programmen sonst nur 256):
+/// Jede Verbindung braucht zwei, jede weitergereichte Anfrage eine dritte. Ist
+/// die Grenze erreicht, nimmt der Server nichts mehr an und erholt sich nicht –
+/// dafür reichten sonst gut hundert offene Verbindungen eines Geräts im Netz.
+#[cfg(unix)]
+fn mehr_offene_dateien() {
+    const ZIEL: libc::rlim_t = 2048;
+    let mut g = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `g` ist ein gültiger, beschreibbarer `rlimit`.
+    if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut g) } != 0 {
+        return;
+    }
+    let neu = ZIEL.min(g.rlim_max);
+    if g.rlim_cur < neu {
+        g.rlim_cur = neu;
+        // SAFETY: `g` ist gültig; ein Fehlschlag ändert nichts.
+        unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &g) };
+    }
+}
+
+#[cfg(not(unix))]
+fn mehr_offene_dateien() {}
+
+/// Prüft regelmäßig, ob der eigene Port noch Verbindungen annimmt. tiny_http
+/// beendet seine Annahme-Schleife beim ersten Fehler (etwa: zu viele offene
+/// Dateien) endgültig; das Programm liefe dann weiter, ohne erreichbar zu sein.
+/// Dann lieber mit einer Meldung enden – der Launcher sieht, dass es nicht läuft.
+fn annahme_ueberwachen(bind: std::net::IpAddr, port: u16) {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpStream};
+    use std::time::Duration;
+    let ip = match bind {
+        IpAddr::V4(v4) if v4.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(v6) if v6.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
+        ip => ip,
+    };
+    let addr = SocketAddr::new(ip, port);
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(3));
+        let versuch = TcpStream::connect_timeout(&addr, Duration::from_secs(2));
+        // Nur „abgelehnt“ heißt: Niemand lauscht mehr. Andere Fehler (z. B. selbst
+        // gerade keine freie Datei) sagen darüber nichts.
+        if versuch.is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused) {
+            eprintln!("funkloch-freigabe: Server nimmt nichts mehr an; beende");
+            std::process::exit(1);
+        }
+    });
 }

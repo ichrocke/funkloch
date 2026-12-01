@@ -48,6 +48,13 @@ Mach einen Kurs. Frisch ihn alle paar Jahre auf. Angaben ohne Gewähr. Stand: 01
 - [Nachbarschaftshilfe](vorsorge-nachbarschaft.md)
 - [Menschen mit besonderem Bedarf und Haustiere](vorsorge-besonderer-bedarf.md)
 
+## Weitere Lagen
+
+- [Brand im Haus](lage-brand-im-haus.md)
+- [Gefährliche Stoffe in der Luft](lage-gefahrstoffe.md)
+- [Radioaktive Stoffe – Warnung vor Strahlung](lage-strahlung.md)
+- [Ansteckende Krankheiten und Krankheitswellen](lage-krankheitswelle.md)
+
 ## Checklisten zum Abhaken
 
 - [Notgepäck](checkliste-notgepaeck.md)

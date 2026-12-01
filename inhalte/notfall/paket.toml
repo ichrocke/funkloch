@@ -230,6 +230,32 @@ gruppe = "Vorsorge und Lagen"
 titel = "Menschen mit besonderem Bedarf und Haustiere"
 weiterleitungen = ["Haustiere", "Pflegebedürftige", "Medizinische Geräte"]
 
+# --- Weitere Lagen (unveröffentlichte Erweiterung) ---
+
+[[seite]]
+datei = "lage-brand-im-haus.md"
+gruppe = "Weitere Lagen"
+titel = "Brand im Haus"
+weiterleitungen = ["Brand", "Feuer in der Wohnung", "Rauch im Treppenhaus", "Fettbrand"]
+
+[[seite]]
+datei = "lage-gefahrstoffe.md"
+gruppe = "Weitere Lagen"
+titel = "Gefährliche Stoffe in der Luft"
+weiterleitungen = ["Gefahrstoffe", "Chemieunfall", "Fenster und Türen schließen"]
+
+[[seite]]
+datei = "lage-strahlung.md"
+gruppe = "Weitere Lagen"
+titel = "Radioaktive Stoffe – Warnung vor Strahlung"
+weiterleitungen = ["Strahlung", "Radioaktivität", "Jodtabletten"]
+
+[[seite]]
+datei = "lage-krankheitswelle.md"
+gruppe = "Weitere Lagen"
+titel = "Ansteckende Krankheiten und Krankheitswellen"
+weiterleitungen = ["Krankheitswelle", "Pandemie", "Grippewelle", "Händewaschen"]
+
 # --- Checklisten ---
 
 [[seite]]

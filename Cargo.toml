@@ -8,6 +8,7 @@ members = [
     "crates/funkloch-freigabe",
     "crates/funkloch-notizen",
     "crates/funkloch-ki",
+    "crates/funkloch-zim",
     "tools/funkloch-pack",
 ]
 
@@ -23,6 +24,8 @@ publish = false
 
 [workspace.dependencies]
 funkloch-core = { path = "crates/funkloch-core" }
+# ZIM-Schreiber (nur Werkzeuge und Tests, wird nicht ausgeliefert)
+funkloch-zim = { path = "crates/funkloch-zim" }
 
 # Serialisierung
 serde = { version = "1.0.228", default-features = false, features = ["std", "derive"] }
@@ -64,6 +67,8 @@ libc = { version = "0.2", default-features = false, features = ["std"] }
 
 # Freigabe im lokalen Netz: Adressen aller Netzwerkschnittstellen, Rechnername (Unix)
 if-addrs = { version = "0.15", default-features = false }
+# mDNS-Name funkloch.local und Dienst _http._tcp (ohne tokio, ohne Systemdienst; ohne async/log)
+mdns-sd = { version = "0.22", default-features = false }
 
 # Werkzeuge / GUI
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }

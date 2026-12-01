@@ -234,6 +234,10 @@ impl Release {
             license: "CC0".into(),
             source: None,
             attribution: None,
+            group: Default::default(),
+            order: None,
+            group_note: Default::default(),
+            contains: Vec::new(),
         };
         let big: Vec<u8> = (0..700_000).map(|i| (i % 251) as u8).collect();
         let packs = vec![

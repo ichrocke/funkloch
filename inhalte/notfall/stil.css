@@ -1,0 +1,214 @@
+/* Funkloch Notfall-Paket – Stylesheet (im ZIM als _res_/notfall.css, im Druck-PDF eingebettet).
+   Ziele: unter Stress gut lesbar (große Schrift, klare Schritt-Nummern),
+   „Sofort tun“ und „Nicht tun“ deutlich getrennt – nicht nur über Farbe
+   (Zeichen ➜ / ✕, durchgezogener bzw. gestrichelter Rahmen),
+   hell/dunkel nach Systemeinstellung, druckfreundlich. Kein JavaScript,
+   keine externen Ressourcen. */
+
+:root {
+  color-scheme: light dark;
+  --text: #111;
+  --hinter: #fff;
+  --leise: #444;
+  --link: #0b4fa8;
+  --rand: #888;
+  --entwurf-hinter: #fff4c2;
+  --entwurf-rand: #8a6d00;
+  --sofort: #1d6b2f;
+  --sofort-hinter: #eef7ef;
+  --nicht: #a3191f;
+  --nicht-hinter: #fdeeee;
+  --info-hinter: #f2f4f7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f2f2f2;
+    --hinter: #15171a;
+    --leise: #c4c4c4;
+    --link: #8ec2ff;
+    --rand: #777;
+    --entwurf-hinter: #3a3000;
+    --entwurf-rand: #e0c050;
+    --sofort: #7fd28f;
+    --sofort-hinter: #14281a;
+    --nicht: #ff8f8f;
+    --nicht-hinter: #331616;
+    --info-hinter: #22262b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  padding: 1rem;
+  background: var(--hinter);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.seite { max-width: 46rem; margin: 0 auto; }
+
+a { color: var(--link); text-decoration-thickness: 0.08em; text-underline-offset: 0.15em; }
+a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+/* Pflichthinweis oben */
+.entwurf {
+  border: 3px solid var(--entwurf-rand);
+  background: var(--entwurf-hinter);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.entwurf p { margin: 0; }
+.entwurf strong { font-weight: 800; }
+.entwurf .stand { margin-top: 0.25rem; color: var(--leise); font-size: 0.95rem; }
+
+.oben { margin: 0 0 0.5rem; font-size: 1rem; }
+
+h1 { font-size: 2rem; line-height: 1.2; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.5rem; line-height: 1.25; margin: 1.5rem 0 0.6rem; }
+h3 { font-size: 1.25rem; line-height: 1.3; margin: 1.2rem 0 0.5rem; }
+h4 { font-size: 1.1rem; margin: 1rem 0 0.4rem; }
+p { margin: 0 0 0.8rem; }
+strong { font-weight: 750; }
+
+/* Abschnitte */
+.abschnitt { margin: 1.25rem 0; }
+.abschnitt > h2:first-child, .abschnitt > h3:first-child { margin-top: 0; }
+.sofort, .nicht, .erkennen {
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
+}
+.sofort { border: 3px solid var(--sofort); background: var(--sofort-hinter); }
+.nicht { border: 3px dashed var(--nicht); background: var(--nicht-hinter); }
+.erkennen { border: 2px solid var(--rand); background: var(--info-hinter); }
+.zeichen { display: inline-block; min-width: 1.3em; font-weight: 900; }
+.sofort > h2 .zeichen, .sofort > h3 .zeichen { color: var(--sofort); }
+.nicht > h2 .zeichen, .nicht > h3 .zeichen { color: var(--nicht); }
+.hintergrund { color: var(--text); }
+
+/* Listen */
+ul, ol { margin: 0 0 0.8rem; padding-left: 1.4rem; }
+li { margin: 0.3rem 0; }
+li > ul, li > ol { margin: 0.3rem 0 0.2rem; }
+
+/* Nummerierte Schritte: große, klare Nummern */
+ol { list-style: none; padding-left: 0; counter-reset: schritt; }
+ol > li {
+  counter-increment: schritt;
+  position: relative;
+  padding-left: 2.6rem;
+  margin: 0.55rem 0;
+  min-height: 2rem;
+}
+ol > li::before {
+  content: counter(schritt);
+  position: absolute;
+  left: 0;
+  top: -0.05rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  line-height: 1.9rem;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--hinter);
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+.sofort ol > li::before { background: var(--sofort); }
+li > ul { padding-left: 1.2rem; }
+
+/* „Nicht tun“: Kreuz statt Punkt – erkennbar auch ohne Farbe */
+.nicht ul { list-style: none; padding-left: 0; }
+.nicht ul > li { position: relative; padding-left: 1.8rem; }
+.nicht ul > li::before {
+  content: "✕";
+  position: absolute;
+  left: 0.15rem;
+  font-weight: 900;
+  color: var(--nicht);
+}
+
+/* Checklisten: druckbare Kästchen */
+li.aufgabe { list-style: none; position: relative; padding-left: 2.1rem; }
+ul:has(> li.aufgabe) { padding-left: 0; }
+.kaestchen {
+  position: absolute;
+  left: 0;
+  top: 0.2em;
+  width: 1.15em;
+  height: 1.15em;
+  border: 2px solid var(--text);
+  border-radius: 0.15em;
+  background: var(--hinter);
+}
+
+hr { border: 0; border-top: 1px solid var(--rand); margin: 1.5rem 0 1rem; }
+em { font-style: italic; }
+
+/* Fuß: Lizenz und Quellen */
+.fuss {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--rand);
+  font-size: 0.95rem;
+  color: var(--leise);
+}
+.fuss p { margin: 0 0 0.4rem; }
+
+/* Quellenliste: lange Adressen umbrechen */
+.quellen { overflow-wrap: anywhere; font-size: 1rem; }
+
+/* Handy */
+@media (max-width: 30rem) {
+  body { padding: 0.75rem; font-size: 1.15rem; }
+  h1 { font-size: 1.65rem; }
+  h2 { font-size: 1.3rem; }
+  .sofort, .nicht, .erkennen { padding: 0.6rem 0.7rem 0.4rem; }
+}
+
+/* Druck: schwarz auf weiß, keine Umbrüche mitten in Schrittlisten */
+@media print {
+  :root {
+    --text: #000; --hinter: #fff; --leise: #000; --link: #000; --rand: #000;
+    --entwurf-hinter: #fff; --entwurf-rand: #000;
+    --sofort: #000; --sofort-hinter: #fff; --nicht: #000; --nicht-hinter: #fff; --info-hinter: #fff;
+  }
+  /* Im PDF keine System-Schrift (z. B. SF von Apple) einbetten: verbreitete Schriften zuerst. */
+  body { font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+         font-size: 12pt; line-height: 1.4; padding: 0; background: #fff; color: #000; }
+  .seite { max-width: none; }
+  a { color: #000; text-decoration: none; }
+  .oben, .nur-bildschirm { display: none; }
+  h1 { font-size: 20pt; margin: 0 0 8pt; }
+  h2 { font-size: 15pt; }
+  h3 { font-size: 13pt; }
+  h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+  .entwurf { font-size: 10.5pt; border-width: 2.5pt; }
+  .sofort { border-width: 2.5pt; }
+  .nicht { border-width: 2.5pt; }
+  ol, .nicht ul, .abschnitt.klein { break-inside: avoid; page-break-inside: avoid; }
+  li { break-inside: avoid; page-break-inside: avoid; }
+  /* Hintergrundfarben druckt der Browser meist nicht: Nummern als Ring. */
+  ol > li::before, .sofort ol > li::before {
+    background: #fff; color: #000; border: 1.5pt solid #000; line-height: 1.7rem;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .kaestchen { border: 1.5pt solid #000; }
+  .fuss { font-size: 9.5pt; }
+}
+
+/* Übersicht: große Ziele zum Antippen */
+@media screen {
+  .uebersicht main ul li { margin: 0.15rem 0; }
+  .uebersicht main ul li a { display: inline-block; padding: 0.2rem 0; }
+}

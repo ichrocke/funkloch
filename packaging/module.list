@@ -1,5 +1,5 @@
 # Zentrale Liste der ausgelieferten Module (ohne den Launcher).
-# Release-Workflow, scripts/test-release-mac.sh, scripts/versionen-pruefen.sh,
+# Release-Workflow, scripts/versionen-pruefen.sh,
 # packaging/modul-info.py und packaging/module/liste.sh lesen sie.
 # Ein neues Modul = eine Zeile hier (plus Crate mit eigener Version und
 # [package.metadata.funkloch] min_launcher, siehe README, Abschnitt "Versionen").

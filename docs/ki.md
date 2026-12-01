@@ -269,7 +269,7 @@ laufendes Wiki die Option weglassen.
 
 Das Modul steht in `packaging/module.list` (Spalte 7: eigenes Paketierskript
 `packaging/ki/make-ki-module.sh`, Spalte 8: `je-architektur`). Release-Workflow
-(`.github/workflows/release.yml`) und `scripts/test-release-mac.sh` bauen und packen
+(`.github/workflows/release.yml`) baut und packt
 es über `modul_packen` aus `packaging/module/liste.sh`; Version und `min_launcher`
 kommen wie bei den anderen Modulen aus `crates/funkloch-ki/Cargo.toml`.
 

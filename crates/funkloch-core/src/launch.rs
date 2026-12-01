@@ -286,6 +286,22 @@ pub struct Ready {
     /// Nur zur Anzeige: Adressen im Heimnetz (`funkloch-freigabe` nennt sie
     /// in `url`/`urls`), Hauptadresse zuerst. Bei anderen Modulen leer.
     pub addresses: Vec<String>,
+    /// Nur zur Anzeige: Adresse mit mDNS-Namen (`http://funkloch.local:8080/`),
+    /// wenn die Freigabe sich im Netz angemeldet hat (Feld `name_url`; ältere
+    /// Freigaben kennen es nicht).
+    pub name_url: Option<String>,
+}
+
+/// `http://<name>.local[:<port>]/` ohne Anmeldedaten und Pfad (zur Anzeige im Heimnetz)?
+fn is_local_name_http(url: &url::Url) -> bool {
+    url.scheme() == "http"
+        && matches!(url.host(), Some(url::Host::Domain(d))
+            if d.len() > ".local".len() && d.to_ascii_lowercase().ends_with(".local"))
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none()
 }
 
 /// `http://<host>:<port>/` auf diesem Rechner?
@@ -336,6 +352,11 @@ pub fn parse_ready_line(line: &str) -> Option<Ready> {
             ready.addresses.push(text.to_string());
         }
     }
+    ready.name_url = v
+        .get("name_url")
+        .and_then(|n| n.as_str())
+        .filter(|n| url::Url::parse(n).is_ok_and(|u| is_local_name_http(&u)))
+        .map(str::to_string);
     (!ready.url.is_empty()).then_some(ready)
 }
 
@@ -352,6 +373,7 @@ pub struct ModuleProcess {
     stdin: Option<ChildStdin>,
     url: String,
     addresses: Vec<String>,
+    name_url: Option<String>,
     log: Tail,
 }
 
@@ -408,6 +430,7 @@ pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
         stdin,
         url: String::new(),
         addresses: Vec::new(),
+        name_url: None,
         log,
     };
     let deadline = Instant::now() + timeout;
@@ -419,6 +442,7 @@ pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
             Ok(ready) => {
                 process.url = ready.url;
                 process.addresses = ready.addresses;
+                process.name_url = ready.name_url;
                 return Ok(process);
             }
             Err(RecvTimeoutError::Timeout) => {
@@ -469,6 +493,11 @@ impl ModuleProcess {
     /// Adressen im Heimnetz aus der `ready`-Zeile (nur Freigabe; sonst leer).
     pub fn addresses(&self) -> &[String] {
         &self.addresses
+    }
+
+    /// Adresse mit mDNS-Namen aus der `ready`-Zeile (nur Freigabe, nur wenn angemeldet).
+    pub fn name_url(&self) -> Option<&str> {
+        self.name_url.as_deref()
     }
 
     /// Letzte Zeilen der Fehlerausgabe.
@@ -676,6 +705,42 @@ mod tests {
     }
 
     #[test]
+    fn share_ready_line_with_name_url() {
+        let line = |n: &str| {
+            format!(
+                r#"{{"event":"ready","url":"http://192.168.1.2:8080/","urls":["http://192.168.1.2:8080/","http://127.0.0.1:8080/"],"name_url":{n}}}"#
+            )
+        };
+        let r = parse_ready_line(&line(r#""http://funkloch.local:8080/""#)).unwrap();
+        assert_eq!(r.name_url.as_deref(), Some("http://funkloch.local:8080/"));
+        assert_eq!(r.url, "http://127.0.0.1:8080/");
+        assert_eq!(r.addresses, ["http://192.168.1.2:8080/"]);
+        // Port 80 darf fehlen; Groß-/Kleinschreibung egal.
+        assert!(parse_ready_line(&line(r#""http://funkloch-2.local/""#))
+            .unwrap()
+            .name_url
+            .is_some());
+        // Alles andere wird nur zur Anzeige angenommen, wenn es wirklich ein .local-Name ist.
+        for bad in [
+            r#""https://funkloch.local:8080/""#,
+            r#""http://evil.example:8080/""#,
+            r#""http://funkloch.local.evil.example/""#,
+            r#""http://user@funkloch.local:8080/""#,
+            r#""http://funkloch.local:8080/pfad""#,
+            r#""http://funkloch.local:8080/?x=1""#,
+            r#""http://.local/""#,
+            r#""http://192.168.1.2:8080/""#,
+            r#""file:///etc/passwd""#,
+            r#"42"#,
+            r#"null"#,
+        ] {
+            let r = parse_ready_line(&line(bad)).unwrap();
+            assert_eq!(r.name_url, None, "{bad}");
+            assert_eq!(r.url, "http://127.0.0.1:8080/", "{bad}");
+        }
+    }
+
+    #[test]
     fn share_ready_line() {
         let r = parse_ready_line(
             r#"{"event":"ready","url":"http://192.168.178.20:8080/","urls":["http://192.168.178.20:8080/","http://10.0.0.5:8080/","http://user@10.0.0.6:8080/","https://10.0.0.7:8080/","http://evil.example:8080/","http://127.0.0.1:8080/"]}"#,
@@ -691,6 +756,7 @@ mod tests {
             parse_ready_line(r#"{"event":"ready","url":"http://10.0.0.1:80/","urls":[]}"#)
                 .is_none()
         );
+        assert_eq!(r.name_url, None, "ältere Freigabe: kein name_url");
         // Normale Module: keine Anzeige-Adressen.
         let r = parse_ready_line(r#"{"event":"ready","url":"http://127.0.0.1:5/"}"#).unwrap();
         assert!(r.addresses.is_empty());

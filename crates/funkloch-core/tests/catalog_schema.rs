@@ -134,6 +134,41 @@ fn rust_validation_rejects_bad_catalogs() {
     ));
 }
 
+/// Ältere Launcher kennen `group`, `order`, `group_note` und `contains` nicht:
+/// Der Parser muss unbekannte Felder übergehen, sonst wäre jedes neue Feld
+/// ein Kompatibilitätsbruch.
+#[test]
+fn unknown_pack_fields_are_ignored() {
+    let mut future = example();
+    future["packs"][0]["kommt-spaeter"] = serde_json::json!({ "x": 1 });
+    future["kommt-spaeter"] = 1.into();
+    let raw = serde_json::to_string(&future).unwrap();
+    assert!(Catalog::from_json(raw.as_bytes()).is_ok());
+}
+
+#[test]
+fn group_fields_are_optional_and_checked() {
+    let raw = repo_file("catalog/catalog.example.json");
+    let cat = Catalog::from_json(raw.as_bytes()).unwrap();
+    let wiki = cat.pack("wikipedia-de-mini").unwrap();
+    assert_eq!(wiki.group.get("de").map(String::as_str), Some("Wikipedia"));
+    assert_eq!(wiki.order, Some(10));
+    // Unbekannte ID in `contains` ist kein Fehler.
+    assert_eq!(wiki.contains, ["wikipedia-de-probe"]);
+    assert!(cat.pack("karte-deutschland").unwrap().contains.is_empty());
+
+    let mut own = example();
+    own["packs"][0]["contains"] = serde_json::json!(["wikipedia-de-mini"]);
+    assert!(Catalog::from_json(serde_json::to_string(&own).unwrap().as_bytes()).is_err());
+    let mut cycle = example();
+    cycle["packs"][0]["contains"] = serde_json::json!(["karte-deutschland"]);
+    cycle["packs"][1]["contains"] = serde_json::json!(["wikipedia-de-mini"]);
+    assert!(Catalog::from_json(serde_json::to_string(&cycle).unwrap().as_bytes()).is_err());
+    let mut bad_group = example();
+    bad_group["packs"][0]["group"] = "Wikipedia".into();
+    assert!(!schema_errors(&bad_group).is_empty());
+}
+
 #[test]
 fn relative_urls_resolve_against_local_folder() {
     let tmp = tempfile::tempdir().unwrap();
@@ -190,14 +225,30 @@ fn base_template_is_valid() {
     assert!(errors.is_empty(), "Schema-Fehler: {errors:#?}");
     let cat = Catalog::from_json(raw.as_bytes()).expect("Vorlage ist gültig");
     assert!(!cat.packs.is_empty());
+    let within = funkloch_core::catalog::containment(&cat.packs);
+    assert!(within["wikipedia-de-alle"].contains("wikipedia-de-probe"));
+    assert!(within["karte-nordrhein-westfalen"].contains("karte-bielefeld"));
+    // Gröbere Karten „enthalten“ die genaueren nicht.
+    assert!(!within.contains_key("karte-deutschland") && !within.contains_key("karte-dach"));
     for p in &cat.packs {
+        for c in &p.contains {
+            assert!(cat.pack(c).is_some(), "{}: unbekanntes {c}", p.id);
+        }
         // Jedes Paket gehört zu einem bekannten Modul und trägt dessen Inhaltslizenz.
         match p.module.as_str() {
-            "funkloch-wiki" => assert_eq!(p.license, "CC BY-SA 4.0", "{}", p.id),
+            "funkloch-wiki" => assert!(
+                p.license == "CC BY-SA 4.0" || p.license == "CC BY 4.0",
+                "{}",
+                p.id
+            ),
             "funkloch-karte" => assert_eq!(p.license, "ODbL 1.0", "{}", p.id),
             other => assert!(!p.license.trim().is_empty(), "{} ({other})", p.id),
         }
         assert!(p.attribution.is_some() && p.source.is_some());
+        // Jeder Wiki- und Karten-Eintrag hat eine Gruppe (Sprachmodelle: nur drei, ohne).
+        if p.module != "funkloch-ki" {
+            assert!(!p.group.is_empty(), "{} ohne Gruppe", p.id);
+        }
         for f in &p.files {
             // Inhalte nie in unseren Releases: immer absolute https-Adressen.
             assert!(f.url.starts_with("https://"), "{}", f.url);

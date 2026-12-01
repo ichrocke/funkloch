@@ -132,6 +132,10 @@ impl Stick {
             license: "CC0".into(),
             source: None,
             attribution: None,
+            group: Default::default(),
+            order: None,
+            group_note: Default::default(),
+            contains: Vec::new(),
         }
     }
 

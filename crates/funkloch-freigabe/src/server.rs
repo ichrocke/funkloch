@@ -38,6 +38,8 @@ pub struct App {
     pub adressen: Vec<String>,
     /// Rechnername.
     pub rechner: Option<String>,
+    /// Adresse mit Namen (`http://funkloch.local:8080/`), wenn die mDNS-Anmeldung geklappt hat.
+    pub name_url: Option<String>,
     /// Ordner, der nur lesend unter `/dateien/` angeboten wird.
     pub ordner: Option<Ordner>,
     /// Zugangscode (ohne: offen).
@@ -149,6 +151,7 @@ impl App {
             alle_quellen,
             adressen: Vec::new(),
             rechner: None,
+            name_url: None,
             ordner: None,
             zugang: None,
             code_auch_lokal: false,
@@ -293,6 +296,7 @@ impl App {
                     dateien: self.ordner.is_some(),
                     rechner: self.rechner.as_deref(),
                     adressen: &self.adressen,
+                    name_url: self.name_url.as_deref(),
                     abmelden: self.zugang.is_some() && !self.lokal_ohne_code(a),
                 },
             );

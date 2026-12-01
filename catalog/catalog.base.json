@@ -23,7 +23,10 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
-      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 10,
+      "group_note": { "de": "Die drei Größen bauen aufeinander auf – du brauchst nur eine." }
     },
     {
       "id": "wikipedia-de-wichtig",
@@ -45,7 +48,10 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
-      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 11,
+      "contains": ["wikipedia-de-probe"]
     },
     {
       "id": "wikipedia-de-alle",
@@ -67,7 +73,10 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
-      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 12,
+      "contains": ["wikipedia-de-wichtig", "wikipedia-de-probe", "wikipedia-de-medizin"]
     },
     {
       "id": "wikipedia-de-medizin",
@@ -89,7 +98,9 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
-      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren"
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 13
     },
     {
       "id": "wikivoyage-de",
@@ -111,7 +122,9 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikivoyage/ (Kiwix/openZIM)",
-      "attribution": "Inhalte aus Wikivoyage, Wikivoyage-Autorinnen und -Autoren"
+      "attribution": "Inhalte aus Wikivoyage, Wikivoyage-Autorinnen und -Autoren",
+      "group": { "de": "Weitere Nachschlagewerke" },
+      "order": 20
     },
     {
       "id": "wiktionary-de",
@@ -133,7 +146,9 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wiktionary/ (Kiwix/openZIM)",
-      "attribution": "Inhalte aus dem Wiktionary, Wiktionary-Autorinnen und -Autoren"
+      "attribution": "Inhalte aus dem Wiktionary, Wiktionary-Autorinnen und -Autoren",
+      "group": { "de": "Weitere Nachschlagewerke" },
+      "order": 20
     },
     {
       "id": "wikibooks-de",
@@ -155,7 +170,9 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikibooks/ (Kiwix/openZIM)",
-      "attribution": "Inhalte aus Wikibooks, Wikibooks-Autorinnen und -Autoren"
+      "attribution": "Inhalte aus Wikibooks, Wikibooks-Autorinnen und -Autoren",
+      "group": { "de": "Weitere Nachschlagewerke" },
+      "order": 20
     },
     {
       "id": "karte-welt",
@@ -177,7 +194,10 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Übersicht" },
+      "order": 10,
+      "group_note": { "de": "Welt und Europa sind grobe Übersichten zum Planen; die Probe zeigt eine Stadt in voller Genauigkeit." }
     },
     {
       "id": "karte-deutschland",
@@ -199,7 +219,10 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Deutschland" },
+      "order": 20,
+      "group_note": { "de": "Zeigt alles, aber ohne Hausnummern und kleinste Details; die Bundesländer sind genauer." }
     },
     {
       "id": "karte-dach",
@@ -221,7 +244,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Deutschland" },
+      "order": 21
     },
     {
       "id": "karte-europa",
@@ -243,7 +268,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Übersicht" },
+      "order": 11
     },
     {
       "id": "karte-bielefeld",
@@ -265,7 +292,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Übersicht" },
+      "order": 12
     },
     {
       "id": "karte-baden-wuerttemberg",
@@ -287,7 +316,10 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30,
+      "group_note": { "de": "Jedes Bundesland in voller Genauigkeit: alle Straßen, Gebäude und Hausnummern." }
     },
     {
       "id": "karte-bayern",
@@ -309,7 +341,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-berlin",
@@ -331,7 +365,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-brandenburg",
@@ -353,7 +389,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-bremen",
@@ -375,7 +413,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-hamburg",
@@ -397,7 +437,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-hessen",
@@ -419,7 +461,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-mecklenburg-vorpommern",
@@ -441,7 +485,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-niedersachsen",
@@ -463,7 +509,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-nordrhein-westfalen",
@@ -485,7 +533,10 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30,
+      "contains": ["karte-bielefeld"]
     },
     {
       "id": "karte-rheinland-pfalz",
@@ -507,7 +558,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-saarland",
@@ -529,7 +582,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-sachsen",
@@ -551,7 +606,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-sachsen-anhalt",
@@ -573,7 +630,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-schleswig-holstein",
@@ -595,7 +654,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "karte-thueringen",
@@ -617,7 +678,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
-      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+      "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth",
+      "group": { "de": "Bundesländer" },
+      "order": 30
     },
     {
       "id": "ki-modell-klein",
@@ -684,6 +747,35 @@
       "license": "Apache-2.0",
       "source": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF",
       "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0 (apache.org/licenses/LICENSE-2.0)"
+    },
+    {
+      "id": "notfall-de",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Funkloch Notfall-Paket – Entwurf"
+      },
+      "description": {
+        "de": "Kurze Anleitungen für Notfälle ohne Netz: Erste Hilfe, Stromausfall, Hochwasser, Hitze, Checklisten zum Ausdrucken. Entwurf – noch nicht fachlich geprüft, ersetzt keinen Erste-Hilfe-Kurs. Im Notfall: 112."
+      },
+      "version": "2026-12",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://funkloch.chaosinstitut.de/inhalte/notfall-de-2026-12.zim",
+          "sha256": "0f8bfc384036ce79d7d9057c5e26e3b521c5462fae476e5929ea8aaf7d535556",
+          "size": 60374
+        }
+      ],
+      "license": "CC BY 4.0",
+      "source": "https://funkloch.chaosinstitut.de (eigene Texte, Quellen im Paket unter „Quellen – geprüft gegen“)",
+      "attribution": "Funkloch Notfall-Paket, Stand 12/2026, Funkloch / Chaosinstitut",
+      "group": {
+        "de": "Notfall"
+      },
+      "order": 5,
+      "group_note": {
+        "de": "Eigene Texte von Funkloch. Entwurf – fachlich noch nicht geprüft."
+      }
     }
   ]
 }

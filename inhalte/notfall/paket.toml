@@ -1,0 +1,265 @@
+# Angaben für `funkloch-pack zim` (siehe docs/notfall.md).
+#
+# Reihenfolge der [[seite]]-Einträge = Reihenfolge im Druck-PDF.
+# `gruppe` erscheint im Druck über jeder Seite. `titel` ist der Titel in der Titelsuche des Wikis (sollte mit dem
+# naheliegenden Suchwort beginnen); `weiterleitungen` sind weitere Suchwörter,
+# die auf die Seite führen. Keine neuen Inhalte – nur Wege zu vorhandenen Seiten.
+
+[paket]
+# M/Name (Kennung des Archivs im Wiki: /lesen/<name>/…)
+name = "funkloch_de_notfall"
+# M/Title (höchstens 30 Zeichen)
+titel = "Funkloch Notfall (Entwurf)"
+# M/Description (höchstens 80 Zeichen)
+beschreibung = "Erste Hilfe, Vorsorge, Checklisten – Entwurf, fachlich noch nicht geprüft"
+# M/LongDescription
+lange_beschreibung = "Kurze Anleitungen für Notfälle ohne Netz: Erste Hilfe, Vorsorge bei Stromausfall, Hochwasser, Hitze und Unwetter, Checklisten zum Ausdrucken. ENTWURF – fachlich noch nicht geprüft. Ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Im Notfall: 112."
+sprache = "deu"
+ersteller = "Funkloch / Chaosinstitut"
+herausgeber = "Chaosinstitut"
+# Stand (M/Date, JJJJ-MM-TT) – auch das Stand-Datum im Hinweiskasten jeder Seite.
+datum = "2026-12-01"
+flavour = "entwurf"
+tags = "_category:other;_pictures:no;_videos:no;_details:yes;_ftindex:no;notfall;erste-hilfe;vorsorge;entwurf"
+lizenz = "CC BY 4.0"
+quelle = "https://funkloch.chaosinstitut.de"
+hauptseite = "index.md"
+quellenseite = "quellen.md"
+# Pflichthinweis oben auf jeder Seite.
+# Markdown für fett (**…**) ist erlaubt.
+hinweis = "**Entwurf – fachlich noch nicht geprüft.** Ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. **Im Notfall: 112.**"
+
+[[seite]]
+datei = "index.md"
+titel = "Funkloch Notfall-Paket – Übersicht"
+weiterleitungen = ["Notfall", "Erste Hilfe", "Inhalt"]
+
+# --- Erste Hilfe ---
+
+[[seite]]
+datei = "erste-hilfe-notruf.md"
+gruppe = "Erste Hilfe"
+titel = "Notruf absetzen – auch ohne Netz"
+weiterleitungen = ["112", "Kein Netz", "Leitstelle", "Notfall-Anlaufstelle", "Katastrophenschutz-Leuchtturm"]
+
+[[seite]]
+datei = "erste-hilfe-bewusstlos-seitenlage.md"
+gruppe = "Erste Hilfe"
+titel = "Bewusstlos, atmet aber – Seitenlage"
+weiterleitungen = ["Seitenlage", "Stabile Seitenlage", "Bewusstlosigkeit"]
+
+[[seite]]
+datei = "erste-hilfe-wiederbelebung-erwachsene.md"
+gruppe = "Erste Hilfe"
+titel = "Wiederbelebung Erwachsene"
+weiterleitungen = ["Herzdruckmassage", "Reanimation", "Keine normale Atmung", "Herz-Kreislauf-Stillstand", "Defibrillator", "AED", "Prüfen – Rufen – Drücken"]
+
+[[seite]]
+datei = "erste-hilfe-wiederbelebung-kinder-saeuglinge.md"
+gruppe = "Erste Hilfe"
+titel = "Wiederbelebung Kinder und Säuglinge"
+weiterleitungen = ["Reanimation Kinder", "Kinder – Wiederbelebung", "Säugling – Wiederbelebung", "Baby – Wiederbelebung"]
+
+[[seite]]
+datei = "erste-hilfe-starke-blutung.md"
+gruppe = "Erste Hilfe"
+titel = "Starke Blutung"
+weiterleitungen = ["Blutung", "Druckverband", "Abbinden"]
+
+[[seite]]
+datei = "erste-hilfe-schock.md"
+gruppe = "Erste Hilfe"
+titel = "Schock"
+weiterleitungen = ["Kreislaufschock", "Schocklage"]
+
+[[seite]]
+datei = "erste-hilfe-ersticken.md"
+gruppe = "Erste Hilfe"
+titel = "Verschluckt – droht zu ersticken"
+weiterleitungen = ["Ersticken", "Heimlich-Griff", "Fremdkörper in den Atemwegen"]
+
+[[seite]]
+datei = "erste-hilfe-verbrennung.md"
+gruppe = "Erste Hilfe"
+titel = "Verbrennung und Verbrühung"
+weiterleitungen = ["Verbrühung", "Brandwunde", "Brandblase"]
+
+[[seite]]
+datei = "erste-hilfe-unterkuehlung-erfrierung.md"
+gruppe = "Erste Hilfe"
+titel = "Unterkühlung und Erfrierung"
+weiterleitungen = ["Erfrierung"]
+
+[[seite]]
+datei = "erste-hilfe-hitzschlag-sonnenstich.md"
+gruppe = "Erste Hilfe"
+titel = "Hitzschlag, Hitzeerschöpfung, Sonnenstich"
+weiterleitungen = ["Sonnenstich", "Hitzeerschöpfung"]
+
+[[seite]]
+datei = "erste-hilfe-knochenbruch-verstauchung.md"
+gruppe = "Erste Hilfe"
+titel = "Knochenbruch, Verrenkung, Verstauchung"
+weiterleitungen = ["Verstauchung", "Verrenkung", "Prellung", "Zerrung", "PECH-Regel"]
+
+[[seite]]
+datei = "erste-hilfe-vergiftung.md"
+gruppe = "Erste Hilfe"
+titel = "Vergiftung und Giftnotruf"
+weiterleitungen = ["Giftnotruf", "Kohlenmonoxid", "CO-Vergiftung"]
+
+[[seite]]
+datei = "erste-hilfe-stromunfall.md"
+gruppe = "Erste Hilfe"
+titel = "Stromunfall"
+weiterleitungen = ["Stromschlag", "Hochspannungsunfall"]
+
+[[seite]]
+datei = "erste-hilfe-schlaganfall.md"
+gruppe = "Erste Hilfe"
+titel = "Schlaganfall erkennen"
+weiterleitungen = ["FAST-Test"]
+
+[[seite]]
+datei = "erste-hilfe-herzinfarkt.md"
+gruppe = "Erste Hilfe"
+titel = "Herzinfarkt erkennen"
+weiterleitungen = ["Brustschmerz"]
+
+[[seite]]
+datei = "erste-hilfe-krampfanfall.md"
+gruppe = "Erste Hilfe"
+titel = "Krampfanfall"
+weiterleitungen = ["Epilepsie", "Epileptischer Anfall"]
+
+[[seite]]
+datei = "erste-hilfe-allergischer-schock.md"
+gruppe = "Erste Hilfe"
+titel = "Schwere allergische Reaktion (Anaphylaxie)"
+weiterleitungen = ["Anaphylaxie", "Allergischer Schock", "Allergie", "Notfall-Pen"]
+
+[[seite]]
+datei = "erste-hilfe-unterzuckerung.md"
+gruppe = "Erste Hilfe"
+titel = "Unterzuckerung"
+weiterleitungen = ["Hypoglykämie", "Diabetes-Notfall"]
+
+# --- Vorsorge und Lagen ---
+
+[[seite]]
+datei = "vorsorge-stromausfall.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Stromausfall"
+weiterleitungen = ["Blackout", "Kein Strom"]
+
+[[seite]]
+datei = "vorsorge-wasser.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Wasser"
+weiterleitungen = ["Trinkwasser", "Abkochen", "Abkochgebot"]
+
+[[seite]]
+datei = "vorsorge-vorrat.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Vorrat"
+weiterleitungen = ["Lebensmittelvorrat", "Notvorrat"]
+
+[[seite]]
+datei = "vorsorge-kochen-ohne-strom.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Kochen ohne Strom"
+weiterleitungen = ["Campingkocher"]
+
+[[seite]]
+datei = "vorsorge-waerme-ohne-heizung.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Wärme ohne Heizung"
+weiterleitungen = ["Heizungsausfall"]
+
+[[seite]]
+datei = "vorsorge-hygiene-ohne-wasser.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Hygiene ohne fließendes Wasser"
+weiterleitungen = []
+
+[[seite]]
+datei = "vorsorge-hochwasser.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Hochwasser und Starkregen"
+weiterleitungen = ["Starkregen", "Überschwemmung"]
+
+[[seite]]
+datei = "vorsorge-sturm-unwetter.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Sturm, Gewitter, Unwetter"
+weiterleitungen = ["Gewitter", "Unwetter", "Unwetterwarnung"]
+
+[[seite]]
+datei = "vorsorge-hitze.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Hitze"
+weiterleitungen = ["Hitzewelle"]
+
+[[seite]]
+datei = "vorsorge-evakuierung-notgepaeck.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Evakuierung und Notgepäck"
+weiterleitungen = ["Notgepäck"]
+
+[[seite]]
+datei = "vorsorge-dokumente.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Dokumente sichern"
+weiterleitungen = ["Dokumentenmappe"]
+
+[[seite]]
+datei = "vorsorge-information-ohne-internet.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Information ohne Internet – Warnwege"
+weiterleitungen = ["Warnwege", "Sirene", "Sirenensignale", "Cell Broadcast", "Warn-App"]
+
+[[seite]]
+datei = "vorsorge-nachbarschaft.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Nachbarschaftshilfe"
+weiterleitungen = []
+
+[[seite]]
+datei = "vorsorge-besonderer-bedarf.md"
+gruppe = "Vorsorge und Lagen"
+titel = "Menschen mit besonderem Bedarf und Haustiere"
+weiterleitungen = ["Haustiere", "Pflegebedürftige", "Medizinische Geräte"]
+
+# --- Checklisten ---
+
+[[seite]]
+datei = "checkliste-notgepaeck.md"
+gruppe = "Checklisten"
+titel = "Checkliste: Notgepäck"
+weiterleitungen = []
+
+[[seite]]
+datei = "checkliste-hausapotheke.md"
+gruppe = "Checklisten"
+titel = "Checkliste: Hausapotheke"
+weiterleitungen = ["Hausapotheke"]
+
+[[seite]]
+datei = "checkliste-vorrat.md"
+gruppe = "Checklisten"
+titel = "Checkliste: Vorrat"
+weiterleitungen = []
+
+[[seite]]
+datei = "checkliste-stromausfall.md"
+gruppe = "Checklisten"
+titel = "Checkliste: Vor und nach dem Stromausfall"
+weiterleitungen = []
+
+# --- Über das Paket ---
+
+[[seite]]
+datei = "quellen.md"
+gruppe = "Über das Paket"
+titel = "Quellen – geprüft gegen"
+weiterleitungen = ["Quellen"]

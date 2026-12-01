@@ -93,6 +93,8 @@ pub struct Start<'a> {
     pub rechner: Option<&'a str>,
     /// Adressen im Heimnetz.
     pub adressen: &'a [String],
+    /// Adresse mit Namen (mDNS), falls angemeldet.
+    pub name_url: Option<&'a str>,
     /// Abmelden-Knopf zeigen.
     pub abmelden: bool,
 }
@@ -136,10 +138,22 @@ pub fn start(t: &Localizer, s: &Start<'_>) -> String {
             None => t.tr("start-geraet-ohne-name"),
         })
     ));
+    if let Some(n) = s.name_url {
+        inhalt.push_str(&format!(
+            "<p>{}</p>\n<ul class=\"adressen\"><li>{}</li></ul>\n",
+            html(&t.tr("start-adressen")),
+            html(n)
+        ));
+    }
     if !s.adressen.is_empty() {
+        let kopf = if s.name_url.is_some() {
+            "start-adressen-ip"
+        } else {
+            "start-adressen"
+        };
         inhalt.push_str(&format!(
             "<p>{}</p>\n<ul class=\"adressen\">",
-            html(&t.tr("start-adressen"))
+            html(&t.tr(kopf))
         ));
         for a in s.adressen {
             inhalt.push_str(&format!("<li>{}</li>", html(a)));
@@ -260,6 +274,7 @@ mod tests {
                 dateien: true,
                 rechner: Some("Küche"),
                 adressen: &adressen,
+                name_url: Some("http://funkloch.local:8080/"),
                 abmelden: true,
             },
         );
@@ -268,6 +283,8 @@ mod tests {
         assert!(s.contains("href=\"/dateien/\""));
         assert!(s.contains("„Küche“"));
         assert!(s.contains("http://192.168.1.2:8080/"));
+        assert!(s.contains("http://funkloch.local:8080/"));
+        assert!(s.contains(&t.tr("start-adressen-ip")));
         assert!(s.contains("/_freigabe/abmelden"));
         assert!(!s.contains("<script"));
         let leer = start(
@@ -277,6 +294,7 @@ mod tests {
                 dateien: false,
                 rechner: None,
                 adressen: &[],
+                name_url: None,
                 abmelden: false,
             },
         );

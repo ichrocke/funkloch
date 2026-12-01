@@ -502,13 +502,17 @@ impl FunklochApp {
             ui.add_space(style::space(1.0));
         }
 
-        let outline = outline::build(
-            &catalog.modules,
-            &catalog.packs,
-            "",
-            &lang,
-            outline::Sort::Name,
-        );
+        let progs: Vec<outline::Prog> = catalog
+            .modules
+            .iter()
+            .map(|m| outline::module_prog(m, &lang))
+            .collect();
+        let items: Vec<outline::Item> = catalog
+            .packs
+            .iter()
+            .map(|p| outline::pack_item(p, &lang))
+            .collect();
+        let outline = outline::build(&progs, &items, "");
         let mut open_map = std::mem::take(&mut self.stick.open);
         for section in &outline.sections {
             let module = section.module.map(|i| &catalog.modules[i]);
@@ -588,7 +592,20 @@ impl FunklochApp {
             }
             style::nested(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                for &pi in &section.packs {
+                // Dieselben Gruppen wie im Katalog, hier als schlichte Zwischenzeilen.
+                let groups = outline::groups(&items, &section.packs);
+                for (pi, group_start) in groups.iter().flat_map(|g| {
+                    g.items.iter().enumerate().map(move |(n, &pi)| {
+                        (
+                            pi,
+                            (n == 0 && !g.name.is_empty()).then_some(g.name.as_str()),
+                        )
+                    })
+                }) {
+                    if let Some(name) = group_start {
+                        ui.add_space(style::space(1.0));
+                        ui.label(style::note(name));
+                    }
                     let p = &catalog.packs[pi];
                     let fits = stick::target_holds(fs.as_deref(), p.largest_file());
                     let mut on = self.stick.packs.contains(&p.id);
@@ -644,7 +661,8 @@ impl FunklochApp {
         let mut clicked = false;
         style::row(
             ui,
-            style::one_action(),
+            // „Auf den Stick schreiben“ ist breiter als eine normale Hauptaktion.
+            style::action_col_wide(),
             |ui| {
                 ui.spacing_mut().item_spacing.y = style::space(0.5);
                 ok.set(self.stick_summary_text(ui, checked) && ok.get());

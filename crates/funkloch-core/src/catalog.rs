@@ -118,6 +118,23 @@ pub struct PackEntry {
     /// Namensnennung (wird angezeigt).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attribution: Option<String>,
+    /// Gruppe innerhalb des Programms (z. B. `{ "de": "Bundesländer" }`).
+    /// Optional – ohne Gruppe steht das Paket unter „Weitere“. Ältere
+    /// Launcher ignorieren das Feld.
+    #[serde(default, skip_serializing_if = "LocalizedText::is_empty")]
+    pub group: LocalizedText,
+    /// Reihenfolge: Gruppen nach dem kleinsten `order` ihrer Pakete, Pakete
+    /// innerhalb der Gruppe nach `order`, dann nach Name. Optional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<i64>,
+    /// Ein Satz zur Orientierung über der Gruppe (z. B. „Du brauchst nur
+    /// eine Größe.“). Optional; es gilt der erste Eintrag der Gruppe, der einen hat.
+    #[serde(default, skip_serializing_if = "LocalizedText::is_empty")]
+    pub group_note: LocalizedText,
+    /// IDs von Paketen, deren Inhalt dieses Paket vollständig mit abdeckt.
+    /// Unbekannte IDs werden ignoriert; Selbst- und Kreisbezüge sind ungültig.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contains: Vec<String>,
 }
 
 impl PackEntry {
@@ -249,6 +266,14 @@ impl Catalog {
                 }
             }
         }
+        for p in &self.packs {
+            if p.contains.contains(&p.id) {
+                return Err(invalid(format!("pack {} contains itself", p.id)));
+            }
+        }
+        if let Some(id) = containment_cycle(&self.packs) {
+            return Err(invalid(format!("pack {id}: circular contains")));
+        }
         Ok(())
     }
 
@@ -261,6 +286,60 @@ impl Catalog {
     pub fn pack(&self, id: &str) -> Option<&PackEntry> {
         self.packs.iter().find(|p| p.id == id)
     }
+}
+
+/// Was jedes Paket (transitiv) enthält: ID → IDs der enthaltenen Pakete.
+///
+/// Nur bekannte Pakete zählen (unbekannte IDs in `contains` werden
+/// übergangen), das Paket selbst nie. Kreise führen nicht zu einer
+/// Endlosschleife (der Katalog lehnt sie ohnehin ab, siehe [`Catalog::validate`]).
+/// Pakete ohne `contains` fehlen im Ergebnis.
+pub fn containment<'a>(
+    packs: impl IntoIterator<Item = &'a PackEntry>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let direct: BTreeMap<&str, &[String]> = packs
+        .into_iter()
+        .map(|p| (p.id.as_str(), p.contains.as_slice()))
+        .collect();
+    let mut out = BTreeMap::new();
+    for (&id, children) in &direct {
+        if children.is_empty() {
+            continue;
+        }
+        let mut seen = BTreeSet::new();
+        let mut stack: Vec<&str> = children.iter().map(String::as_str).collect();
+        while let Some(c) = stack.pop() {
+            if c == id || !direct.contains_key(c) || !seen.insert(c.to_string()) {
+                continue;
+            }
+            stack.extend(direct[c].iter().map(String::as_str));
+        }
+        if !seen.is_empty() {
+            out.insert(id.to_string(), seen);
+        }
+    }
+    out
+}
+
+/// Erstes Paket, das über `contains` (auch über Umwege) wieder bei sich selbst ankommt.
+fn containment_cycle(packs: &[PackEntry]) -> Option<String> {
+    let direct: BTreeMap<&str, &[String]> = packs
+        .iter()
+        .map(|p| (p.id.as_str(), p.contains.as_slice()))
+        .collect();
+    for (&id, children) in &direct {
+        let mut seen = BTreeSet::new();
+        let mut stack: Vec<&str> = children.iter().map(String::as_str).collect();
+        while let Some(c) = stack.pop() {
+            if c == id {
+                return Some(id.to_string());
+            }
+            if let Some(next) = direct.get(c).filter(|_| seen.insert(c)) {
+                stack.extend(next.iter().map(String::as_str));
+            }
+        }
+    }
+    None
 }
 
 fn check_file_ref(f: &FileRef) -> std::result::Result<(), String> {
@@ -501,6 +580,85 @@ mod tests {
             d.catalog_url().as_str(),
             "https://example.org/funkloch/catalog.json"
         );
+    }
+
+    fn pack(id: &str, contains: &[&str]) -> PackEntry {
+        PackEntry {
+            id: id.into(),
+            module: "funkloch-wiki".into(),
+            name: LocalizedText::new(),
+            description: LocalizedText::new(),
+            version: "1".into(),
+            language: None,
+            files: vec![FileRef {
+                url: format!("{id}.zim"),
+                sha256: "0".repeat(64),
+                size: 1,
+            }],
+            license: "CC0".into(),
+            source: None,
+            attribution: None,
+            group: LocalizedText::new(),
+            order: None,
+            group_note: LocalizedText::new(),
+            contains: contains.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    fn catalog(packs: Vec<PackEntry>) -> Catalog {
+        Catalog {
+            schema: 1,
+            generated: String::new(),
+            name: "T".into(),
+            modules: vec![],
+            packs,
+            launcher: None,
+        }
+    }
+
+    #[test]
+    fn containment_is_transitive_and_ignores_unknown_ids() {
+        let packs = [
+            pack("alle", &["wichtig", "medizin", "gibt-es-nicht"]),
+            pack("wichtig", &["probe"]),
+            pack("probe", &[]),
+            pack("medizin", &[]),
+        ];
+        let c = containment(&packs);
+        let alle: Vec<&str> = c["alle"].iter().map(String::as_str).collect();
+        assert_eq!(alle, ["medizin", "probe", "wichtig"]);
+        assert_eq!(c["wichtig"].len(), 1);
+        assert!(!c.contains_key("probe"));
+        assert!(catalog(packs.to_vec()).validate().is_ok());
+    }
+
+    #[test]
+    fn containment_rejects_self_and_cycles() {
+        let own = catalog(vec![pack("a", &["a"])]);
+        assert!(matches!(own.validate(), Err(Error::CatalogInvalid { .. })));
+        let cycle = catalog(vec![
+            pack("a", &["b"]),
+            pack("b", &["c"]),
+            pack("c", &["a"]),
+        ]);
+        assert!(matches!(
+            cycle.validate(),
+            Err(Error::CatalogInvalid { .. })
+        ));
+        // Auch mit Kreis bleibt die Auswertung endlich.
+        let c = containment(&cycle.packs);
+        assert_eq!(c["a"].len(), 2);
+    }
+
+    #[test]
+    fn group_fields_are_optional_and_round_trip() {
+        let mut p = pack("x", &[]);
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(!json.contains("group") && !json.contains("contains") && !json.contains("order"));
+        p.group.insert("de".into(), "Bundesländer".into());
+        p.order = Some(3);
+        let back: PackEntry = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back, p);
     }
 
     #[test]

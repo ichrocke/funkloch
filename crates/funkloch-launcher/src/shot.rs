@@ -2,8 +2,8 @@
 //!
 //! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen|stick]
 //! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
-//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|fehler|fehler-mehrere|fehler-offen|laden-meldung|laden-fehler|update|modul|freigabe|freigabe-erklaerung|helfer|fat32|
-//! stick-auswahl|stick-laeuft|stick-fertig|stick-gefunden]`
+//! [--groesse BxH] [--programm <modul-id>|alle|weitere] [--gruppe <name>] [--zustand bestaetigen|laden|meldung|fehler|fehler-mehrere|fehler-offen|laden-meldung|laden-fehler|update|modul|freigabe|freigabe-erklaerung|helfer|fat32|
+//! stick-auswahl|stick-laeuft|stick-fertig|stick-gefunden|ueberfluessig]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,
 //! speichert es und beendet das Programm. Das PNG schreiben wir selbst
@@ -28,6 +28,10 @@ pub struct Args {
     pub info: Option<String>,
     /// Fenstergröße (Breite × Höhe in Punkten).
     pub size: Option<[f32; 2]>,
+    /// Programm links wählen (Modul-ID, `alle` oder `weitere`).
+    pub program: Option<String>,
+    /// Diese Gruppe aufklappen (Name, z. B. `Bundesländer`).
+    pub group: Option<String>,
     /// Vorgeführter Zustand: `bestaetigen`, `laden`, `meldung`, `update`, `modul`,
     /// `freigabe` (startet Wiki, Karte und Freigabe echt), `freigabe-erklaerung`.
     pub state: Option<String>,
@@ -38,7 +42,7 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
     let mut it = args.iter().map(|a| a.to_string_lossy().into_owned());
     let (mut path, mut theme, mut view, mut search, mut open, mut info) =
         (None, None, None, None, None, None);
-    let (mut size, mut state) = (None, None);
+    let (mut size, mut state, mut program, mut group) = (None, None, None, None);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--debug-screenshot" => path = it.next().map(PathBuf::from),
@@ -53,6 +57,8 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
             "--suche" => search = it.next(),
             "--info" => info = it.next(),
             "--zustand" => state = it.next(),
+            "--programm" => program = it.next(),
+            "--gruppe" => group = it.next(),
             "--groesse" => {
                 size = it.next().and_then(|v| {
                     let (w, h) = v.split_once('x')?;
@@ -72,6 +78,8 @@ pub fn parse(args: &[std::ffi::OsString]) -> Option<Args> {
         open,
         info,
         size,
+        program,
+        group,
         state,
     })
 }

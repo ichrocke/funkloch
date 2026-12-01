@@ -37,35 +37,20 @@ status-offline-hint = Gerade gibt es keine Verbindung zum Internet. Alles, was d
 
 ## Bibliothek
 
-library-title = Deine Bibliothek
 library-storage = Belegt: { $used }
 library-free = Noch frei: { $free }
 library-empty = Noch nichts installiert. Schau in den Katalog.
 library-go-catalog = Zum Katalog
-library-modules = Programme
-library-no-modules = Noch keine Programme installiert.
-library-packs-for = Inhalte für { $name } · { $count } · { $size }
-library-packs-other = Weitere Inhalte · { $count } · { $size }
 
 ## Katalog
 
-catalog-title = Katalog
 catalog-empty = Es ist noch kein Katalog da. Füge zuerst eine Quelle hinzu, zum Beispiel einen USB-Stick.
 catalog-go-sources = Quelle hinzufügen
-catalog-cached = Du siehst den zuletzt geprüften Stand dieser Quelle. Grund: { $reason }
 catalog-loading = Katalog wird aus dem Internet geladen …
-catalog-no-entries = In diesem Katalog gibt es noch keine Programme oder Inhalte.
 catalog-search-hint = Im Katalog suchen …
 catalog-search-clear = Leeren
-catalog-search-count = { $hits } von { $total }
 catalog-search-none = Nichts gefunden für „{ $query }“.
-catalog-packs-for = Inhalte für { $name } · { $count } · { $size }
-catalog-packs-for-filtered = Inhalte für { $name } · { $shown } von { $total } · { $size }
-catalog-packs-other = Weitere Inhalte · { $count } · { $size }
-catalog-sort-name = Sortiert nach Name
-catalog-sort-size = Sortiert nach Größe
 catalog-needs-module = Zum Öffnen brauchst du „{ $name }“. Das ist noch nicht installiert.
-kind-module = Programm
 row-unavailable = Nicht für dein System
 row-update = Update verfügbar
 row-needs-pack = Braucht Inhalte
@@ -74,6 +59,40 @@ row-newer-installed = Neuere Version installiert
 row-on-stick = Auf dem Stick
 row-not-on-stick = Nur mit Internet
 kind-pack = Inhalt
+
+## Zwei Spalten (Katalog und Bibliothek)
+
+library-search-hint = In der Bibliothek suchen …
+library-group = { $name } · { $count } von { $total } installiert · { $size }
+browse-all = Alle Treffer
+browse-other = Weitere
+browse-group = { $name } · { $count } · { $size }
+browse-group-filtered = { $name } · { $shown } von { $total } · { $size }
+browse-group-other = Weitere
+browse-more-in-catalog = Mehr im Katalog
+browse-mark-installed = Installiert
+browse-mark-running = Läuft gerade
+browse-mark-update = Update verfügbar
+browse-no-packs = { $name } braucht keine Inhalte. Nach dem Installieren kannst du gleich loslegen.
+browse-no-packs-library = { $name } braucht keine Inhalte.
+browse-none-installed = Für { $name } ist noch kein Inhalt installiert.
+browse-show-in-catalog = Inhalte im Katalog ansehen
+browse-no-hits = Keine Treffer bei { $name }.
+browse-program-hit = Das Programm passt zu deiner Suche. Klick auf den Namen, um es anzusehen.
+browse-origin = Quelle: { $source }
+browse-cached = Zuletzt geprüfter Stand von { $source } – { $reason }
+browse-share-off = Schalte die Freigabe ein. Dann stehen hier die Adresse und ein QR-Code für Handy und Tablet.
+
+## Inhalte, die in größeren enthalten sind
+
+within-also = auch in „{ $name }“ enthalten
+within-covered = Schon enthalten in „{ $name }“
+within-covered-short = Schon enthalten
+within-install-anyway = Trotzdem installieren
+within-contains = Enthält: { $names }.
+within-superfluous = Überflüssig, steckt in „{ $name }“ ({ $size })
+within-superfluous-notice = „{ $small }“ ist jetzt überflüssig – entfernen spart { $size }. Das geht in der Bibliothek.
+within-tip = Tipp: „{ $name }“ ({ $size }) enthält dieses Paket bereits.
 
 ## Beschriftungen
 
@@ -97,7 +116,6 @@ action-update = Aktualisieren
 action-installed = Installiert
 action-info = Info
 action-info-hint = Weitere Angaben ein- oder ausblenden
-action-install-module = Programm installieren
 action-unavailable = Nicht verfügbar
 action-busy = Bitte warten …
 action-start = Starten
@@ -137,6 +155,7 @@ share-row-off = Wiki und Karte auf Handy und Tablet öffnen
 share-row-on = Im Heimnetz freigegeben
 share-row-restarting = Wird aktualisiert …
 share-title = Im Heimnetz erreichbar unter
+share-fallback = Falls das nicht geht: { $url }
 share-copy = Adresse kopieren
 share-copied = Adresse kopiert: { $url }
 share-scan = Mit dem Handy scannen oder die Adresse im Browser eingeben. Das Gerät muss im selben WLAN sein.

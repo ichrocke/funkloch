@@ -7,6 +7,8 @@
 use funkloch_core::i18n::{Arg, Localizer};
 
 use crate::library::{Book, Library};
+use crate::snippet::{self, Piece};
+use crate::volltext::State as FulltextState;
 use crate::web::{encode_path, encode_query, esc, number_text, size_text};
 use crate::zim::SearchHit;
 
@@ -33,8 +35,10 @@ fn layout(
         String::new()
     } else {
         format!(
-            "<footer class=\"foot\"><p>{}</p></footer>",
-            esc(&loc.tr_args("footer-local", &[("version", Arg::from(VERSION))]))
+            "<footer class=\"foot\"><p>{} · <a href=\"{}/lizenz\">{}</a></p></footer>",
+            esc(&loc.tr_args("footer-local", &[("version", Arg::from(VERSION))])),
+            esc(base),
+            esc(&loc.tr("footer-license")),
         )
     };
     format!(
@@ -146,6 +150,11 @@ pub fn home(loc: &Localizer, base: &str, lib: &Library) -> String {
             facts.push(loc.tr_args("book-date", &[("date", Arg::from(d))]));
         }
         facts.push(size_text(loc, b.archive.file_size()));
+        match &b.fulltext {
+            FulltextState::Ready(_) => facts.push(loc.tr("book-fulltext")),
+            FulltextState::Broken(_) => facts.push(loc.tr("book-fulltext-broken")),
+            FulltextState::NoIndex | FulltextState::NotBuiltIn => {}
+        }
         let (license, attribution) = license_parts(loc, b);
         let id = encode_path(&b.id);
         main.push_str(&format!(
@@ -217,6 +226,7 @@ pub fn results(
     hits: &[Hit<'_>],
     more: bool,
     multi: bool,
+    hint_key: &str,
 ) -> String {
     let mut main = String::from("<main class=\"content\">");
     if query.is_empty() {
@@ -269,12 +279,262 @@ pub fn results(
         }
         main.push_str(&format!(
             "<p class=\"muted\">{}</p>",
-            esc(&loc.tr("search-hint"))
+            esc(&loc.tr(hint_key))
         ));
     }
     main.push_str("</main>");
     layout(loc, base, query, "page", query, &main)
 }
+
+/// Volltext-Treffer je Seite.
+pub const TEXT_PER_PAGE: usize = 20;
+
+/// Ein Volltext-Treffer für die Trefferliste.
+pub struct TextHitView<'a> {
+    /// Archiv.
+    pub book: &'a Book,
+    /// Titel des Artikels.
+    pub title: String,
+    /// Adresse (`/lesen/…`).
+    pub url: String,
+    /// Auszug (leer, wenn keine Zeit mehr war oder der Text fehlt).
+    pub snippet: Vec<Piece>,
+}
+
+/// Eine Seite Volltext-Treffer.
+#[derive(Default)]
+pub struct TextPage<'a> {
+    /// Treffer dieser Seite.
+    pub hits: Vec<TextHitView<'a>>,
+    /// Geschätzte Gesamtzahl (alle Archive).
+    pub estimate: u64,
+    /// Kein Artikel enthält alle Wörter; Treffer mit einigen davon.
+    pub partial: bool,
+    /// Es gibt weitere Treffer.
+    pub more: bool,
+    /// Suchbegriffe laut Index (für die Hervorhebung).
+    pub terms: Vec<String>,
+    /// In mindestens einem Archiv schlug die Suche fehl.
+    pub failed: bool,
+}
+
+/// Alles für die Trefferseite mit Volltext.
+pub struct FulltextView<'a> {
+    /// Eingabe.
+    pub query: &'a str,
+    /// Nur dieses Archiv (`archiv=`).
+    pub only: Option<&'a str>,
+    /// Titel-Treffer (nur auf Seite 1).
+    pub titles: &'a [Hit<'a>],
+    /// Es gibt mehr Titel-Treffer als gezeigt.
+    pub more_titles: bool,
+    /// Volltext-Treffer.
+    pub text: &'a TextPage<'a>,
+    /// Seite (ab 1).
+    pub page: usize,
+    /// Letzte erlaubte Seite erreicht.
+    pub last_page: bool,
+    /// Mehrere Archive geladen (Herkunft zeigen).
+    pub multi: bool,
+}
+
+/// Adresse der Trefferseite mit weiteren Angaben.
+fn search_url(base: &str, query: &str, only: Option<&str>, extra: &str) -> String {
+    let mut url = format!("{base}/suche?q={}&liste=1", encode_query(query));
+    if let Some(id) = only {
+        url.push_str(&format!("&archiv={}", encode_query(id)));
+    }
+    url.push_str(extra);
+    url
+}
+
+/// Trefferliste mit Volltext: oben „Artikel mit diesem Titel“, darunter
+/// „Im Text gefunden“ mit Auszügen, unten Blättern. Ohne JavaScript nutzbar.
+pub fn results_fulltext(loc: &Localizer, base: &str, v: &FulltextView<'_>) -> String {
+    let q = v.query;
+    let mut main = format!(
+        "<main class=\"content\"><h1>{}</h1>",
+        esc(&loc.tr_args("search-title", &[("query", Arg::from(q))]))
+    );
+    if v.page == 1 && !v.titles.is_empty() {
+        main.push_str(&format!(
+            "<h2 class=\"section\">{}</h2><ol class=\"hits\">",
+            esc(&loc.tr("search-section-titles"))
+        ));
+        for h in v.titles {
+            let mut meta = Vec::new();
+            if let Some(t) = &h.hit.redirect_to {
+                meta.push(loc.tr_args("search-redirect-short", &[("target", Arg::from(t))]));
+            }
+            if v.multi {
+                meta.push(h.book.title.clone());
+            }
+            main.push_str(&format!(
+                "<li><a href=\"{}\">{}</a>{}</li>",
+                esc(&h.url),
+                esc(&h.hit.title),
+                meta_span(&meta)
+            ));
+        }
+        main.push_str("</ol>");
+        if v.more_titles {
+            main.push_str(&format!(
+                "<p class=\"more\"><a href=\"{}\">{}</a></p>",
+                esc(&search_url(base, q, v.only, "&nur=titel")),
+                esc(&loc.tr("search-all-titles"))
+            ));
+        }
+    }
+    main.push_str(&format!(
+        "<h2 class=\"section\">{}</h2>",
+        esc(&loc.tr("search-section-text"))
+    ));
+    let t = v.text;
+    let count_line = if t.hits.is_empty() && v.page == 1 {
+        loc.tr_args("search-text-none", &[("query", Arg::from(q))])
+    } else if t.partial {
+        loc.tr("search-text-partial")
+    } else {
+        loc.tr_args(
+            "search-text-count",
+            &[("count", Arg::from(number_text(loc, t.estimate)))],
+        )
+    };
+    main.push_str(&format!("<p class=\"lead\">{}</p>", esc(&count_line)));
+    if !t.hits.is_empty() {
+        let first = (v.page - 1) * TEXT_PER_PAGE + 1;
+        main.push_str(&format!("<ol class=\"hits text-hits\" start=\"{first}\">"));
+        for h in &t.hits {
+            let meta = if v.multi {
+                vec![h.book.title.clone()]
+            } else {
+                Vec::new()
+            };
+            let snip = if h.snippet.is_empty() {
+                String::new()
+            } else {
+                format!("<p class=\"snippet\">{}</p>", snippet::to_html(&h.snippet))
+            };
+            main.push_str(&format!(
+                "<li><div class=\"hit-head\"><a href=\"{}\">{}</a>{}</div>{snip}</li>",
+                esc(&h.url),
+                esc(&h.title),
+                meta_span(&meta)
+            ));
+        }
+        main.push_str("</ol>");
+    }
+    if t.failed {
+        main.push_str(&format!(
+            "<p class=\"warn\">{}</p>",
+            esc(&loc.tr("search-text-failed"))
+        ));
+    }
+    let mut nav = Vec::new();
+    if v.page > 1 {
+        nav.push(format!(
+            "<a href=\"{}\">{}</a>",
+            esc(&search_url(
+                base,
+                q,
+                v.only,
+                &format!("&seite={}", v.page - 1)
+            )),
+            esc(&loc.tr("search-previous"))
+        ));
+    }
+    if t.more && !v.last_page {
+        nav.push(format!(
+            "<a href=\"{}\" rel=\"next\">{}</a>",
+            esc(&search_url(
+                base,
+                q,
+                v.only,
+                &format!("&seite={}", v.page + 1)
+            )),
+            esc(&loc.tr("search-next"))
+        ));
+    }
+    if !nav.is_empty() {
+        main.push_str(&format!(
+            "<nav class=\"pager\" aria-label=\"{}\">{}</nav>",
+            esc(&loc.tr("search-pages")),
+            nav.join(" ")
+        ));
+    }
+    main.push_str(&format!(
+        "<p class=\"muted\">{}</p>",
+        esc(&loc.tr("search-hint-fulltext"))
+    ));
+    main.push_str("</main>");
+    layout(loc, base, q, "page", q, &main)
+}
+
+fn meta_span(meta: &[String]) -> String {
+    if meta.is_empty() {
+        String::new()
+    } else {
+        format!("<span class=\"meta\">{}</span>", esc(&meta.join(" · ")))
+    }
+}
+
+/// Lizenz und Quellcode (GPL verlangt den Hinweis; ohne Adressen ins Internet
+/// als Link – die Adresse steht als Text da).
+pub fn license(loc: &Localizer, base: &str) -> String {
+    // Ohne Xapian (Feature aus oder nicht baubar) gibt es keinen GPL-Anteil.
+    let (lead, paras): (&str, &[&str]) = if crate::volltext::BUILT_IN {
+        (
+            "license-lead",
+            &[
+                "license-why",
+                "license-own-code",
+                "license-source",
+                "license-others",
+            ],
+        )
+    } else {
+        ("license-lead-no-xapian", &["license-others"])
+    };
+    let mut main = format!(
+        "<main class=\"content\"><h1>{}</h1><p class=\"lead\">{}</p>",
+        esc(&loc.tr("license-title")),
+        esc(&loc.tr(lead))
+    );
+    for key in paras {
+        let text = loc.tr_args(
+            key,
+            &[
+                ("version", Arg::from(VERSION)),
+                ("xapian", Arg::from(XAPIAN_VERSION)),
+                ("commit", Arg::from(SOURCE_COMMIT)),
+            ],
+        );
+        main.push_str(&format!("<p>{}</p>", esc(&text)));
+    }
+    main.push_str(&format!(
+        "<p><a href=\"{}/_/LICENSE-GPL.txt\">{}</a></p></main>",
+        esc(base),
+        esc(&loc.tr("license-gpl-text"))
+    ));
+    layout(loc, base, &loc.tr("license-title"), "page", "", &main)
+}
+
+/// Stand des Quellcodes (Commit), aus dem dieses Programm gebaut ist. Die CI
+/// setzt `GITHUB_SHA`; lokale Builds können `FUNKLOCH_QUELLSTAND` setzen.
+pub const SOURCE_COMMIT: &str = match option_env!("FUNKLOCH_QUELLSTAND") {
+    Some(c) => c,
+    None => match option_env!("GITHUB_SHA") {
+        Some(c) => c,
+        None => "unbekannt (lokal gebaut)",
+    },
+};
+
+/// Version des eingebauten Xapian (für die Lizenzseite).
+#[cfg(feature = "volltext")]
+const XAPIAN_VERSION: &str = funkloch_xapian::XAPIAN_VERSION;
+/// Version des eingebauten Xapian (für die Lizenzseite).
+#[cfg(not(feature = "volltext"))]
+const XAPIAN_VERSION: &str = "-";
 
 /// Artikelansicht: Kopfleiste, Artikel im Rahmen (iframe), Lizenzzeile.
 ///

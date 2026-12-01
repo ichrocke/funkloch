@@ -1,9 +1,14 @@
 [package]
 name = "funkloch-wiki"
 description = "Funkloch Wiki – liest ZIM-Archive (z. B. Wikipedia) offline und zeigt sie im Browser"
-version = "0.2.0"
+version = "0.3.0"
 edition.workspace = true
-license.workspace = true
+# Das ausgelieferte Programm bindet Xapian (GPL-2.0-or-later) für die
+# Volltextsuche ein und enthält Apache-2.0-Bibliotheken (z. B. ring) → als
+# Ganzes GPL-3.0-or-later (Begründung: docs/volltext.md). Der eigene Quellcode
+# dieses Crates steht zusätzlich unter MIT OR Apache-2.0 (siehe README) und
+# lässt sich ohne Xapian (--no-default-features) weiterverwenden.
+license = "GPL-3.0-or-later"
 authors.workspace = true
 homepage.workspace = true
 publish.workspace = true
@@ -28,8 +33,17 @@ path = "src/lib.rs"
 name = "funkloch-wiki"
 path = "src/main.rs"
 
+[features]
+default = ["volltext"]
+# Volltextsuche über den Xapian-Index der ZIM-Archive (GPL, siehe oben).
+# Ohne dieses Feature: nur Titelsuche, keine GPL-Bestandteile.
+volltext = ["dep:funkloch-xapian"]
+
 [dependencies]
 funkloch-core.workspace = true
+funkloch-xapian = { workspace = true, optional = true }
+icu_normalizer.workspace = true
+icu_properties.workspace = true
 serde_json.workspace = true
 ruzstd.workspace = true
 lzma-rs.workspace = true

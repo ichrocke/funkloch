@@ -41,6 +41,8 @@ pub struct Book {
     pub wikimedia_project: Option<String>,
     /// Ersteller (`M/Creator`), falls kein Wikimedia-Projekt.
     pub creator: Option<String>,
+    /// Volltextindex (Xapian), falls vorhanden und lesbar.
+    pub fulltext: crate::volltext::State,
 }
 
 impl Book {
@@ -83,8 +85,17 @@ impl Book {
             },
             license,
             wikimedia_project,
+            fulltext: crate::volltext::open(&archive),
             id,
             archive,
+        }
+    }
+
+    /// Der Volltextindex, wenn er benutzbar ist.
+    pub fn fulltext(&self) -> Option<&crate::volltext::Fulltext> {
+        match &self.fulltext {
+            crate::volltext::State::Ready(f) => Some(f),
+            _ => None,
         }
     }
 

@@ -162,6 +162,24 @@ button:hover, .button:hover { border-color: var(--text); }
 .hits a:hover { text-decoration: underline; }
 .hits .meta { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--size-small); }
 
+/* Volltext: Abschnitte „Artikel mit diesem Titel“ / „Im Text gefunden“,
+   je Treffer eine Titelzeile und darunter der Auszug (zwei Textzeilen). */
+h2.section { margin: calc(var(--space) * 3) 0 calc(var(--space) * 0.5); }
+.text-hits li { display: block; }
+.hit-head { display: flex; align-items: baseline; gap: var(--space); min-width: 0; }
+.snippet {
+  margin: calc(var(--space) * 0.25) 0 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.snippet mark { background: none; color: var(--text); font-weight: 600; }
+.more { margin: calc(var(--space) * -1) 0 var(--space); font-size: var(--size-small); }
+.more a, .pager a { text-decoration: none; }
+.more a:hover, .pager a:hover { text-decoration: underline; }
+.pager { display: flex; gap: calc(var(--space) * 3); flex-wrap: wrap; margin: 0 0 calc(var(--space) * 2); }
+
 .foot {
   max-width: calc(var(--content-max) + var(--space) * 4);
   margin: 0 auto;

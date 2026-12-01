@@ -24,6 +24,17 @@ das ganze Projekt.
 
 ### Geändert
 
+- Launcher: zweiter Durchgang Design „Topografie“. Die alten Maßstabsbalken unter den
+  Überschriften sind weg; Abschnittstitel in Einstellungen, Quellen, Freigabe und beim Stick
+  stehen in Festbreite und Großbuchstaben. Stick-Dialog: Zielordner in einer Fläche, Summe
+  mit Platzbalken, FAT32-, Zwischendatei- und Restdatei-Hinweise als ruhige Hinweiskästen.
+  Der Bildschirmfoto-Modus () wartet, bis die Kataloge geladen sind.
+- Theme: neue optionale Schlüssel `accent_fill` und `on_accent_fill` je Schema (Füllfarbe
+  für Hauptknöpfe und Balken und der Text darauf; fehlen sie, gelten `accent`/`on_accent`).
+  Beide Schemata: #FF8A3D mit Text #10262B. `accent` bleibt die Farbe für Text, Symbole und
+  den aktiven Bereich (hell #A84300). `site/theme.css` hat dafür `--accent-fill` und
+  `--on-accent-fill`; ein Test prüft den Kontrast (mindestens 4,5:1). Der Launcher nutzt die
+  Füllrolle für Hauptknöpfe, Fortschritts- und Speicherbalken.
 - USB-Stick: Die Zwischendatei, die zum Aufteilen großer Dateien (FAT32) auf der Festplatte
   liegt, heißt jetzt `downloads/stick-<sha>.part`. Sie bleibt nach einem Abbruch 7 Tage
   liegen (ein baldiger neuer Versuch lädt nicht neu) und wird danach beim Start gelöscht.

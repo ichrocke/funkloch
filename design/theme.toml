@@ -19,6 +19,10 @@ line      = "#B7C6C1"  # Trennlinien, Rahmen
 accent    = "#A84300"  # die eine Akzentfarbe: Hauptaktion, aktiver Reiter, Links
 on_accent = "#FFFFFF"  # Text auf Akzentfläche
 warn      = "#B3122F"  # Fehler und Warnungen
+# Optional: eigene Füllfarbe für Hauptknöpfe und Balken (fehlt sie, gilt accent/on_accent).
+# accent bleibt die Farbe für Text, Symbole und den aktiven Bereich.
+accent_fill    = "#FF8A3D"
+on_accent_fill = "#10262B"
 
 [dark]
 bg        = "#10262B"
@@ -29,6 +33,8 @@ line      = "#2B4A50"
 accent    = "#FF8A3D"
 on_accent = "#10262B"
 warn      = "#FF6B81"
+accent_fill    = "#FF8A3D"
+on_accent_fill = "#10262B"
 
 [font]
 # Webseite: Systemschriften. Launcher: die eingebauten egui-Schriften

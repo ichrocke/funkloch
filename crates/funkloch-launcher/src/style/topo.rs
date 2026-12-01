@@ -337,7 +337,7 @@ pub fn storage_bar(ui: &mut egui::Ui, frac: f32, left: &str, right: &str, width:
         let min = if frac > 0.0 { 3.0 } else { 0.0 };
         fill.max.x = fill.min.x + (fill.width() * frac).max(min).min(fill.width());
         if fill.width() > 0.0 {
-            ui.painter().rect_filled(fill, radius(), col(p.accent));
+            ui.painter().rect_filled(fill, radius(), col(p.fill()));
         }
     });
 }

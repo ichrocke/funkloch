@@ -395,7 +395,7 @@ pub fn job_line(
         let bar_w = (total - name_w - text_w - cancel_w - space(3.0)).max(space(10.0));
         ui.add(
             egui::ProgressBar::new(frac)
-                .fill(col(pal(ui).accent))
+                .fill(col(pal(ui).fill()))
                 .animate(animate)
                 .corner_radius(radius())
                 .desired_width(bar_w)
@@ -426,9 +426,9 @@ pub fn job_line(
 pub fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> egui::Response {
     let p = pal(ui);
     let button = if enabled {
-        egui::Button::new(RichText::new(text).color(col(p.on_accent)))
-            .fill(col(p.accent))
-            .stroke(Stroke::new(line_width(), col(p.accent)))
+        egui::Button::new(RichText::new(text).color(col(p.on_fill())))
+            .fill(col(p.fill()))
+            .stroke(Stroke::new(line_width(), col(p.fill())))
     } else {
         egui::Button::new(text)
     };
@@ -573,9 +573,9 @@ pub fn compact(ui: &mut egui::Ui, emph: Emph, enabled: bool, text: &str, w: f32)
         return resp;
     }
     let button = match emph {
-        Emph::Filled => egui::Button::new(RichText::new(text).color(col(p.on_accent)))
-            .fill(col(p.accent))
-            .stroke(Stroke::new(line_width(), col(p.accent))),
+        Emph::Filled => egui::Button::new(RichText::new(text).color(col(p.on_fill())))
+            .fill(col(p.fill()))
+            .stroke(Stroke::new(line_width(), col(p.fill()))),
         Emph::Outline => egui::Button::new(RichText::new(text).color(col(p.accent))),
     };
     // Schmaler Innenabstand: die feste Breite bestimmt die Größe, der Text
@@ -831,7 +831,7 @@ pub fn detail(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 /// Fortschrittsbalken in Akzentfarbe.
 pub fn progress(ui: &mut egui::Ui, frac: f32, text: Option<String>, animate: bool) {
     let bar = egui::ProgressBar::new(frac)
-        .fill(col(pal(ui).accent))
+        .fill(col(pal(ui).fill()))
         .animate(animate)
         .corner_radius(radius())
         .desired_height(space(1.5));

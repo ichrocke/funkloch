@@ -7,6 +7,8 @@
 --line:#B7C6C1;
 --accent:#A84300;
 --on-accent:#FFFFFF;
+--accent-fill:#FF8A3D;
+--on-accent-fill:#10262B;
 --warn:#B3122F;
 --font-sans:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 --font-mono:ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
@@ -28,6 +30,8 @@
 --line:#2B4A50;
 --accent:#FF8A3D;
 --on-accent:#10262B;
+--accent-fill:#FF8A3D;
+--on-accent-fill:#10262B;
 --warn:#FF6B81;
 }
 }

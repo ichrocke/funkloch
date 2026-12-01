@@ -86,6 +86,25 @@ pub struct Palette {
     pub on_accent: Rgb,
     /// Fehler und Warnungen.
     pub warn: Rgb,
+    /// Optional: Füllfarbe für Hauptknöpfe und Balken, wenn sie von `accent`
+    /// (Text, Symbole, aktiver Bereich) abweichen soll. Fehlt sie, gilt `accent`.
+    #[serde(default)]
+    pub accent_fill: Option<Rgb>,
+    /// Optional: Text auf `accent_fill`. Fehlt sie, gilt `on_accent`.
+    #[serde(default)]
+    pub on_accent_fill: Option<Rgb>,
+}
+
+impl Palette {
+    /// Füllfarbe für Hauptknöpfe und Balken (`accent_fill`, sonst `accent`).
+    pub fn fill(&self) -> Rgb {
+        self.accent_fill.unwrap_or(self.accent)
+    }
+
+    /// Text auf der Füllfarbe (`on_accent_fill`, sonst `on_accent`).
+    pub fn on_fill(&self) -> Rgb {
+        self.on_accent_fill.unwrap_or(self.on_accent)
+    }
 }
 
 /// Schriften und Größen (in px).
@@ -167,6 +186,8 @@ pub fn css(t: &Theme) -> String {
             ("line", p.line),
             ("accent", p.accent),
             ("on-accent", p.on_accent),
+            ("accent-fill", p.fill()),
+            ("on-accent-fill", p.on_fill()),
             ("warn", p.warn),
         ] {
             out.push_str(&format!("--{name}:{c};\n"));
@@ -211,6 +232,24 @@ mod tests {
     }
 
     #[test]
+    fn fill_falls_back_to_accent() {
+        let t = builtin();
+        assert_eq!(t.light.fill().to_string(), "#FF8A3D");
+        assert_eq!(t.light.on_fill().to_string(), "#10262B");
+        let without = THEME_TOML
+            .lines()
+            .filter(|l| {
+                !l.trim_start().starts_with("accent_fill")
+                    && !l.trim_start().starts_with("on_accent_fill")
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let t = Theme::parse(&without).unwrap();
+        assert_eq!(t.light.fill(), t.light.accent);
+        assert_eq!(t.light.on_fill(), t.light.on_accent);
+    }
+
+    #[test]
     fn bad_hex_is_an_error() {
         let bad = THEME_TOML.replacen("#EDF1EC", "EDF1EC", 1);
         assert!(Theme::parse(&bad).is_err());
@@ -244,6 +283,11 @@ mod tests {
             }
             let c = p.on_accent.contrast(p.accent);
             assert!(c >= 4.5, "{mode}: on_accent auf accent hat nur {c:.2}:1");
+            let c = p.on_fill().contrast(p.fill());
+            assert!(
+                c >= 4.5,
+                "{mode}: on_accent_fill auf accent_fill hat nur {c:.2}:1"
+            );
         }
     }
 

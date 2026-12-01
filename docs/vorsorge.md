@@ -1,6 +1,6 @@
 # Funkloch Vorsorge
 
-Modul `funkloch-vorsorge` (0.1.0): vier nüchterne Werkzeuge für die private
+Modul `funkloch-vorsorge` (0.1.0): fünf nüchterne Werkzeuge für die private
 Vorsorge. Es läuft wie die Notizen als kleines lokales Web-Programm
 (FUNKLOCH.md §6), lädt nichts aus dem Internet und schreibt nur in seinen
 Datenordner. **Stand:** fertig gebaut und getestet, aber noch nicht im Katalog
@@ -9,7 +9,7 @@ Checklisten sind ein Entwurf und fachlich noch nicht geprüft.
 
 Aufruf von Hand:
 `funkloch-vorsorge --bind 127.0.0.1 --port 0 --lang de --daten <ordner> [--base-path /vorsorge] [--nur-lesen]`
-– Seiten: `/` (Start), `/checklisten`, `/vorrat`, `/wasser`, `/energie`, dazu `/health`.
+– Seiten: `/` (Start), `/checklisten`, `/vorrat`, `/wasser`, `/energie`, `/funk`, dazu `/health`.
 
 ## Umfang
 
@@ -19,6 +19,16 @@ Aufruf von Hand:
 | **Vorräte** | Einträge mit Name, Menge + Einheit, Kategorie (frei, mit Vorschlägen), Ort (frei), „haltbar bis“ (Monat/Jahr, optional), Notiz. Sortierbar (Haltbarkeit, Name, Kategorie, Ort). Zustand je Eintrag als Zeichen **und** Text: „abgelaufen“, „läuft bald ab“ (in den nächsten N Wochen, N einstellbar), „haltbar“, „ohne Angabe“. Summen je Kategorie und Einheit. Druckansicht. |
 | **Wasser-Rechner** | Personen × Tage × Liter je Person und Tag, getrennt „Trinken und Kochen“ und „Hygiene“. Vergleich mit dem Vorrat der Kategorie „Wasser“ (nur Einträge in Litern oder Millilitern; andere Einheiten werden genannt, aber nicht mitgerechnet). |
 | **Energie-Rechner** | Geräteliste (Watt × Stunden je Tag → Wattstunden je Tag); Akku/Powerbank (Wh oder mAh × Volt) → Reichweite in Tagen; Stromerzeuger (Tankinhalt ÷ Verbrauch) → Laufzeit. Jede Rechnung wird Schritt für Schritt gezeigt („So wurde gerechnet“); ein einstellbarer Abschlag steht für Verluste. |
+| **Funk** (Entwurf) | Seiten `/funk`, `/funk/buchstabieren`, `/funk/morse`, `/funk/frequenzen`. Buchstabiertafeln ICAO, DIN 5009:2022 und ältere postalische Tafel (Daten in `src/tafeln.rs`) mit Werkzeug „Text → buchstabiert“. Morsetabelle und Umsetzer Text ⇄ Morse (`src/morse.rs`; Eingabe `<SOS>` u. a. für Betriebszeichen; Morse → Text: Zeichen durch Leerzeichen, Wörter durch `/`). Trainer (nur mit JavaScript, `web/vorsorge.js`): Ton über die Web Audio API (600 Hz, Tempo 5/8/12 Wörter je Minute, Strich = 3 Punkte) und Blinklicht; die Content-Security-Policy erlaubt das unverändert, weil Web Audio keine Quelle lädt. Frequenzen und Regeln (PMR446, CB-Funk, Freenet, LPD/SRD 433 MHz, Hinweise zu Amateurfunk und Radio) zum Nachschlagen, jede Tabelle mit Quelle und Prüfdatum. |
+
+Funk schreibt nichts: alle Seiten sind GET-Seiten und gehen daher auch im
+Nur-Lesen-Modus. Die Zahlen der Frequenztabellen stehen als Texte in
+`i18n/vorsorge.de.ftl` (Abschnitt „Frequenzen und Regeln“), die Kanallisten in
+`src/seiten_funk.rs`. **Pflege:** Regeln ändern sich; vor einer Veröffentlichung gegen die
+aktuellen Allgemeinzuteilungen der Bundesnetzagentur prüfen und das Prüfdatum
+(„Geprüft am …“, Schlüssel `vorsorge-funk-geprueft`) anpassen. Bewusst fehlen:
+Frequenzlisten für Amateurfunk, Rundfunk-Senderfrequenzen, Hinweise zu Reichweite
+über die Grenzen hinaus und zu nicht zugelassenen Geräten.
 
 Alles Wesentliche geht mit normalen Formularen ohne JavaScript. Das Skript
 ergänzt nur Komfort (Abhaken ohne „Speichern“, Sofort-Rechnen, Druckknopf).

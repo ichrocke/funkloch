@@ -56,6 +56,19 @@ das ganze Projekt.
   Jede Zahl steht mit ihrer Rechnung da („So wurde gerechnet“); Richtwerte sind als solche
   gekennzeichnet und einstellbar. Gerechnet wird im Rust-Code, das Skript tauscht nur das
   Ergebnis aus.
+- **Funkloch Vorsorge: Bereich „Funk“ (Entwurf, fachlich noch nicht geprüft).** Fünfter
+  Bereich in der Kopfleiste mit drei Teilen. *Buchstabieren:* internationales Alphabet (ICAO)
+  und beide deutschen Tafeln – DIN 5009:2022 („Aachen, Berlin, Chemnitz …“) und die ältere
+  postalische Tafel („Anton, Berta, Cäsar …“, Stand 1950) –, dazu ein Werkzeug „Text →
+  buchstabiert“ (Umlaute, ß, Ziffern, Groß/Klein, mehrere Leerzeichen). *Morsezeichen:*
+  Tabelle (Buchstaben, Ziffern, Satz- und Betriebszeichen nach ITU-R M.1677-1, Umlaute/ß/CH und
+  SOS nach Wikipedia), Umsetzer Text ⇄ Morse und ein Trainer mit Ton (Web Audio) und
+  Blinklicht, nur mit JavaScript. *Frequenzen und Regeln:* PMR446, CB-Funk, Freenet,
+  LPD/SRD 433 MHz nach den Allgemeinzuteilungen der Bundesnetzagentur (Vfg. 91/2025, 21/2021,
+  45/2025), Hinweise zu Amateurfunk und Radio; an jeder Tabelle stehen Quelle und Tag der
+  Prüfung (01.12.2026). Alles ohne Speichern, daher auch im Nur-Lesen-Modus nutzbar; Tafeln
+  und Morsetabelle sind auf je einer A4-Seite druckbar (der Druck des Moduls ist jetzt auf
+  A4 eingestellt).
 - Funkloch Vorsorge: Crate im Workspace, Oberflächentexte in `i18n/vorsorge.de.ftl`,
   Lizenzhinweis der eingebetteten Schriften in `crates/funkloch-vorsorge/assets/THIRD-PARTY.txt`,
   Beschreibung in `docs/vorsorge.md`. Paketierung, Katalog, Launcher-Symbol und Freigabe-Symbol

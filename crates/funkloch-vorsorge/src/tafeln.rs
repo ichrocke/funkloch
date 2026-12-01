@@ -256,7 +256,18 @@ impl Buchstabiert {
                 }
             }
         }
-        teile.join(" ")
+        // Keine Pause am Rand oder doppelt (wenn Wörter dieser Tafel fehlen).
+        let mut sauber: Vec<&str> = Vec::new();
+        for t in teile {
+            if t == "/" && sauber.last().is_none_or(|l| *l == "/") {
+                continue;
+            }
+            sauber.push(t);
+        }
+        if sauber.last() == Some(&"/") {
+            sauber.pop();
+        }
+        sauber.join(" ")
     }
 }
 
@@ -340,6 +351,11 @@ mod tests {
         let r = buchstabieren("07");
         assert_eq!(r.vorlesen(Tafel::Icao), "Zero Seven");
         assert_eq!(r.vorlesen(Tafel::Din), "");
+        assert_eq!(
+            buchstabieren("a 7 b").vorlesen(Tafel::Din),
+            "Aachen / Berlin"
+        );
+        assert_eq!(buchstabieren("a 7").vorlesen(Tafel::Din), "Aachen");
         assert!(r.unbekannt.is_empty());
     }
 

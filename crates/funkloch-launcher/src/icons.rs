@@ -1,4 +1,4 @@
-//! Strich-Symbole des Designs „Topografie“ (Wiki, Karte, KI, Notizen, Freigabe,
+//! Strich-Symbole des Designs „Topografie“ (Wiki, Karte, KI, Notizen, Brett, Vorsorge, Freigabe,
 //! Bibliothek, Katalog, Bereitschaft, Stick, Einstellungen, Suche, Logo).
 //!
 //! Die Symbole stehen als SVG-Pfade (wie in der Designvorlage) im Code. Ein
@@ -31,6 +31,10 @@ pub const WIKI: Icon = icon("M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3
 pub const KARTE: Icon = icon("M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z M9 4v14 M15 6v14");
 pub const KI: Icon = icon("M4 5h16v11H10l-6 4z M8 9h8 M8 12h5");
 pub const NOTIZEN: Icon = icon("M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7");
+/// Brett: Tafel mit Pinnnadel und Zeilen (im selben Strichstil ergänzt).
+pub const BRETT: Icon = icon("M4 6h16v14H4z M12 3v5 M8 12h8 M8 16h5");
+/// Vorsorge: Vorratskiste mit Deckel und Griff (nicht das Schild der Bereitschaft).
+pub const VORSORGE: Icon = icon("M3 9h18v11H3z M3 9l3-5h12l3 5 M10 13h4");
 pub const FREIGABE: Icon = icon("M3 10a13 13 0 0 1 18 0 M6.5 13.5a8 8 0 0 1 11 0 M12 18h.01");
 pub const BIBLIOTHEK: Icon = icon("M4 4h5v16H4z M10 4h5v16h-5z M16.5 6l3.5-1 3 14-3.5 1z");
 pub const KATALOG: Icon = icon("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z");
@@ -63,6 +67,8 @@ pub fn for_module(id: &str) -> Icon {
         "funkloch-karte" => KARTE,
         "funkloch-ki" => KI,
         "funkloch-notizen" => NOTIZEN,
+        "funkloch-brett" => BRETT,
+        "funkloch-vorsorge" => VORSORGE,
         "funkloch-freigabe" => FREIGABE,
         _ => KATALOG,
     }
@@ -309,6 +315,8 @@ mod tests {
             KARTE,
             KI,
             NOTIZEN,
+            BRETT,
+            VORSORGE,
             FREIGABE,
             BIBLIOTHEK,
             KATALOG,

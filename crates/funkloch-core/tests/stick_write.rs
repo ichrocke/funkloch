@@ -586,3 +586,297 @@ fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
     }
     out
 }
+
+// ----------------------------------------------------------------------
+// FAT32: große Dateien in Teilen (Testnaht `Plan::test_fat` mit kleinen Grenzen;
+// „lexikon-b.txt“ hat 700 000 Byte → drei Teile à 300 000 / 300 000 / 100 000).
+
+fn fat() -> stick::TestFat {
+    stick::TestFat {
+        max_file: 100_000,
+        part_size: 300_000,
+        download_free: None,
+    }
+}
+
+fn big_index(plan: &stick::Plan) -> usize {
+    plan.items
+        .iter()
+        .position(|i| i.name == "lexikon-b.txt")
+        .unwrap()
+}
+
+/// Endungen im Spiegelordner, die zur Datei gehören ("" = ganz, ".000" …, ".part").
+fn forms(target: &Path, item: &stick::Item) -> Vec<String> {
+    let dest = target.join(&item.dest);
+    let stem = dest.file_name().unwrap().to_string_lossy().into_owned();
+    let Ok(rd) = std::fs::read_dir(dest.parent().unwrap()) else {
+        return Vec::new();
+    };
+    let mut v: Vec<String> = rd
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with(&stem))
+        .map(|n| n[stem.len()..].to_string())
+        .collect();
+    v.sort();
+    v
+}
+
+fn parts3() -> Vec<String> {
+    vec![".000".into(), ".001".into(), ".002".into()]
+}
+
+fn no_work_files(target: &Path) {
+    let leftovers: Vec<_> = walk(target)
+        .into_iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "part"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+#[test]
+fn fat_writes_parts_from_installed_copy_and_installs_from_them() {
+    let rel = Release::new();
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::open(tmp.path().join("daten")).unwrap();
+    install_lexikon(&rel, &data);
+    let state = funkloch_core::state::State::load(&data).unwrap();
+    let vc = rel.load();
+    let mut plan = stick::plan(&vc.catalog, &all(), Some((&data, &state))).unwrap();
+    plan.test_fat = Some(Box::new(fat()));
+    let b = big_index(&plan);
+    let target = tmp.path().join("STICK");
+
+    let check = stick::check_target(&plan, &target);
+    assert_eq!(check.split, vec![b]);
+    assert!(check.too_large.is_empty());
+    assert_eq!(check.needed, plan.total_size());
+
+    let report = stick::write(&net(), &vc, &plan, &target, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert!(
+        matches!(report.outcomes[b], Outcome::Copied),
+        "{:?}",
+        report.outcomes[b]
+    );
+    let item = &plan.items[b];
+    assert_eq!(forms(&target, item), parts3());
+    let dest = target.join(&item.dest);
+    assert_eq!(
+        std::fs::metadata(format!("{}.000", dest.display()))
+            .unwrap()
+            .len(),
+        300_000
+    );
+    no_work_files(&target);
+
+    // Übersicht und Anleitung nennen die Teile.
+    let overview = std::fs::read_to_string(target.join(MIRROR_DIR).join(OVERVIEW_FILE)).unwrap();
+    assert!(overview.contains("lexikon-b.txt"), "{overview}");
+    assert!(overview.contains("in 3 Teilen"), "{overview}");
+    let readme = std::fs::read_to_string(target.join(INSTALL_DIR).join(README_FILE)).unwrap();
+    assert!(readme.contains("in Teilen"), "{readme}");
+    assert!(readme.contains(stick::PARTS_SINCE_LAUNCHER), "{readme}");
+
+    // Vollständiger Satz zählt als vorhanden; noch einmal schreiben prüft nur.
+    let check = stick::check_target(&plan, &target);
+    assert_eq!((check.needed, check.present), (0, plan.total_size()));
+    let n = rel.srv.total_requests();
+    let report = stick::write(&net(), &vc, &plan, &target, &mut NoProgress).unwrap();
+    assert!(report
+        .outcomes
+        .iter()
+        .all(|o| matches!(o, Outcome::AlreadyThere)));
+    assert_eq!(rel.srv.total_requests(), n);
+
+    // Beschädigter Teil (gleiche Größe) → erkannt und neu geschrieben.
+    let p1 = format!("{}.001", dest.display());
+    std::fs::write(&p1, vec![b'X'; 300_000]).unwrap();
+    assert_eq!(stick::check_target(&plan, &target).needed, 0, "nur Größen");
+    let report = stick::write(&net(), &vc, &plan, &target, &mut NoProgress).unwrap();
+    assert!(matches!(report.outcomes[b], Outcome::Copied));
+    assert_eq!(forms(&target, item), parts3());
+
+    // Rundreise: ohne Netz von diesem Stick installieren.
+    rel.srv.off.store(true, Ordering::SeqCst);
+    let fresh = DataDir::open(tmp.path().join("anderer-rechner")).unwrap();
+    let from_stick = load_local_catalog(&target, &[rel.key.verifying_key()]).unwrap();
+    let pack = from_stick.catalog.pack("lexikon").unwrap();
+    assert!(Mirror::for_location(&from_stick.location)
+        .unwrap()
+        .scan()
+        .has_all(pack.files.iter()));
+    Installer::new(fresh.clone(), "0.9.0")
+        .with_net(net())
+        .install_pack(&from_stick.location, pack, &mut NoProgress)
+        .unwrap();
+    assert_eq!(
+        &std::fs::read(
+            fresh
+                .pack_dir("lexikon", "2026-11")
+                .unwrap()
+                .join("lexikon-b.txt")
+        )
+        .unwrap(),
+        &rel.files["/kiwix/lexikon-b.txt"]
+    );
+}
+
+#[test]
+fn fat_download_goes_through_disk_and_checks_space() {
+    let rel = Release::new();
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::open(tmp.path().join("daten")).unwrap();
+    let vc = rel.load();
+    let mut plan = stick::plan(&vc.catalog, &all(), None).unwrap();
+    plan.downloads = Some(data.downloads_dir());
+    let b = big_index(&plan);
+
+    // Zu wenig Platz auf der Festplatte: nur diese Datei fehlt, der Rest kommt.
+    plan.test_fat = Some(Box::new(stick::TestFat {
+        download_free: Some(1000),
+        ..fat()
+    }));
+    let target = tmp.path().join("stick");
+    let report = stick::write(&net(), &vc, &plan, &target, &mut NoProgress).unwrap();
+    assert_eq!(report.failed(), vec![b]);
+    let Outcome::Failed(e) = &report.outcomes[b] else {
+        unreachable!()
+    };
+    assert!(
+        matches!(
+            e,
+            Error::NoSpaceForSplit {
+                needed: 700_000,
+                free: 1000,
+                ..
+            }
+        ),
+        "{e:?}"
+    );
+    assert_eq!(e.key(), "error-no-space-for-split");
+    assert!(forms(&target, &plan.items[b]).is_empty());
+    assert_eq!(rel.srv.requests("/kiwix/lexikon-b.txt"), 0);
+
+    // Genug Platz: geladen auf die Festplatte, aufgeteilt, Zwischendatei weg.
+    plan.test_fat = Some(Box::new(fat()));
+    let report = stick::write(&net(), &vc, &plan, &target, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert!(matches!(report.outcomes[b], Outcome::Downloaded));
+    assert_eq!(forms(&target, &plan.items[b]), parts3());
+    assert_eq!(
+        std::fs::read_dir(data.downloads_dir()).unwrap().count(),
+        0,
+        "Zwischendatei gelöscht"
+    );
+    no_work_files(&target);
+}
+
+#[test]
+fn fat_from_mirror_whole_and_in_parts_and_back() {
+    let rel = Release::new();
+    let tmp = tempfile::tempdir().unwrap();
+    let vc = rel.load();
+    let mut plan = stick::plan(&vc.catalog, &all(), None).unwrap();
+    let b = big_index(&plan);
+    // Stick 1: ganz (kein FAT).
+    let first = tmp.path().join("stick1");
+    stick::write(&net(), &vc, &plan, &first, &mut NoProgress).unwrap();
+    rel.srv.off.store(true, Ordering::SeqCst);
+    assert_eq!(forms(&first, &plan.items[b]), vec![String::new()]);
+
+    // Stick 1 (ganz) → Stick 2 (FAT): aufgeteilt, ohne Netz.
+    let from1 = load_local_catalog(&first, &[rel.key.verifying_key()]).unwrap();
+    plan.test_fat = Some(Box::new(fat()));
+    let second = tmp.path().join("stick2");
+    let report = stick::write(&net(), &from1, &plan, &second, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert!(report
+        .outcomes
+        .iter()
+        .all(|o| matches!(o, Outcome::FromMirror)));
+    assert_eq!(forms(&second, &plan.items[b]), parts3());
+
+    // Stick 2 (Teile) → Stick 3 (FAT, andere Teilgröße): Teile direkt neu aufgeteilt.
+    let from2 = load_local_catalog(&second, &[rel.key.verifying_key()]).unwrap();
+    plan.test_fat = Some(Box::new(stick::TestFat {
+        part_size: 400_000,
+        ..fat()
+    }));
+    let third = tmp.path().join("stick3");
+    let report = stick::write(&net(), &from2, &plan, &third, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert!(matches!(report.outcomes[b], Outcome::FromMirror));
+    assert_eq!(
+        forms(&third, &plan.items[b]),
+        vec![".000".to_string(), ".001".to_string()]
+    );
+
+    // Stick 2 (Teile) → Stick 4 (kein FAT): ganze Datei.
+    plan.test_fat = None;
+    let fourth = tmp.path().join("stick4");
+    let report = stick::write(&net(), &from2, &plan, &fourth, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert_eq!(forms(&fourth, &plan.items[b]), vec![String::new()]);
+    assert_eq!(
+        &std::fs::read(fourth.join(&plan.items[b].dest)).unwrap(),
+        &rel.files["/kiwix/lexikon-b.txt"]
+    );
+
+    // Formwechsel auf demselben Ziel: Stick 2 jetzt „exFAT“ → ganz, Teile weg …
+    let report = stick::write(&net(), &from1, &plan, &second, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert_eq!(forms(&second, &plan.items[b]), vec![String::new()]);
+    // … und wieder „FAT“ → Teile, die ganze Datei weg.
+    plan.test_fat = Some(Box::new(fat()));
+    let report = stick::write(&net(), &from1, &plan, &second, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert_eq!(forms(&second, &plan.items[b]), parts3());
+    no_work_files(&second);
+}
+
+#[test]
+fn fat_cancel_leaves_no_parts() {
+    let rel = Release::new();
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::open(tmp.path().join("daten")).unwrap();
+    install_lexikon(&rel, &data);
+    let state = funkloch_core::state::State::load(&data).unwrap();
+    let vc = rel.load();
+    let mut plan = stick::plan(&vc.catalog, &all(), Some((&data, &state))).unwrap();
+    plan.test_fat = Some(Box::new(fat()));
+    let b = big_index(&plan);
+
+    /// Bricht beim Aufteilen von „lexikon-b.txt“ nach einigen Meldungen ab.
+    struct CancelInBig {
+        armed: bool,
+        seen: usize,
+    }
+    impl Progress for CancelInBig {
+        fn step(&mut self, _i: usize, _n: usize, label: &str) {
+            self.armed = label == "lexikon-b.txt";
+        }
+        fn update(&mut self, _d: u64, _t: u64) {
+            if self.armed {
+                self.seen += 1;
+            }
+        }
+        fn is_cancelled(&self) -> bool {
+            self.seen > 3
+        }
+    }
+    let target = tmp.path().join("stick");
+    let mut cancel = CancelInBig {
+        armed: false,
+        seen: 0,
+    };
+    let err = stick::write(&net(), &vc, &plan, &target, &mut cancel).unwrap_err();
+    assert!(matches!(err, Error::Cancelled), "{err:?}");
+    assert!(forms(&target, &plan.items[b]).is_empty());
+    no_work_files(&target);
+    // Fortsetzen schreibt den Rest.
+    let report = stick::write(&net(), &vc, &plan, &target, &mut NoProgress).unwrap();
+    assert!(report.complete(), "{:?}", report.outcomes);
+    assert_eq!(forms(&target, &plan.items[b]), parts3());
+}

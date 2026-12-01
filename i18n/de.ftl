@@ -413,6 +413,7 @@ error-module-exited = „{ $module }“ hat sich gleich nach dem Start beendet.
 error-not-on-stick = Diese Datei ist nicht auf dem Stick: „{ $file }“. Ohne Internet kann Funkloch sie nicht laden.
 error-not-enough-space = Auf dem Ziel ist nicht genug Platz frei.
 error-too-large-for-fat = „{ $file }“ ist größer als 4 GB und passt nicht auf ein Laufwerk mit FAT32.
+error-no-space-for-split = Für „{ $file }“ ist auf diesem Rechner nicht genug Platz frei. Die Datei ist größer als 4 GB: Funkloch lädt sie erst ganz hierher und schreibt sie dann in Teilen auf den Stick (FAT32). Mach Platz frei oder formatiere den Stick mit exFAT.
 error-stick-target-foreign = Im Ordner „{ $path }“ liegt schon eine andere „catalog.json“. Wähle einen leeren Ordner.
 error-not-in-catalog = „{ $id }“ steht nicht im Katalog.
 

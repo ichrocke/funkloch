@@ -13,8 +13,8 @@
 //!
 //! Gelesen werden Teile beim Installieren von einem Stick
 //! ([`crate::mirror::Mirror::find`], [`crate::mirror::Mirror::scan`]).
-//! Geschrieben werden sie noch nicht ([`crate::stick`] schreibt nur ganze
-//! Dateien).
+//! Geschrieben werden sie beim Schreiben eines Sticks auf ein erkanntes FAT
+//! ([`crate::stick::write`]).
 
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
@@ -253,7 +253,6 @@ pub fn split(
     label: &str,
     progress: &mut dyn Progress,
 ) -> Result<usize> {
-    let part_size = part_size.max(1);
     let input = File::open(src).map_err(|e| Error::io(src, e))?;
     let len = input.metadata().map_err(|e| Error::io(src, e))?.len();
     if len != expected.size {
@@ -263,6 +262,51 @@ pub fn split(
             actual: len,
         });
     }
+    split_reader(input, src, whole, expected, part_size, label, progress)
+}
+
+/// Wie [`split`], aber die Quelle liegt selbst in Teilen (`<src_whole>.000`, …,
+/// etwa auf einem anderen Stick): Die Teile werden ohne Umweg über eine ganze
+/// Datei neu aufgeteilt. Vorher [`check_parts`]; danach dieselbe Prüfung von
+/// Größe und SHA-256 der ganzen Datei.
+pub fn split_parts(
+    src_whole: &Path,
+    whole: &Path,
+    expected: &FileRef,
+    part_size: u64,
+    label: &str,
+    progress: &mut dyn Progress,
+) -> Result<usize> {
+    let parts = list_parts(src_whole)?;
+    check_parts(&parts, expected.size, label)?;
+    let input = open_chain(&parts)?;
+    split_reader(
+        input, src_whole, whole, expected, part_size, label, progress,
+    )
+}
+
+/// Liest alle Teile hintereinander (Teile vorher mit [`check_parts`] prüfen).
+fn open_chain(parts: &[Part]) -> Result<Box<dyn Read>> {
+    let mut input: Box<dyn Read> = Box::new(std::io::empty());
+    for p in parts {
+        let f = File::open(&p.path).map_err(|e| Error::io(&p.path, e))?;
+        input = Box::new(input.chain(f));
+    }
+    Ok(input)
+}
+
+/// Gemeinsamer Kern von [`split`] und [`split_parts`]. Lesefehler werden
+/// `src` zugeordnet.
+fn split_reader(
+    input: impl Read,
+    src: &Path,
+    whole: &Path,
+    expected: &FileRef,
+    part_size: u64,
+    label: &str,
+    progress: &mut dyn Progress,
+) -> Result<usize> {
+    let part_size = part_size.max(1);
     let count = part_count(expected.size, part_size);
     if count > MAX_PARTS {
         return Err(Error::TooLargeForFat {
@@ -327,6 +371,16 @@ pub fn split(
     Ok(count)
 }
 
+/// Löscht alle Teile von `whole` (`<whole>.NNN`); die ganze Datei und
+/// Arbeitsdateien bleiben. Gibt die Anzahl der gelöschten Teile zurück.
+pub fn remove_parts(whole: &Path) -> Result<usize> {
+    let parts = list_parts(whole)?;
+    for p in &parts {
+        std::fs::remove_file(&p.path).map_err(|e| Error::io(&p.path, e))?;
+    }
+    Ok(parts.len())
+}
+
 /// Setzt die Teile von `whole` (`<whole>.000`, …) zu `dst` zusammen.
 ///
 /// Vorher: [`check_parts`] (fehlend, überzählig, falsche Größe). Beim Lesen:
@@ -355,9 +409,43 @@ fn assemble_inner(
     label: &str,
     progress: &mut dyn Progress,
 ) -> Result<()> {
+    let mut out = File::create(dst).map_err(|e| Error::io(dst, e))?;
+    read_parts(whole, &mut out, dst, expected, label, progress)?;
+    out.sync_all().map_err(|e| Error::io(dst, e))
+}
+
+/// Prüft die Teile von `whole` vollständig, ohne etwas zu schreiben:
+/// [`check_parts`], dann Gesamtgröße und SHA-256 gegen `expected` (mit
+/// Fortschritt und Abbrechen). `Ok(())` heißt: Die Teile ergeben genau die
+/// Datei aus dem Katalog.
+pub fn verify_parts(
+    whole: &Path,
+    expected: &FileRef,
+    label: &str,
+    progress: &mut dyn Progress,
+) -> Result<()> {
+    read_parts(
+        whole,
+        &mut std::io::sink(),
+        whole,
+        expected,
+        label,
+        progress,
+    )
+}
+
+/// Liest alle Teile nach `out` (Fehler beim Schreiben werden `out_path`
+/// zugeordnet) und prüft Größe und SHA-256.
+fn read_parts(
+    whole: &Path,
+    out: &mut dyn Write,
+    out_path: &Path,
+    expected: &FileRef,
+    label: &str,
+    progress: &mut dyn Progress,
+) -> Result<()> {
     let parts = list_parts(whole)?;
     check_parts(&parts, expected.size, label)?;
-    let mut out = File::create(dst).map_err(|e| Error::io(dst, e))?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; BUF_SIZE];
     let mut done = 0u64;
@@ -381,7 +469,8 @@ fn assemble_inner(
                 });
             }
             hasher.update(&buf[..n]);
-            out.write_all(&buf[..n]).map_err(|e| Error::io(dst, e))?;
+            out.write_all(&buf[..n])
+                .map_err(|e| Error::io(out_path, e))?;
             progress.update(done, expected.size);
         }
     }
@@ -392,7 +481,6 @@ fn assemble_inner(
             actual: done,
         });
     }
-    out.sync_all().map_err(|e| Error::io(dst, e))?;
     if !hex::encode(hasher.finalize()).eq_ignore_ascii_case(expected.sha256.trim()) {
         return Err(Error::HashMismatch {
             file: label.to_string(),
@@ -656,5 +744,44 @@ mod tests {
         let out = tmp.path().join("ganz");
         assemble(&whole, &out, &fr, "x.zim", &mut Silent).unwrap();
         assert_eq!(std::fs::read(&out).unwrap(), data);
+    }
+
+    #[test]
+    fn verify_parts_checks_without_writing() {
+        let data: Vec<u8> = (0..10u8).collect();
+        let (tmp, whole, fr, _) = setup(&data, 4);
+        let before = names(whole.parent().unwrap());
+        verify_parts(&whole, &fr, "x.zim", &mut Silent).unwrap();
+        assert_eq!(names(whole.parent().unwrap()), before);
+        std::fs::write(part_path(&whole, 1), b"XXXX").unwrap();
+        let e = verify_parts(&whole, &fr, "x.zim", &mut Silent).unwrap_err();
+        assert!(matches!(e, Error::HashMismatch { .. }), "{e:?}");
+        std::fs::remove_file(part_path(&whole, 2)).unwrap();
+        let e = verify_parts(&whole, &fr, "x.zim", &mut Silent).unwrap_err();
+        assert!(matches!(e, Error::NotOnStick { .. }), "{e:?}");
+        drop(tmp);
+    }
+
+    #[test]
+    fn split_parts_resplits_from_parts() {
+        let data: Vec<u8> = (0..10u8).collect();
+        let (tmp, src_whole, fr, _) = setup(&data, 4);
+        std::fs::create_dir(tmp.path().join("ziel")).unwrap();
+        let whole = tmp.path().join("ziel").join(&fr.sha256);
+        assert_eq!(
+            split_parts(&src_whole, &whole, &fr, 3, "x.zim", &mut Silent).unwrap(),
+            4
+        );
+        let out = tmp.path().join("ganz");
+        assemble(&whole, &out, &fr, "x.zim", &mut Silent).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), data);
+        // Veränderter Quellteil → keine Teile auf dem Ziel.
+        let other = tmp.path().join("ziel").join("b");
+        std::fs::write(part_path(&src_whole, 0), b"XXXX").unwrap();
+        let e = split_parts(&src_whole, &other, &fr, 3, "x.zim", &mut Silent).unwrap_err();
+        assert!(matches!(e, Error::HashMismatch { .. }), "{e:?}");
+        assert!(matches!(layout(&other).unwrap(), Layout::Missing));
+        assert_eq!(remove_parts(&whole).unwrap(), 4);
+        assert_eq!(layout(&whole).unwrap(), Layout::Missing);
     }
 }

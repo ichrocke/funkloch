@@ -5,16 +5,22 @@
 //!
 //! Ablauf von [`write`]:
 //! 1. Zielordner prüfen (eine fremde `catalog.json` wird nie überschrieben),
-//!    Platz und – bei FAT32 – Dateigrößen prüfen.
+//!    Platz und – bei FAT32 – Dateigrößen prüfen: Dateien über 4 GiB − 1 Byte
+//!    werden dort in Teilen geschrieben ([`crate::split`]).
 //! 2. Den geprüften Katalog **unverändert** samt Signatur ablegen.
 //! 3. Jede Datei einzeln: liegt sie schon gültig da (Größe und SHA-256), wird
 //!    sie übersprungen (Wiederaufnahme nach Abbruch). Sonst kommt sie aus einem
 //!    installierten Paket (erneut gegen die SHA-256 geprüft), aus dem Spiegel
 //!    der Quelle oder per Download (mit Fortsetzen). Geschrieben wird immer erst
-//!    `<name>.part`, dann umbenannt.
+//!    `<name>.part`, dann umbenannt. In Teilen: erst `<name>.NNN.part`, umbenannt
+//!    nach geprüfter SHA-256; ein Download dafür geht über eine Zwischendatei
+//!    auf der Festplatte ([`Plan::downloads`]).
 //! 4. Anleitung (`LIESMICH.txt`) und Übersicht schreiben.
 //!
-//! Gelöscht wird nichts außer eigenen, nicht mehr gültigen `.part`-Dateien.
+//! Gelöscht wird nichts außer eigenen, nicht mehr gültigen `.part`-Dateien und
+//! der jeweils anderen Form einer Datei: Wird sie ganz geschrieben, fallen alte
+//! Teile daneben weg; wird sie in Teilen geschrieben, eine ganze Datei (bzw.
+//! `.part`) gleichen Namens.
 //! Fehlt eine Datei, weil es kein Netz gibt, geht es mit den übrigen weiter;
 //! der Bericht nennt, was fehlt.
 
@@ -35,7 +41,13 @@ use crate::net::Net;
 use crate::paths::{
     available_space, filesystem_holds_file, filesystem_name, DataDir, FAT_MAX_FILE,
 };
+use crate::split::{self, Layout};
 use crate::state::{write_atomic, State};
+
+/// Erste Launcher-Version, die Dateien in Teilen lesen kann (steht in
+/// `LIESMICH.txt` auf dem Stick). **Beim Release prüfen**: Das Lesen der Teile
+/// erscheint mit der nächsten Version nach 0.3.2.
+pub const PARTS_SINCE_LAUNCHER: &str = "0.3.3";
 
 /// Was auf den Stick soll.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -85,6 +97,65 @@ pub struct Item {
 pub struct Plan {
     /// Die Dateien in Schreibreihenfolge: Launcher, Programme, Inhalte.
     pub items: Vec<Item>,
+    /// Ordner für Zwischendateien auf der Festplatte (`downloads/` im
+    /// Datenverzeichnis): Eine Datei, die in Teilen auf einen FAT-Stick soll und
+    /// aus dem Netz kommt, wird erst hier ganz geladen (mit Fortsetzen) und dann
+    /// aufgeteilt. `None` → Ordner für temporäre Dateien des Systems.
+    pub downloads: Option<PathBuf>,
+    /// Nur für Tests: Ziel wie ein FAT-Laufwerk mit kleinen Grenzen behandeln.
+    #[doc(hidden)]
+    pub test_fat: Option<Box<TestFat>>,
+}
+
+/// Testnaht: FAT-Verhalten mit kleinen Dateien prüfen, ohne FAT-Laufwerk und
+/// ohne 4-GiB-Dateien.
+#[doc(hidden)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TestFat {
+    /// Größte Datei, die ganz geschrieben wird (statt 4 GiB − 1 Byte).
+    pub max_file: u64,
+    /// Teilgröße (statt [`split::PART_SIZE`]).
+    pub part_size: u64,
+    /// Freier Platz für Zwischendateien (statt ermittelt).
+    pub download_free: Option<u64>,
+}
+
+/// Regeln für ein Ziel: Was wird aufgeteilt, wie groß sind die Teile?
+struct Rules<'a> {
+    filesystem: Option<String>,
+    test: Option<&'a TestFat>,
+}
+
+impl<'a> Rules<'a> {
+    fn new(plan: &'a Plan, target: &Path) -> Self {
+        Rules {
+            filesystem: filesystem_name(target),
+            test: plan.test_fat.as_deref(),
+        }
+    }
+
+    /// Wird eine Datei dieser Größe in Teilen geschrieben?
+    fn split(&self, size: u64) -> bool {
+        match self.test {
+            Some(t) => size > t.max_file,
+            None => split::needs_split(self.filesystem.as_deref(), size),
+        }
+    }
+
+    fn part_size(&self) -> u64 {
+        self.test.map_or(split::PART_SIZE, |t| t.part_size)
+    }
+
+    /// Passt die Datei auf das Ziel – ganz oder in höchstens [`split::MAX_PARTS`] Teilen?
+    fn accepts(&self, size: u64) -> bool {
+        !self.split(size) || split::part_count(size, self.part_size()) <= split::MAX_PARTS
+    }
+
+    fn download_free(&self, dir: &Path) -> Option<u64> {
+        self.test
+            .and_then(|t| t.download_free)
+            .or_else(|| available_space(dir))
+    }
 }
 
 impl Plan {
@@ -177,7 +248,11 @@ pub fn plan(
             });
         }
     }
-    Ok(Plan { items })
+    Ok(Plan {
+        items,
+        downloads: installed.map(|(data, _)| data.downloads_dir()),
+        test_fat: None,
+    })
 }
 
 fn mirror_dest(file: &FileRef) -> Result<PathBuf> {
@@ -199,8 +274,11 @@ pub struct TargetCheck {
     pub needed: u64,
     /// Bytes, die schon (in passender Größe) auf dem Ziel liegen.
     pub present: u64,
-    /// Indizes der Dateien, die das Dateisystem nicht aufnehmen kann (FAT32, über 4 GiB).
+    /// Indizes der Dateien, die das Dateisystem nicht aufnehmen kann (FAT32 und
+    /// selbst in 1000 Teilen zu groß – praktisch nie).
     pub too_large: Vec<usize>,
+    /// Indizes der Dateien, die in Teilen geschrieben werden (FAT32, über 4 GiB).
+    pub split: Vec<usize>,
 }
 
 impl TargetCheck {
@@ -210,24 +288,66 @@ impl TargetCheck {
     }
 }
 
-/// Kann das Dateisystem des Ziels eine Datei dieser Größe speichern?
-/// (Unbekanntes Dateisystem → ja.)
+/// Kann das Dateisystem des Ziels eine Datei dieser Größe **als ganze Datei**
+/// speichern? (Unbekanntes Dateisystem → ja.)
 pub fn target_holds(filesystem: Option<&str>, size: u64) -> bool {
     size <= FAT_MAX_FILE || filesystem_holds_file(filesystem, size)
 }
 
+/// Kann [`write`] eine Datei dieser Größe auf das Ziel schreiben – ganz oder
+/// in Teilen? (Auf FAT32 nur bei mehr als 1000 Teilen à knapp 4 GiB nicht.)
+pub fn target_accepts(filesystem: Option<&str>, size: u64) -> bool {
+    !split::needs_split(filesystem, size)
+        || split::part_count(size, split::PART_SIZE) <= split::MAX_PARTS
+}
+
+/// Liegt `dest` als vollständiger Satz Teile für diese Datei da (nur Größen,
+/// ohne SHA-256)? Liefert die Anzahl der Teile.
+fn complete_parts(dest: &Path, file: &FileRef) -> Option<usize> {
+    match split::layout(dest) {
+        Ok(Layout::Parts(p)) if split::check_parts(&p, file.size, "").is_ok() => Some(p.len()),
+        _ => None,
+    }
+}
+
+/// Wie liegt die Datei auf dem Ziel (nur Größen geprüft)? `None`: gar nicht
+/// oder unvollständig; `Some(0)`: ganz; `Some(n)`: in `n` Teilen.
+fn present_on_target(dest: &Path, file: &FileRef) -> Option<usize> {
+    match split::layout(dest) {
+        Ok(Layout::Whole(len)) if len == file.size => Some(0),
+        Ok(Layout::Parts(_)) => complete_parts(dest, file),
+        _ => None,
+    }
+}
+
 /// Prüft das Ziel: freier Platz, Dateisystem, was schon da ist.
+///
+/// Auf FAT32 zählen Dateien über 4 GiB als „wird aufgeteilt“ ([`TargetCheck::split`]);
+/// ein vollständiger Satz Teile zählt dann als vorhanden. Der Platzbedarf
+/// bleibt gleich (Summe der Teile = Dateigröße).
 pub fn check_target(plan: &Plan, target: &Path) -> TargetCheck {
-    let filesystem = filesystem_name(target);
+    let rules = Rules::new(plan, target);
     let mut needed = 0;
     let mut present = 0;
     let mut too_large = Vec::new();
+    let mut split = Vec::new();
     for (i, item) in plan.items.iter().enumerate() {
-        if !target_holds(filesystem.as_deref(), item.file.size) {
+        if !rules.accepts(item.file.size) {
             too_large.push(i);
             continue;
         }
         let dest = target.join(&item.dest);
+        if rules.split(item.file.size) {
+            split.push(i);
+            // Neue Teile entstehen neben alten als Arbeitsdateien: Unvollständige
+            // Sätze zählen nicht.
+            if complete_parts(&dest, &item.file).is_some() {
+                present += item.file.size;
+            } else {
+                needed += item.file.size;
+            }
+            continue;
+        }
         match std::fs::metadata(&dest) {
             Ok(m) if m.is_file() && m.len() == item.file.size => present += item.file.size,
             _ => {
@@ -239,10 +359,11 @@ pub fn check_target(plan: &Plan, target: &Path) -> TargetCheck {
     }
     TargetCheck {
         free: available_space(target),
-        filesystem,
+        filesystem: rules.filesystem,
         needed,
         present,
         too_large,
+        split,
     }
 }
 
@@ -325,6 +446,8 @@ pub fn write(
     };
     tracker.sink.update(0, tracker.total);
     let mut report = Report::default();
+    let rules = Rules::new(plan, target);
+    let downloads = plan.downloads.clone().unwrap_or_else(std::env::temp_dir);
     let count = plan.items.len();
     let mut result = Ok(());
     for (i, item) in plan.items.iter().enumerate() {
@@ -335,7 +458,12 @@ pub fn write(
                 file: item.name.clone(),
             })
         } else {
-            match write_item(net, catalog, item, target, &mut tracker) {
+            let written = if check.split.contains(&i) {
+                write_parts(net, catalog, &rules, &downloads, item, target, &mut tracker)
+            } else {
+                write_item(net, catalog, item, target, &mut tracker)
+            };
+            match written {
                 Ok(o) => o,
                 Err(e) if aborts(&e) => {
                     result = Err(e);
@@ -396,6 +524,8 @@ fn write_item(
     if std::fs::metadata(&dest).is_ok_and(|m| m.is_file() && m.len() == item.file.size)
         && verify_existing(&dest, &item.file, tracker)?
     {
+        // Teile daneben (etwa von einem früher FAT-formatierten Stick) wären doppelt.
+        split::remove_parts(&dest)?;
         return Ok(Outcome::AlreadyThere);
     }
     let base = tracker.done;
@@ -424,8 +554,7 @@ fn write_item(
             let located = locate(&catalog.location, &item.file)?;
             match &located.source {
                 // Liegt die Datei auf dem Quell-Stick in Teilen, entsteht hier
-                // (noch) die ganze Datei; für FAT zu große Dateien fängt
-                // `check_target` vorher ab. Schreiben in Teile: Teil 2b.
+                // die ganze Datei (das Ziel braucht keine Teile).
                 Resolved::Local(src) => {
                     copy_local(&located, src, &part, &item.file, &item.name, tracker)
                         .map_err(|e| source_error(e, src))?;
@@ -441,7 +570,141 @@ fn write_item(
         }
     };
     std::fs::rename(&part, &dest).map_err(|e| Error::io(&dest, e))?;
+    split::remove_parts(&dest)?;
     Ok(outcome)
+}
+
+/// Schreibt eine Datei in Teilen (`<dest>.000`, …) – für FAT32-Ziele.
+///
+/// Quellen wie bei [`write_item`]; ein Download geht über eine Zwischendatei in
+/// `downloads` (vorher Platzprüfung, sonst [`Error::NoSpaceForSplit`] nur für
+/// diese Datei), die danach gelöscht wird. Nach Erfolg werden eine ganze Datei
+/// und eine alte `.part`-Datei gleichen Namens entfernt (die ganze Datei hätte
+/// beim Lesen Vorrang).
+fn write_parts(
+    net: &Net,
+    catalog: &VerifiedCatalog,
+    rules: &Rules<'_>,
+    downloads: &Path,
+    item: &Item,
+    target: &Path,
+    tracker: &mut Tracker<'_>,
+) -> Result<Outcome> {
+    let dest = target.join(&item.dest);
+    let outcome = write_parts_inner(net, catalog, rules, downloads, item, &dest, tracker)?;
+    for p in [dest.clone(), part_of(&dest)] {
+        match std::fs::remove_file(&p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(Error::io(&p, e)),
+            _ => {}
+        }
+    }
+    Ok(outcome)
+}
+
+fn write_parts_inner(
+    net: &Net,
+    catalog: &VerifiedCatalog,
+    rules: &Rules<'_>,
+    downloads: &Path,
+    item: &Item,
+    dest: &Path,
+    tracker: &mut Tracker<'_>,
+) -> Result<Outcome> {
+    let part_size = rules.part_size();
+    let base = tracker.done;
+    // Wiederaufnahme: Ein vollständiger Satz Teile wird über alle Teile gegen
+    // die SHA-256 geprüft.
+    if complete_parts(dest, &item.file).is_some() {
+        let mut offset = Offset { tracker, base };
+        match split::verify_parts(dest, &item.file, &item.name, &mut offset) {
+            Ok(()) => return Ok(Outcome::AlreadyThere),
+            Err(e @ (Error::Cancelled | Error::Io { .. })) => return Err(e),
+            // Veränderter Teil: neu schreiben.
+            Err(_) => tracker.done = base,
+        }
+    }
+    if let Some(src) = &item.installed {
+        let mut offset = Offset { tracker, base };
+        match split::split(src, dest, &item.file, part_size, &item.name, &mut offset) {
+            Ok(_) => return Ok(Outcome::Copied),
+            Err(e) => {
+                // Wie in `write_item`: nur eine unlesbare oder veränderte
+                // installierte Kopie führt zur nächsten Quelle.
+                let fatal = match &e {
+                    Error::Cancelled => true,
+                    Error::Io { path, .. } => path != src,
+                    _ => false,
+                };
+                if fatal {
+                    return Err(e);
+                }
+                tracker.done = base;
+            }
+        }
+    }
+    let located = locate(&catalog.location, &item.file)?;
+    match &located.source {
+        Resolved::Local(src) => {
+            let mut offset = Offset { tracker, base };
+            let r = if located.parts {
+                split::split_parts(src, dest, &item.file, part_size, &item.name, &mut offset)
+            } else {
+                split::split(src, dest, &item.file, part_size, &item.name, &mut offset)
+            };
+            r.map_err(|e| source_error(e, src))?;
+            Ok(Outcome::FromMirror)
+        }
+        Resolved::Remote(url) => {
+            // Auf FAT kann die ganze Datei nicht als `.part` auf dem Stick
+            // liegen: erst ganz auf die Festplatte, dann aufteilen.
+            std::fs::create_dir_all(downloads).map_err(|e| Error::io(downloads, e))?;
+            let tmp = crate::net::part_path(downloads, &item.file);
+            let have = std::fs::metadata(&tmp).map_or(0, |m| m.len());
+            let needed = item.file.size.saturating_sub(have);
+            if let Some(free) = rules.download_free(downloads).filter(|f| *f < needed) {
+                return Err(Error::NoSpaceForSplit {
+                    file: item.name.clone(),
+                    needed,
+                    free,
+                });
+            }
+            let mut half = Halves {
+                tracker,
+                base,
+                size: item.file.size,
+                second: false,
+            };
+            net.download(url, &item.file, &item.name, &tmp, &mut half)
+                .map_err(|e| not_on_stick(e, &located, &item.name))?;
+            half.second = true;
+            // Geht das Aufteilen schief, bleibt die geprüfte Zwischendatei für
+            // das nächste Mal liegen (wie ein angefangener Download).
+            split::split(&tmp, dest, &item.file, part_size, &item.name, &mut half)?;
+            let _ = std::fs::remove_file(&tmp);
+            Ok(Outcome::Downloaded)
+        }
+    }
+}
+
+/// Fortschritt für Laden und Aufteilen nacheinander: jeder Schritt zählt halb.
+struct Halves<'a, 'b> {
+    tracker: &'a mut Tracker<'b>,
+    base: u64,
+    size: u64,
+    second: bool,
+}
+
+impl Progress for Halves<'_, '_> {
+    fn update(&mut self, done: u64, _total: u64) {
+        let first = if self.second { self.size / 2 } else { 0 };
+        self.tracker.done = self.base + first + done / 2;
+        self.tracker
+            .sink
+            .update(self.tracker.done, self.tracker.total);
+    }
+    fn is_cancelled(&self) -> bool {
+        self.tracker.sink.is_cancelled()
+    }
 }
 
 /// Eine fehlende oder unlesbare Quelldatei betrifft nur diese eine Datei,
@@ -492,10 +755,10 @@ fn verify_existing(path: &Path, file: &FileRef, tracker: &mut Tracker<'_>) -> Re
 
 /// Schreibt Anleitung und Übersicht (aus dem, was jetzt wirklich da ist).
 fn finish(catalog: &VerifiedCatalog, plan: &Plan, target: &Path) -> Result<()> {
-    let present: Vec<&Item> = plan
+    let present: Vec<(&Item, usize)> = plan
         .items
         .iter()
-        .filter(|i| std::fs::metadata(target.join(&i.dest)).is_ok_and(|m| m.len() == i.file.size))
+        .filter_map(|i| Some((i, present_on_target(&target.join(&i.dest), &i.file)?)))
         .collect();
     let readme = readme_text(&catalog.catalog, &present, target);
     write_atomic(
@@ -524,8 +787,9 @@ pub fn platform_name(platform: &str) -> &'static str {
 }
 
 /// Text von `Funkloch installieren/LIESMICH.txt` (Windows-Zeilenenden, damit
-/// ihn auch der Windows-Editor ordentlich zeigt).
-pub fn readme_text(catalog: &Catalog, present: &[&Item], target: &Path) -> String {
+/// ihn auch der Windows-Editor ordentlich zeigt). `present`: was auf dem Stick
+/// liegt, mit der Anzahl der Teile (0 = ganze Datei).
+pub fn readme_text(catalog: &Catalog, present: &[(&Item, usize)], target: &Path) -> String {
     let mut s = String::new();
     s.push_str("Funkloch installieren – ohne Internet\n");
     s.push_str("=====================================\n\n");
@@ -533,8 +797,9 @@ pub fn readme_text(catalog: &Catalog, present: &[&Item], target: &Path) -> Strin
         "Auf diesem Stick liegen Funkloch und Programme und Inhalte dafür.\n\
          Funkloch ist kostenlos, werbefrei und funktioniert ohne Internet.\n\n",
     );
-    let launchers: Vec<&&Item> = present
+    let launchers: Vec<&Item> = present
         .iter()
+        .map(|(i, _)| *i)
         .filter(|i| i.kind == Kind::Launcher)
         .collect();
     s.push_str("1. Nimm das Archiv für dein System (in diesem Ordner):\n\n");
@@ -571,6 +836,16 @@ pub fn readme_text(catalog: &Catalog, present: &[&Item], target: &Path) -> Strin
          \x20  Der Katalog ist signiert, jede Datei hat eine Prüfsumme. Veränderte\n\
          \x20  Dateien lehnt Funkloch ab.\n\n",
     );
+    if present.iter().any(|(_, parts)| *parts > 0) {
+        s.push_str(&format!(
+            "Große Dateien liegen in Teilen (im Ordner „dateien“ mit den Endungen\n\
+             .000, .001, …), weil dieser Stick FAT32 nutzt und keine Dateien über\n\
+             4 GB speichern kann. Funkloch setzt sie beim Installieren wieder\n\
+             zusammen und prüft sie; dafür braucht es Funkloch ab Version {PARTS_SINCE_LAUNCHER}.\n\
+             Ältere Versionen übergehen die Teile und laden die Datei, wenn Internet\n\
+             da ist. Teile nicht umbenennen oder einzeln löschen.\n\n"
+        ));
+    }
     s.push_str(&format!(
         "Katalog: {} (Stand {})\n",
         catalog.name,
@@ -584,15 +859,16 @@ pub fn readme_text(catalog: &Catalog, present: &[&Item], target: &Path) -> Strin
     s.replace('\n', "\r\n")
 }
 
-/// Text von `dateien/UEBERSICHT.txt`: welche Datei was ist (nur zur Information).
-pub fn overview_text(catalog: &Catalog, present: &[&Item]) -> String {
+/// Text von `dateien/UEBERSICHT.txt`: welche Datei was ist (nur zur
+/// Information). `present` wie bei [`readme_text`].
+pub fn overview_text(catalog: &Catalog, present: &[(&Item, usize)]) -> String {
     let mut s = String::new();
     s.push_str("Funkloch – Dateien auf diesem Stick\r\n");
     s.push_str(
         "Nur zur Information. Funkloch liest diese Datei nicht: Es prüft jede Datei\r\n\
          über ihre SHA-256 aus dem signierten Katalog (catalog.json).\r\n\r\n",
     );
-    for i in present {
+    for &(i, parts) in present {
         let name = match i.kind {
             Kind::Launcher => "Funkloch".to_string(),
             Kind::Module => catalog
@@ -616,6 +892,13 @@ pub fn overview_text(catalog: &Catalog, present: &[&Item]) -> String {
             i.name,
             i.file.size
         ));
+        if parts > 0 {
+            s.push_str(&format!(
+                "    in {parts} Teilen: {}.000 bis .{:03} (Funkloch ab {PARTS_SINCE_LAUNCHER})\r\n",
+                i.dest.display(),
+                parts - 1
+            ));
+        }
     }
     s
 }

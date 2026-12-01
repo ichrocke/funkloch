@@ -54,18 +54,26 @@ am Alter des Katalogs – sie greift also für jede Quelle. Im Katalog steht dan
 1. `plan` stellt die Dateien zusammen: Launcher-Archive aller Plattformen,
    Programme für **alle** Plattformen, die der Katalog nennt, und die Inhalte.
    Gleiche Dateien nur einmal.
-2. `check_target`: noch nötiger Platz gegen freien Platz; bei FAT/FAT32 sind
-   Dateien über 4 GiB nicht möglich (`paths::filesystem_holds_file`) – die
-   Oberfläche macht solche Inhalte nicht auswählbar.
+2. `check_target`: noch nötiger Platz gegen freien Platz; bei FAT/FAT32 werden
+   Dateien über 4 GiB in Teilen geschrieben (`TargetCheck::split`, siehe
+   „Aufgeteilte Dateien“). Ein vollständiger Satz Teile zählt als vorhanden.
+   `too_large` bleibt nur für Dateien, die selbst in 1000 Teilen nicht passen.
+   Die Oberfläche macht solche Inhalte auf FAT32 **noch** nicht auswählbar
+   (`stick::target_holds`); `stick::target_accepts` ist die Prüfung für
+   „passt ganz oder in Teilen“.
 3. `write`: Katalog und Signatur (atomar), dann jede Datei als `<name>.part` und
    umbenannt. Liegt eine Datei schon in passender Größe da, wird sie nur gegen die
    SHA-256 geprüft (Wiederaufnahme nach Abbruch). Quellen in dieser Reihenfolge:
    installierte Paketdatei (erneut geprüft; passt sie nicht, Download), Spiegel der
    Quelle (Stick → Stick ohne Netz), Download mit Fortsetzen (`.part` auf dem Stick).
    Ohne Netz geht es mit den übrigen Dateien weiter; der Bericht nennt, was fehlt.
-   Abbrechen und Schreibfehler auf dem Ziel brechen ab. Gelöscht wird nichts;
+   Abbrechen und Schreibfehler auf dem Ziel brechen ab. Gelöscht wird nur die
+   jeweils andere Form derselben Datei (ganz ↔ Teile, siehe unten);
    eine fremde `catalog.json` im Ziel wird nicht überschrieben.
-4. `LIESMICH.txt` und `UEBERSICHT.txt` werden aus dem geschrieben, was wirklich da ist.
+4. `LIESMICH.txt` und `UEBERSICHT.txt` werden aus dem geschrieben, was wirklich da ist
+   (ganze Dateien in passender Größe und vollständige Sätze Teile). Liegt etwas in
+   Teilen, nennt die Übersicht die Teile und die Anleitung die nötige
+   Launcher-Version (`stick::PARTS_SINCE_LAUNCHER`, beim Release prüfen).
 
 Programme muss Funkloch dafür aus dem Internet laden – auch die der eigenen
 Plattform, denn das Archiv wird nach der Installation nicht aufbewahrt. Installierte
@@ -133,9 +141,32 @@ dateien/<sha256>.002    der letzte Teil: der Rest
   überzähligen Teil („nicht auf dem Stick“) bzw. die falsche Teilgröße. Ein
   veränderter Teil gleicher Größe fällt an der SHA-256 auf und wird – wie eine
   veränderte ganze Datei – nicht ersatzweise geladen.
-- **Schreiben (noch nicht angebunden):** `stick::write` schreibt weiter nur ganze
-  Dateien; ein Stick → Stick mit Teilen auf der Quelle ergibt auf dem Ziel die
-  ganze Datei (für FAT zu große Dateien sind vorher ausgeschlossen).
+- **Schreiben (im Kern angebunden, Oberfläche folgt):** `stick::write` schreibt
+  Dateien, die `check_target` als „wird aufgeteilt“ führt, mit `split::split`
+  in Teile (erst `.NNN.part`, umbenannt nach geprüfter SHA-256):
+  - aus der installierten Kopie oder einem Spiegel mit ganzer Datei direkt;
+  - aus einem Spiegel mit Teilen (Stick → Stick) mit `split::split_parts`, ohne
+    Umweg über eine ganze Datei;
+  - aus dem Netz über eine **Zwischendatei auf der Festplatte**
+    (`downloads/dl-<sha>.part` im Datenverzeichnis, `Plan::downloads`; Fortsetzen
+    wie beim Installieren), danach aufgeteilt und die Zwischendatei gelöscht.
+    Vorher wird der freie Platz dort geprüft; reicht er nicht, fehlt nur diese
+    Datei (`NoSpaceForSplit`, „nicht genug Platz auf diesem Rechner“), die übrigen
+    werden geschrieben. Schlägt das Aufteilen fehl oder wird abgebrochen, bleibt
+    die geprüfte Zwischendatei für das nächste Mal liegen.
+  - Wiederaufnahme: Ein vollständiger Satz Teile wird über alle Teile gegen die
+    SHA-256 geprüft (`split::verify_parts`); ein veränderter Teil führt zu neuem
+    Aufteilen.
+  - **Formwechsel:** Was ein Ziel braucht, entscheidet allein sein Dateisystem.
+    Nach erfolgreichem Schreiben einer ganzen Datei werden Teile daneben gelöscht
+    (`split::remove_parts`); nach erfolgreichem Schreiben in Teilen eine ganze Datei
+    und eine `.part`-Datei gleichen Namens. Teile auf einem Stick, der jetzt exFAT
+    nutzt, werden also durch die ganze Datei ersetzt (aus den üblichen Quellen,
+    nicht aus den Teilen selbst) – es bleibt nie beides liegen.
+  - Ein Stick → Stick mit Teilen auf der Quelle ergibt auf einem Ziel ohne FAT die
+    ganze Datei.
+  - Für Tests lassen sich FAT-Grenze, Teilgröße und freier Platz über
+    `Plan::test_fat` vorgeben (versteckt, nur für Tests).
 - Aufgeteilt wird nur bei erkanntem FAT/FAT32 und mehr als 4 GiB − 1 Byte
   (`needs_split`, Erkennung über `paths::filesystem_name` für macOS, Linux und
   Windows). Unbekanntes Dateisystem → nicht aufteilen.

@@ -26,16 +26,25 @@ das ganze Projekt.
   `dateien/<sha256>.000`, `.001`, … zu je 4 GiB − 1 MiB aufteilen (gestreamt, erst nach
   geprüfter SHA-256 umbenannt) und wieder zusammensetzen (fehlende, zu kurze und
   überzählige Teile, Größe und SHA-256 werden geprüft); erkennen, ob eine Datei ganz oder
-  in Teilen vorliegt, und ob ein Ziel aufteilen muss (nur bei erkanntem FAT). Noch **nicht**
-  an das Schreiben des Sticks angebunden (Lesen: siehe nächster Eintrag) – Dateien über 4 GiB lassen
-  sich weiterhin nicht auf FAT32-Sticks schreiben. Format in `docs/stick.md`.
+  in Teilen vorliegt, und ob ein Ziel aufteilen muss (nur bei erkanntem FAT). Lesen und
+  Schreiben: siehe die nächsten Einträge. Format in `docs/stick.md`.
 - Installieren von einem Stick, auf dem eine Datei in Teilen liegt (`dateien/<sha256>.000`,
   `.001`, …): Der Launcher setzt sie beim Installieren zusammen, mit derselben Größen- und
   SHA-256-Prüfung, demselben Fortschritt und Abbrechen wie beim Kopieren einer ganzen Datei.
   „Auf dem Stick“ gilt nur für einen vollständigen Satz Teile; eine ganze Datei daneben hat
   Vorrang. Fehlt ein Teil oder hat einer die falsche Größe, lädt der Launcher die Datei mit
-  Internet aus dem Netz, ohne Internet nennt die Meldung den Teil. **Schreiben** in Teile
-  (Stick auf FAT32 mit Dateien über 4 GiB) geht noch nicht.
+  Internet aus dem Netz, ohne Internet nennt die Meldung den Teil.
+- Kern: Stick schreiben in Teilen. Auf einem erkannten FAT32-Ziel schreibt `stick::write`
+  Dateien über 4 GiB als `dateien/<sha256>.000`, `.001`, … – aus der installierten Kopie,
+  aus einem anderen Stick (ganz oder selbst in Teilen, ohne Umweg über eine ganze Datei) oder
+  aus dem Netz über eine Zwischendatei auf der Festplatte (`downloads/` im Datenverzeichnis,
+  mit Fortsetzen; vorher Platzprüfung, sonst fehlt nur diese Datei mit der Meldung „nicht
+  genug Platz auf diesem Rechner“). Ein vollständiger Satz Teile zählt als vorhanden und wird
+  beim erneuten Schreiben über alle Teile gegen die SHA-256 geprüft. Wechselt ein Ziel
+  zwischen ganz und Teilen (anderes Dateisystem), wird die jeweils andere Form nach
+  erfolgreichem Schreiben gelöscht. `UEBERSICHT.txt` nennt die Teile, `LIESMICH.txt` die
+  nötige Launcher-Version. **Die Oberfläche** macht Inhalte über 4 GB auf FAT32-Sticks noch
+  nicht auswählbar – das folgt in einem eigenen Schritt.
 - Funkloch Freigabe 0.1.3: Schreibende Module (Notizen) werden ohne Zugangscode jetzt nur
   lesend freigegeben, statt gar nicht. Neue Option `--schreibend <pfad>`: Ohne Code lässt der
   Proxy für solche Dienste von anderen Geräten nur GET, HEAD und OPTIONS durch; alles andere

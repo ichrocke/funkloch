@@ -283,6 +283,19 @@ pub enum Error {
         /// Dateiname.
         file: String,
     },
+    /// Eine Datei soll in Teilen auf einen FAT-Stick und muss dafür erst ganz
+    /// auf diesen Rechner geladen werden – dort ist aber nicht genug Platz.
+    #[error(
+        "not enough space for {file} on this computer: {needed} bytes needed, {free} bytes free"
+    )]
+    NoSpaceForSplit {
+        /// Dateiname.
+        file: String,
+        /// Benötigte Bytes (ohne schon geladenen Anfang).
+        needed: u64,
+        /// Freie Bytes.
+        free: u64,
+    },
     /// Im Zielordner liegt eine `catalog.json`, die kein Funkloch-Katalog ist.
     #[error("{path} contains a catalog.json that is not a Funkloch catalog")]
     StickTargetForeign {
@@ -414,6 +427,7 @@ impl Error {
             Error::NotOnStick { .. } => "error-not-on-stick",
             Error::NotEnoughSpace { .. } => "error-not-enough-space",
             Error::TooLargeForFat { .. } => "error-too-large-for-fat",
+            Error::NoSpaceForSplit { .. } => "error-no-space-for-split",
             Error::StickTargetForeign { .. } => "error-stick-target-foreign",
             Error::NotInCatalog { .. } => "error-not-in-catalog",
         }
@@ -456,6 +470,11 @@ impl Error {
             Error::NotEnoughSpace { needed, free } => {
                 vec![("needed", needed.to_string()), ("free", free.to_string())]
             }
+            Error::NoSpaceForSplit { file, needed, free } => vec![
+                ("file", file.clone()),
+                ("needed", needed.to_string()),
+                ("free", free.to_string()),
+            ],
             Error::StickTargetForeign { path } => vec![("path", path.display().to_string())],
             Error::NotInCatalog { id } => vec![("id", id.clone())],
             Error::ManifestMismatch {

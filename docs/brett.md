@@ -70,3 +70,87 @@ Dateien direkt in `ablage/` (keine Unterordner, keine Verknüpfungen).
 
 **Privates.** Die Seite sagt deutlich: Alle im Netz können mitlesen, die Verbindung
 ist unverschlüsselt (`http://`) – nichts Privates aushängen oder ablegen.
+
+## Aufbau
+
+Ein Programm (Rust, ohne tokio, `tiny_http`) nach dem Muster der Notizen. Eigene
+Version `0.1.0`, `min_launcher = "0.2.0"`; `module.toml` mit `data_dir = true` und
+`[freigabe] pfad = "brett"`, `schreibt = true`.
+
+| Datei | Aufgabe |
+|---|---|
+| `src/main.rs` | Ablauf: Argumente → Datenordner → Server → `ready`-Zeile → warten → beenden |
+| `src/args.rs` | Befehlszeile samt Grenzen |
+| `src/speicher.rs` | Aushänge: lesen, aushängen, entfernen, Grenzen, Altern |
+| `src/ablage.rs` | Dateiablage: Namen bereinigen, Upload strömend (multipart), Liste, Entfernen |
+| `src/server.rs` | Routen, Host-/Herkunfts-/Token-Prüfung, Nur-Lesen, „direkt vom Rechner“, CSP, Download |
+| `src/seiten.rs` | HTML (ohne Skript, ohne Inline-CSS) |
+| `src/texte.rs` | Texte aus `i18n/brett.de.ftl` (eingebettet) |
+| `src/zeit.rs` | Zeitpunkte in UTC ohne Zusatz-Crate |
+| `src/wache.rs` | Beenden über stdin-Ende, SIGTERM/Strg+C, Elternprozess (wie Notizen) |
+| `web/brett.css`, `assets/schriften/` | Design „Topografie“; Barlow, Barlow Condensed, JetBrains Mono (SIL OFL 1.1, Lizenztexte unter `/static/schriften/OFL-*.txt`, verlinkt in der Fußzeile) |
+
+Kein JavaScript: Alles geht mit Links und Formularen (auch das Hochladen). Zeiten
+stehen in UTC.
+
+## Aufruf
+
+```
+funkloch-brett --bind 127.0.0.1 --port 0 --lang de [--daten <ordner>] [--base-path /brett] [--nur-lesen]
+               [--max-zeichen 2000] [--max-aushaenge 300] [--tage 30] [--max-datei-mb 10] [--max-ablage-mb 500]
+```
+
+- Genau **eine** Zeile auf stdout: `{"event":"ready","url":"http://127.0.0.1:<port>/"}`;
+  alles andere nach stderr. `GET /health` → `{"status":"ok","version":"0.1.0"}`.
+- `--bind` nur Loopback; `--pack` wird angenommen und ignoriert.
+- Ohne `--daten`: `<Funkloch-Datenverzeichnis>/moduldaten/funkloch-brett`.
+- Beim Start werden übrig gebliebene `.hochladen-*.part` gelöscht.
+
+| Weg | Was |
+|---|---|
+| `GET /` | Brett: Formular und Aushänge |
+| `POST /aushang` | Aushängen (`text`, `von`, `token`) → 303 `/?neu=1` |
+| `POST /aushang/<id>/entfernen` | nur direkt am Rechner |
+| `GET /ablage` | Dateiliste und Formular |
+| `POST /ablage/hochladen?token=…` | `multipart/form-data`, Feld `datei` → 303 `/ablage?hochgeladen=<name>` |
+| `GET /ablage/<name>` | Herunterladen (immer Anhang) |
+| `POST /ablage/<name>/entfernen` | nur direkt am Rechner |
+
+Das Token des Uploads steht in der Adresse, damit es **vor** dem Körper geprüft wird.
+Fehler: 400 (leer, keine Datei, abgebrochen), 403 (Token/Herkunft, nur lesen, Entfernen
+über die Freigabe), 413 (zu lang/zu groß), 507 (Brett/Ablage voll, Datenträger voll).
+
+## Tests
+
+`cargo test -p funkloch-brett`: Einheitstests (Namen, Zeit, Grenzen, multipart in
+kleinen Stücken, Kollisionen, Altern) und Ende-zu-Ende-Tests mit dem echten Programm:
+ready/health/Host/CSP, aushängen und lesen (HTML bleibt Text), Grenzen (413/507),
+CSRF, Nur-Lesen-Kopf und `--nur-lesen` (403, keine Formulare), Entfernen nur ohne
+Weiterleitungsköpfe, Upload mit bösen Namen (`../../x.html`, `.htaccess`, 400 Zeichen,
+doppelt), HTML-Datei nur als `application/octet-stream`-Anhang mit `sandbox`, kein
+Pfadausbruch beim Herunterladen, Größengrenze mit `Content-Length` und ohne
+(`Transfer-Encoding: chunked`, Abbruch beim Strömen, keine Reste), Beenden.
+
+## Grenzen dieser Fassung
+
+- Kein Schutz gegen Fluten innerhalb der Grenzen (keine Begrenzung je Gerät): Wer den
+  Code kennt, kann das Brett bis zur Obergrenze füllen. Abhilfe am Rechner: entfernen.
+- Gleichzeitige Uploads können die Gesamtgröße um bis zu vier Dateien überschreiten
+  (vier Arbeits-Threads, geprüft wird vor dem Empfang).
+- Über die Freigabe gehen höchstens 16 MiB je Anfrage (`MAX_KOERPER` der Freigabe, die
+  den Körper vor dem Weiterleiten ganz liest); `--max-datei-mb` darüber wirkt nur am
+  Rechner selbst.
+
+## Einbindung (noch offen)
+
+Das Crate ist im Workspace; ausgeliefert wird es erst mit diesen Schritten (getrennt,
+weil parallel ein Release läuft):
+
+- `packaging/module.list`: Zeile
+  `funkloch-brett|brett|Funkloch Brett|Schwarzes Brett und Dateiablage für das Heimnetz, über die Freigabe im Browser.|-|-|-|universal`
+  – Release-Workflow, `modul-info.py`, `liste.sh` und `versionen-pruefen.sh` lesen die
+  Liste; Katalogeintrag und `module.toml` entstehen daraus.
+- Launcher `src/icons.rs`: Symbol `BRETT` (`M4 5h16v14H4z M12 5V3 M8 10h8 M8 14h5`) und
+  `"funkloch-brett" => BRETT` in `for_module`.
+- Freigabe `src/seiten.rs` `dienst_symbol`: `"brett" => …` mit demselben Pfad (sonst
+  neutrales Kästchen; Versionssprung der Freigabe nötig).

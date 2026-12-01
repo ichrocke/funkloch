@@ -358,6 +358,7 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   **oder** Anbindung an ein vorhandenes Ollama/LM Studio (OpenAI-kompatible API).
   Später RAG über die installierten Pakete.
 - `funkloch-notizen`: einfache Markdown-Notizen, lokal gespeichert.
+- `funkloch-brett`: schwarzes Brett und Dateiablage für das Heimnetz (über die Freigabe, siehe docs/brett.md).
 - Paket `notfallvorsorge-de`: deutschsprachige Notfall- und Erste-Hilfe-Infos
   (Lizenzen vorher prüfen!).
 

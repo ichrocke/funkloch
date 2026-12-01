@@ -34,6 +34,16 @@ pub const CODE_ENV: &str = "FUNKLOCH_FREIGABE_CODE";
 /// Erste Version der Freigabe, die [`CODE_ENV`] liest. Ältere kennen nur `--code`.
 const CODE_ENV_SINCE: &str = "0.1.1";
 
+/// Erste Version der Freigabe, die `--schreibend` kennt und schreibende Module
+/// ohne Zugangscode nur lesend durchlässt. Eine ältere bekommt sie ohne Code
+/// gar nicht erst (siehe [`select`]).
+const NUR_LESEN_SEIT: &str = "0.1.3";
+
+/// Kann diese Version der Freigabe schreibende Module nur lesend freigeben?
+pub fn kann_nur_lesen(version: &str) -> bool {
+    compare_versions(version, NUR_LESEN_SEIT).is_ge()
+}
+
 /// Standard-Port der Freigabe.
 pub const DEFAULT_PORT: u16 = 8080;
 
@@ -165,12 +175,14 @@ pub enum Held {
 }
 
 /// Wählt aus laufenden Modulen (in dieser Reihenfolge) die freizugebenden:
-/// schreibende nur mit Zugangscode; kommt ein Pfad doppelt vor, gewinnt der erste.
-pub fn select(running: Vec<Service>, code_set: bool) -> (Vec<Service>, Vec<Held>) {
+/// schreibende mit Zugangscode, ohne ihn nur dann, wenn die Freigabe sie nur
+/// lesend durchlassen kann (`nur_lesen`, siehe [`kann_nur_lesen`]); kommt ein
+/// Pfad doppelt vor, gewinnt der erste.
+pub fn select(running: Vec<Service>, code_set: bool, nur_lesen: bool) -> (Vec<Service>, Vec<Held>) {
     let mut out: Vec<Service> = Vec::new();
     let mut held = Vec::new();
     for s in running {
-        if s.spec.schreibt && !code_set {
+        if s.spec.schreibt && !code_set && !nur_lesen {
             held.push(Held::WritesWithoutCode(s.spec));
         } else if out.iter().any(|o| o.spec.pfad == s.spec.pfad) {
             held.push(Held::DuplicatePath(s.spec));
@@ -183,7 +195,7 @@ pub fn select(running: Vec<Service>, code_set: bool) -> (Vec<Service>, Vec<Held>
 
 /// Befehlszeile der Freigabe:
 /// `funkloch-freigabe --bind 0.0.0.0 --port <port> --lang <sprache>
-/// [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>]`. Der Zugangscode
+/// [--dienst <pfad>=<name>=<adresse>]… [--schreibend <pfad>]… [--ordner <pfad>]`. Der Zugangscode
 /// steht in der Umgebung des Prozesses ([`CODE_ENV`]); nur eine installierte
 /// Freigabe vor 0.1.1 bekommt ihn noch als `--code <text>`.
 ///
@@ -206,19 +218,28 @@ pub fn plan(
     Ok(LaunchPlan {
         module: module.id.clone(),
         program,
-        args: args(settings, services, lang, !via_env),
+        args: args(
+            settings,
+            services,
+            lang,
+            !via_env,
+            kann_nur_lesen(&module.version),
+        ),
         working_dir: dir,
         env,
     })
 }
 
 /// Nur die Argumente von [`plan`]. `code_arg`: den Zugangscode als `--code`
-/// anhängen (nur für Freigaben vor 0.1.1).
+/// anhängen (nur für Freigaben vor 0.1.1). `schreibend_arg`: schreibende
+/// Module mit `--schreibend` kennzeichnen (ab [`NUR_LESEN_SEIT`]); ohne
+/// Zugangscode lässt die Freigabe dort von anderen Geräten nur Lesen zu.
 pub fn args(
     settings: &ShareSettings,
     services: &[Service],
     lang: &str,
     code_arg: bool,
+    schreibend_arg: bool,
 ) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec![
         "--bind".into(),
@@ -231,6 +252,13 @@ pub fn args(
     for s in services {
         args.push("--dienst".into());
         args.push(s.arg().into());
+    }
+    for s in services
+        .iter()
+        .filter(|s| schreibend_arg && s.spec.schreibt)
+    {
+        args.push("--schreibend".into());
+        args.push(s.spec.pfad.clone().into());
     }
     if let Some(dir) = &settings.ordner {
         args.push("--ordner".into());
@@ -348,7 +376,7 @@ mod tests {
             svc("notizen", true, 2),
             svc("wiki", false, 3),
         ];
-        let (out, held) = select(running.clone(), false);
+        let (out, held) = select(running.clone(), false, false);
         assert_eq!(out, vec![svc("wiki", false, 1)]);
         assert_eq!(
             held,
@@ -357,7 +385,10 @@ mod tests {
                 Held::DuplicatePath(spec("wiki", false)),
             ]
         );
-        let (out, held) = select(running, true);
+        let (out, held) = select(running.clone(), true, false);
+        assert_eq!((out.len(), held.len()), (2, 1));
+        // Kann die Freigabe nur lesend durchlassen, bleibt Notizen auch ohne Code dabei.
+        let (out, held) = select(running, false, true);
         assert_eq!(out.len(), 2);
         assert_eq!(held.len(), 1);
     }
@@ -379,7 +410,7 @@ mod tests {
             },
         ];
         let mut settings = ShareSettings::default();
-        let a: Vec<String> = args(&settings, &services, "de", false)
+        let a: Vec<String> = args(&settings, &services, "de", false, false)
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
@@ -401,7 +432,7 @@ mod tests {
         settings.port = 9000;
         settings.code = Some("  geheim  ".into());
         settings.ordner = Some("/srv/dateien".into());
-        let a: Vec<String> = args(&settings, &[], "de", true)
+        let a: Vec<String> = args(&settings, &[], "de", true, false)
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
@@ -422,9 +453,37 @@ mod tests {
         );
         // Leerer Code = offen.
         settings.code = Some("   ".into());
-        assert!(!args(&settings, &[], "de", true)
+        assert!(!args(&settings, &[], "de", true, false)
             .iter()
             .any(|a| a == "--code"));
+    }
+
+    #[test]
+    fn writing_services_are_marked_for_new_share_versions() {
+        let services = vec![
+            Service {
+                spec: spec("wiki", false),
+                url: "http://127.0.0.1:1/".into(),
+            },
+            Service {
+                spec: spec("notizen", true),
+                url: "http://127.0.0.1:2/".into(),
+            },
+        ];
+        let settings = ShareSettings::default();
+        let a: Vec<String> = args(&settings, &services, "de", false, true)
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let i = a.iter().position(|x| x == "--schreibend").unwrap();
+        assert_eq!(a[i + 1], "notizen");
+        assert_eq!(a.iter().filter(|x| *x == "--schreibend").count(), 1);
+        // Ältere Freigaben kennen die Option nicht.
+        assert!(!args(&settings, &services, "de", false, false)
+            .iter()
+            .any(|a| a == "--schreibend"));
+        assert!(kann_nur_lesen("0.1.3") && kann_nur_lesen("0.2.0"));
+        assert!(!kann_nur_lesen("0.1.2"));
     }
 
     #[test]

@@ -94,7 +94,8 @@ pub enum Ergebnis {
     /// Eigene Antwort.
     Fertig(Antwort),
     /// An ein Modul weitergeben: Index des Dienstes, Ziel beim Modul.
-    Weitergeben(usize, String),
+    /// Ein Modul (Nummer), das Ziel dort, und ob es nur lesend freigegeben ist.
+    Weitergeben(usize, String, bool),
     /// Datei aus dem freigegebenen Ordner (ganz oder als Spanne).
     Datei(DateiAntwort),
     /// Code-Eingabe prüfen (Formular im Inhalt der Anfrage).
@@ -186,8 +187,12 @@ impl App {
     /// `Forwarded` oder einen anderen `Host` und fällt damit nicht darunter.
     /// Mit `--code-auch-lokal` abschaltbar.
     fn lokal_ohne_code(&self, a: &Info<'_>) -> bool {
-        !self.code_auch_lokal
-            && a.quelle.is_some_and(netz::ist_loopback)
+        !self.code_auch_lokal && self.vom_eigenen_rechner(a)
+    }
+
+    /// Kommt die Anfrage vom eigenen Rechner (siehe [`Self::lokal_ohne_code`])?
+    fn vom_eigenen_rechner(&self, a: &Info<'_>) -> bool {
+        a.quelle.is_some_and(netz::ist_loopback)
             && netz::host_ist_loopback(a.host)
             && ["Forwarded", "X-Forwarded-For", "X-Real-IP"]
                 .iter()
@@ -298,6 +303,7 @@ impl App {
                     adressen: &self.adressen,
                     name_url: self.name_url.as_deref(),
                     abmelden: self.zugang.is_some() && !self.lokal_ohne_code(a),
+                    ohne_code: self.zugang.is_none(),
                 },
             );
             return Ergebnis::Fertig(Antwort::seite(200, html));
@@ -322,7 +328,19 @@ impl App {
                 // `/wiki` → `/wiki/`, damit relative Adressen der Module stimmen.
                 return Ergebnis::Fertig(Antwort::weiter(308, &format!("{praefix}/{abfrage}")));
             }
-            return Ergebnis::Weitergeben(i, a.url[praefix.len()..].to_string());
+            // Schreibendes Modul ohne Zugangscode: andere Geräte dürfen nur lesen.
+            // Vom eigenen Rechner (Loopback) bleibt alles erlaubt.
+            let d = &self.dienste[i];
+            let nur_lesen = d.schreibt && self.zugang.is_none() && !self.vom_eigenen_rechner(a);
+            if nur_lesen && !matches!(a.methode, "GET" | "HEAD" | "OPTIONS") {
+                let t = self.texte();
+                return Ergebnis::Fertig(self.fehlerseite(
+                    403,
+                    &t.tr_args("fehler-nur-lesen-titel", &[("name", Arg::from(&d.name))]),
+                    &t.tr("fehler-nur-lesen"),
+                ));
+            }
+            return Ergebnis::Weitergeben(i, a.url[praefix.len()..].to_string(), nur_lesen);
         }
         Ergebnis::Fertig(self.nicht_gefunden())
     }
@@ -594,7 +612,7 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
             }
             senden(req, a.mit("Cache-Control", "no-store"));
         }
-        Ergebnis::Weitergeben(i, ziel) => {
+        Ergebnis::Weitergeben(i, ziel, nur_lesen) => {
             let d = &app.dienste[i];
             if req.body_length().is_some_and(|l| l > MAX_KOERPER) {
                 let t = app.texte();
@@ -628,6 +646,7 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
                 koerper: &koerper,
                 cookie: COOKIE,
                 host: host.as_deref().unwrap_or(""),
+                nur_lesen,
             };
             match proxy::anfragen(d, &anfrage) {
                 Err(f) => {
@@ -700,11 +719,11 @@ mod tests {
             _ => panic!(),
         }
         match a.route(&info("/wiki/suche?q=a%20b", q, h)) {
-            Ergebnis::Weitergeben(0, ziel) => assert_eq!(ziel, "/suche?q=a%20b"),
+            Ergebnis::Weitergeben(0, ziel, false) => assert_eq!(ziel, "/suche?q=a%20b"),
             _ => panic!(),
         }
         match a.route(&info("/wiki/", q, h)) {
-            Ergebnis::Weitergeben(0, ziel) => assert_eq!(ziel, "/"),
+            Ergebnis::Weitergeben(0, ziel, false) => assert_eq!(ziel, "/"),
             _ => panic!(),
         }
     }

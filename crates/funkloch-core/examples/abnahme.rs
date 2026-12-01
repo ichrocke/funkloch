@@ -653,7 +653,7 @@ fn main() -> ExitCode {
                         }
                     }
                 }
-                let (dienste, zurueck) = share::select(kandidaten, true);
+                let (dienste, zurueck) = share::select(kandidaten, true, true);
                 if !zurueck.is_empty() {
                     return Err(format!("zurückgehalten: {zurueck:?}"));
                 }

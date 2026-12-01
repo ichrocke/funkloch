@@ -160,7 +160,8 @@ Gedacht für das **eigene Heimnetz**, nicht für öffentliche WLANs oder das Int
    einem Neustart sind alle abgemeldet. Jeder Fehlversuch kostet 1 s, ab dem 5.
    wird die Quelladresse gesperrt (30 s, doppelt je weiterem Fehlversuch, bis
    16 min). Das Sitzungs-Cookie wird nicht an die Module weitergegeben.
-   Ohne Code ist alles offen für jedes Gerät im Heimnetz.
+   Ohne Code ist alles offen für jedes Gerät im Heimnetz (schreibende Module wie Notizen nur
+   lesend, siehe „Schreibzugriffe“ unten).
    **Vom eigenen Rechner (Loopback) ist kein Code nötig** („Hier öffnen“ im Launcher):
    Lokal ist ohnehin alles direkt auf den Modulen erreichbar, der Code schützt nur vor
    anderen Geräten. Die Ausnahme gilt nur, wenn Quelladresse **und** `Host` Loopback
@@ -311,10 +312,16 @@ derselbe Pfad doppelt vor, gewinnt das zuerst installierte Modul (Meldung).
 - **Schreibzugriffe (Notizen)**: Notizen sind das erste Modul mit `schreibt = true`; der
   Proxy reicht POST/PUT/DELETE durch, `Origin` und `X-Forwarded-Host` passen (siehe oben),
   Speichern über die Freigabe mit Zugangscode ist Ende-zu-Ende geprüft. Weiter offen:
-  - Ohne Zugangscode könnte jedes Gerät im Heimnetz Notizen ändern oder löschen.
-    Vorschlag: Module mit `schreibt = true` nur freigeben, wenn ein Code gesetzt ist
-    (oder sie nur lesend freigeben, z. B. per Kopf `X-Funkloch-Nur-Lesen: 1`, den
-    das Modul auswertet).
+  - Ohne Zugangscode: **umgesetzt (Freigabe 0.1.3)** – Module mit `schreibt = true` werden
+    nur lesend freigegeben. Der Launcher übergibt `--schreibend <pfad>`; ohne Code lässt der
+    Proxy für diese Dienste von anderen Geräten nur GET, HEAD und OPTIONS durch (sonst 403 mit
+    Hinweistext, vom eigenen Rechner ohne Weiterleitungskopf bleibt alles erlaubt) und setzt
+    `X-Funkloch-Nur-Lesen: 1` ans Modul (Wert vom Browser wird verworfen). Notizen ab 0.1.1
+    blendet damit seine Bearbeiten-Knöpfe aus. Mit Code ändert sich nichts. Grenze: Die
+    Sperre geht über die Methode; ein Modul, das über GET Daten ändert, wäre nicht
+    geschützt (Wiki, Karte und Notizen tun das nicht). WebSockets reicht die Freigabe
+    ohnehin nicht durch (`Upgrade` wird verworfen). Einen Launcher mit älterer Freigabe
+    (< 0.1.3) gilt weiter: ohne Code kein schreibendes Modul.
   - CSRF: `SameSite=Strict` hilft; zusätzlich sollte die Freigabe für
     nicht-lesende Methoden `Origin`/`Sec-Fetch-Site` prüfen (nur gleicher Ursprung).
   - Wer schreibt: Die Freigabe könnte dem Modul einen Kopf mit einem Gerätenamen

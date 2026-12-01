@@ -309,7 +309,9 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   installierte Freigabe vor 0.1.1 bekommt noch `--code <text>`) für alle laufenden freigebbaren Module. Ändert sich
   die Liste (Modul gestartet/beendet) oder eine Einstellung, startet der Launcher die
   Freigabe neu (alte erst beenden, dann gleicher Port). Module mit `schreibt = true`
-  erscheinen nur mit Zugangscode. Einstellungen in `state.json` unter
+  gibt der Launcher mit Freigabe ab 0.1.3 auch ohne Zugangscode frei, aber nur lesend
+  (`--schreibend <pfad>`: andere Geräte dürfen nur GET/HEAD/OPTIONS, das Modul bekommt
+  `X-Funkloch-Nur-Lesen: 1`); mit älterer Freigabe erscheinen sie nur mit Zugangscode. Einstellungen in `state.json` unter
   `settings.freigabe` (`port`, Standard 8080; `code`, im Klartext; `ordner`; `explained`).
   Die `ready`-Zeile der Freigabe nennt in `url`/`urls` Heimnetz-Adressen; der Launcher
   zeigt sie nur an (mit QR-Code) und öffnet selbst nur die Loopback-Adresse aus `urls`.

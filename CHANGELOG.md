@@ -22,6 +22,20 @@ das ganze Projekt.
   in Teilen vorliegt, und ob ein Ziel aufteilen muss (nur bei erkanntem FAT). Noch **nicht**
   an das Schreiben des Sticks und die Installation angebunden – Dateien über 4 GiB lassen
   sich weiterhin nicht auf FAT32-Sticks schreiben. Format in `docs/stick.md`.
+- Funkloch Freigabe 0.1.3: Schreibende Module (Notizen) werden ohne Zugangscode jetzt nur
+  lesend freigegeben, statt gar nicht. Neue Option `--schreibend <pfad>`: Ohne Code lässt der
+  Proxy für solche Dienste von anderen Geräten nur GET, HEAD und OPTIONS durch; alles andere
+  beantwortet er mit 403 und einem deutschen Text („nur zum Ansehen freigegeben … Zugangscode
+  setzen“). Vom eigenen Rechner (Loopback, ohne Weiterleitungskopf) bleibt alles erlaubt. Mit
+  Zugangscode ändert sich nichts. Die Startseite der Freigabe vermerkt „nur ansehen“ am Eintrag.
+  An das Modul geht bei solchen Anfragen der Kopf `X-Funkloch-Nur-Lesen: 1` (ein Wert vom
+  Browser wird immer verworfen).
+- Funkloch Notizen 0.1.1: wertet `X-Funkloch-Nur-Lesen` aus und blendet dann Neu, Bearbeiten,
+  Umbenennen, Löschen und Papierkorb-Knöpfe aus (wie `--nur-lesen`, aber nur für diese Anfrage);
+  schreibende Wege geben 403.
+- Launcher: Mit einer Freigabe ab 0.1.3 gibt er Notizen auch ohne Zugangscode frei (nur
+  lesend) und zeigt unter „Im Heimnetz freigeben“ den Hinweis, dass dafür ein Zugangscode in den
+  Einstellungen nötig ist, um zu ändern. Mit älterer Freigabe bleibt Notizen ohne Code gesperrt.
 - Funkloch KI 0.1.3: Vulkan-Pakete (Grafikkarte) als eigene Archive neben der CPU-Variante
   (`funkloch-ki-linux-x86_64-vulkan`, `-linux-aarch64-vulkan`, `-windows-x86_64-vulkan`),
   gepackt aus den offiziellen llama.cpp-Vulkan-Dateien (b12774, SHA-256 geprüft). Der
@@ -57,9 +71,10 @@ das ganze Projekt.
 
 ### Behoben
 
-- Funkloch Freigabe 0.1.3: Nur die Tests geändert, das Programm verhält sich wie 0.1.2. Der
-  Testdienst schließt Verbindungen jetzt geordnet (der Test für Antworten ohne Länge schlug
-  unter Windows fehl), und die Tests lesen die Version aus dem Paket statt aus einer festen Zahl.
+- Funkloch Freigabe 0.1.3: Außer der neuen Option „nur lesend“ (siehe „Hinzugefügt“) wurden nur
+  Tests geändert. Der Testdienst schließt Verbindungen jetzt geordnet (der Test für Antworten
+  ohne Länge schlug unter Windows fehl), und die Tests lesen die Version aus dem Paket statt aus
+  einer festen Zahl.
 
 ## [0.3.2] – 2026-12-01
 

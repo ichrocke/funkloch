@@ -167,6 +167,7 @@ share-folder-on = Außerdem dieser Ordner, nur zum Lesen (unter /dateien/):
 share-code-on = Wer die Seiten öffnet, muss zuerst den Zugangscode eingeben.
 share-code-off = Ohne Zugangscode: Jedes Gerät im Heimnetz kann die Seiten öffnen.
 share-held-writes = „{ $name }“ ist nicht freigegeben, weil es Daten ändern kann. Lege in den Einstellungen einen Zugangscode fest, dann erscheint es.
+share-read-only = „{ $name }“ ist für andere Geräte nur zum Ansehen freigegeben. Zum Ändern lege in den Einstellungen einen Zugangscode fest.
 share-held-duplicate = „{ $name }“ ist nicht freigegeben: Ein anderes Programm benutzt schon die Adresse /{ $path }/.
 share-held-old = „{ $name }“ ist nicht freigegeben. Aktualisiere das Programm oder starte es neu.
 share-firewall-windows = Windows fragt beim ersten Mal, ob Funkloch Freigabe im Netzwerk erreichbar sein darf. Erlaube das für private Netzwerke.

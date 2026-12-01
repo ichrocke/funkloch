@@ -111,7 +111,10 @@ impl FunklochApp {
             }
         }
         let code_set = self.state.settings.freigabe.code().is_some();
-        let (services, held) = share::select(candidates, code_set);
+        let nur_lesen = self
+            .share_module()
+            .is_some_and(|m| share::kann_nur_lesen(&m.version));
+        let (services, held) = share::select(candidates, code_set, nur_lesen);
         let mut not_shared: Vec<NotShared> = held.into_iter().map(NotShared::Held).collect();
         not_shared.extend(old);
         (services, not_shared)
@@ -389,6 +392,20 @@ impl FunklochApp {
                             ))
                             .wrap(),
                         );
+                    }
+                    if self.state.settings.freigabe.code().is_none() {
+                        for s in services.iter().filter(|s| s.spec.schreibt) {
+                            ui.add(
+                                egui::Label::new(style::warn(
+                                    ui,
+                                    self.loc.tr_args(
+                                        "share-read-only",
+                                        &[("name", Arg::from(&s.spec.name))],
+                                    ),
+                                ))
+                                .wrap(),
+                            );
+                        }
                     }
                     for n in &not_shared {
                         let text = match n {

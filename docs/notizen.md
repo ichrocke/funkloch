@@ -132,7 +132,10 @@ solche Module nur frei, wenn ein Zugangscode gesetzt ist; sie sind dann **schrei
 (Sitzungscookie, `HttpOnly`, `SameSite=Strict`), bevor eine Anfrage das Modul erreicht.
 Ende-zu-Ende geprüft (echte Programme, Freigabe mit Code und `--base-path /notizen`):
 Anmelden, Notiz anlegen, Notiz ändern über die Freigabe-Adresse klappen; ein fremder
-`Origin` wird mit 403 abgelehnt. Ohne Code gibt der Launcher Notizen nicht frei.
+`Origin` wird mit 403 abgelehnt. Ohne Code gibt der Launcher Notizen (mit Freigabe ab 0.1.3) nur lesend frei: Die Freigabe lässt
+für andere Geräte nur GET/HEAD/OPTIONS durch und setzt `X-Funkloch-Nur-Lesen: 1`; Notizen ab 0.1.1
+blendet dann die Bearbeiten-Knöpfe aus und antwortet auf schreibende Wege mit 403. Mit älterer
+Freigabe bleibt Notizen ohne Code gesperrt.
 
 `--nur-lesen` bleibt für eine spätere Variante „nur lesend freigeben“ (der Launcher
 startet dafür derzeit keine zweite Instanz): sperrt alle schreibenden Wege serverseitig

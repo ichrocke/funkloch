@@ -12,7 +12,7 @@
 //! [freigabe]                     # optional: im Heimnetz freigebbar (docs/freigabe.md)
 //! pfad = "wiki"                  # Pfadsegment unter der Freigabe (a–z, 0–9, -)
 //! name = "Funkloch Wiki"         # Anzeigename
-//! schreibt = false               # true: Modul ändert Daten (nur mit Zugangscode)
+//! schreibt = false               # true: Modul ändert Daten (ohne Zugangscode nur lesend freigegeben)
 //!
 //! uses = [{ module = "funkloch-wiki", arg = "--wiki-url" }]   # optional: Helfer-Modul
 //! ```
@@ -121,7 +121,7 @@ pub struct ShareSpec {
     pub pfad: String,
     /// Anzeigename, z. B. `Funkloch Wiki`.
     pub name: String,
-    /// Das Modul ändert Daten (z. B. Notizen) – nur mit Zugangscode freigeben.
+    /// Das Modul ändert Daten (z. B. Notizen) – ohne Zugangscode nur lesend freigeben.
     #[serde(default)]
     pub schreibt: bool,
 }

@@ -18,6 +18,9 @@ pub struct Dienst {
     pub port: u16,
     /// Wert für den `Host`-Kopf an das Modul (z. B. `127.0.0.1:53412`).
     pub host: String,
+    /// Das Modul ändert Daten (`--schreibend <pfad>`). Ohne Zugangscode nimmt die
+    /// Freigabe von anderen Geräten nur lesende Anfragen an.
+    pub schreibt: bool,
 }
 
 /// Einstellungen aus der Befehlszeile.
@@ -83,7 +86,7 @@ Funkloch Freigabe – Funkloch im Heimnetz auf Handy und Tablet
 Aufruf:
   funkloch-freigabe [--bind <adresse>] [--port <port>]
                     [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]
-                    [--code-auch-lokal] [--alle-quellen] [--name <name>] [--kein-mdns]
+                    [--schreibend <pfad>]… [--code-auch-lokal] [--alle-quellen] [--name <name>] [--kein-mdns]
 
 Zugangscode: bevorzugt über die Umgebungsvariable FUNKLOCH_FREIGABE_CODE
 (--code steht in der Prozessliste und ist für andere Benutzer sichtbar).
@@ -96,6 +99,10 @@ Zugangscode: bevorzugt über die Umgebungsvariable FUNKLOCH_FREIGABE_CODE
                     Das Modul muss mit --base-path /<pfad> gestartet sein.
                     Nur Adressen auf diesem Rechner (127.0.0.1, localhost, [::1]).
                     Mehrfach möglich.
+  --schreibend <pfad>
+                    Der Dienst mit diesem Pfad ändert Daten (z. B. Notizen). Ohne
+                    Zugangscode geben andere Geräte dort nur lesen: Alles außer GET,
+                    HEAD und OPTIONS wird abgelehnt (von diesem Rechner aus nicht).
   --ordner <pfad>   Ordner nur zum Lesen unter /dateien/ anbieten
   --code <text>     Zugangscode: Wer die Seiten öffnet, muss ihn erst eingeben
                     (unsicherer als die Umgebungsvariable; hat Vorrang vor ihr)
@@ -148,6 +155,7 @@ pub fn parse_mit_umgebung<I: IntoIterator<Item = OsString>>(
 /// Liest die Argumente (ohne Programmnamen).
 pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, String> {
     let mut out = Args::default();
+    let mut schreibend: Vec<String> = Vec::new();
     let mut it = args.into_iter();
     while let Some(arg) = it.next() {
         let text = arg.to_string_lossy().into_owned();
@@ -188,6 +196,10 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
                 }
                 out.dienste.push(d);
             }
+            "--schreibend" => {
+                let p = value("--schreibend")?.to_string_lossy().trim().to_string();
+                schreibend.push(p);
+            }
             "--ordner" => out.ordner = Some(PathBuf::from(value("--ordner")?)),
             "--code" => {
                 let c = value("--code")?.to_string_lossy().into_owned();
@@ -202,6 +214,13 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
             "--alle-quellen" => out.alle_quellen = true,
             "--code-auch-lokal" => out.code_auch_lokal = true,
             other => return Err(format!("unbekanntes Argument: {other}")),
+        }
+    }
+    for p in schreibend {
+        let p = p.trim_matches('/');
+        match out.dienste.iter_mut().find(|d| d.pfad == p) {
+            Some(d) => d.schreibt = true,
+            None => return Err(format!("--schreibend: kein --dienst mit Pfad „{p}“")),
         }
     }
     Ok(Command::Run(out))
@@ -242,6 +261,7 @@ pub fn parse_dienst(s: &str) -> Result<Dienst, String> {
         ziel,
         port,
         host,
+        schreibt: false,
     })
 }
 
@@ -398,6 +418,24 @@ mod tests {
             assert!(run(&["--name", bad]).is_err(), "{bad}");
         }
         assert!(run(&["--name"]).is_err());
+    }
+
+    #[test]
+    fn schreibend_flag() {
+        let Command::Run(a) = run(&[
+            "--schreibend",
+            "n",
+            "--dienst",
+            "n=Notizen=http://127.0.0.1:1/",
+            "--dienst",
+            "w=Wiki=http://127.0.0.1:2/",
+        ])
+        .unwrap() else {
+            panic!()
+        };
+        assert!(a.dienste[0].schreibt && !a.dienste[1].schreibt);
+        assert!(run(&["--schreibend", "gibtsnicht"]).is_err());
+        assert!(run(&["--schreibend"]).is_err());
     }
 
     #[test]

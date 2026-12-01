@@ -121,7 +121,7 @@ fn share_restart_on_same_port() {
         spec,
         url: wiki.url().to_string(),
     }];
-    let first = with_mode(share::args(&settings, &services, "de", true));
+    let first = with_mode(share::args(&settings, &services, "de", true, false));
     let mut freigabe = start(&first, Duration::from_secs(10)).unwrap();
     let port = settings.port;
     assert_eq!(freigabe.url(), format!("http://127.0.0.1:{port}/"));
@@ -143,7 +143,7 @@ fn share_restart_on_same_port() {
 
     // Dienstliste ändert sich (Modul beendet) → beenden, neu starten, gleicher Port.
     wiki.stop();
-    let second = with_mode(share::args(&settings, &[], "de", true));
+    let second = with_mode(share::args(&settings, &[], "de", true, false));
     assert_ne!(first.args, second.args);
     freigabe.stop();
     let mut freigabe = start(&second, Duration::from_secs(10)).unwrap();

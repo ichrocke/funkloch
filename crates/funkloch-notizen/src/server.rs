@@ -30,6 +30,10 @@ frame-ancestors 'none'";
 /// Größter angenommener Anfrage-Inhalt (Formular-Kodierung bläht bis zu 3× auf).
 pub const MAX_KOERPER: usize = MAX_GROESSE * 3 + 64 * 1024;
 
+/// Kopf, mit dem die Freigabe meldet: Diese Anfrage kommt von einem anderen Gerät,
+/// und das Modul ist ohne Zugangscode nur lesend freigegeben.
+pub const NUR_LESEN_KOPF: &str = "X-Funkloch-Nur-Lesen";
+
 const CSS: &str = include_str!("../web/notizen.css");
 const JS: &str = include_str!("../web/notizen.js");
 
@@ -183,11 +187,16 @@ impl App {
     }
 
     fn ctx<'a>(&'a self, t: &'a Texts) -> Ctx<'a> {
+        self.ctx_mit(t, self.nur_lesen)
+    }
+
+    /// Wie [`Self::ctx`], mit eigener Angabe zu „nur lesen“ (für diese Anfrage).
+    fn ctx_mit<'a>(&'a self, t: &'a Texts, nur_lesen: bool) -> Ctx<'a> {
         Ctx {
             t,
             basis: &self.basis,
             token: &self.token,
-            nur_lesen: self.nur_lesen,
+            nur_lesen,
         }
     }
 
@@ -303,10 +312,15 @@ impl App {
         }
         let teile: Vec<&str> = teile.iter().map(String::as_str).collect();
         let abfrage = paare(abfrage);
+        // Nur lesen: per Befehlszeile für alle, oder für diese Anfrage, wenn die
+        // Freigabe es meldet (schreibendes Modul ohne Zugangscode, andere Geräte).
+        // Die Freigabe verwirft den Kopf vom Browser und setzt ihn selbst; auf
+        // Loopback kann ihn jeder setzen, hier sperrt er nur (kein Sicherheitsrisiko).
+        let nur_lesen = self.nur_lesen || kopf.get(NUR_LESEN_KOPF).is_some_and(|v| v.trim() == "1");
         match methode {
-            "GET" | "HEAD" => self.lesen(t, &teile, &abfrage),
+            "GET" | "HEAD" => self.lesen(t, &teile, &abfrage, nur_lesen),
             "POST" => {
-                if self.nur_lesen {
+                if nur_lesen {
                     return self.fehlerseite(t, 403, "notizen-fehler-nur-lesen");
                 }
                 let typ = kopf.get("Content-Type").unwrap_or_default();
@@ -376,9 +390,15 @@ impl App {
         self.fehlerseite(t, 404, "notizen-fehler-nicht-gefunden")
     }
 
-    fn lesen(&self, t: &Texts, teile: &[&str], abfrage: &[(String, String)]) -> Antwort {
+    fn lesen(
+        &self,
+        t: &Texts,
+        teile: &[&str],
+        abfrage: &[(String, String)],
+        nur_lesen: bool,
+    ) -> Antwort {
         let q = |name: &str| feld(abfrage, name);
-        let c = self.ctx(t);
+        let c = self.ctx_mit(t, nur_lesen);
         let gesperrt = || self.fehlerseite(t, 403, "notizen-fehler-nur-lesen");
         match teile {
             [] | [""] => {
@@ -444,7 +464,7 @@ impl App {
                 Antwort::neu(200, "image/svg+xml", self.favicon.as_bytes())
             }
             ["neu"] => {
-                if self.nur_lesen {
+                if nur_lesen {
                     return gesperrt();
                 }
                 Antwort::html(200, seiten::neu(&c, "", "", None))
@@ -461,7 +481,7 @@ impl App {
                 Err(e) => self.lesefehler(t, &e),
             },
             ["notiz", id, aktion @ ("bearbeiten" | "umbenennen" | "loeschen")] => {
-                if self.nur_lesen {
+                if nur_lesen {
                     return gesperrt();
                 }
                 match self.ablage.lesen(id) {
@@ -487,7 +507,7 @@ impl App {
                 )
             }
             ["papierkorb", "leeren"] => {
-                if self.nur_lesen {
+                if nur_lesen {
                     return gesperrt();
                 }
                 Antwort::html(
@@ -925,6 +945,34 @@ mod tests {
             a.handle(&a.texte(), "DELETE", "/notiz/Test.md", &[HOST], b"")
                 .status,
             405
+        );
+    }
+
+    #[test]
+    fn nur_lesen_kopf_der_freigabe_sperrt_diese_anfrage() {
+        let (_d, a) = app(false, "/notizen");
+        a.ablage.anlegen("Da", "Text").unwrap();
+        let nl = (NUR_LESEN_KOPF, "1");
+        let tok = format!("titel=x&token={}", a.token);
+        let r = a.handle(
+            &a.texte(),
+            "POST",
+            "/notizen/neu",
+            &[HOST, FORM, nl],
+            tok.as_bytes(),
+        );
+        assert_eq!(r.status, 403);
+        let r = a.handle(&a.texte(), "GET", "/notizen/neu", &[HOST, nl], b"");
+        assert_eq!(r.status, 403);
+        let seite = body(&a.handle(&a.texte(), "GET", "/notizen/notiz/Da.md", &[HOST, nl], b""));
+        assert!(seite.contains("Text") && !seite.contains("/bearbeiten"));
+        // Ohne den Kopf (eigener Rechner) bleibt alles möglich.
+        let seite = body(&a.handle(&a.texte(), "GET", "/notizen/notiz/Da.md", &[HOST], b""));
+        assert!(seite.contains("/bearbeiten"));
+        assert_eq!(
+            a.handle(&a.texte(), "GET", "/notizen/neu", &[HOST], b"")
+                .status,
+            200
         );
     }
 

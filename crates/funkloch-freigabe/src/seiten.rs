@@ -97,6 +97,8 @@ pub struct Start<'a> {
     pub name_url: Option<&'a str>,
     /// Abmelden-Knopf zeigen.
     pub abmelden: bool,
+    /// Es ist kein Zugangscode gesetzt (schreibende Module sind dann nur lesbar).
+    pub ohne_code: bool,
 }
 
 /// Startseite „Funkloch im Netz“.
@@ -115,8 +117,16 @@ pub fn start(t: &Localizer, s: &Start<'_>) -> String {
     } else {
         inhalt.push_str("<ul class=\"dienste\">\n");
         for d in s.dienste {
+            let neben = if d.schreibt && s.ohne_code {
+                format!(
+                    "<span class=\"neben\">{}</span>",
+                    html(&t.tr("start-nur-lesen"))
+                )
+            } else {
+                String::new()
+            };
             inhalt.push_str(&format!(
-                "<li><a href=\"/{p}/\"><span class=\"name\">{n}</span><span class=\"pfad\">/{p}/</span></a></li>\n",
+                "<li><a href=\"/{p}/\"><span class=\"name\">{n}</span><span class=\"pfad\">/{p}/</span>{neben}</a></li>\n",
                 p = html(&d.pfad),
                 n = html(&d.name)
             ));
@@ -265,6 +275,7 @@ mod tests {
             ziel: IpAddr::from([127, 0, 0, 1]),
             port: 1,
             host: "127.0.0.1:1".into(),
+            schreibt: false,
         }];
         let adressen = ["http://192.168.1.2:8080/".to_string()];
         let s = start(
@@ -276,6 +287,7 @@ mod tests {
                 adressen: &adressen,
                 name_url: Some("http://funkloch.local:8080/"),
                 abmelden: true,
+                ohne_code: false,
             },
         );
         assert!(s.contains("href=\"/wiki/\""));
@@ -296,6 +308,7 @@ mod tests {
                 adressen: &[],
                 name_url: None,
                 abmelden: false,
+                ohne_code: false,
             },
         );
         assert!(leer.contains(&t.tr("start-leer")));

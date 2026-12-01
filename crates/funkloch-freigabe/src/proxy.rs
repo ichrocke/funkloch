@@ -128,7 +128,15 @@ pub struct Anfrage<'a> {
     /// `Host`-Kopf des Browsers (Adresse samt Port, wie im Adressfeld); geht als
     /// `X-Forwarded-Host` ans Modul. Wurde schon gegen DNS-Rebinding geprüft.
     pub host: &'a str,
+    /// Das Modul soll die Anfrage als „nur lesend“ behandeln: Die Freigabe setzt
+    /// dann [`NUR_LESEN_KOPF`] (ohne Zugangscode bei einem schreibenden Modul).
+    pub nur_lesen: bool,
 }
+
+/// Kopf, mit dem die Freigabe einem Modul sagt, dass diese Anfrage von einem
+/// anderen Gerät kommt und das Modul nur lesend freigegeben ist. Ein Wert vom
+/// Browser wird immer verworfen; das Modul darf dem Kopf also trauen.
+pub const NUR_LESEN_KOPF: &str = "X-Funkloch-Nur-Lesen";
 
 /// Schickt die Anfrage an das Modul und liest den Antwort-Kopf.
 pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
@@ -153,6 +161,9 @@ pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
         kopf.push_str(&format!("X-Forwarded-Host: {host}\r\n"));
     }
     kopf.push_str("X-Forwarded-Proto: http\r\n");
+    if a.nur_lesen {
+        kopf.push_str(&format!("{NUR_LESEN_KOPF}: 1\r\n"));
+    }
     let mit_koerper = !a.koerper.is_empty() || !matches!(a.methode, "GET" | "HEAD" | "OPTIONS");
     if mit_koerper {
         kopf.push_str(&format!("Content-Length: {}\r\n", a.koerper.len()));
@@ -207,6 +218,7 @@ pub fn anfrage_kopfzeilen(felder: &[(String, String)], cookie: &str) -> Vec<(Str
                 "host" | "content-length" | "expect" | "forwarded"
             )
             || l.starts_with("x-forwarded-")
+            || l == NUR_LESEN_KOPF.to_ascii_lowercase()
             || v.contains(['\r', '\n'])
         {
             continue;
@@ -542,6 +554,7 @@ mod tests {
             ziel: IpAddr::from([127, 0, 0, 1]),
             port: 5000,
             host: "127.0.0.1:5000".into(),
+            schreibt: false,
         }
     }
 
@@ -594,6 +607,7 @@ mod tests {
             ("x-forwarded-proto", "https"),
             ("X-Forwarded-For", "1.2.3.4"),
             ("Forwarded", "host=evil.example"),
+            ("x-funkloch-nur-lesen", "0"),
             ("Origin", "http://192.168.1.2:8080"),
         ]);
         let aus = anfrage_kopfzeilen(&ein, "funkloch_freigabe");

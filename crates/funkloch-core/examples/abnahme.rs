@@ -39,9 +39,15 @@ const MODULE: &[&str] = &[
     "funkloch-wiki",
     "funkloch-karte",
     "funkloch-notizen",
+    "funkloch-brett",
+    "funkloch-vorsorge",
     "funkloch-ki",
     "funkloch-freigabe",
 ];
+/// Module, die der veröffentlichte Katalog (noch) nicht anbieten muss: Fehlen sie
+/// dort, wird der Schritt als „noch nicht im Katalog“ übersprungen statt zu
+/// scheitern (Brett und Vorsorge sind erst mit dem nächsten Release im Katalog).
+const NOCH_NICHT_IM_KATALOG_ERLAUBT: &[&str] = &["funkloch-brett", "funkloch-vorsorge"];
 /// Je Modul das kleine Paket (KI: noch keines im Katalog).
 const PAKETE: &[(&str, &str)] = &[
     ("funkloch-wiki", "wikipedia-de-probe"),
@@ -431,6 +437,12 @@ fn main() -> ExitCode {
     let mut installiert: Vec<String> = Vec::new();
     for id in MODULE {
         let name = format!("Modul installieren: {id}");
+        if vc.catalog.module(id).is_none() && NOCH_NICHT_IM_KATALOG_ERLAUBT.contains(id) {
+            b.schritt(&name, || {
+                Ok(((), "noch nicht im Katalog (übersprungen)".to_string()))
+            });
+            continue;
+        }
         let ok = b.schritt(&name, || {
             let entry = vc.catalog.module(id).ok_or("nicht im Katalog")?;
             let (plattform, file) = funkloch_core::platform::select_build(&entry.builds)
@@ -561,6 +573,12 @@ fn main() -> ExitCode {
     let state = State::load(&data).unwrap_or_default();
     for id in MODULE.iter().filter(|i| **i != share::SHARE_MODULE) {
         let start_name = format!("Start: {id}");
+        if NOCH_NICHT_IM_KATALOG_ERLAUBT.contains(id) && vc.catalog.module(id).is_none() {
+            b.schritt(&start_name, || {
+                Ok(((), "noch nicht im Katalog (übersprungen)".to_string()))
+            });
+            continue;
+        }
         let Some(m) = state.modules.get(*id).cloned() else {
             b.uebersprungen(&start_name, "nicht installiert");
             continue;
@@ -699,10 +717,20 @@ fn main() -> ExitCode {
                 Ok(((), format!("Version {v} = Katalog")))
             });
             b.schritt(
-                "Probe: Freigabe über Loopback (/, /wiki/, /karte/, /notizen/)",
+                "Probe: Freigabe über Loopback (/, /wiki/, /karte/, /notizen/, /brett/, /vorsorge/)",
                 || {
                     let mut ok = Vec::new();
-                    for pfad in ["/", "/wiki/", "/karte/", "/notizen/"] {
+                    let mut pfade = vec!["/", "/wiki/", "/karte/", "/notizen/"];
+                    // Brett und Vorsorge nur, wenn sie liefen (Katalog bietet sie an).
+                    for (id, pfad) in [
+                        ("funkloch-brett", "/brett/"),
+                        ("funkloch-vorsorge", "/vorsorge/"),
+                    ] {
+                        if laeuft.iter().any(|l| l.id == id) {
+                            pfade.push(pfad);
+                        }
+                    }
+                    for pfad in pfade {
                         let a = http.get(&voll(&url, pfad), &[])?;
                         erwarte(&a, 200, pfad)?;
                         ok.push(format!("{pfad} {}", a.status));
@@ -843,6 +871,14 @@ fn starten(
     let p = launch::start(&plan, launch::READY_TIMEOUT).map_err(fe)?;
     let info = format!("ready {} ({} Pakete)", p.url(), packs.len());
     Ok(((p, args), info))
+}
+
+/// Zugriffstoken aus dem ersten Formular einer Seite.
+fn token_aus(html: &str) -> Option<String> {
+    let marke = "name=\"token\" value=\"";
+    html.split_once(marke)
+        .and_then(|(_, r)| r.split_once('"'))
+        .map(|(t, _)| t.to_string())
 }
 
 fn json_liste(a: &Antwort) -> Result<Vec<serde_json::Value>, String> {
@@ -989,6 +1025,78 @@ fn probe(
             let inhalt =
                 std::fs::read_to_string(&datei).map_err(|e| format!("{}: {e}", datei.display()))?;
             Ok(((), format!("Startseite 200, Notiz „{titel}“ angelegt (Location {ziel}), Datei {} Byte in moduldaten/funkloch-notizen", inhalt.len())))
+        }
+        "funkloch-brett" => {
+            let a = http.get(&voll(url, "/"), &[])?;
+            erwarte(&a, 200, "/")?;
+            let token = token_aus(&a.text()).ok_or("kein Token auf der Startseite")?;
+            let text = format!(
+                "Abnahme-Aushang-{}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs())
+            );
+            let body = format!("von=Abnahme&text={text}&token={token}");
+            let p = http.post_form(&voll(url, "/aushang"), url.trim_end_matches('/'), &body)?;
+            if !(300..400).contains(&p.status) {
+                return Err(format!(
+                    "Aushang anlegen: Status {} statt Weiterleitung: {}",
+                    p.status,
+                    kurz(&p.text())
+                ));
+            }
+            let s = http.get(&voll(url, "/"), &[])?;
+            erwarte(&s, 200, "/ nach dem Aushang")?;
+            if !s.text().contains(&text) {
+                return Err("der neue Aushang steht nicht auf der Startseite".into());
+            }
+            let ablage = http.get(&voll(url, "/ablage"), &[])?;
+            erwarte(&ablage, 200, "/ablage")?;
+            Ok((
+                (),
+                format!(
+                    "Startseite 200, Aushang „{text}“ angelegt und wiedergefunden, /ablage 200"
+                ),
+            ))
+        }
+        "funkloch-vorsorge" => {
+            let a = http.get(&voll(url, "/"), &[])?;
+            erwarte(&a, 200, "/")?;
+            let l = http.get(&voll(url, "/checklisten"), &[])?;
+            erwarte(&l, 200, "/checklisten")?;
+            let token = token_aus(&l.text()).ok_or("kein Token auf /checklisten")?;
+            let titel = format!(
+                "Abnahme-Liste-{}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs())
+            );
+            let body = format!("vorlage=auto&titel={titel}&token={token}");
+            let p = http.post_form(
+                &voll(url, "/checklisten/neu"),
+                url.trim_end_matches('/'),
+                &body,
+            )?;
+            if !(300..400).contains(&p.status) {
+                return Err(format!(
+                    "Checkliste anlegen: Status {} statt Weiterleitung: {}",
+                    p.status,
+                    kurz(&p.text())
+                ));
+            }
+            let ziel = p
+                .header("location")
+                .ok_or("Weiterleitung ohne Location")?
+                .to_string();
+            let n = http.get(&voll(url, &ziel), &[])?;
+            erwarte(&n, 200, &ziel)?;
+            if !n.text().contains(&titel) {
+                return Err(format!("Liste {ziel} zeigt den Titel nicht"));
+            }
+            Ok((
+                (),
+                format!("Startseite 200, Checkliste „{titel}“ aus der Vorlage „auto“ angelegt (Location {ziel})"),
+            ))
         }
         "funkloch-ki" => {
             let a = http.get(&voll(url, "/"), &[])?;

@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 
 const JS: &str = "text/javascript; charset=utf-8";
 const CSS: &str = "text/css; charset=utf-8";
+const WOFF2: &str = "font/woff2";
+const TXT: &str = "text/plain; charset=utf-8";
 const PBF: &str = "application/x-protobuf";
 
 fn main() {
@@ -41,6 +43,37 @@ fn main() {
         ("static/app.js".into(), dir.join("web/app.js"), JS),
         ("static/app.css".into(), dir.join("web/app.css"), CSS),
     ];
+
+    // Schriften der Oberfläche (WOFF2) und ihre Lizenztexte, unter static/oberflaeche/.
+    // (Nicht zu verwechseln mit den Kartenschriften unten.)
+    for (name, src, mime) in [
+        ("barlow-400.woff2", "barlow-latin-400-normal.woff2", WOFF2),
+        ("barlow-500.woff2", "barlow-latin-500-normal.woff2", WOFF2),
+        ("barlow-600.woff2", "barlow-latin-600-normal.woff2", WOFF2),
+        (
+            "barlow-condensed-600.woff2",
+            "barlow-condensed-latin-600-normal.woff2",
+            WOFF2,
+        ),
+        (
+            "barlow-condensed-700.woff2",
+            "barlow-condensed-latin-700-normal.woff2",
+            WOFF2,
+        ),
+        (
+            "jetbrains-mono-400.woff2",
+            "jetbrains-mono-latin-400-normal.woff2",
+            WOFF2,
+        ),
+        ("OFL-Barlow.txt", "OFL-Barlow.txt", TXT),
+        ("OFL-JetBrainsMono.txt", "OFL-JetBrainsMono.txt", TXT),
+    ] {
+        files.push((
+            format!("static/oberflaeche/{name}"),
+            dir.join("assets/oberflaeche").join(src),
+            mime,
+        ));
+    }
 
     // Schriften: assets/schriften/<Schriftname>/<von>-<bis>.pbf
     let fonts = dir.join("assets/schriften");

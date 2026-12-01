@@ -16,9 +16,9 @@
 </head>
 <body class="kartenseite">
 <header class="kopf">
-<span class="marke"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M12 28a28 28 0 0 1 40 0"/><path d="M20 37a16 16 0 0 1 24 0"/><path class="halo" d="M10 56L54 8" stroke-width="10"/><path d="M10 56L54 8"/></g><circle cx="32" cy="46" r="3" fill="currentColor"/></svg>{{karte-titel}}</span>
+<span class="marke"><svg class="icon marke-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z M9 4v14 M15 6v14"/></svg>{{karte-titel}}</span>
 <form class="suche" id="suche" role="search" action="" autocomplete="off">
-<span class="feld"><input type="search" id="suchfeld" placeholder="{{karte-suche-platzhalter}}" aria-label="{{karte-suche-label}}" role="combobox" aria-autocomplete="list" aria-controls="vorschlaege" aria-expanded="false" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+<span class="feld"><svg class="icon lupe" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M9 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M13.5 13.5 17 17"/></svg><input type="search" id="suchfeld" placeholder="{{karte-suche-platzhalter}}" aria-label="{{karte-suche-label}}" role="combobox" aria-autocomplete="list" aria-controls="vorschlaege" aria-expanded="false" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
 <ul id="vorschlaege" class="vorschlaege" role="listbox" aria-label="{{karte-suche-vorschlaege}}" hidden></ul>
 <span class="meldung" id="suchmeldung" hidden></span></span>
 </form>

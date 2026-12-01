@@ -52,11 +52,18 @@ mod tests {
         assert!(ASSETS.len() >= 6);
         for a in ASSETS {
             assert_eq!(a.raw().len(), a.len, "{}", a.path);
-            assert!(a.gz.len() < a.len || a.len < 64, "{} spart Platz", a.path);
+            // WOFF2 ist schon komprimiert, gzip spart dort nichts.
+            assert!(
+                a.gz.len() < a.len || a.len < 64 || a.path.ends_with(".woff2"),
+                "{} spart Platz",
+                a.path
+            );
         }
         assert!(find("static/maplibre-gl.mjs").is_some());
         assert!(find("static/maplibre-gl-worker.mjs").is_some());
         assert!(find("static/pmtiles.js").is_some());
+        assert!(find("static/oberflaeche/barlow-400.woff2").is_some());
+        assert!(find("static/oberflaeche/OFL-Barlow.txt").is_some());
         assert!(find(&format!("schriften/{FONT_REGULAR}/0-255.pbf")).is_some());
         assert!(find(&format!("schriften/{FONT_MEDIUM}/0-255.pbf")).is_some());
     }

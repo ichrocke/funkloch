@@ -1,25 +1,43 @@
-/* Funkloch Karte – Design „Kartenblatt“. Alle Farben und Maße kommen als
-   CSS-Variablen aus design/theme.toml (theme.css). */
+/* Funkloch Karte – Design „Topografie“. Farben und Maße kommen als CSS-Variablen
+   aus design/theme.toml (theme.css); eigene Variablen nur für Schriften, Linkfarbe
+   und Kopfleiste (hell/dunkel über prefers-color-scheme wie theme.css). */
+
+/* Eingebettete Schriften der Oberfläche (SIL OFL 1.1, Lizenztexte unter
+   static/oberflaeche/OFL-*.txt). Pfade relativ zu dieser Datei, damit --base-path mitgilt. */
+@font-face{font-family:"Barlow";font-style:normal;font-weight:400;font-display:swap;src:url("oberflaeche/barlow-400.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:500;font-display:swap;src:url("oberflaeche/barlow-500.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:600;font-display:swap;src:url("oberflaeche/barlow-600.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("oberflaeche/barlow-condensed-600.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("oberflaeche/barlow-condensed-700.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("oberflaeche/jetbrains-mono-400.woff2") format("woff2")}
+:root{
+  --k-sans:"Barlow",var(--font-sans);
+  --k-display:"Barlow Condensed","Arial Narrow",var(--font-sans);
+  --k-mono:"JetBrains Mono",var(--font-mono);
+  --link:#0F5C56;
+  --bar-bg:#DFE7E2;
+}
+@media (prefers-color-scheme:dark){:root{--link:#9FD6CE;--bar-bg:#0B1D21}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;color-scheme:light dark}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:var(--size-body);line-height:1.5}
-a{color:var(--accent);text-decoration-thickness:var(--line-width);text-underline-offset:calc(var(--space) / 4)}
-a:hover{text-decoration-thickness:calc(var(--line-width) * 2)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--k-sans);font-size:var(--size-body);line-height:1.5}
+a{color:var(--link);text-decoration-thickness:var(--line-width);text-underline-offset:calc(var(--space) / 4)}
+a:hover{color:var(--accent);text-decoration-thickness:calc(var(--line-width) * 2)}
 :focus-visible{outline:calc(var(--line-width) * 2) solid var(--accent);outline-offset:calc(var(--line-width) * 2)}
 .unsichtbar{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [hidden]{display:none !important}
 
-/* Kopfleiste mit feinen Teilstrichen wie ein Kartenrand */
-.kopf{position:relative;display:flex;align-items:center;gap:var(--space) calc(var(--space) * 2);padding:calc(var(--space) * 1.5) calc(var(--space) * 2) var(--space);border-bottom:var(--line-width) solid var(--line);background:var(--bg)}
-.kopf::before{content:"";position:absolute;left:0;right:0;top:0;height:var(--space);background:repeating-linear-gradient(90deg,var(--line) 0 var(--line-width),transparent var(--line-width) var(--space))}
-.marke{display:flex;align-items:center;gap:var(--space);font-weight:600;color:var(--text);text-decoration:none;white-space:nowrap}
-a.marke:hover{text-decoration:underline}
-.logo{width:calc(var(--space) * 3);height:calc(var(--space) * 3)}
-.logo .halo{stroke:var(--bg)}
+/* Kopfleiste: dunklere Leiste, Kartensymbol in Akzentfarbe (keine Teilstriche mehr) */
+.kopf{position:relative;display:flex;align-items:center;gap:var(--space) calc(var(--space) * 2);padding:calc(var(--space) * 1.5) calc(var(--space) * 2) var(--space);border-bottom:var(--line-width) solid var(--line);background:var(--bar-bg)}
+.kopf::before{content:none}
+.icon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.marke{display:flex;align-items:center;gap:calc(var(--space) * 1.25);font-family:var(--k-display);font-weight:700;font-size:calc(var(--size-body) * 1.5);line-height:1;letter-spacing:.04em;text-transform:uppercase;color:var(--text);text-decoration:none;white-space:nowrap}
+a.marke:hover{color:var(--accent);text-decoration:none}
+.marke-symbol{width:calc(var(--space) * 3);height:calc(var(--space) * 3);color:var(--accent)}
 .wahl{display:flex;min-width:0;flex:0 1 auto}
 select,.knopf{font:inherit;font-size:var(--size-small);color:var(--text);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);padding:calc(var(--space) / 2) var(--space);min-height:calc(var(--space) * 5)}
 select{max-width:100%;min-width:0;text-overflow:ellipsis}
-.knopf{cursor:pointer}
+.knopf{cursor:pointer;font-weight:500}
 .knopf:hover:not(:disabled){border-color:var(--text)}
 .knopf:disabled{color:var(--muted);cursor:default}
 #ganz{margin-left:auto;background:none;border-color:transparent;color:var(--accent);white-space:nowrap}
@@ -32,14 +50,16 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .kopf{z-index:10}
 .suche{display:flex;flex:0 1 calc(var(--space) * 36);min-width:0;margin:0}
 .feld{position:relative;display:block;flex:1;min-width:0}
-.suche input{display:block;width:100%;min-width:0;font:inherit;font-size:var(--size-small);color:var(--text);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);min-height:calc(var(--space) * 5);padding:0 var(--space)}
+.suche input{display:block;width:100%;min-width:0;font:inherit;font-size:var(--size-small);color:var(--text);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);min-height:calc(var(--space) * 5.5);padding:0 var(--space) 0 calc(var(--space) * 5)}
+.lupe{position:absolute;left:calc(var(--space) * 1.5);top:50%;width:calc(var(--space) * 2.25);height:calc(var(--space) * 2.25);transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .suche input:focus{border-color:var(--text)}
 .suche input::placeholder{color:var(--muted);opacity:1}
 .vorschlaege,.suche .meldung{position:absolute;top:100%;left:0;width:max(100%, calc(var(--space) * 44));max-width:calc(100vw - var(--space) * 2);margin:calc(var(--space) / 2) 0 0;background:var(--surface);border:var(--line-width) solid var(--text);border-radius:var(--radius);z-index:20;font-size:var(--size-small)}
 .vorschlaege{padding:0;list-style:none;max-height:calc(8.5 * (1.5em + var(--space) * 1.5));max-height:min(calc(8.5 * (1.5em + var(--space) * 1.5)), 60vh);overflow-y:auto;overscroll-behavior:contain}
 .vorschlaege li{padding:calc(var(--space) * 0.75) var(--space);border-bottom:var(--line-width) solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .vorschlaege li:last-child{border-bottom:0}
-.vorschlaege .zusatz{color:var(--muted);margin-left:calc(var(--space) / 2)}
+.vorschlaege .name{font-weight:500}
+.vorschlaege .zusatz{font-family:var(--k-mono);color:var(--muted);margin-left:calc(var(--space) / 2)}
 .vorschlaege li[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 .vorschlaege li[aria-selected="true"] .zusatz{color:inherit}
 .vorschlaege li.trenner{border-top:var(--line-width) solid var(--muted)}
@@ -66,34 +86,37 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .zoom .quadrat+.quadrat{margin-top:calc(var(--line-width) * -1)}
 .zoom .quadrat:first-child{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .zoom .quadrat:last-child{border-top-left-radius:0;border-top-right-radius:0}
-.hinweis{position:absolute;top:calc(var(--space) * 2);left:calc(var(--space) * 2);right:calc(var(--space) * 9);max-width:calc(var(--space) * 48);margin:0;padding:var(--space) calc(var(--space) * 1.5);background:var(--bg);border-radius:var(--radius);font-size:var(--size-small);box-shadow:0 0 0 var(--line-width) var(--line)}
+.hinweis{position:absolute;top:calc(var(--space) * 2);left:calc(var(--space) * 2);right:calc(var(--space) * 9);max-width:calc(var(--space) * 48);margin:0;padding:var(--space) calc(var(--space) * 1.5);background:var(--bar-bg);border-radius:var(--radius);font-size:var(--size-small);border:var(--line-width) solid var(--line);border-left:calc(var(--line-width) * 3) solid var(--accent)}
 .knopf.klein{min-height:0;padding:calc(var(--space) / 4) var(--space);margin-top:calc(var(--space) / 2)}
 
 /* Maßstab (MapLibre), im Stil einer Kartenlegende */
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl{margin:0 0 calc(var(--space) * 1.5) calc(var(--space) * 2)}
-.maplibregl-ctrl.maplibregl-ctrl-scale{background:var(--bg);color:var(--text);border:var(--line-width) solid var(--muted);border-top:0;border-radius:0;font-family:var(--font-mono);font-size:var(--size-small);line-height:1.4;padding:0 calc(var(--space) / 2);opacity:.75}
+.maplibregl-ctrl.maplibregl-ctrl-scale{background:var(--bg);color:var(--text);border:var(--line-width) solid var(--muted);border-top:0;border-radius:0;font-family:var(--k-mono);font-size:var(--size-small);line-height:1.4;padding:0 calc(var(--space) / 2);opacity:.75}
 
 /* Fußleiste: Position und Pflicht-Namensnennung */
-.fuss{display:flex;flex-wrap:wrap;justify-content:space-between;gap:calc(var(--space) / 2) calc(var(--space) * 2);padding:calc(var(--space) * 0.75) calc(var(--space) * 2);border-top:var(--line-width) solid var(--line);background:var(--bg);font-size:var(--size-small);color:var(--muted)}
-.position{font-family:var(--font-mono);white-space:pre;color:var(--muted)}
+.fuss{display:flex;flex-wrap:wrap;justify-content:space-between;gap:calc(var(--space) / 2) calc(var(--space) * 2);padding:calc(var(--space) * 0.75) calc(var(--space) * 2);border-top:var(--line-width) solid var(--line);background:var(--bar-bg);font-size:var(--size-small);color:var(--muted)}
+.position{font-family:var(--k-mono);white-space:pre;color:var(--muted)}
 .quelle{margin-left:auto}
 
 /* Textseiten (Lizenzen) */
 .text{max-width:calc(var(--content-max) + var(--space) * 4);margin:0 auto;padding:calc(var(--space) * 4) calc(var(--space) * 2)}
-.text h1{font-size:var(--size-h1);line-height:1.2;font-weight:400;margin:0 0 calc(var(--space) * 3)}
-.text h2{font-size:var(--size-h2);line-height:1.3;font-weight:400;margin:0 0 var(--space)}
+.text h1{font-family:var(--k-display);font-weight:700;font-size:calc(var(--size-h1) * 1.6);line-height:1;letter-spacing:.01em;text-transform:uppercase;margin:0 0 calc(var(--space) * 3)}
+.text h1::after{content:"";display:block;width:calc(var(--space) * 9);height:calc(var(--line-width) * 2);margin-top:calc(var(--space) * 2);background:var(--accent)}
+.text h2{font-family:var(--k-display);font-weight:600;font-size:calc(var(--size-h2) * 1.2);line-height:1.15;letter-spacing:.02em;text-transform:uppercase;margin:0 0 var(--space)}
 .text section{padding:calc(var(--space) * 2) 0;border-top:var(--line-width) solid var(--line)}
 .text p{margin:0 0 var(--space)}
 .liste{list-style:none;margin:0;padding:0}
 .liste li{padding:var(--space) 0;border-bottom:var(--line-width) solid var(--line)}
 .liste li:last-child{border-bottom:0}
-.wert{font-family:var(--font-mono);font-size:var(--size-small)}
+.wert{font-family:var(--k-mono);font-size:var(--size-small)}
 .neben{color:var(--muted);font-size:var(--size-small)}
 .volltext{font-size:var(--size-small);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--muted)}
 
 /* Schmale Fenster: Suchfeld hinter „Suchen“; aufgeklappt füllt es die Kopfleiste. */
 @media (max-width:700px){
-#suchknopf{display:block;order:1}
+.kopf{flex-wrap:wrap}
+.marke{margin-right:auto}
+#suchknopf{display:block}
 .suche{display:none}
 .suche-offen .suche{display:flex;flex:1 1 auto}
 .suche-offen .kopf>:not(.suche):not(#suchknopf):not(.unsichtbar){display:none}
@@ -104,8 +127,9 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .vorschlaege .voll{display:none}
 .vorschlaege .kurz{display:inline}
 .kopf{padding-left:var(--space);padding-right:var(--space);gap:var(--space)}
-.marke{font-size:var(--size-small);flex:none}
-.logo{width:calc(var(--space) * 2.5);height:calc(var(--space) * 2.5)}
+.marke{font-size:var(--size-h2);flex:none}
+.marke-symbol{width:calc(var(--space) * 2.5);height:calc(var(--space) * 2.5)}
+.text h1{font-size:var(--size-h1)}
 .zoom{right:var(--space);top:var(--space)}
 .hinweis{left:var(--space);top:var(--space);right:calc(var(--space) * 7)}
 .fuss{padding-left:var(--space);padding-right:var(--space)}

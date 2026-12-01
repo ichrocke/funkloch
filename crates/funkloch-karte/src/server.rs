@@ -712,6 +712,18 @@ pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
         "Schrift der Beschriftung",
     ),
     (
+        "Barlow, Barlow Condensed",
+        "latin",
+        "OFL-1.1",
+        "Schrift der Oberfläche",
+    ),
+    (
+        "JetBrains Mono",
+        "latin",
+        "OFL-1.1",
+        "Schrift für Werte und Koordinaten",
+    ),
+    (
         "Funkloch Karte",
         VERSION,
         "MIT OR Apache-2.0",

@@ -33,6 +33,7 @@ das ganze Projekt.
   und sagt, was zu tun ist („Schreib den Stick neu oder verbinde dich mit dem Internet“).
   `Error::NotOnStick` trägt dafür ein `problem` (`StickProblem`); neue Textschlüssel
   `error-not-on-stick-missing-part` und `error-not-on-stick-extra-part`.
+- Funkloch Karte 0.2.2: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `static/oberflaeche/`, Lizenztexte und Hinweis auf der Lizenzseite und in `THIRD-PARTY.txt`), dunklere Kopf- und Fußleiste mit Kartensymbol in Akzentfarbe, „FUNKLOCH KARTE“ in Großbuchstaben, Lupe im Suchfeld, Orts- und Straßentreffer, Hinweise, Maßstab und Koordinaten im neuen Stil (Werte in JetBrains Mono), Links in Blaugrün, Teilstriche entfernt; auf schmalen Bildschirmen bricht die Kopfleiste um. Das Kartenbild selbst ist unverändert.
 - Lizenzliste des Launchers (`THIRD-PARTY-LICENSES.txt`) nennt jetzt die eingebetteten
   Schriften Barlow, Barlow Condensed und JetBrains Mono mit Urhebern, Quelle und vollem
   OFL-1.1-Text (`packaging/licenses/schriften-anhang.sh`, im Release-Job „Lizenzen“).

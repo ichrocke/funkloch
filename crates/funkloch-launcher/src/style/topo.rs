@@ -293,8 +293,6 @@ pub fn page_title(ui: &mut egui::Ui, title: &str, sub: Option<&str>) {
 }
 
 /// Kleiner Abschnittstitel in Festbreite und Großbuchstaben („PROGRAMME“).
-// Noch ungenutzt: für Bibliothek und Katalog nach Vorlage (folgt).
-#[allow(dead_code)]
 pub fn section_label(ui: &mut egui::Ui, text: &str) {
     ui.label(
         RichText::new(text.to_uppercase())
@@ -306,8 +304,6 @@ pub fn section_label(ui: &mut egui::Ui, text: &str) {
 }
 
 /// Speicherbalken: oben zwei Werte (links, rechts), darunter der Balken.
-// Noch ungenutzt: für Bibliothek und Katalog nach Vorlage (folgt).
-#[allow(dead_code)]
 pub fn storage_bar(ui: &mut egui::Ui, frac: f32, left: &str, right: &str, width: f32) {
     let p = pal(ui);
     ui.allocate_ui_with_layout(egui::vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {

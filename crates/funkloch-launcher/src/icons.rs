@@ -7,10 +7,6 @@
 //! dem egui-Painter als Linienzug – egui rastert erst beim Zeichnen, darum sind
 //! die Symbole bei jeder Skalierung scharf. Keine neue Abhängigkeit.
 
-// Programm- und Suchsymbole nutzen Bibliothek und Katalog, sobald sie nach der
-// Vorlage umgebaut sind (folgt).
-#![allow(dead_code)]
-
 use eframe::egui::{self, pos2, Color32, Pos2, Rect, Shape, Stroke, Vec2};
 
 /// Ein Symbol: Pfad und Größe seines Koordinatenraums (Kantenlänge).

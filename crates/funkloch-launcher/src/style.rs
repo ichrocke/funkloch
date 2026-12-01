@@ -1099,14 +1099,46 @@ pub struct Head<'a> {
     pub info_open: bool,
     pub info_label: &'a str,
     pub info_hint: &'a str,
+    /// Symbol im Kästchen links (Design „Topografie“).
+    pub icon: crate::icons::Icon,
 }
 
 /// Zeichnet den Programmkopf. Liefert `true`, wenn „Info“ geklickt wurde.
 pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui)) -> bool {
     let p = pal(ui);
-    let height = space(7.0);
-    let (rect, _) =
+    let height = space(8.0);
+    let (card, _) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
+    // Zeilen-Karte: Fläche, feine Linie, links ein Kästchen mit dem Symbol.
+    ui.painter().rect(
+        card,
+        radius(),
+        col(p.surface),
+        Stroke::new(line_width(), col(p.line)),
+        egui::StrokeKind::Inside,
+    );
+    let box_s = space(5.5);
+    let box_r = egui::Rect::from_min_size(
+        egui::pos2(card.min.x + space(2.0), card.center().y - box_s / 2.0),
+        egui::vec2(box_s, box_s),
+    );
+    ui.painter().rect(
+        box_r,
+        radius(),
+        col(p.bg),
+        Stroke::new(line_width(), col(p.line)),
+        egui::StrokeKind::Inside,
+    );
+    crate::icons::paint(
+        ui.painter(),
+        box_r.shrink((box_s - space(3.0)) / 2.0),
+        h.icon,
+        accent_ink(ui),
+    );
+    let rect = egui::Rect::from_min_max(
+        egui::pos2(box_r.max.x + space(2.0), card.min.y),
+        egui::pos2(card.max.x - space(1.5), card.max.y),
+    );
     let info_w = space(6.0);
     let gap = space(1.0);
     let info_r = egui::Rect::from_min_max(egui::pos2(rect.max.x - info_w, rect.min.y), rect.max);
@@ -1164,11 +1196,6 @@ pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui))
             .min_size(egui::vec2(info_w, space(3.5)));
         clicked = ui.add(b).on_hover_text(h.info_hint).clicked();
     }
-    ui.painter().hline(
-        rect.x_range(),
-        rect.max.y - line_width() / 2.0,
-        Stroke::new(line_width(), col(p.line)),
-    );
     clicked
 }
 

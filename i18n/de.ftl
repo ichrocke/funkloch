@@ -39,6 +39,11 @@ status-offline-hint = Gerade gibt es keine Verbindung zum Internet. Alles, was d
 
 ## Bibliothek
 
+library-title = Deine Bibliothek
+library-section-packs = Inhalte
+browse-section-programs = Programme
+catalog-title = Katalog
+catalog-subtitle = Inhalte und Programme zum Nachladen. Jeder Download wird geprüft.
 library-storage = Belegt: { $used }
 library-free = Noch frei: { $free }
 library-empty = Noch nichts installiert. Schau in den Katalog.

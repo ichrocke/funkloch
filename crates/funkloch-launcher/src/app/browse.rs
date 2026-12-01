@@ -25,6 +25,7 @@ use super::{
     Offer, SourceStatus, View,
 };
 use crate::format;
+use crate::icons;
 use crate::modules::ModState;
 use crate::outline::{self, Item, Outline, Prog, Within};
 use crate::style;
@@ -136,6 +137,7 @@ fn columns(
     entries: &[NavEntry],
     selected: &Pick,
     extra: Option<(&str, &mut bool)>,
+    label: Option<&str>,
     right: impl FnOnce(&mut egui::Ui),
 ) -> Option<Pick> {
     let avail = ui.available_rect_before_wrap();
@@ -157,6 +159,9 @@ fn columns(
                 .id_salt((key, "nav-scroll"))
                 .auto_shrink([false, false])
                 .show(&mut lui, |ui| {
+                    if let Some(label) = label {
+                        style::section_label(ui, label);
+                    }
                     picked = nav_list(ui, entries, selected);
                     if let Some((text, clicked)) = extra {
                         ui.add_space(style::space(1.0));
@@ -432,7 +437,28 @@ impl FunklochApp {
                     egui::TextEdit::singleline(text)
                         .id(id)
                         .hint_text(hint)
+                        .margin(egui::Margin {
+                            left: style::space(4.5) as i8,
+                            right: style::space(1.0) as i8,
+                            top: style::space(1.0) as i8,
+                            bottom: style::space(1.0) as i8,
+                        })
                         .desired_width(f32::INFINITY),
+                );
+                // Lupe links im Suchfeld.
+                let s = style::space(2.5);
+                let icon_r = egui::Rect::from_min_size(
+                    egui::pos2(
+                        resp.rect.min.x + style::space(1.5),
+                        resp.rect.center().y - s / 2.0,
+                    ),
+                    egui::vec2(s, s),
+                );
+                icons::paint(
+                    ui.painter(),
+                    icon_r,
+                    icons::SUCHE,
+                    ui.visuals().weak_text_color(),
                 );
                 let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
                 if esc && (resp.has_focus() || resp.lost_focus()) {
@@ -517,6 +543,12 @@ impl FunklochApp {
             ),
             None => String::new(),
         };
+        style::page_title(
+            ui,
+            &self.loc.tr("catalog-title"),
+            Some(&self.loc.tr("catalog-subtitle")),
+        );
+        ui.add_space(style::space(2.0));
         let reload_text = self.loc.tr("action-reload");
         if self.toolbar(ui, true, note, &reload_text) {
             self.reload_sources(true);
@@ -607,40 +639,49 @@ impl FunklochApp {
                 outline: &o,
                 searching,
             };
-            let left = columns(ui, "katalog", &entries, &chosen, None, |ui| {
-                if searching && o.hits == 0 {
-                    ui.add(
-                        egui::Label::new(style::h2(self.loc.tr_args(
-                            "catalog-search-none",
-                            &[("query", Arg::from(query.trim()))],
-                        )))
-                        .wrap(),
-                    );
-                    return;
-                }
-                match &chosen {
-                    Pick::All => {
-                        right_pick = self.catalog_all(ui, &ctx, &mut info, &mut action);
+            let programs_label = self.loc.tr("browse-section-programs");
+            let left = columns(
+                ui,
+                "katalog",
+                &entries,
+                &chosen,
+                None,
+                Some(&programs_label),
+                |ui| {
+                    if searching && o.hits == 0 {
+                        ui.add(
+                            egui::Label::new(style::h2(self.loc.tr_args(
+                                "catalog-search-none",
+                                &[("query", Arg::from(query.trim()))],
+                            )))
+                            .wrap(),
+                        );
+                        return;
                     }
-                    Pick::Program(id) => {
-                        if let Some(mi) = merged.modules.iter().position(|(m, _)| m.id == *id) {
-                            self.catalog_program(
-                                ui,
-                                &ctx,
-                                mi,
-                                &mut info,
-                                &mut action,
-                                &mut toggles,
-                            );
+                    match &chosen {
+                        Pick::All => {
+                            right_pick = self.catalog_all(ui, &ctx, &mut info, &mut action);
+                        }
+                        Pick::Program(id) => {
+                            if let Some(mi) = merged.modules.iter().position(|(m, _)| m.id == *id) {
+                                self.catalog_program(
+                                    ui,
+                                    &ctx,
+                                    mi,
+                                    &mut info,
+                                    &mut action,
+                                    &mut toggles,
+                                );
+                            }
+                        }
+                        Pick::Other => {
+                            if let Some(s) = o.section(None) {
+                                self.catalog_rows(ui, &ctx, &s.packs, true, &mut info, &mut action);
+                            }
                         }
                     }
-                    Pick::Other => {
-                        if let Some(s) = o.section(None) {
-                            self.catalog_rows(ui, &ctx, &s.packs, true, &mut info, &mut action);
-                        }
-                    }
-                }
-            });
+                },
+            );
             if let Some(p) = left.or(right_pick.take()) {
                 chosen = p;
             }
@@ -1149,6 +1190,7 @@ impl FunklochApp {
                 info_open: is_open,
                 info_label: &info_label,
                 info_hint: &info_hint,
+                icon: icons::for_module(oi.id),
             },
             |ui| result = self.offer_button(ui, offer, oi, extra, w, true),
         );
@@ -1411,17 +1453,44 @@ impl FunklochApp {
             return;
         }
         let total: u64 = self.sizes.values().sum();
-        let mut note = self.loc.tr_args(
+        let used_text = self.loc.tr_args(
             "library-storage",
             &[("used", Arg::from(format::size(&self.loc, total)))],
         );
-        if let Some(free) = self.free_space(ui) {
-            let free_text = self.loc.tr_args(
+        let free = self.free_space(ui);
+        let free_text = free.map(|f| {
+            self.loc.tr_args(
                 "library-free",
-                &[("free", Arg::from(format::size(&self.loc, free)))],
+                &[("free", Arg::from(format::size(&self.loc, f)))],
+            )
+        });
+        // Seitenkopf: Überschrift links, Speicherbalken rechts (wenn Platz ist).
+        let bar_w = style::space(37.5);
+        ui.horizontal(|ui| {
+            let title_w = (ui.available_width() - bar_w - style::space(3.0)).max(0.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2(title_w, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| style::page_title(ui, &self.loc.tr("library-title"), None),
             );
-            note = format!("{note} · {free_text}");
-        }
+            if let Some(f) = free.filter(|_| title_w > style::space(20.0)) {
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
+                    let frac = total as f32 / (total + f).max(1) as f32;
+                    style::storage_bar(
+                        ui,
+                        frac,
+                        &used_text,
+                        free_text.as_deref().unwrap_or_default(),
+                        bar_w,
+                    );
+                });
+            }
+        });
+        ui.add_space(style::space(2.0));
+        let note = match free_text {
+            Some(f) => format!("{used_text} · {f}"),
+            None => used_text,
+        };
         let stick_text = self.loc.tr("stick-open");
         let to_stick = self.toolbar(ui, false, note, &stick_text);
         let query = self.browse.lib_search.clone();
@@ -1510,12 +1579,14 @@ impl FunklochApp {
         let mut more = false;
         let more_text = self.loc.tr("browse-more-in-catalog");
         let mut right_pick = None;
+        let programs_label = self.loc.tr("browse-section-programs");
         let left = columns(
             ui,
             "bibliothek",
             &entries,
             &chosen,
             Some((&more_text, &mut more)),
+            Some(&programs_label),
             |ui| {
                 if searching && o.hits == 0 {
                     ui.add(
@@ -1674,6 +1745,7 @@ impl FunklochApp {
         };
         let groups = outline::groups(lib.items, &section.packs);
         let note_of = |i: usize| lib.data.packs[i].note.as_str();
+        style::section_label(ui, &self.loc.tr("library-section-packs"));
         if groups.len() == 1 && groups[0].name.is_empty() {
             self.library_rows(ui, lib, &groups[0].items, info, acts);
             return;
@@ -1793,6 +1865,7 @@ impl FunklochApp {
                 info_open: is_open,
                 info_label: &label,
                 info_hint: &hint,
+                icon: icons::for_module(&m.id),
             },
             |ui| {
                 if is_share {

@@ -476,7 +476,7 @@ impl App {
     /// Sucht in allen Archiven (oder in einem). Liefert Treffer und „es gibt mehr“.
     fn search(&self, q: &str, only: Option<&str>, limit: usize) -> (Vec<Hit<'_>>, bool) {
         let q: String = q.chars().take(MAX_QUERY_CHARS).collect();
-        let mut hits = Vec::new();
+        let mut groups: Vec<(u64, Vec<Hit<'_>>)> = Vec::new();
         let mut more = false;
         for book in self
             .lib
@@ -487,23 +487,27 @@ impl App {
             match book.archive.title_search(&q, limit) {
                 Ok(found) => {
                     more |= found.len() >= limit;
+                    let mut group = Vec::new();
                     for hit in found {
                         let url = match book.archive.dirent(hit.index) {
                             Ok(d) => self.reader_url(book, &d),
                             Err(_) => continue,
                         };
-                        hits.push(Hit { book, hit, url });
+                        group.push(Hit { book, hit, url });
                     }
+                    let size = book
+                        .articles
+                        .unwrap_or_else(|| u64::from(book.archive.entry_count()));
+                    groups.push((size, group));
                 }
                 Err(e) => log(&format!("search in {}: {e}", book.id)),
             }
         }
-        // Genaue Treffer zuerst, dann alphabetisch; Archive mischen sich.
-        hits.sort_by(|a, b| {
-            b.hit
-                .exact
-                .cmp(&a.hit.exact)
-                .then_with(|| a.hit.title.to_lowercase().cmp(&b.hit.title.to_lowercase()))
+        // Kleine Archive zuerst (z. B. 38 Notfall-Seiten neben Wikipedia), dann
+        // abwechselnd je Archiv – sonst gehen sie alphabetisch gemischt unter.
+        groups.sort_by_key(|(size, _)| *size);
+        let mut hits = interleave(groups.into_iter().map(|(_, g)| g).collect(), |h| {
+            h.hit.exact
         });
         if hits.len() > limit {
             hits.truncate(limit);
@@ -732,8 +736,15 @@ impl App {
         match text {
             None => list.extend(hits.iter().map(title_entry)),
             Some(text) => {
-                // Genau passende Titel zuerst, dann Volltext, dann übrige Titel.
+                // Genau passende Titel zuerst, dann Titel aus Archiven ohne
+                // Suchindex (z. B. Notfall-Paket – sie hätten sonst keine
+                // Chance), dann Volltext, dann übrige Titel.
                 list.extend(hits.iter().filter(|h| h.hit.exact).map(title_entry));
+                list.extend(
+                    hits.iter()
+                        .filter(|h| !h.hit.exact && h.book.fulltext().is_none())
+                        .map(title_entry),
+                );
                 for t in &text.hits {
                     let snippet = if t.snippet.is_empty() {
                         t.book.title.clone()
@@ -787,6 +798,30 @@ impl App {
                 &self.loc().tr("random-none"),
             ),
         )
+    }
+}
+
+/// Mischt Treffer mehrerer Archive: erst alle genau passenden (Archive in
+/// der gegebenen Reihenfolge), dann abwechselnd je ein Treffer je Archiv.
+pub fn interleave<T>(groups: Vec<Vec<T>>, exact: impl Fn(&T) -> bool) -> Vec<T> {
+    let mut first = Vec::new();
+    let mut rest: Vec<std::collections::VecDeque<T>> = Vec::new();
+    for g in groups {
+        let (e, r): (Vec<T>, Vec<T>) = g.into_iter().partition(|t| exact(t));
+        first.extend(e);
+        rest.push(r.into());
+    }
+    loop {
+        let mut any = false;
+        for q in rest.iter_mut() {
+            if let Some(t) = q.pop_front() {
+                first.push(t);
+                any = true;
+            }
+        }
+        if !any {
+            return first;
+        }
     }
 }
 
@@ -969,5 +1004,40 @@ pub fn describe(lib: &Library) -> String {
         "no archives".into()
     } else {
         parts.join(", ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::interleave;
+
+    #[test]
+    fn interleave_puts_exact_first_then_alternates() {
+        let small = vec![
+            ("Herz-Lungen-Wiederbelebung", false),
+            ("Herzinfarkt", false),
+        ];
+        let big = vec![
+            ("Herz", true),
+            ("Herzberg", false),
+            ("Herzegowina", false),
+            ("Herzog", false),
+        ];
+        let got: Vec<&str> = interleave(vec![small, big], |t| t.1)
+            .into_iter()
+            .map(|t| t.0)
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "Herz",
+                "Herz-Lungen-Wiederbelebung",
+                "Herzberg",
+                "Herzinfarkt",
+                "Herzegowina",
+                "Herzog"
+            ]
+        );
+        assert!(interleave(Vec::<Vec<u8>>::new(), |_| false).is_empty());
     }
 }

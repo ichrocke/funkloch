@@ -120,6 +120,8 @@ jobs:
               { printf '\n\n'; cat "$extra"; } >> "licenses/THIRD-PARTY-$crate.txt"
             fi
           done < "$MODUL_LISTE"
+          # Launcher: eingebettete Schriften (Barlow, Barlow Condensed, JetBrains Mono).
+          packaging/licenses/schriften-anhang.sh licenses/THIRD-PARTY-funkloch-launcher.txt
           ls -l licenses
       - uses: actions/upload-artifact@v4
         with:

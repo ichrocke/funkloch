@@ -15,6 +15,9 @@ das ganze Projekt.
 
 ### Geändert
 
+- Lizenzliste des Launchers (`THIRD-PARTY-LICENSES.txt`) nennt jetzt die eingebetteten
+  Schriften Barlow, Barlow Condensed und JetBrains Mono mit Urhebern, Quelle und vollem
+  OFL-1.1-Text (`packaging/licenses/schriften-anhang.sh`, im Release-Job „Lizenzen“).
 - Design „Topografie“ für Launcher und Module: `design/theme.toml` trägt die neuen Farben
   (dunkles Petrol bzw. helles Kartenpapier, Signalorange als Akzent; im hellen Schema ein
   dunkleres Orange, damit Text darauf lesbar bleibt), Rundung 4 px, Name „Topografie“. Die

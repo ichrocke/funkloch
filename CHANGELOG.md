@@ -13,7 +13,10 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
-## [0.3.1] – 2026-12-01
+## [0.3.2] – 2026-12-01
+
+Erste Veröffentlichung dieses Standes; 0.3.1 wurde nie veröffentlicht (der Release-Lauf
+scheiterte unter Windows am falschen Linker).
 
 ### Hinzugefügt
 

@@ -215,6 +215,13 @@ jobs:
             # Funkloch Wiki enthält Xapian (C++, mit -MT gebaut) und braucht
             # deshalb die statische C-Laufzeit; Launcher und übrige Module
             # bleiben wie bisher. Eigener Zielordner, damit nichts vermischt wird.
+            # In der Git-Bash liegt /usr/bin/link.exe (GNU coreutils) vor dem
+            # Linker von MSVC im Suchpfad; die MSVC-Umgebung lässt rustc aber
+            # "link.exe" aus dem Suchpfad nehmen. Deshalb den richtigen Linker
+            # ausdrücklich nennen: Er liegt neben cl.exe.
+            MSVC_LINK="$(cygpath -w "$(dirname "$(command -v cl)")/link.exe")"
+            export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$MSVC_LINK"
+            echo "Linker: $MSVC_LINK"
             P="$(echo " $MODUL_P " | sed 's/ -p funkloch-wiki / /')"
             # shellcheck disable=SC2086
             cargo build --release --locked -p funkloch-launcher $P --target ${{ matrix.target }}

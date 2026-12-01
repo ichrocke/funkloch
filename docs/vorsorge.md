@@ -1,0 +1,68 @@
+# Funkloch Vorsorge (Entwurf)
+
+Modul `funkloch-vorsorge`: vier nüchterne Werkzeuge für die private Vorsorge.
+Es läuft wie die Notizen als kleines lokales Web-Programm (FUNKLOCH.md §6),
+lädt nichts aus dem Internet und schreibt nur in seinen Datenordner.
+
+## Umfang
+
+| Bereich | Was er kann |
+|---|---|
+| **Checklisten** | Mitgelieferte Vorlagen (als ENTWURF gekennzeichnet, fachlich noch nicht geprüft) ansehen und drucken; daraus oder leer eigene Listen anlegen; Punkte abhaken, ergänzen, entfernen; Liste zurücksetzen, drucken, löschen (wandert in `papierkorb/`). |
+| **Vorräte** | Einträge mit Name, Menge + Einheit, Kategorie (frei, mit Vorschlägen), Ort (frei), „haltbar bis“ (Monat/Jahr, optional), Notiz. Sortierbar (Haltbarkeit, Name, Kategorie, Ort). Zustand je Eintrag als Zeichen **und** Text: „abgelaufen“, „läuft bald ab“ (in den nächsten N Wochen, N einstellbar), „haltbar“, „ohne Angabe“. Summen je Kategorie und Einheit. Druckansicht. |
+| **Wasser-Rechner** | Personen × Tage × Liter je Person und Tag, getrennt „Trinken und Kochen“ und „Hygiene“. Vergleich mit dem Vorrat der Kategorie „Wasser“ (nur Einträge in Litern oder Millilitern; andere Einheiten werden genannt, aber nicht mitgerechnet). |
+| **Energie-Rechner** | Geräteliste (Watt × Stunden je Tag → Wattstunden je Tag); Akku/Powerbank (Wh oder mAh × Volt) → Reichweite in Tagen; Stromerzeuger (Tankinhalt ÷ Verbrauch) → Laufzeit. Jede Rechnung wird Schritt für Schritt gezeigt („So wurde gerechnet“); ein einstellbarer Abschlag steht für Verluste. |
+
+Alles Wesentliche geht mit normalen Formularen ohne JavaScript. Das Skript
+ergänzt nur Komfort (Abhaken ohne „Speichern“, Sofort-Rechnen, Druckknopf).
+Gerechnet wird ausschließlich im Rust-Code (`rechnen.rs`, `datum.rs`), die
+Oberfläche zeigt nur an.
+
+## Richtwerte
+
+Richtwerte sind als solche gekennzeichnet und einstellbar: 2 Liter Wasser je
+Person und Tag zum Trinken und Kochen, 2 Liter für sparsame Hygiene, 10 Tage,
+20 % Abschlag für Verluste beim Akku, 3,7 Volt Zellspannung bei mAh-Angaben,
+8 Wochen Vorwarnzeit bei der Haltbarkeit. Texte amtlicher Stellen werden nicht
+übernommen; alle Formulierungen sind eigene.
+
+## Datenablage
+
+Alles liegt im Datenordner (`--daten`, sonst
+`<Datenverzeichnis>/moduldaten/funkloch-vorsorge`) in Dateien, die man mit
+jedem Texteditor lesen und ändern kann:
+
+- `listen/<Name>.md` – eine Checkliste je Datei: `# Titel`, dann Punkte als
+  `- [ ] offen` / `- [x] erledigt`. Alle anderen Zeilen bleiben beim Speichern
+  unverändert stehen.
+- `vorrat.toml` – Vorräte als `[[eintrag]]`-Blöcke.
+- `energie.toml` – Geräteliste als `[[geraet]]`-Blöcke.
+- `papierkorb/` – gelöschte Checklisten (werden nie automatisch entfernt).
+
+Geschrieben wird atomar (Temp-Datei, dann umbenennen). Jede Änderung trägt die
+Kennung der gelesenen Fassung; hat sich die Datei inzwischen geändert (anderes
+Fenster, Texteditor), wird nichts geschrieben. Eine Datei, die sich nicht lesen
+lässt (kein UTF-8, kein gültiges TOML, unbekannte Felder), wird angezeigt bzw.
+gemeldet, aber **nie überschrieben**. Kommentare in den TOML-Dateien gehen beim
+Speichern über die Oberfläche verloren (steht im Dateikopf).
+
+## Heimnetz
+
+Schreibendes Modul (`[freigabe] pfad = "vorsorge"`, `schreibt = true`): ohne
+Zugangscode sehen andere Geräte alles nur lesend (`X-Funkloch-Nur-Lesen: 1`
+oder `--nur-lesen`); die Rechner bleiben nutzbar, weil sie nichts speichern.
+
+## Was bewusst fehlt
+
+- Keine medizinischen Ratschläge, keine Dosierungen, keine Anleitung zur
+  Wasseraufbereitung (nur der Hinweis „abkochen“ und der Verweis auf das
+  Notfall-Paket).
+- Keine amtlichen Mengenlisten, keine Kalorien- oder Bedarfsrechnung für
+  Lebensmittel, keine Markennamen.
+- Keine Erinnerungen/Benachrichtigungen, kein Strichcode-Scanner, keine
+  Datenbank, kein Abgleich zwischen Geräten.
+- Rechner-Eingaben (außer der Geräteliste) werden nicht gespeichert; sie
+  stehen in der Adresse und lassen sich als Lesezeichen ablegen.
+- Das Datum kommt von der Uhr des Rechners (UTC); die Haltbarkeit gilt bis zum
+  letzten Tag des angegebenen Monats.
+- Keine Solar-Ertragsrechnung, keine Auslegung von Leitungen oder Sicherungen.

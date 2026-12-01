@@ -1,0 +1,70 @@
+# Herkunft, Lizenz und Prüfsumme der eingebetteten Schriften des Launchers.
+# Die Dateien sind unverändert (TTF aus den offiziellen Quellen); der Test
+# `schriften_pruefsummen` vergleicht Größe und Prüfsumme.
+# Beide Lizenzen: SIL Open Font License 1.1 ohne „Reserved Font Name“.
+# Die Lizenztexte liegen daneben (OFL-*.txt), sind in das Programm eingebettet
+# und werden unter „Einstellungen → Schriften“ angezeigt.
+# Aktualisieren: Datei ersetzen, Eintrag anpassen, CHANGELOG nachziehen.
+
+[[datei]]
+pfad = "Barlow-Regular.ttf"
+groesse = 150392
+sha256 = "1da0b65f2389aeafb817e63a18ed30569537bfa9c1d68bb45f12c25691481068"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/jpt/barlow, Commit dc2940e2e04ef4ec96c07e23e0f02aefbddd343b, fonts/ttf/Barlow-Regular.ttf"
+
+[[datei]]
+pfad = "Barlow-Medium.ttf"
+groesse = 149336
+sha256 = "2f51d2a9de6641d33bc2a7c3e7081c37388587377430cc99c89d0d514c52f687"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/jpt/barlow, Commit dc2940e2e04ef4ec96c07e23e0f02aefbddd343b, fonts/ttf/Barlow-Medium.ttf"
+
+[[datei]]
+pfad = "Barlow-SemiBold.ttf"
+groesse = 154124
+sha256 = "4921fa2882d1835d2f487b3b1121ba483373726c50f92f5381d078846e36f61d"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/jpt/barlow, Commit dc2940e2e04ef4ec96c07e23e0f02aefbddd343b, fonts/ttf/Barlow-SemiBold.ttf"
+
+[[datei]]
+pfad = "BarlowCondensed-SemiBold.ttf"
+groesse = 166692
+sha256 = "31f11ff391c790a36b977fc01e0880656762ac26f6634a0e6ff4f80c7d4c534f"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/jpt/barlow, Commit dc2940e2e04ef4ec96c07e23e0f02aefbddd343b, fonts/ttf/BarlowCondensed-SemiBold.ttf"
+
+[[datei]]
+pfad = "BarlowCondensed-Bold.ttf"
+groesse = 166928
+sha256 = "84b4ccb588c419b8236907d021101bd517d7a05b33d4f0d21ee57ea39f36c885"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/jpt/barlow, Commit dc2940e2e04ef4ec96c07e23e0f02aefbddd343b, fonts/ttf/BarlowCondensed-Bold.ttf"
+
+[[datei]]
+pfad = "OFL-Barlow.txt"
+groesse = 4377
+sha256 = "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/jpt/barlow, Commit dc2940e2e04ef4ec96c07e23e0f02aefbddd343b, OFL.txt"
+
+[[datei]]
+pfad = "JetBrainsMono-Regular.ttf"
+groesse = 273900
+sha256 = "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/JetBrains/JetBrainsMono, Tag v2.304, fonts/ttf/JetBrainsMono-Regular.ttf"
+
+[[datei]]
+pfad = "JetBrainsMono-Medium.ttf"
+groesse = 273860
+sha256 = "31c92d01a8a08528b718a43addf0ad3df0af2ca4b7b3290a452f70f358e14d3d"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/JetBrains/JetBrainsMono, Tag v2.304, fonts/ttf/JetBrainsMono-Medium.ttf"
+
+[[datei]]
+pfad = "OFL-JetBrainsMono.txt"
+groesse = 4399
+sha256 = "30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad"
+lizenz = "OFL-1.1"
+herkunft = "https://github.com/JetBrains/JetBrainsMono, Tag v2.304, OFL.txt"

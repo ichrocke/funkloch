@@ -1199,8 +1199,12 @@ dependencies = [
  "eframe",
  "flate2",
  "funkloch-core",
+ "hex",
  "qrcodegen",
  "rfd",
+ "serde",
+ "sha2",
+ "toml",
  "winresource",
 ]
 

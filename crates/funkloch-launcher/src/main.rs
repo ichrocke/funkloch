@@ -22,6 +22,7 @@
 
 mod app;
 mod browser;
+mod fonts;
 mod format;
 mod i18n;
 mod modules;

@@ -73,6 +73,7 @@ pub fn preference(choice: ThemeChoice) -> ThemePreference {
 
 /// Setzt Schriften, Abstände und Farben für hell und dunkel.
 pub fn install(ctx: &egui::Context) {
+    crate::fonts::install(ctx);
     let t = theme::builtin();
     for (mode, p) in [(Mode::Light, &t.light), (Mode::Dark, &t.dark)] {
         ctx.set_visuals_of(mode, visuals(p, mode == Mode::Dark));
@@ -82,7 +83,10 @@ pub fn install(ctx: &egui::Context) {
         style.text_styles = [
             (
                 TextStyle::Heading,
-                font(t.font.size_h1, FontFamily::Proportional),
+                font(
+                    t.font.size_h1,
+                    crate::fonts::family(crate::fonts::CONDENSED_BOLD),
+                ),
             ),
             (
                 TextStyle::Body,
@@ -90,7 +94,10 @@ pub fn install(ctx: &egui::Context) {
             ),
             (
                 TextStyle::Button,
-                font(t.font.size_body, FontFamily::Proportional),
+                font(
+                    t.font.size_body,
+                    crate::fonts::family(crate::fonts::SEMIBOLD),
+                ),
             ),
             (
                 TextStyle::Small,
@@ -185,7 +192,9 @@ fn visuals(p: &Palette, dark: bool) -> egui::Visuals {
 
 /// Abschnittsüberschrift und Namen in Listen.
 pub fn h2(text: impl Into<String>) -> RichText {
-    RichText::new(text).size(theme::builtin().font.size_h2 as f32)
+    RichText::new(text)
+        .size(theme::builtin().font.size_h2 as f32)
+        .family(crate::fonts::family(crate::fonts::SEMIBOLD))
 }
 
 /// Wert in Festbreite, gedämpft (Größen, Versionen, Lizenzen, Pfade).

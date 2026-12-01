@@ -1795,6 +1795,19 @@ impl FunklochApp {
                 ui.add(egui::Label::new(self.loc.tr("startup-error-hint")).wrap());
             });
         }
+        style::card(ui, |ui| {
+            ui.label(style::h2(self.loc.tr("settings-fonts-title")).strong());
+            ui.add(egui::Label::new(style::note(self.loc.tr("settings-fonts-hint"))).wrap());
+            egui::CollapsingHeader::new(self.loc.tr("settings-fonts-show"))
+                .id_salt("schriften-lizenzen")
+                .show(ui, |ui| {
+                    for (name, text) in crate::fonts::LICENSES {
+                        ui.label(RichText::new(name).strong());
+                        ui.add(egui::Label::new(style::value(text)).wrap());
+                        ui.add_space(style::space(1.0));
+                    }
+                });
+        });
     }
 
     /// Abschnitt „Grafikkarte für die KI“ (nur Windows und Linux; unter macOS

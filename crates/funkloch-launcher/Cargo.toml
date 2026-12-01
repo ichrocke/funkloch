@@ -24,6 +24,13 @@ qrcodegen = "1.8"
 # Nur für `--debug-screenshot` (Feature `screenshot`); nicht im Release-Binary.
 flate2 = { workspace = true, optional = true }
 
+[dev-dependencies]
+# Nur für den Test der Prüfsummen der eingebetteten Schriften.
+serde.workspace = true
+toml.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
 [features]
 # Ermöglicht `--debug-screenshot <datei.png>`: rendert die Oberfläche in eine PNG-Datei.
 screenshot = ["dep:flate2"]

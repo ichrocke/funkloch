@@ -34,6 +34,13 @@ das ganze Projekt.
 - Übergang: Die Farben der Webseite stehen vorerst in `site/style.css`, nicht in
   `design/theme.toml`. Launcher und Module behalten bis zu ihrem Umbau das Design
   „Kartenblatt“ (siehe README, „Design anpassen“).
+- Launcher: neues Design „Topografie“ (in Arbeit). Eingebaute Schriften Barlow
+  (Text), Barlow Condensed (Überschriften) und JetBrains Mono (Werte), alle unter
+  der SIL Open Font License 1.1, unverändert aus den offiziellen Quellen
+  (`crates/funkloch-launcher/assets/schriften/`, Herkunft und Prüfsummen in
+  `QUELLEN.toml`, geprüft vom Test `schriften_pruefsummen`). Die Lizenztexte
+  zeigt der Launcher unter „Einstellungen → Schriften“. Das Programm wird dadurch
+  etwa 1,3 MB größer.
 
 ## [0.3.3] – 2026-12-01
 

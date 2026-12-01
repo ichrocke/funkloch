@@ -1,0 +1,226 @@
+/* Funkloch Brett – Design „Topografie“.
+   Farben und Maße aus design/theme.toml (/static/theme.css). Eigene Variablen nur für
+   Linkfarbe und Kopfleiste (hell/dunkel über prefers-color-scheme wie theme.css). */
+
+/* Eingebettete Schriften (SIL OFL 1.1, Lizenztexte unter /static/schriften/OFL-*.txt).
+   Pfade relativ zu dieser Datei, damit --base-path mitgilt. */
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("schriften/barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-condensed-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url("schriften/barlow-condensed-700.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/jetbrains-mono-400.woff2") format("woff2"); }
+
+:root {
+  --brett-sans: "Barlow", var(--font-sans);
+  --brett-display: "Barlow Condensed", "Arial Narrow", var(--font-sans);
+  --brett-mono: "JetBrains Mono", var(--font-mono);
+  /* Links im Text: Blaugrün statt Orange (Orange bleibt für Aktives). */
+  --link: #0F5C56;
+  --bar-bg: #DFE7E2;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --link: #9FD6CE; --bar-bg: #0B1D21; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--brett-sans);
+  font-size: var(--size-body);
+  line-height: 1.6;
+}
+[hidden] { display: none !important; }
+a { color: var(--link); }
+a:hover { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: calc(var(--line-width) * 2) solid var(--accent);
+  outline-offset: var(--line-width);
+}
+h1 {
+  font-family: var(--brett-display);
+  font-weight: 700;
+  font-size: calc(var(--size-h1) * 1.6);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  margin: calc(var(--space) * 4) 0 calc(var(--space) * 2);
+  overflow-wrap: anywhere;
+}
+/* Kurze orange Linie unter dem Seitentitel. */
+h1::after {
+  content: "";
+  display: block;
+  width: calc(var(--space) * 9);
+  height: calc(var(--line-width) * 2);
+  margin-top: calc(var(--space) * 2);
+  background: var(--accent-fill);
+}
+p { margin: 0 0 var(--space); }
+.neben, .muted { color: var(--muted); font-size: var(--size-small); }
+.wert, code, pre, time { font-family: var(--brett-mono); }
+.wert { font-size: var(--size-small); overflow-wrap: anywhere; }
+.warn { color: var(--warn); }
+
+/* Kopfleiste: dunklere Leiste, Brettsymbol in Akzentfarbe. */
+.bar { background: var(--bar-bg); border-bottom: var(--line-width) solid var(--line); }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.bar-inner {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 2);
+  padding: var(--space) calc(var(--space) * 2);
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 1.25);
+  color: var(--text);
+  font-family: var(--brett-display);
+  font-weight: 700;
+  font-size: calc(var(--size-body) * 1.5);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand-icon { width: calc(var(--space) * 3); height: calc(var(--space) * 3); color: var(--accent); }
+.brand:hover { color: var(--accent); }
+input[type=text], input[type=file], textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) var(--space);
+}
+input:focus, textarea:focus { border-color: var(--text); }
+
+button, .button {
+  display: inline-block;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) calc(var(--space) * 2);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+button:hover, .button:hover { border-color: var(--text); }
+.primary, .button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent-fill); }
+.primary:hover { border-color: var(--text); }
+.button.primary:hover { color: var(--on-accent-fill); }
+.warn-knopf { color: var(--warn); border-color: var(--warn); }
+/* Knopf, der wie ein Link aussieht (Formulare mit nur einem Knopf). */
+form.inline { display: inline; margin: 0; }
+button.link {
+  border: 0; background: none; padding: 0; color: var(--link);
+  text-decoration: underline; font-size: inherit;
+}
+
+/* Inhalt: eine Spalte, linksbündig. */
+.content {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: 0 calc(var(--space) * 2) calc(var(--space) * 4);
+}
+.kopfzeile { display: flex; align-items: baseline; gap: calc(var(--space) * 2); flex-wrap: wrap; }
+.anzahl { color: var(--muted); font-size: var(--size-small); }
+
+.hinweis, .leer {
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-left: calc(var(--space) * 0.5) solid var(--text);
+  border-radius: var(--radius);
+  padding: var(--space) calc(var(--space) * 2);
+  margin: calc(var(--space) * 2) 0;
+}
+.hinweis.warn { border-left-color: var(--warn); color: var(--text); }
+.hinweis.warn > p:first-child { color: var(--warn); }
+.hinweis p:last-child, .leer p:last-child { margin-bottom: 0; }
+
+.hinweis.offen { border-left-color: var(--accent); font-size: var(--size-small); }
+
+/* Navigation in der Kopfleiste */
+.nav { display: flex; gap: calc(var(--space) * 2); margin-left: auto; }
+.nav a {
+  color: var(--text);
+  font-family: var(--brett-display);
+  font-weight: 600;
+  font-size: calc(var(--size-body) * 1.15);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: calc(var(--space) * 0.5) 0;
+  border-bottom: calc(var(--line-width) * 2) solid transparent;
+}
+.nav a:hover { color: var(--accent); }
+.nav a[aria-current=page] { border-bottom-color: var(--accent-fill); }
+
+/* Formular „Aushang schreiben“ */
+.schreiben { margin: calc(var(--space) * 2) 0 calc(var(--space) * 3); }
+.schreiben > label, .hochladen > label {
+  display: block;
+  font-family: var(--brett-display);
+  font-weight: 600;
+  font-size: calc(var(--size-body) * 1.15);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0 0 calc(var(--space) * 0.5);
+}
+.schreiben textarea { resize: vertical; line-height: 1.5; min-height: 6em; }
+.hilfe { margin: calc(var(--space) * 0.5) 0 0; }
+.knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space) calc(var(--space) * 2); margin-top: var(--space); }
+.knoepfe .name { color: var(--muted); font-size: var(--size-small); }
+.knoepfe input[type=text] { width: auto; flex: 1 1 12em; max-width: 20em; }
+.knoepfe button { margin-left: auto; }
+
+/* Aushänge: ein Kasten je Aushang */
+.aushaenge { list-style: none; padding: 0; margin: 0; display: grid; gap: calc(var(--space) * 1.5); }
+.aushaenge li {
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-top: calc(var(--space) * 0.5) solid var(--accent-fill);
+  border-radius: var(--radius);
+  padding: var(--space) calc(var(--space) * 2) calc(var(--space) * 1.25);
+  min-width: 0;
+}
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(var(--space) * 1.5); font-size: var(--size-small); margin-bottom: calc(var(--space) * 0.5); }
+.meta strong { font-weight: 600; overflow-wrap: anywhere; }
+.meta .ohne { color: var(--muted); font-style: italic; }
+.meta time { color: var(--muted); }
+.meta form.inline { margin-left: auto; }
+.aushaenge .text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+button.link.warn { color: var(--warn); }
+.unten { margin-top: calc(var(--space) * 3); padding-top: var(--space); border-top: var(--line-width) solid var(--line); }
+
+.foot p { margin: 0 0 calc(var(--space) * 0.5); }
+.foot {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: calc(var(--space) * 2);
+  border-top: var(--line-width) solid var(--line);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+/* Schmal (Handy) */
+@media (max-width: 600px) {
+  .bar-inner { flex-wrap: wrap; gap: var(--space); }
+  .brand { font-size: var(--size-h2); }
+  h1 { font-size: var(--size-h1); }
+  .knoepfe button { flex: 1 0 100%; }
+  .knoepfe input[type=text] { max-width: none; }
+}

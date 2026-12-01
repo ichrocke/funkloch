@@ -8,6 +8,7 @@ members = [
     "crates/funkloch-karte",
     "crates/funkloch-freigabe",
     "crates/funkloch-notizen",
+    "crates/funkloch-brett",
     "crates/funkloch-ki",
     "crates/funkloch-zim",
     "tools/funkloch-pack",

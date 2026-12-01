@@ -1,0 +1,37 @@
+[package]
+name = "funkloch-brett"
+description = "Funkloch Brett: schwarzes Brett und Dateiablage für das Heimnetz, im Browser bedient"
+# Module haben eigene Versionsstände (nicht version.workspace).
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+# needs_packs/data_dir/freigabe landen in module.toml (packaging/module/make-module.sh);
+# der Launcher übergibt bei data_dir `--daten <datenverzeichnis>/moduldaten/funkloch-brett`.
+[package.metadata.funkloch]
+min_launcher = "0.2.0"
+needs_packs = false
+data_dir = true
+
+# Schreibendes Modul: andere Geräte schreiben nur mit Zugangscode der Freigabe.
+[package.metadata.funkloch.freigabe]
+pfad = "brett"
+name = "Funkloch Brett"
+schreibt = true
+
+[dependencies]
+funkloch-core.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+getrandom.workspace = true
+tiny_http.workspace = true
+ctrlc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+tempfile.workspace = true

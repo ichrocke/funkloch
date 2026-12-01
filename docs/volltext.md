@@ -90,7 +90,7 @@ unveränderten Quellen `vendor/xapian-core-1.4.32.tar.xz` (3,2 MB, SHA-256
 
 | Ziel | Bauweise | C++-Laufzeit | Stand |
 |---|---|---|---|
-| macOS arm64 + x86_64 (universal) | `configure`/`make` von Xapian in `OUT_DIR`, Compiler und Flags vom `cc`-Crate (Architektur, `-mmacosx-version-min`), x86_64 als Cross-Build (`--host`) | libc++ dynamisch (Teil von macOS seit 10.7) | **lokal gebaut, getestet, gepackt, signiert**; Mindestversion 10.13 (x86_64) bzw. 11.0 (arm64) wie bisher |
+| macOS arm64 + x86_64 (universal) | `configure`/`make` von Xapian in `OUT_DIR`, Compiler und Flags vom `cc`-Crate (Architektur, `-mmacosx-version-min`), x86_64 als Cross-Build (`--host`) | libc++ dynamisch (Teil von macOS seit 10.7) | **lokal gebaut, getestet, gepackt, signiert**; Mindestversion 10.13 (x86_64) bzw. 11.0 (arm64) wie bisher; der Release-Workflow setzt `MACOSX_DEPLOYMENT_TARGET=10.13` für alle Programme |
 | Linux x86_64 (ubuntu-22.04), aarch64 (ubuntu-24.04-arm) | wie macOS; ohne libuuid (`ac_cv_header_uuid_*=no` → `/proc`) | **libstdc++ statisch** (`libstdc++.a` des Systemcompilers), libgcc_s wie bisher über Rust | **nur vorbereitet** (CI); Release prüft, dass `funkloch-wiki` nicht an `libstdc++.so` hängt, und zeigt das höchste GLIBC-Symbol |
 | Windows x86_64 MSVC | Xapian vorab mit **MSVC über `configure` in MSYS2** – der Weg, den Xapian in `INSTALL` („MSVC“) selbst dokumentiert – `packaging/xapian/windows-bauen.sh`, `-MT`; dann `FUNKLOCH_XAPIAN_DIR` | **statisch** (`-MT` bzw. `+crt-static`) – keine MSVCP140.dll/VCRUNTIME140.dll | **nur vorbereitet** (CI); Release prüft die DLL-Abhängigkeiten |
 
@@ -151,14 +151,20 @@ wiegt weniger). Titel-Treffer stehen deshalb getrennt darüber.
 - `/suche?q=` – „Artikel mit diesem Titel“ (bis 8, Link „Alle Titel …“ →
   `nur=titel`), darunter „Im Text gefunden“ mit Auszug, Herkunft bei mehreren
   Archiven (gleiche Titel werden mit dem Dateinamen unterschieden),
-  `seite=` blättert. Genauer Titel → wie bisher direkt zum Artikel (mit
+  `seite=` blättert. Titel-Treffer mehrerer Archive: erst genau passende, dann
+  **abwechselnd je Archiv, kleine Archive zuerst** – sonst gingen z. B. die
+  38 Seiten des Notfall-Pakets zwischen Wikipedia-Titeln unter („Verbr“,
+  „Strom“, „Herz“: Notfall-Seiten unter den ersten Vorschlägen; geprüft mit
+  `notfall-de-2026-12.zim` neben `wikipedia_de_top_nopic`). Genauer Titel → wie bisher direkt zum Artikel (mit
   `liste=1` nicht). Ohne JavaScript nutzbar.
 - `/api/search?q=&limit=` – weiter `[{"title","snippet","url"}]`: genau passende
-  Titel, dann Volltext (Snippet = Klartext-Auszug), dann übrige Titel, ohne
-  Doppelte. `nur=titel` = nur Titel (Vorschläge beim Tippen, `wiki.js`).
-  Funkloch KI ruft `limit=5` auf und nimmt nur Treffer mit genau passendem
-  Titel – die stehen weiter vorn, das Nachschlagen funktioniert unverändert;
-  die Volltext-Treffer nutzt die KI erst, wenn sie diesen Filter lockert.
+  Titel, dann Titel aus Archiven **ohne** Suchindex (z. B. Notfall-Paket, eigener
+  ZIM-Schreiber), dann Volltext (Snippet = Klartext-Auszug), dann übrige Titel,
+  ohne Doppelte. `nur=titel` = nur Titel (Vorschläge beim Tippen, `wiki.js`).
+  Funkloch KI (ab 0.1.2) nimmt zuerst Artikel mit genau passendem Titel und
+  ergänzt mit einer Volltextsuche aus den Wörtern der Frage (höchstens 2 Artikel,
+  Fundstelle ≤ 400 Zeichen vor dem Auszug, Auszug insgesamt ≤ 1500 Zeichen;
+  siehe docs/ki.md).
 - `/lizenz` – Lizenz und Quellcode, `/_/LICENSE-GPL.txt` – GPL-Text.
 
 ## 6. Lizenz
@@ -192,8 +198,8 @@ Zugang zum vollständigen Quellcode „am selben Ort“ ohne Mehrkosten, mit kla
 Hinweis neben dem Programm. Das leisten das öffentliche Repository mit dem
 Release-Tag (GitHub bietet die Quellarchive des Tags auf derselben
 Release-Seite an) und `QUELLCODE.txt` im Archiv (Repository, Commit, Tag,
-Archivadresse). Ein schriftliches Angebot (§6(b)) ist nur bei Weitergabe auf
-Datenträgern ohne Quellcode nötig – siehe Restrisiken. Die Xapian-Quellen
+Archivadresse). Für die Weitergabe auf Datenträgern enthält dieselbe Datei
+zusätzlich ein schriftliches Angebot (§6(b)) – siehe „USB-Stick“. Die Xapian-Quellen
 liegen unverändert im Repository; die Rust-Bibliotheken sind über `Cargo.lock`
 (Version + Prüfsumme) auf crates.io festgelegt. Wer ganz sicher gehen will,
 hängt zusätzlich ein `cargo vendor`-Quellarchiv an das Release.
@@ -210,7 +216,35 @@ MIT OR Apache-2.0. Kein anderes Crate darf `funkloch-wiki` oder
 dass niemand `funkloch-wiki` selbst einbindet, prüft cargo-deny nicht – bei
 neuen Abhängigkeiten darauf achten. Keine Rechtsberatung.
 
-**Restrisiken:** Weitergabe auf USB-Sticks (README, „Auf einem USB-Stick
-weitergeben“): Wer Funkloch Wiki so weitergibt, muss den Quellcode mitgeben
-oder anbieten – `QUELLCODE.txt` liegt bei, aber ein Stick ohne Netz erfüllt
-§6(d) nicht allein; ggf. Quellarchiv mit auf den Stick legen.
+**USB-Stick (Entscheidung):** Der Launcher schreibt die Modularchive
+unverändert (per SHA-256 geprüft) auf den Stick (`crates/funkloch-core/src/stick.rs`);
+alles, was im Archiv liegt, ist also auch auf dem Stick. Ein Stick ist eine
+Weitergabe auf einem Datenträger, für die §6(d) (Download-Server) allein nicht
+reicht. Gewählt ist die einfachste saubere Variante, die nur das Modularchiv
+betrifft: `QUELLCODE.txt` enthält ein **schriftliches Angebot nach §6(b)(2)** –
+mindestens drei Jahre ab Ausgabedatum (und solange das Programm angeboten wird)
+erhält jede Person, die das Programm besitzt, den vollständigen Quellcode des
+genannten Commits kostenlos zum Herunterladen. Damit gilt:
+- Wir (Release über GitHub): §6(d) und zusätzlich §6(b).
+- Wer das Archiv gelegentlich und nicht gewerblich weitergibt (der übliche Fall:
+  Stick für Nachbarn, Verein), gibt das Angebot automatisch mit und erfüllt
+  §6(c).
+- Wer gewerblich weitergibt (z. B. Sticks verkauft), muss selbst §6(a) oder (b)
+  erfüllen (Quellcode beilegen oder eigenes Angebot) – so steht es auch in
+  `QUELLCODE.txt`.
+
+Den ganzen Quellcode ins Modularchiv zu legen (§6(a)) wäre die Alternative,
+aber dazu gehörten neben den Xapian-Quellen (3,2 MB) auch alle Rust-Bibliotheken
+(`cargo vendor`, mehrere hundert MB für den Workspace) – für jeden Download, auch
+ohne Stick. Der Launcher muss nichts tun. Pflicht für uns: Repository und Tags
+mindestens drei Jahre nach dem letzten Release mit Xapian öffentlich lassen
+(keine Tags löschen, Repository nicht privat schalten). Keine Rechtsberatung.
+
+## 7. Versionen
+
+`crates/funkloch-xapian` geht ins Programm Funkloch Wiki ein. Damit eine
+Änderung dort nicht ohne neue Wiki-Version ausgeliefert wird, steht in
+`crates/funkloch-wiki/Cargo.toml` unter `[package.metadata.funkloch]`
+`weitere_ordner = ["crates/funkloch-xapian"]`; `scripts/versionen-pruefen.sh`
+zählt diese Ordner (über `packaging/modul-info.py <crate> weitere_ordner`) zum
+Modul, wie schon den Ordner eines eigenen Paketierskripts.

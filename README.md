@@ -27,7 +27,7 @@ Die Kartendaten stehen unter der ODbL 1.0 (© OpenStreetMap-Mitwirkende); die Na
 2. Dazu ein Inhaltspaket installieren, zum Beispiel **„Wikipedia Deutsch – Probe“** (136 MB, zum Ausprobieren) oder **„Wikipedia Deutsch – Wichtigste Artikel (ohne Bilder)“** (1,3 GB, empfohlen). Die Pakete kommen direkt von Kiwix (download.kiwix.org).
 3. In der **Bibliothek** bei Funkloch Wiki auf **Starten** klicken. Die Seite öffnet sich in deinem Browser.
 
-Oben gibt es ein Suchfeld: Es findet Artikel, deren Titel mit dem Eingegebenen beginnt (Groß- und Kleinschreibung egal). Eine Suche im ganzen Text gibt es noch nicht. Die Wikipedia-Inhalte stehen unter CC BY-SA 4.0 (Wikipedia-Autorinnen und -Autoren); der Hinweis steht unter jedem Artikel. Funkloch Wiki lädt beim Lesen nichts aus dem Internet.
+Oben gibt es ein Suchfeld: Beim Tippen schlägt es Artikel vor, deren Titel mit dem Eingegebenen beginnt. Nach „Suchen“ zeigt es die passenden Titel und darunter Artikel, in deren Text die Wörter vorkommen, mit einem kurzen Auszug (Groß- und Kleinschreibung egal, auch andere Wortformen wie „Haus“ und „Häuser“). Die Suche im ganzen Text nutzt den Suchindex, den die Kiwix-Archive mitbringen; Archive ohne Index (z. B. das Notfall-Paket) werden nach Titeln durchsucht. Die Wikipedia-Inhalte stehen unter CC BY-SA 4.0 (Wikipedia-Autorinnen und -Autoren); der Hinweis steht unter jedem Artikel. Funkloch Wiki lädt beim Lesen nichts aus dem Internet.
 
 ## Notfall-Paket (Entwurf)
 

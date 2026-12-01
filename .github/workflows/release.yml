@@ -41,6 +41,9 @@ env:
   CARGO_TERM_COLOR: always
   # Funkloch Wiki nie ohne Volltextsuche ausliefern (crates/funkloch-xapian/build.rs).
   FUNKLOCH_XAPIAN_PFLICHT: "1"
+  # macOS: Mindestversion wie in packaging/macos/Info.plist (LSMinimumSystemVersion),
+  # für Rust und für C/C++ (Xapian, über das cc-Crate). arm64 beginnt ohnehin bei 11.0.
+  MACOSX_DEPLOYMENT_TARGET: "10.13"
 
 jobs:
   version:
@@ -440,7 +443,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           . packaging/module/liste.sh
-          # shellcheck disable=SC2046
+          # „…“ im Text der Release-Notiz sind gewollte deutsche Anführungszeichen.
+          # shellcheck disable=SC2046,SC1111
           gh release create "$TAG" \
             --verify-tag \
             --title "Funkloch $VERSION" \

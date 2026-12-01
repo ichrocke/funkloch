@@ -86,6 +86,8 @@ if grep -q '^license = "GPL' "$root/crates/$id/Cargo.toml" 2>/dev/null; then
   case "${GITHUB_REF:-}" in
     refs/tags/*) tag="${GITHUB_REF#refs/tags/}" ;;
   esac
+  # Ausgabedatum (UTC) für die Frist des schriftlichen Angebots.
+  datum="$(date -u +%Y-%m-%d)"
   cp "$root/LICENSE-GPL" "$work/"
   {
     echo "$id $version – Quellcode"
@@ -109,8 +111,26 @@ if grep -q '^license = "GPL' "$root/crates/$id/Cargo.toml" 2>/dev/null; then
     echo "(\"cargo vendor\" lädt sie alle). Der Quellcode bleibt dort verfügbar,"
     echo "solange dieses Programm angeboten wird."
     echo
+    echo "Schriftliches Angebot (GPLv3, Abschnitt 6 b)"
+    echo "--------------------------------------------"
+    echo "Das Chaosinstitut (https://chaosinstitut.de, Projekt Funkloch:"
+    echo "https://funkloch.chaosinstitut.de) bietet jeder Person, die dieses Programm"
+    echo "besitzt, für mindestens drei Jahre ab dem $datum – und so lange, wie es"
+    echo "dieses Programm anbietet – den vollständigen zugehörigen Quellcode von"
+    echo "$id $version (Stand $commit) an: kostenlos zum Herunterladen von"
+    echo "$repo (Adressen oben)."
+    echo
+    echo "Weitergabe, z. B. auf einem USB-Stick: Wer dieses Archiv gelegentlich und"
+    echo "nicht gewerblich weitergibt, gibt diese Datei mit (sie steckt im Archiv)"
+    echo "und erfüllt damit Abschnitt 6 c der GPL. Wer gewerblich weitergibt (z. B."
+    echo "Sticks verkauft), muss den Quellcode selbst beilegen oder anbieten"
+    echo "(Abschnitt 6 a oder 6 b)."
+    echo
     echo "This program is free software under the GNU General Public License,"
-    echo "version 3 or later. Complete corresponding source: see above."
+    echo "version 3 or later. Complete corresponding source: see above. Written"
+    echo "offer (GPLv3 section 6b): for at least three years from $datum the"
+    echo "corresponding source is available to anyone possessing this program, at"
+    echo "no charge, from $repo (commit $commit)."
   } > "$work/QUELLCODE.txt"
   extra="LICENSE-GPL QUELLCODE.txt"
 fi

@@ -8,18 +8,7 @@
 //! `ready`-Zeile auf stdout → Anfragen beantworten, bis ein Wächter
 //! ([`wache`]) das Ende meldet. Alle Meldungen gehen nach stderr.
 
-mod args;
-mod assets;
-mod mvt;
-mod orte;
-mod packs;
-mod pmtiles;
-mod range;
-mod server;
-mod stil;
-mod strassen;
-mod texte;
-mod wache;
+use funkloch_karte::{args, packs, server, strassen, texte, wache};
 
 use std::io::Write;
 use std::net::SocketAddr;

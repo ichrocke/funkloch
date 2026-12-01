@@ -345,7 +345,7 @@ impl FunklochApp {
                 ui,
                 style::qr_side(),
                 |ui| {
-                    ui.label(style::h2(self.loc.tr("share-title")).strong());
+                    style::section_label(ui, &self.loc.tr("share-title"));
                     ui.add(egui::Label::new(style::address(&main)).selectable(true));
                     if self.share.name_url.is_some() {
                         ui.add(
@@ -473,7 +473,7 @@ impl FunklochApp {
         let mut pick = false;
         let mut remove_folder = false;
         style::card(ui, |ui| {
-            ui.label(style::h2(self.loc.tr("settings-share-title")).strong());
+            style::section_label(ui, &self.loc.tr("settings-share-title"));
             let label_w = style::space(16.0);
             let field_h = style::big_button().y;
             ui.horizontal(|ui| {

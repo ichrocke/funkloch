@@ -408,7 +408,7 @@ impl FunklochApp {
             });
         });
         ui.add(egui::Label::new(style::note(self.loc.tr("stick-intro"))).wrap());
-        style::scale_bar(ui);
+        ui.add_space(style::space(2.0));
         if self.stick.job.is_some() {
             self.stick_progress(ui);
             return;
@@ -424,8 +424,8 @@ impl FunklochApp {
         let (catalog_name, source_text) = (vc.catalog.name.clone(), super::source_label(source));
         self.stick_recheck();
         self.stick_target_ui(ui);
-        style::scale_bar(ui);
-        ui.label(style::h2(self.loc.tr("stick-select-title")).strong());
+        ui.add_space(style::space(2.0));
+        style::section_label(ui, &self.loc.tr("stick-select-title"));
         ui.add(
             egui::Label::new(style::value(self.loc.tr_args(
                 "stick-catalog",
@@ -459,34 +459,38 @@ impl FunklochApp {
     }
 
     fn stick_target_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label(style::h2(self.loc.tr("stick-target-title")).strong());
+        style::section_label(ui, &self.loc.tr("stick-target-title"));
         let picking = self.picker.is_some();
-        style::row(
-            ui,
-            style::one_action(),
-            |ui| match &self.stick.target {
-                Some(t) => {
-                    ui.add(egui::Label::new(style::value(t.display().to_string())).wrap());
-                }
-                None => {
-                    ui.add(egui::Label::new(style::note(self.loc.tr("stick-target-none"))).wrap());
-                }
-            },
-            |ui| {
-                let key = if picking {
-                    "stick-target-pick-busy"
-                } else {
-                    "stick-target-pick"
-                };
-                if style::secondary(ui, !picking, &self.loc.tr(key)).clicked() {
-                    self.stick.picking = true;
-                    self.picker = Some(crate::picker::Picker::open(
-                        &self.loc.tr("stick-target-pick-title"),
-                        ui.ctx().clone(),
-                    ));
-                }
-            },
-        );
+        style::card(ui, |ui| {
+            style::row(
+                ui,
+                style::one_action(),
+                |ui| match &self.stick.target {
+                    Some(t) => {
+                        ui.add(egui::Label::new(style::value(t.display().to_string())).wrap());
+                    }
+                    None => {
+                        ui.add(
+                            egui::Label::new(style::note(self.loc.tr("stick-target-none"))).wrap(),
+                        );
+                    }
+                },
+                |ui| {
+                    let key = if picking {
+                        "stick-target-pick-busy"
+                    } else {
+                        "stick-target-pick"
+                    };
+                    if style::secondary(ui, !picking, &self.loc.tr(key)).clicked() {
+                        self.stick.picking = true;
+                        self.picker = Some(crate::picker::Picker::open(
+                            &self.loc.tr("stick-target-pick-title"),
+                            ui.ctx().clone(),
+                        ));
+                    }
+                },
+            )
+        });
     }
 
     /// Auswahlliste, gegliedert nach Programm wie Katalog und Bibliothek.
@@ -716,10 +720,11 @@ impl FunklochApp {
             None => {
                 wrap(
                     ui,
-                    style::h2(self.loc.tr_args(
+                    egui::RichText::new(self.loc.tr_args(
                         "stick-need-no-target",
                         &[("size", size(checked.plan.total_size()))],
-                    )),
+                    ))
+                    .strong(),
                 );
                 ok = false;
             }
@@ -733,7 +738,12 @@ impl FunklochApp {
                         .loc
                         .tr_args("stick-need-unknown-free", &[("needed", size(c.needed))]),
                 };
-                wrap(ui, style::h2(line).strong());
+                wrap(ui, egui::RichText::new(line).strong());
+                if let Some(free) = c.free.filter(|f| *f > 0) {
+                    // Platzanzeige wie der Speicherbalken der Bibliothek.
+                    let w = ui.available_width().min(style::space(50.0));
+                    style::storage_bar(ui, c.needed as f32 / free as f32, "", "", w);
+                }
                 if c.present > 0 {
                     wrap(
                         ui,
@@ -749,21 +759,18 @@ impl FunklochApp {
                     ok = false;
                 }
                 if !stick::target_holds(c.filesystem.as_deref(), FAT_MAX_FILE + 1) {
-                    wrap(
-                        ui,
-                        style::note(self.loc.tr_args(
-                            "stick-hint-fat",
-                            &[("version", Arg::from(stick::PARTS_SINCE_LAUNCHER))],
-                        )),
-                    );
+                    let t = style::note(self.loc.tr_args(
+                        "stick-hint-fat",
+                        &[("version", Arg::from(stick::PARTS_SINCE_LAUNCHER))],
+                    ));
+                    style::notice(ui, style::Tone::Normal, |ui| wrap(ui, t));
                 }
                 // Große Dateien aus dem Netz kommen erst ganz auf diesen Rechner.
                 let temp = temp_space_needed(&checked.plan, c);
                 if temp > 0 {
-                    wrap(
-                        ui,
-                        style::note(self.loc.tr_args("stick-hint-temp", &[("size", size(temp))])),
-                    );
+                    let t =
+                        style::note(self.loc.tr_args("stick-hint-temp", &[("size", size(temp))]));
+                    style::notice(ui, style::Tone::Normal, |ui| wrap(ui, t));
                     if temp_space_missing(&checked.plan, temp) {
                         let t = style::warn(ui, self.loc.tr("stick-hint-temp-low"));
                         wrap(ui, t);
@@ -799,7 +806,7 @@ impl FunklochApp {
         let Some(job) = &mut self.stick.job else {
             return;
         };
-        ui.label(style::h2(self.loc.tr("stick-running-title")).strong());
+        style::section_label(ui, &self.loc.tr("stick-running-title"));
         ui.add(egui::Label::new(style::value(job.target.display().to_string())).wrap());
         ui.add_space(style::space(1.0));
         let (i, n, name) = &job.step;
@@ -906,8 +913,8 @@ impl FunklochApp {
                             .wrap(),
                     );
                 }
-                style::scale_bar(ui);
-                ui.label(style::h2(self.loc.tr("stick-done-how")).strong());
+                ui.add_space(style::space(2.0));
+                style::section_label(ui, &self.loc.tr("stick-done-how"));
                 ui.add_space(style::space(1.0));
                 let path = target.display().to_string();
                 for (n, key) in ["stick-done-step1", "stick-done-step2", "stick-done-step3"]
@@ -938,7 +945,9 @@ impl FunklochApp {
                     Arg::from(format::size(&self.loc, self.stick.leftover)),
                 )],
             );
-            ui.add(egui::Label::new(style::note(text)).wrap());
+            style::notice(ui, style::Tone::Normal, |ui| {
+                ui.add(egui::Label::new(style::note(text)).wrap());
+            });
         }
         ui.add_space(style::space(2.0));
         ui.horizontal(|ui| {

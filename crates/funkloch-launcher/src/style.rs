@@ -447,28 +447,6 @@ pub fn secondary(ui: &mut egui::Ui, enabled: bool, text: &str) -> egui::Response
 // ----------------------------------------------------------------------
 // Kartendetails
 
-/// Maßstabsbalken als Trenner: vier Segmente, abwechselnd gefüllt und leer.
-pub fn scale_bar(ui: &mut egui::Ui) {
-    ui.add_space(space(1.0));
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(space(12.0), space(0.5)), Sense::hover());
-    let ink = col(pal(ui).muted);
-    let seg = rect.width() / 4.0;
-    for i in [0.0_f32, 2.0] {
-        let r = egui::Rect::from_min_size(
-            egui::pos2(rect.min.x + seg * i, rect.min.y),
-            egui::vec2(seg, rect.height()),
-        );
-        ui.painter().rect_filled(r, 0.0, ink);
-    }
-    ui.painter().rect_stroke(
-        rect,
-        0.0,
-        Stroke::new(line_width(), ink),
-        egui::StrokeKind::Inside,
-    );
-    ui.add_space(space(1.5));
-}
-
 /// Aufklappzeile: kleines Dreieck (zu: nach rechts, offen: nach unten) und Text.
 pub fn disclosure(ui: &mut egui::Ui, open: bool, text: &str) -> egui::Response {
     let p = pal(ui);

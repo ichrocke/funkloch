@@ -314,12 +314,15 @@ pub fn storage_bar(ui: &mut egui::Ui, frac: f32, left: &str, right: &str, width:
     let p = pal(ui);
     ui.allocate_ui_with_layout(egui::vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
         ui.set_width(width);
-        ui.horizontal(|ui| {
-            ui.label(value(left));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(value(right));
+        // Ohne Werte nur der Balken (z. B. unter einem Satz, der sie schon nennt).
+        if !(left.is_empty() && right.is_empty()) {
+            ui.horizontal(|ui| {
+                ui.label(value(left));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(value(right));
+                });
             });
-        });
+        }
         let (rect, _) = ui.allocate_exact_size(egui::vec2(width, space(1.0)), Sense::hover());
         ui.painter().rect(
             rect,

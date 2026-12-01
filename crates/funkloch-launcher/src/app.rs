@@ -1617,10 +1617,10 @@ impl FunklochApp {
         style::page_title(ui, &self.loc.tr("sources-title"), None);
         ui.add_space(style::space(1.0));
         ui.add(egui::Label::new(self.loc.tr("sources-intro")).wrap());
-        style::scale_bar(ui);
+        ui.add_space(style::space(2.0));
 
         style::card(ui, |ui| {
-            ui.label(style::h2(self.loc.tr("sources-add-title")).strong());
+            style::section_label(ui, &self.loc.tr("sources-add-title"));
             ui.add(egui::Label::new(self.loc.tr("sources-add-hint")).wrap());
             ui.horizontal(|ui| {
                 let edit = egui::TextEdit::singleline(&mut self.path_input)
@@ -1649,9 +1649,9 @@ impl FunklochApp {
             }
         });
 
-        style::scale_bar(ui);
+        ui.add_space(style::space(2.0));
         ui.horizontal(|ui| {
-            ui.label(style::h2(self.loc.tr("sources-list-title")).strong());
+            style::section_label(ui, &self.loc.tr("sources-list-title"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if style::secondary(ui, true, &self.loc.tr("action-reload")).clicked() {
                     self.reload_sources(true);
@@ -1748,7 +1748,7 @@ impl FunklochApp {
         style::page_title(ui, &self.loc.tr("settings-title"), None);
         ui.add_space(style::space(2.0));
         style::card(ui, |ui| {
-            ui.label(style::h2(self.loc.tr("settings-updates-title")).strong());
+            style::section_label(ui, &self.loc.tr("settings-updates-title"));
             ui.label(style::note(
                 self.loc
                     .tr_args("settings-version", &[("version", Arg::from(VERSION))]),
@@ -1785,7 +1785,7 @@ impl FunklochApp {
             }
         });
         style::card(ui, |ui| {
-            ui.label(style::h2(self.loc.tr("settings-look-title")).strong());
+            style::section_label(ui, &self.loc.tr("settings-look-title"));
             let mut choice = self.state.settings.theme;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = style::space(3.0);
@@ -1806,7 +1806,7 @@ impl FunklochApp {
         self.share_settings(ui);
         if let Some(installer) = &self.installer {
             style::card(ui, |ui| {
-                ui.label(style::h2(self.loc.tr("settings-storage-title")).strong());
+                style::section_label(ui, &self.loc.tr("settings-storage-title"));
                 ui.add(
                     egui::Label::new(style::value(self.loc.tr_args(
                         "settings-storage-path",
@@ -1821,7 +1821,7 @@ impl FunklochApp {
             });
         }
         style::card(ui, |ui| {
-            ui.label(style::h2(self.loc.tr("settings-fonts-title")).strong());
+            style::section_label(ui, &self.loc.tr("settings-fonts-title"));
             ui.add(egui::Label::new(style::note(self.loc.tr("settings-fonts-hint"))).wrap());
             egui::CollapsingHeader::new(self.loc.tr("settings-fonts-show"))
                 .id_salt("schriften-lizenzen")
@@ -1843,7 +1843,7 @@ impl FunklochApp {
         }
         let forced = GpuChoice::env_override();
         style::card(ui, |ui| {
-            ui.label(style::h2(self.loc.tr("settings-gpu-title")).strong());
+            style::section_label(ui, &self.loc.tr("settings-gpu-title"));
             let mut choice = forced.unwrap_or(self.state.settings.gpu);
             ui.add_enabled_ui(forced.is_none(), |ui| {
                 ui.horizontal(|ui| {
@@ -2024,7 +2024,7 @@ impl FunklochApp {
     }
 
     fn startup_error_view(&self, ui: &mut egui::Ui, msg: &Message, path: Option<&Path>) {
-        ui.heading(self.loc.tr("startup-error-title"));
+        style::page_title(ui, &self.loc.tr("startup-error-title"), None);
         ui.add_space(style::space(1.0));
         error_label(ui, &self.loc, msg);
         if let Some(p) = path {
@@ -2161,6 +2161,15 @@ impl eframe::App for FunklochApp {
         self.confirm_dialog(&ctx);
         #[cfg(feature = "screenshot")]
         if let Some(s) = &mut self.shot {
+            // Erst aufnehmen, wenn die Kataloge geladen sind (Zeitgrenze in `hold`).
+            let loading = self.net_status == NetStatus::Checking
+                || self
+                    .sources
+                    .iter()
+                    .any(|src| matches!(src.status, SourceStatus::Loading));
+            if loading {
+                s.hold();
+            }
             s.step(&ctx);
         }
     }

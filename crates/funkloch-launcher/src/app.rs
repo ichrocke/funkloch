@@ -1382,15 +1382,10 @@ impl FunklochApp {
                     ui,
                     style::one_action(),
                     |ui| {
-                        ui.label(
-                            style::h2(
-                                self.loc.tr_args(
-                                    "update-available",
-                                    &[("version", Arg::from(&version))],
-                                ),
-                            )
-                            .strong(),
-                        );
+                        ui.label(style::dialog_title(self.loc.tr_args(
+                            "update-available",
+                            &[("version", Arg::from(&version))],
+                        )));
                         ui.label(style::note(
                             self.loc
                                 .tr_args("update-hint", &[("current", Arg::from(VERSION))]),
@@ -1894,13 +1889,10 @@ impl FunklochApp {
                     tip,
                     ..
                 } => {
-                    ui.label(
-                        style::h2(
-                            self.loc
-                                .tr_args("confirm-install-title", &[("name", Arg::from(label))]),
-                        )
-                        .strong(),
-                    );
+                    ui.label(style::dialog_title(
+                        self.loc
+                            .tr_args("confirm-install-title", &[("name", Arg::from(label))]),
+                    ));
                     ui.add_space(style::space(1.0));
                     if let Confirm::Install {
                         task: Task::InstallPack(_, pack),
@@ -1963,13 +1955,10 @@ impl FunklochApp {
                     ("confirm-install-yes", enough && fits)
                 }
                 Confirm::Remove { label, .. } => {
-                    ui.label(
-                        style::h2(
-                            self.loc
-                                .tr_args("confirm-remove-title", &[("name", Arg::from(label))]),
-                        )
-                        .strong(),
-                    );
+                    ui.label(style::dialog_title(
+                        self.loc
+                            .tr_args("confirm-remove-title", &[("name", Arg::from(label))]),
+                    ));
                     ui.add_space(style::space(1.0));
                     ui.add(egui::Label::new(self.loc.tr("confirm-remove-text")).wrap());
                     if let Confirm::Remove {
@@ -1995,7 +1984,7 @@ impl FunklochApp {
                     ("confirm-remove-yes", true)
                 }
                 Confirm::Share => {
-                    ui.label(style::h2(self.loc.tr("share-confirm-title")).strong());
+                    ui.label(style::dialog_title(self.loc.tr("share-confirm-title")));
                     ui.add_space(style::space(1.0));
                     for key in [
                         "share-confirm-who",

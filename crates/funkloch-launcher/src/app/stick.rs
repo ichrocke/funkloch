@@ -377,7 +377,7 @@ impl FunklochApp {
                 ui,
                 style::one_action(),
                 |ui| {
-                    ui.label(style::h2(self.loc.tr("stick-found-title")).strong());
+                    ui.label(style::dialog_title(self.loc.tr("stick-found-title")));
                     ui.add(egui::Label::new(self.loc.tr("stick-found")).wrap());
                     ui.add(egui::Label::new(style::value(path.display().to_string())).wrap());
                     if ui.link(self.loc.tr("stick-found-dismiss")).clicked() {
@@ -865,7 +865,7 @@ impl FunklochApp {
                 } else {
                     "stick-done-partial-title"
                 };
-                ui.label(style::h2(self.loc.tr(title)).strong());
+                ui.label(style::dialog_title(self.loc.tr(title)));
                 ui.add_space(style::space(1.0));
                 ui.label(self.loc.tr("stick-done-on-stick"));
                 for line in self.stick_done_lines(plan, report, catalog) {
@@ -929,10 +929,12 @@ impl FunklochApp {
                 ui.add(egui::Label::new(style::value(path)).wrap());
             }
             Some(Finished::Cancelled) => {
-                ui.add(egui::Label::new(style::h2(self.loc.tr("stick-cancelled"))).wrap());
+                ui.add(
+                    egui::Label::new(style::dialog_title(self.loc.tr("stick-cancelled"))).wrap(),
+                );
             }
             Some(Finished::Failed(msg)) => {
-                ui.label(style::h2(self.loc.tr("stick-failed")).strong());
+                ui.label(style::dialog_title(self.loc.tr("stick-failed")));
                 error_label(ui, &self.loc, msg);
             }
             None => {}

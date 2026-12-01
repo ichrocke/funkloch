@@ -278,6 +278,13 @@ pub fn contours(ui: &egui::Ui, area: egui::Rect) {
     }
 }
 
+/// Überschrift eines Dialogs oder Hinweises: Barlow Condensed, Großbuchstaben.
+pub fn dialog_title(text: impl Into<String>) -> RichText {
+    RichText::new(text.into().to_uppercase())
+        .family(fonts::family(fonts::CONDENSED_BOLD))
+        .size(theme::builtin().font.size_h2 as f32 * 1.3)
+}
+
 /// Seitenkopf: große Überschrift in Großbuchstaben, darunter eine Zeile.
 pub fn page_title(ui: &mut egui::Ui, title: &str, sub: Option<&str>) {
     let p = pal(ui);

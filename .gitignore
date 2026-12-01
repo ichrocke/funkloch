@@ -34,3 +34,6 @@ karten-ausgabe/
 
 # Arbeitskopien und lokale Einstellungen von Claude Code
 .claude/
+
+# Gebaute Inhaltspakete (liegen auf dem Webspace)
+inhalte-ausgabe/

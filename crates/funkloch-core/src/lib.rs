@@ -2,6 +2,7 @@
 //!
 //! Gemeinsame Bausteine von Funkloch (siehe `FUNKLOCH.md`):
 //!
+//! - [`bereitschaft`] – Bereitschafts-Check: Käme man offline zurecht?
 //! - [`catalog`] – Katalogformat, Prüfung, relative Adressen
 //! - [`signature`] – Ed25519-Signaturen für `catalog.json`
 //! - [`trusted_keys`] – eingebaute öffentliche Schlüssel
@@ -24,6 +25,7 @@
 
 #![warn(missing_docs)]
 
+pub mod bereitschaft;
 pub mod cache;
 pub mod catalog;
 pub mod error;

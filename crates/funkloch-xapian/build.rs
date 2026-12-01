@@ -312,6 +312,12 @@ fn link(x: &Xapian) -> Result<(), String> {
         x.lib_file.trim_start_matches("lib").trim_end_matches(".a")
     };
     println!("cargo::rustc-link-lib=static={name}");
+    if target_env == "msvc" {
+        // Xapian erzeugt UUIDs über die Windows-RPC-Laufzeit (UuidCreate) und
+        // nutzt Winsock; beides sind Systembibliotheken.
+        println!("cargo::rustc-link-lib=rpcrt4");
+        println!("cargo::rustc-link-lib=ws2_32");
+    }
     if let Some(dir) = stdcxx_dir {
         println!("cargo::rustc-link-search=native={}", dir.display());
         println!("cargo::rustc-link-lib=static:-bundle=stdc++");

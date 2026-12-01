@@ -238,7 +238,7 @@ Fläche eingetragen sind (`pois` mit `kind=pedestrian`).
 
 ### Index (Datei `<daten>/orte/<paket>.strassen`)
 
-Kennung `FUNKLOCH-STRASSEN-1` + Paketkennung (Name, Größe, Änderungszeit, Zoomstufe),
+Kennung `FUNKLOCH-STRASSEN-2` + Paketkennung (Name, Größe, Änderungszeit, Zoomstufe),
 Kopf mit Abschnitten, CRC-32 über Kopf und Daten. Abschnitte:
 
 | Abschnitt | Inhalt | liegt |
@@ -347,21 +347,66 @@ Aufbau-Speicher behält); Deutschland wird ausgelassen.
   eine Weile (gemessen: Deutschland 99–142 MB statt ~50 MB bis zum nächsten Start bzw. bis
   das System ihn zurückholt); aus dem Zwischenspeicher gestartet tritt das nicht auf.
 
-### Hausnummern (eingeschätzt, nicht umgesetzt)
+### Hausnummern (Format, Bauwerkzeug und Leser seit 0.2.3; Suche noch nicht angebunden)
 
-Die Pakete enthalten Hausnummern nur als `addr_housenumber` an Gebäuden (Schicht
-`buildings`, höchste Zoomstufe) – ohne Straßennamen und ohne Adresspunkte ohne Gebäude.
-Möglich wären:
+Die Kartenpakete enthalten Hausnummern nur als `addr_housenumber` an Gebäuden (Schicht
+`buildings`) – ohne Straßennamen und ohne Adresspunkte ohne Gebäude. Deshalb gibt es ein
+**eigenes Adresspaket je Gebiet** (`<gebiet>.adressen`), gebaut aus einem OSM-Auszug
+(`.osm.pbf`, Geofabrik) mit `tools/funkloch-adressen`. Lizenz der Daten: ODbL,
+„© OpenStreetMap-Mitwirkende“ (steht im Kopf jeder Datei).
 
-1. **Zuordnung zur nächsten Straße** beim Aufbau (Gebäude → nächstes benanntes Straßenstück
-   der Kachel): ohne neue Pakete, aber ungenau an Ecken und bei Hinterhäusern, und
-   Deutschland hat nur z14 (Gebäude dort teils zusammengefasst). Eher nicht.
-2. **Eigenes Adresspaket beim Paketbau** aus OSM (`addr:street`, `addr:housenumber`,
-   `addr:postcode`, `addr:city`), z. B. mit osmium: in Deutschland gut 20 Mio. Adressen.
-   Kompakt (Straßennummer aus diesem Index ~3 Byte, Hausnummer ~2 Byte, Punkt als Delta
-   zur Straße ~4 Byte) ~10 Byte je Adresse → ~200 MB, komprimiert vielleicht 80–120 MB;
-   Suche „Detmolder Str 12“ = Straße wie jetzt, dann Hausnummer in ihrem Block. Das ist der
-   saubere Weg (auch Postleitzahlen), braucht aber ein neues Pakettyp und Platz.
+**Zuordnung zur Straßensuche:** Das Adresspaket verweist nicht auf Nummern des
+Straßenindex (der wird je Kartenpaket neu gebaut und hat keine stabilen Schlüssel). Die
+Suche ordnet über den vereinheitlichten Straßennamen (`strassen::canon(name, false)`,
+dieselbe Funktion wie die Straßensuche) und die Lage zu: Gruppen mit gleichem
+vereinheitlichtem Namen, deren Ausdehnung die um ~100 m erweiterte Ausdehnung der
+gefundenen Straße schneidet; danach jede Adresse einzeln gegen denselben Bereich.
+
+#### Was gesammelt wird (`tools/funkloch-adressen`, Messung an Bremen und Regierungsbezirk Detmold)
+
+- Punkte und Wege mit `addr:housenumber`; Straße aus `addr:street`, sonst `addr:place`,
+  sonst aus einer `associatedStreet`-Relation (deren `name`); ohne all das verworfen
+  (gezählt). PLZ (`addr:postcode`) und Ort (`addr:city`) sind keine Pflichtfelder (in
+  Bremen fehlt die PLZ bei 15 %).
+- Position: Punkt selbst; bei Wegen (Gebäuden) der Mittelwert von höchstens 8 gleichmäßig
+  verteilten Knoten des Umrisses (spart beim Bau Arbeitsspeicher, liegt im Gebäude).
+  Relationen mit Hausnummer (Multipolygon-Gebäude, ~0,1 %) werden noch verworfen und
+  gezählt; `addr:interpolation`-Linien ebenso.
+- Dubletten (3–5 %, meist Adresspunkt + Gebäude): gleiche Straße, PLZ und Hausnummer
+  (klein, ohne Leerzeichen) und weniger als 300 m voneinander entfernt → nur einer bleibt,
+  Punkt vor Weg vor Relation.
+
+#### Dateiformat `FUNKLOCH-ADRESSEN-1` (`src/adressen.rs`)
+
+Alle Zahlen als Varint (LEB128), vorzeichenbehaftete als ZigZag; Koordinaten in 1e-5°
+(~1 m). Aufbau:
+
+| Teil | Inhalt | liegt |
+|---|---|---|
+| Kennung | `FUNKLOCH-ADRESSEN-1\n` (20 Byte) | – |
+| Kopf | 16 × u64 (little-endian): Offset und Länge von Kopftext, Orten, Verzeichnisblöcken, Blockindex, Adressdaten; Zahl der Adressen, Gruppen, Blöcke, Orte; CRC-32; Dateilänge | RAM |
+| Kopftext | UTF-8, Zeilen `schluessel=wert`: `gebiet`, `stand` (Zeitstempel des OSM-Auszugs), `quelle`, `lizenz`, `werkzeug` | RAM |
+| Orte | sortierte Liste der Ortsnamen (`addr:city`), frontkodiert | RAM |
+| Blockindex | je Verzeichnisblock: erster vereinheitlichter Name, Offset des Blocks | RAM |
+| Verzeichnisblöcke | je Block bis 32 Gruppen, sortiert nach (vereinheitlichter Name, Name, PLZ, Ort): Name frontkodiert, Originalname (oder „wie vorige Gruppe“), PLZ als Text, Ortsnummer, Ausdehnung (West/Süd absolut, Breite/Höhe), Zahl der Adressen, Länge der Adressdaten | Platte |
+| Adressdaten | je Gruppe hintereinander, nach Hausnummer sortiert: Hausnummer, Position als Differenz zur vorigen (erste zur Südwestecke der Gruppe) | Platte |
+
+- **Gruppe** = (Straßenname, PLZ); ohne PLZ zusätzlich nach Ort getrennt. Der Ort einer
+  Gruppe ist der häufigste `addr:city`-Wert ihrer Adressen.
+- **Hausnummer**, Kennung in den unteren 2 Bit: `0` Zahl (Differenz zur vorigen Zahl der
+  Gruppe), `1` Zahl + Zusatz aus 1–3 Buchstaben (`12a`, `69A`, „12 a“ → `12a`; Differenz
+  wie bei `0`, dann der Zusatz), `2` Rohtext (Bereiche `61 - 63`, Listen `1;3`, `58/59`,
+  `50a-c`, `Anleger 1`, …, Länge und Text, unverändert). Zahlen bis 999 999.
+- **Prüfsumme** CRC-32 über alles hinter dem Kopf und den Kopf ohne das Prüfsummenfeld
+  (wie beim Straßenindex); beim Öffnen einmal ganz gelesen.
+- **Robustheit:** falsche Kennung, falsche Dateilänge, Abschnitte außerhalb der Datei,
+  falsche Prüfsumme → Fehler beim Öffnen. Alle Längen und Anzahlen werden vor dem Anlegen
+  von Speicher gegen die Größe ihres Abschnitts geprüft (höchstens 64 MB je Lesezugriff),
+  Fehler beim Dekodieren sind Fehler, nie ein Absturz.
+- **Arbeitsspeicher des Lesers:** Kopf, Orte und Blockindex – Größenordnung 1 Byte je
+  Gruppe für den Index (erster Name je 32 Gruppen, ~20 Byte) plus die Ortsliste:
+  Deutschland mit geschätzt 1–2 Mio. Gruppen ≈ 1–2 MB. Eine Abfrage liest nur die Blöcke
+  zum Namen und die Adressdaten der passenden Gruppen (`read_at`/`seek_read`, kein mmap).
 
 
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt

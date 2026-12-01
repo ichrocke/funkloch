@@ -76,7 +76,7 @@
       "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
       "group": { "de": "Wikipedia" },
       "order": 12,
-      "contains": ["wikipedia-de-wichtig", "wikipedia-de-probe", "wikipedia-de-medizin"]
+      "contains": ["wikipedia-de-wichtig", "wikipedia-de-probe", "wikipedia-de-medizin", "wikipedia-de-geschichte", "wikipedia-de-geografie", "wikipedia-de-mathematik", "wikipedia-de-physik", "wikipedia-de-chemie"]
     },
     {
       "id": "wikipedia-de-medizin",
@@ -101,6 +101,126 @@
       "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
       "group": { "de": "Wikipedia" },
       "order": 13
+    },
+    {
+      "id": "wikipedia-de-geschichte",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Geschichte (aus der Wikipedia, ohne Bilder)"
+      },
+      "description": {
+        "de": "Artikel zu Geschichte, Epochen, Ereignissen und Personen aus der deutschen Wikipedia. Eine Themenauswahl."
+      },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_history_nopic_2026-10.zim",
+          "sha256": "0a6ef4e608b2b10d6baa9ea8e2d13f75711658550a6daa1f65b72e8e2a02dd6b",
+          "size": 224792375
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 14
+    },
+    {
+      "id": "wikipedia-de-geografie",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Geografie (aus der Wikipedia, ohne Bilder)"
+      },
+      "description": {
+        "de": "Artikel zu Ländern, Städten, Flüssen, Gebirgen und Landschaften aus der deutschen Wikipedia. Eine Themenauswahl."
+      },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_geography_nopic_2026-10.zim",
+          "sha256": "fb475766a050d63d36a2c097251615af6b67592bb8ad1c1968553e46b8cb0658",
+          "size": 81116256
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 15
+    },
+    {
+      "id": "wikipedia-de-mathematik",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Mathematik (aus der Wikipedia, ohne Bilder)"
+      },
+      "description": {
+        "de": "Artikel zu Mathematik aus der deutschen Wikipedia, nützlich für Schule und Studium. Eine Themenauswahl."
+      },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_mathematics_nopic_2026-10.zim",
+          "sha256": "a5f1bb291159902e6f49b99fbc75e169234abcd629587c419d6bb661a7df6ee6",
+          "size": 130982005
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 16
+    },
+    {
+      "id": "wikipedia-de-physik",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Physik (aus der Wikipedia, ohne Bilder)"
+      },
+      "description": {
+        "de": "Artikel zu Physik aus der deutschen Wikipedia, nützlich für Schule und Studium. Eine Themenauswahl."
+      },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_physics_nopic_2026-10.zim",
+          "sha256": "a8e216e3e19cbb3a68dd36411e142f36248155f7f60efd3ade655bb67f2e3ac1",
+          "size": 104868171
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 17
+    },
+    {
+      "id": "wikipedia-de-chemie",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Chemie (aus der Wikipedia, ohne Bilder)"
+      },
+      "description": {
+        "de": "Artikel zu Chemie, Stoffen und Reaktionen aus der deutschen Wikipedia. Eine Themenauswahl."
+      },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_chemistry_nopic_2026-10.zim",
+          "sha256": "831e636b45792c1f1167cb32d578d037d7fbc3f719545a170528555edb84b822",
+          "size": 46495918
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikipedia/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus der Wikipedia, Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia" },
+      "order": 18
     },
     {
       "id": "wikivoyage-de",
@@ -171,6 +291,78 @@
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikibooks/ (Kiwix/openZIM)",
       "attribution": "Inhalte aus Wikibooks, Wikibooks-Autorinnen und -Autoren",
+      "group": { "de": "Weitere Nachschlagewerke" },
+      "order": 20
+    },
+    {
+      "id": "klexikon-de",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Kinderlexikon (Klexikon, ohne Bilder)"
+      },
+      "description": {
+        "de": "Das Lexikon für Kinder: Themen aus Natur, Geschichte, Technik und Alltag in einfacher Sprache."
+      },
+      "version": "2026-11",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/other/klexikon_de_all_nopic_2026-11.zim",
+          "sha256": "38d4038aca3e7e5b2828adbcb6aa621214b20b87933c5db32a197e9b372cddaf",
+          "size": 11644425
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/other/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus dem Klexikon, Klexikon-Autorinnen und -Autoren",
+      "group": { "de": "Weitere Nachschlagewerke" },
+      "order": 20
+    },
+    {
+      "id": "wikisource-de",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Quellentexte und Bücher (Wikisource, ohne Bilder)"
+      },
+      "description": {
+        "de": "Gemeinfreie Bücher, Gedichte, Gesetze und Quellentexte im Volltext, zum Beispiel Klassiker der deutschen Literatur."
+      },
+      "version": "2026-09",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikisource/wikisource_de_all_nopic_2026-09.zim",
+          "sha256": "d2db78a8ac097761d2d8f06656917aa382b6538be130ae6b8ee626c84eda2a56",
+          "size": 1205336766
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikisource/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus Wikisource, Wikisource-Autorinnen und -Autoren; die Texte selbst sind überwiegend gemeinfrei",
+      "group": { "de": "Weitere Nachschlagewerke" },
+      "order": 20
+    },
+    {
+      "id": "wikiversity-de",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Lernen und Kurse (Wikiversity, ohne Bilder)"
+      },
+      "description": {
+        "de": "Lernmaterial, Kurse und Projekte zum Selbststudium. Die Qualität schwankt von Beitrag zu Beitrag."
+      },
+      "version": "2026-10",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/wikiversity/wikiversity_de_all_nopic_2026-10.zim",
+          "sha256": "e545cd29c37bdc9a97eeddb20685ebc275c1b1d183a6d661428f3806bdee3044",
+          "size": 920323979
+        }
+      ],
+      "license": "CC BY-SA 4.0",
+      "source": "https://download.kiwix.org/zim/wikiversity/ (Kiwix/openZIM)",
+      "attribution": "Inhalte aus Wikiversity, Wikiversity-Autorinnen und -Autoren",
       "group": { "de": "Weitere Nachschlagewerke" },
       "order": 20
     },

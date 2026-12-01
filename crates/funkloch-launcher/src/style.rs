@@ -775,12 +775,7 @@ pub fn check_row(ui: &mut egui::Ui, r: &CheckRow<'_>, checked: &mut bool) -> boo
         )
     };
     let mut changed = false;
-    {
-        let mut ui = child(ui, box_r, Layout::left_to_right(Align::Center), "box");
-        changed |= ui
-            .add_enabled(r.enabled, egui::Checkbox::without_text(checked))
-            .changed();
-    }
+    let name_line;
     {
         let mut ui = child(ui, name_r, Layout::top_down(Align::Min), "name");
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -801,8 +796,10 @@ pub fn check_row(ui: &mut egui::Ui, r: &CheckRow<'_>, checked: &mut bool) -> boo
         if !r.enabled {
             name = name.weak();
         }
-        ui.add(egui::Label::new(name).truncate().selectable(false))
-            .on_hover_text(r.name);
+        name_line = ui
+            .add(egui::Label::new(name).truncate().selectable(false))
+            .on_hover_text(r.name)
+            .rect;
         if let Some((text, warn_color)) = r.sub {
             let t = RichText::new(text).small();
             let t = if warn_color {
@@ -815,7 +812,23 @@ pub fn check_row(ui: &mut egui::Ui, r: &CheckRow<'_>, checked: &mut bool) -> boo
         }
     }
     {
-        let mut ui = child(ui, size_r, Layout::right_to_left(Align::Center), "size");
+        // Kästchen mittig auf der Namenszeile (nicht auf der ganzen Zeile).
+        let h = ui.spacing().interact_size.y;
+        let r_box = egui::Rect::from_min_size(
+            egui::pos2(box_r.min.x, name_line.center().y - h / 2.0),
+            egui::vec2(box_w, h),
+        );
+        let mut ui = child(ui, r_box, Layout::left_to_right(Align::Center), "box");
+        changed |= ui
+            .add_enabled(r.enabled, egui::Checkbox::without_text(checked))
+            .changed();
+    }
+    {
+        let r_size = egui::Rect::from_min_max(
+            egui::pos2(size_r.min.x, name_line.min.y),
+            egui::pos2(size_r.max.x, name_line.max.y),
+        );
+        let mut ui = child(ui, r_size, Layout::right_to_left(Align::Center), "size");
         ui.add(egui::Label::new(value(r.size)).truncate().selectable(false));
     }
     if r.enabled && row.clicked() && !changed {
@@ -1107,26 +1120,35 @@ pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui))
         Stroke::new(line_width(), col(p.line)),
         egui::StrokeKind::Inside,
     );
-    let box_s = space(5.5);
+    // Schmal: ohne Symbolkästchen, damit Name und Werte Platz haben.
+    let narrow = card.width() < space(60.0);
+    let box_s = if narrow { 0.0 } else { space(5.5) };
     let box_r = egui::Rect::from_min_size(
         egui::pos2(card.min.x + space(2.0), card.center().y - box_s / 2.0),
         egui::vec2(box_s, box_s),
     );
-    ui.painter().rect(
-        box_r,
-        radius(),
-        col(p.bg),
-        Stroke::new(line_width(), col(p.line)),
-        egui::StrokeKind::Inside,
-    );
-    crate::icons::paint(
-        ui.painter(),
-        box_r.shrink((box_s - space(3.0)) / 2.0),
-        h.icon,
-        accent_ink(ui),
-    );
+    if !narrow {
+        ui.painter().rect(
+            box_r,
+            radius(),
+            col(p.bg),
+            Stroke::new(line_width(), col(p.line)),
+            egui::StrokeKind::Inside,
+        );
+        crate::icons::paint(
+            ui.painter(),
+            box_r.shrink((box_s - space(3.0)) / 2.0),
+            h.icon,
+            accent_ink(ui),
+        );
+    }
+    let left = if narrow {
+        card.min.x + space(1.5)
+    } else {
+        box_r.max.x + space(2.0)
+    };
     let rect = egui::Rect::from_min_max(
-        egui::pos2(box_r.max.x + space(2.0), card.min.y),
+        egui::pos2(left, card.min.y),
         egui::pos2(card.max.x - space(1.5), card.max.y),
     );
     let info_w = space(6.0);
@@ -1136,13 +1158,6 @@ pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui))
         egui::pos2(info_r.min.x - gap - h.action_w, rect.min.y),
         egui::pos2(info_r.min.x - gap, rect.max.y),
     );
-    let name_r = egui::Rect::from_min_max(
-        rect.min,
-        egui::pos2(
-            (action_r.min.x - gap).max(rect.min.x + space(8.0)),
-            rect.max.y,
-        ),
-    );
     let child = |ui: &mut egui::Ui, r, layout, tag: &str| {
         ui.new_child(
             egui::UiBuilder::new()
@@ -1151,6 +1166,16 @@ pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui))
                 .layout(layout),
         )
     };
+    // Erst die Aktionen (rechtsbündig), dann bekommt der Name allen Platz links davon.
+    let used_left = {
+        let mut ui = child(ui, action_r, Layout::right_to_left(Align::Center), "act");
+        action(&mut ui);
+        ui.min_rect().min.x.min(action_r.max.x)
+    };
+    let name_r = egui::Rect::from_min_max(
+        rect.min,
+        egui::pos2((used_left - gap).max(rect.min.x + space(4.0)), rect.max.y),
+    );
     {
         let mut ui = child(ui, name_r, Layout::top_down(Align::Min), "name");
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -1161,7 +1186,7 @@ pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui))
             .on_hover_text(h.name);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = space(1.0);
-            ui.add(egui::Label::new(value(h.values)));
+            ui.add(egui::Label::new(value(h.values)).truncate());
             if let Some((text, warn)) = h.status {
                 let t = RichText::new(text).small();
                 let t = if warn {
@@ -1172,10 +1197,6 @@ pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui))
                 ui.add(egui::Label::new(t).truncate()).on_hover_text(text);
             }
         });
-    }
-    {
-        let mut ui = child(ui, action_r, Layout::right_to_left(Align::Center), "act");
-        action(&mut ui);
     }
     let clicked;
     {

@@ -397,14 +397,15 @@ impl FunklochApp {
     }
 
     pub(super) fn stick_view(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            style::page_title(ui, &self.loc.tr("stick-title"), None);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if self.stick.job.is_none()
-                    && style::secondary(ui, true, &self.loc.tr("stick-back")).clicked()
-                {
-                    self.view = View::Library;
-                }
+        // Knopf zuerst (rechts), damit der Titel links davon umbricht statt darunter zu laufen.
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            if self.stick.job.is_none()
+                && style::secondary(ui, true, &self.loc.tr("stick-back")).clicked()
+            {
+                self.view = View::Library;
+            }
+            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                style::page_title(ui, &self.loc.tr("stick-title"), None);
             });
         });
         ui.add(egui::Label::new(style::note(self.loc.tr("stick-intro"))).wrap());
@@ -426,16 +427,16 @@ impl FunklochApp {
         self.stick_target_ui(ui);
         ui.add_space(style::space(2.0));
         style::section_label(ui, &self.loc.tr("stick-select-title"));
-        ui.add(
-            egui::Label::new(style::value(self.loc.tr_args(
-                "stick-catalog",
-                &[
-                    ("name", Arg::from(catalog_name)),
-                    ("source", Arg::from(source_text)),
-                ],
-            )))
-            .wrap(),
+        // Eine Zeile, am Ende gekürzt; der ganze Text (mit Adresse) im Hinweis.
+        let catalog_line = self.loc.tr_args(
+            "stick-catalog",
+            &[
+                ("name", Arg::from(catalog_name)),
+                ("source", Arg::from(source_text)),
+            ],
         );
+        ui.add(egui::Label::new(style::value(&catalog_line)).truncate())
+            .on_hover_text(&catalog_line);
         ui.add_space(style::space(1.0));
         self.stick_list(ui);
     }

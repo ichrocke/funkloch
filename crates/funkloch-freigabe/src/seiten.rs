@@ -108,6 +108,8 @@ fn dienst_symbol(pfad: &str) -> &'static str {
         "wiki" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11\"/></svg>",
         "karte" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z M9 4v14 M15 6v14\"/></svg>",
         "notizen" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7\"/></svg>",
+        "brett" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16v14H4z M12 3v5 M8 12h8 M8 16h5\"/></svg>",
+        "vorsorge" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 9h18v11H3z M3 9l3-5h12l3 5 M10 13h4\"/></svg>",
         "ki" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16v11H10l-6 4z M8 9h8 M8 12h5\"/></svg>",
         _ => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 5h14v14H5z\"/></svg>",
     }

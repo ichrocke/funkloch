@@ -12,6 +12,7 @@ publish.workspace = true
 # Nur erhöhen, wenn das Modul wirklich etwas Neues vom Launcher verlangt.
 [package.metadata.funkloch]
 min_launcher = "0.2.0"
+data_dir = true
 
 # Lässt sich das Modul im Heimnetz freigeben (funkloch-freigabe)? Landet als
 # Abschnitt [freigabe] in module.toml (packaging/module/make-module.sh).

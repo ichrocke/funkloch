@@ -10,6 +10,8 @@
 
 mod args;
 mod assets;
+mod mvt;
+mod orte;
 mod packs;
 mod pmtiles;
 mod range;
@@ -89,6 +91,25 @@ fn main() {
         .unwrap_or(args.port);
     let lan = !args.bind.is_loopback();
     let app = Arc::new(server::App::new(packs, &texts, port, lan, &base));
+
+    // Ortsverzeichnis im Hintergrund aufbauen; bis dahin meldet die Suche
+    // „wird vorbereitet“. Die Karte selbst ist sofort bedienbar.
+    {
+        let bg = Arc::clone(&app);
+        let daten = args.daten.clone();
+        let started = std::thread::Builder::new()
+            .name("ortsverzeichnis".into())
+            .spawn(move || {
+                bg.orte.build(&bg.packs, daten.as_deref(), &mut |m| {
+                    eprintln!("funkloch-karte: {m}");
+                });
+            });
+        if let Err(e) = started {
+            // Leeres Verzeichnis statt ewig „wird vorbereitet“.
+            eprintln!("funkloch-karte: Ortsverzeichnis nicht gestartet: {e}");
+            app.orte.build(&[], None, &mut |_| {});
+        }
+    }
 
     for _ in 0..WORKERS {
         let (server, app) = (Arc::clone(&server), Arc::clone(&app));

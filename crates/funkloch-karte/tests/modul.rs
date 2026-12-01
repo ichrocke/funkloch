@@ -446,3 +446,37 @@ fn bad_arguments_fail_clearly() {
     let out = Command::new(EXE).arg("--version").output().unwrap();
     assert!(String::from_utf8_lossy(&out.stdout).starts_with("funkloch-karte "));
 }
+
+/// Ortssuche mit einem Paket ohne lesbare Verzeichnisse (nur Füllbytes): Der
+/// Aufbau scheitert sauber, die Suche antwortet trotzdem (leer), das Modul läuft
+/// weiter; mit `--daten` und `--base-path` gestartet.
+#[test]
+fn search_with_broken_pack_and_data_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    pack(dir.path(), "kaputt.pmtiles", 5000);
+    let daten = dir.path().join("moduldaten");
+    let m = Modul::start(&[
+        "--pack",
+        dir.path().join("kaputt.pmtiles").to_str().unwrap(),
+        "--daten",
+        daten.to_str().unwrap(),
+        "--base-path",
+        "/karte",
+    ]);
+    let t = Instant::now();
+    let r = loop {
+        let r = m.get("/api/search?q=Biele", &[]);
+        if r.status != 503 || t.elapsed() > Duration::from_secs(10) {
+            break r;
+        }
+        assert_eq!(r.header("retry-after"), Some("2"));
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(r.status, 200);
+    assert_eq!(r.header("content-type"), Some("application/json"));
+    assert_eq!(r.body, b"[]");
+    let r = m.get("/karte/api/orte?q=Biele", &[]);
+    let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+    assert_eq!(v["bereit"], true);
+    assert_eq!(m.get("/health", &[]).status, 200);
+}

@@ -16,6 +16,37 @@ karte-zoom-rein = Vergrößern
 karte-zoom-raus = Verkleinern
 karte-karte-label = Karte. Mit den Pfeiltasten verschiebst du sie, mit Plus und Minus zoomst du.
 
+## Ortssuche
+
+karte-suchen = Suchen
+karte-schliessen = Schließen
+karte-suche-label = Ort suchen
+karte-suche-platzhalter = Ort suchen, z. B. Bielefeld
+karte-suche-vorschlaege = Vorschläge
+karte-suche-vorbereitung = Ortsverzeichnis wird vorbereitet …
+karte-suche-nichts = Kein Ort gefunden.
+karte-suche-treffer = { $anzahl } Vorschläge. Mit den Pfeiltasten auswählen, mit Enter springen.
+karte-suche-ziel = Ziel: { $name }
+
+# Arten von Orten (aus OpenStreetMap)
+karte-art-land = Land
+karte-art-region = Region
+karte-art-grossstadt = Großstadt
+karte-art-stadt = Stadt
+karte-art-dorf = Dorf
+karte-art-stadtteil = Stadtteil
+karte-art-ortsteil = Ortsteil
+karte-art-weiler = Weiler
+karte-art-viertel = Viertel
+karte-art-einzelsiedlung = Einzelsiedlung
+karte-art-hof = Hof
+karte-art-kleingaerten = Kleingärten
+karte-art-flurname = Flurname
+karte-art-ort = Ort
+# „Dorf bei Bielefeld“, „Stadtteil von Köln“
+karte-ort-bei = { $art } bei { $ort }
+karte-ort-von = { $art } von { $ort }
+
 ## Position (Festbreitenschrift)
 
 karte-zoomstufe = Zoom { $zoom }

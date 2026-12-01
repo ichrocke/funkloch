@@ -17,6 +17,13 @@
 <body class="kartenseite">
 <header class="kopf">
 <span class="marke"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M12 28a28 28 0 0 1 40 0"/><path d="M20 37a16 16 0 0 1 24 0"/><path class="halo" d="M10 56L54 8" stroke-width="10"/><path d="M10 56L54 8"/></g><circle cx="32" cy="46" r="3" fill="currentColor"/></svg>{{karte-titel}}</span>
+<form class="suche" id="suche" role="search" action="" autocomplete="off">
+<span class="feld"><input type="search" id="suchfeld" placeholder="{{karte-suche-platzhalter}}" aria-label="{{karte-suche-label}}" role="combobox" aria-autocomplete="list" aria-controls="vorschlaege" aria-expanded="false" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+<ul id="vorschlaege" class="vorschlaege" role="listbox" aria-label="{{karte-suche-vorschlaege}}" hidden></ul>
+<span class="meldung" id="suchmeldung" hidden></span></span>
+</form>
+<span class="unsichtbar" id="suchstatus" role="status" aria-live="polite"></span>
+<button type="button" class="knopf" id="suchknopf" aria-controls="suche" aria-expanded="false" data-auf="{{karte-suchen}}" data-zu="{{karte-schliessen}}">{{karte-suchen}}</button>
 <label class="wahl" id="wahl" hidden><span class="unsichtbar">{{karte-paket-wahl}}</span><select id="paket"></select></label>
 <button type="button" class="knopf" id="ganz" disabled>{{karte-ganze-karte}}</button>
 </header>

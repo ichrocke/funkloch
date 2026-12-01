@@ -8,7 +8,7 @@ geladen; die Content-Security-Policy verbietet es zusätzlich.
 ## Aufruf (Modul-Schnittstelle, FUNKLOCH.md §6)
 
 ```
-funkloch-karte --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang de [--base-path /karte]
+funkloch-karte --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang de [--base-path /karte] [--daten <ordner>]
 ```
 
 - `--pack` mehrfach; eine `.pmtiles`-Datei oder ein Ordner (alle `.pmtiles` darin,
@@ -17,6 +17,11 @@ funkloch-karte --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang d
 - Auf stdout steht genau eine Zeile: `{"event":"ready","url":"http://127.0.0.1:<port>/"}`.
   Alle anderen Meldungen gehen nach stderr.
 - `GET /health` → `{"status":"ok","version":"…"}`.
+- `GET /api/search?q=…[&limit=n]` → Ortssuche im einheitlichen Format
+  `[{"title","snippet","url"}]` (siehe „Ortssuche“ unten).
+- `--daten <ordner>` (optional, vom Launcher bei `data_dir = true`): Zwischenspeicher
+  des Ortsverzeichnisses. Ohne die Option wird das Verzeichnis bei jedem Start im
+  Arbeitsspeicher neu aufgebaut.
 - Beenden: SIGTERM/SIGINT (Windows: Strg+C/Konsolen-Schließen) → Ende mit Code 0.
   Außerdem beendet sich das Modul, wenn **stdin eine Pipe ist und geschlossen wird**
   (Launcher abgestürzt) und unter Unix, wenn der Elternprozess verschwindet.
@@ -46,6 +51,147 @@ Für ein späteres Freigabe-Modul, das alle Module unter Pfadpräfixen anbietet
 - Geprüft mit einem Test-Proxy (neue Upstream-Verbindung pro Anfrage) und
   Headless-Chrome: Karte rendert, keine Anfrage verlässt das Gerät.
 
+## Ortssuche
+
+Suchfeld „Ort suchen“ in der Kopfleiste (schmale Fenster: hinter der Schaltfläche
+„Suchen“). Man tippt z. B. „Biele“, bekommt Vorschläge (Name, Art, ggf. „Dorf bei …“,
+„Stadtteil von …“, abweichender Hauptname), wählt einen aus, und die Karte springt dorthin.
+Vollständig offline; die vorhandenen Kartenpakete müssen dafür **nicht** neu gebaut werden.
+
+### Woher die Orte kommen
+
+Die Protomaps-Basemap (v4) hat eine Schicht `places` mit Punkten: `name`, `name:de` (und
+weitere Sprachen), `kind` (`country`, `region`, `locality`, `macrohood`, `neighbourhood`),
+`kind_detail` (`city`, `town`, `village`, `hamlet`, `suburb`, `quarter`, `neighbourhood`,
+`isolated_dwelling`, `farm`, `locality` = Flurname, `allotments`), `population`,
+`population_rank`, `min_zoom`, `wikidata`. Welche Orte auf welcher Zoomstufe stehen
+(gemessen, Deutschland-Paket, Orte im Paketgebiet):
+
+| Zoom | Kacheln | Orte | neu dazu |
+|---|---|---|---|
+| ≤ 6 | wenige | Länder, Großstädte | |
+| 7–9 | 18–206 | + Städte (`town`) | ~2 500 |
+| 10–11 | 739–2 796 | + Dörfer, Ortsteile, erste Weiler | ~37 600 |
+| 12 | 10 699 | + Weiler, Höfe, Stadtteile, Viertel, Flurnamen | ~157 000 |
+| 13 | 41 363 | fast vollständig | ~171 000 |
+| 14 | 161 358 | +0,5 % (fast nur Flurnamen) | ~171 700 |
+
+Deshalb liest das Modul **alle Zoomstufen bis 13** (`SCAN_MAX_ZOOM`). Was darüber
+hinzukäme, sind fast ausschließlich Flurnamen („Auf dem Bergfeld …“); bei NRW fehlen so
+~1 000 von 37 000 Einträgen, bei Bielefeld keiner.
+
+### Verfahren (`src/pmtiles.rs`, `src/packs.rs`, `src/mvt.rs`, `src/orte.rs`)
+
+- **PMTiles v3 selbst lesen**: Wurzel- und Blattverzeichnisse (gzip, Varints,
+  Kachelnummern als Delta, `run_length` 0 = Blattverweis), Hilbert-Kachelnummern ↔ z/x/y.
+  Blätter außerhalb der gesuchten Zoomstufen werden übersprungen. Obergrenzen:
+  Verzeichnis entpackt ≤ 32 MiB, Kachel ≤ 16 MiB (komprimiert und entpackt), Anzahl
+  Einträge gegen Datenlänge geprüft, Verschachtelung ≤ 3, Bereiche gegen Dateilänge,
+  alle Additionen mit Überlaufprüfung. Kaputte Verzeichnisse → Fehler für dieses Paket,
+  kaputte Kacheln → werden gezählt und übersprungen. Keine Panik.
+- **Eigener MVT-Leser** (~250 Zeilen): findet nur die Schicht `places`, liest Schlüssel,
+  Werte, Eigenschaften und den ersten Punkt. Kleiner als eine Protobuf-Abhängigkeit;
+  `flate2` war schon da. Keine neue Abhängigkeit.
+- **Streamend und parallel**: Ein Thread läuft durch die Verzeichnisse und reicht
+  Stapel von 64 Kacheln über eine begrenzte Warteschlange (2 Stapel je Arbeiter) an
+  bis zu 4 Arbeiter-Threads (halbe CPU-Zahl), die je eine Kachel lesen, entpacken und
+  dekodieren. Speicher: eine Kachel je Arbeiter plus die Orte.
+- **Dubletten**: Derselbe Ort steht in vielen Kacheln, Zoomstufen und Paketen. Gleicher
+  Anzeigename + Abstand unter einer Schwelle (Großstadt 25 km, Stadt 5 km, sonst 1,5 km,
+  plus Rasterungenauigkeit der Zoomstufe; Länder immer) = ein Ort. Die Koordinate aus der
+  höchsten Zoomstufe gewinnt; Einwohner = Maximum.
+- **Name**: `name:de`, sonst `name`; ein abweichender Hauptname wird mit angezeigt und ist
+  ebenfalls suchbar („Brüssel · Bruxelles - Brussel“).
+- **Datenreichweite je Ort** (`zmax`): innerhalb der Paketausdehnung die höchste
+  Zoomstufe des Pakets, außerhalb die Zoomstufe, auf der der Ort gefunden wurde. Der Sprung
+  geht auf eine Zoomstufe je Art (Land 5, Großstadt 11, Stadt 12, Dorf/Stadtteil 13,
+  Weiler/Ortsteil 14, sonst 15), höchstens `zmax`. So zoomt ein Treffer aus der
+  Weltübersicht (Paris) nur bis 6.
+- **Unterscheidung**: nächste größere Stadt im Umkreis („Dorf bei Bielefeld“, „Stadtteil
+  von Köln“); Städte bekommen die Angabe nur, wenn es einen gleichnamigen Ort gibt
+  („Neustadt · Stadt bei Lübeck“ / „… bei Freiburg im Breisgau“).
+
+### Suche
+
+- Vergleich auf vereinheitlichtem Text: klein, ohne Akzente, ß → ss, Satz- und
+  Trennzeichen → Leerzeichen. Jeder Name steht zweimal im Index, mit ä → a und mit
+  ä → ae; die Anfrage wird ebenso zweifach geprüft. Damit finden „Köln“, „Koeln“, „koln“
+  Köln, ohne dass „Neuenk…“ Neunkirchen findet. (Nicht gefunden wird „Bad Oyn“ für „Bad
+  Oeynhausen“ – dort steht im Namen wirklich „oe“.)
+- Präfix eines Wortanfangs; Leerzeichen und Bindestriche zählen nicht („bad oeyn“,
+  „Bad-Oeyn“, „badoeyn“, „oeynh“ finden Bad Oeynhausen; „hausen“ nicht).
+- Reihenfolge: Bedeutung der Art (Land/Großstadt, Stadt, Dorf/Stadtteil, Weiler/Ortsteil,
+  Viertel/Hof, Flurname), dann ganzer Name vor Teil, Einwohner, Wortanfang vor späterem
+  Wort, Alphabet. Höchstens 20 Treffer (`limit`, max. 50). Lineare Suche über alle
+  Schlüssel: ~10 ms bei 600 000 Orten.
+
+### Schnittstelle
+
+- `GET /api/search?q=…` (§6): `[{"title":"Bielefeld","snippet":"Großstadt",
+  "url":"/karte/?ziel=52.01910,8.53100#11/52.01910/8.53100"}]`. `url` beginnt mit dem
+  `--base-path`. Während des Aufbaus: **503** mit `Retry-After: 2` und `[]`.
+- `GET /api/orte?q=…` (für die eigene Oberfläche): `{"bereit":true,"treffer":[{"name",
+  "zusatz","lon","lat","zoom","url"}]}`; während des Aufbaus `{"bereit":false,…}` → die
+  Oberfläche zeigt „Ortsverzeichnis wird vorbereitet …“ und fragt jede Sekunde nach.
+- Kartenansicht per Adresse: `#zoom/breite/länge` (MapLibre-Hash, war schon da);
+  `?ziel=breite,länge` markiert das Ziel kurz (Ring in Akzentfarbe, ~8 s, ohne
+  Animation bei `prefers-reduced-motion`) und wird danach aus der Adresse entfernt.
+- Ist ein einzelnes Paket ausgewählt, das den Ort nicht enthält, wechselt die Ansicht auf
+  „Alle zusammen“.
+- Vorschlagsliste wie im Wiki: eigene Liste (kein `<datalist>`), ARIA combobox/listbox,
+  Pfeiltasten, Enter (ohne Auswahl: erster Treffer), Esc (zweimal: auf dem Handy Suche
+  zuklappen), Klick daneben/Fokusverlust schließt, höchstens gut 8 Zeilen sichtbar,
+  danach Scrollen. Nur Textzeilen, Farben nur über `var(--…)`, CSP unverändert.
+
+### Messwerte (MacBook, Apple Silicon, Release, 4 Arbeiter, Dateien im Seitencache)
+
+| Paket | Größe | Orte | Aufbau neu | aus Zwischenspeicher | Index im RAM | Zwischenspeicher | RSS-Spitze |
+|---|---|---|---|---|---|---|---|
+| Bielefeld | 23 MB | 656 | 0,05 s | < 0,02 s | < 1 MB | 12 KB | 10 MB |
+| Bremen | 23 MB | 783 | 0,02 s | < 0,02 s | < 1 MB | 14 KB | 10 MB |
+| Welt (z0–6) | 45 MB | 6 217 | 0,1 s | < 0,02 s | < 1 MB | 132 KB | 12 MB |
+| NRW | 883 MB | 44 051 | 0,4 s | < 0,02 s | 3 MB | 615 KB | 21 MB |
+| Deutschland (z0–14) | 2,5 GB | 215 858 | 1,9 s | 0,3 s | 15 MB | 3,0 MB | 51 MB |
+| Europa (z0–10) | 1,4 GB | 299 447 | 3,0 s | 0,3 s | 21 MB | 4,6 MB | 69 MB |
+| alle 23 Pakete | 11 GB | 604 244 | 10,6 s | 0,9 s | 43 MB | 16 MB | 154 MB |
+
+(RSS = ganzer Prozess; ohne Ortsverzeichnis ~10–13 MB.) Einfädig braucht Deutschland
+gut 5 s; bei kaltem Seitencache kommt das Lesen der 1,7 GB Kacheldaten (z0–13) dazu.
+
+**Entscheidung**: Aufbau beim Start **im Hintergrund**, zwischengespeichert, wenn
+`--daten` da ist (`<daten>/orte/<paket>.orte`: Kennung aus Dateiname, Größe, Änderungszeit
+und `SCAN_MAX_ZOOM`, dann gzip; ändert sich das Paket oder ist die Datei kaputt, wird neu
+gebaut). Ohne `--daten` ist der Neuaufbau für einzelne Pakete billig genug (≤ 3 s) und
+das Modul funktioniert genauso. Die Karte ist während des Aufbaus sofort bedienbar (eigener
+Thread; geprüft: Zoom-Knopf reagiert, `/api/search` antwortet 503).
+
+### Grenzen
+
+- Bundesländer/Regionen: In den Paketen (Protomaps-Build 2026-11) gibt es keine Punkte
+  mit `kind=region` – nicht suchbar. Länder nur aus den niedrigen Zoomstufen (Name und
+  Mittelpunkt aus Natural Earth).
+- Orte, die erst ab Zoom 14 in den Kacheln stehen (≈ 0,5–2,5 %, fast nur Flurnamen),
+  fehlen. Postleitzahlen und Ortsteile ohne eigenen OSM-Punkt fehlen ebenfalls.
+- Detailpakete enthalten auf niedrigen Zoomstufen Kacheln weit über ihr Gebiet hinaus;
+  daher findet z. B. das Bielefeld-Paket allein auch Paris (Sprung dann nur bis Zoom ~5).
+- Gleichnamige Großstädte (Birmingham GB/US) haben keine Unterscheidung (kein Land je Ort).
+- Die Umlaut-Toleranz gilt in eine Richtung: „ö“ in der Eingabe findet „oe“ im Namen und
+  umgekehrt, aber „o“ findet kein „oe“.
+- Zwischenspeicher von Paketen, die nicht mehr geladen werden, bleiben liegen (klein).
+
+### Nächster Schritt: Straßensuche (eingeschätzt, nicht umgesetzt)
+
+Mit demselben Verfahren machbar: Die Schicht `roads` hat `name` (und `name:de`) ab Zoom
+~12, vollständig auf der höchsten Stufe. Gemessen (z14, ein Eintrag je Name und z12-Kachel
+≈ 5–10 km): **NRW 233 000 Einträge / 109 000 Namen, 1,1 s; Deutschland 1,4 Mio. Einträge
+/ 500 000 Namen, 7,3 s einfädig (~2 s mit 4 Threads)**. Index etwa 6–7× so groß wie das
+Ortsverzeichnis: ~90–100 MB RAM für Deutschland in der jetzigen Form, Zwischenspeicher
+~20 MB gzip. Sinnvoll erst mit kompakterem Index (sortierte Schlüssel statt Zeichenketten
+je Eintrag, Treffer nach Ort gruppieren: „Hauptstraße · Bielefeld“) und Nachladen nur auf
+Anfrage. Hausnummern: nur `addr_housenumber` an Gebäuden, ohne Straßennamen – eine
+Adresssuche bräuchte eine räumliche Zuordnung zur nächsten Straße (ungenau) oder ein
+eigenes Adresspaket beim Paketbau.
+
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt
 
 Das Modul liefert die PMTiles-Dateien **per HTTP-Range** aus; das Frontend liest
@@ -59,9 +205,10 @@ Dekompression im Server – mehr Code, mehr Abhängigkeiten, größeres Binary. 
 Range-Variante braucht nur Dateizugriff: positionsbasiertes Lesen
 (`read_at`/`seek_read`, also ohne gemeinsamen Dateizeiger, auch unter Windows),
 `u64`-Offsets (Dateien > 4 GB, getestet mit einer 5-GiB-Sparse-Datei), korrekte
-206/416, `ETag`, `If-Range`, `If-None-Match`, `HEAD`. Der Server liest selbst nur
-den 127-Byte-Kopf (Ausdehnung, Zoomstufen, Kacheltyp) und die Metadaten
-(Namensnennung).
+206/416, `ETag`, `If-Range`, `If-None-Match`, `HEAD`. Für die Auslieferung liest
+der Server selbst nur den 127-Byte-Kopf (Ausdehnung, Zoomstufen, Kacheltyp) und die
+Metadaten (Namensnennung); für das Ortsverzeichnis zusätzlich Verzeichnisse und Kacheln
+(siehe „Ortssuche“).
 
 HTTP: `tiny_http` (MIT/Apache-2.0, synchron, 8 Threads). Mehrere Byte-Spannen in
 einer Anfrage werden bewusst nicht unterstützt (dann 200 mit ganzer Datei, wie
@@ -105,7 +252,7 @@ eingebettet und komprimiert ausgeliefert.
 | MapLibre GL JS (`maplibre-gl.mjs`, `-worker.mjs`, `.css`) | 6.19.0 | BSD-3-Clause | 1 728 KB | 466 KB |
 | pmtiles.js (enthält fflate 0.8, MIT) | 4.5.0 | BSD-3-Clause + MIT | 20 KB | 8 KB |
 | Noto Sans Regular + Medium, Glyphen-PBF | basemaps-assets `028c18f` | OFL-1.1 | 1 133 KB | 655 KB |
-| eigene Oberfläche (`web/`) | – | MIT OR Apache-2.0 | 12 KB | – |
+| eigene Oberfläche (`web/`) | – | MIT OR Apache-2.0 | 27 KB | – |
 
 Schriften: zwei Schnitte (Regular für alles, Medium für große Orte und Länder),
 je sechs Unicode-Bereiche: 0–255 (Latin-1, Deutsch), 256–511 und 512–767
@@ -114,7 +261,7 @@ je sechs Unicode-Bereiche: 0–255 (Latin-1, Deutsch), 256–511 und 512–767
 (z. B. Vietnamesisch, Arabisch): Der Server antwortet mit einer leeren Glyphen-Datei,
 diese Zeichen fehlen dann. Chinesisch/Japanisch/Koreanisch zeichnet MapLibre mit
 der Systemschrift. Kursiv (für Gewässer üblich) wurde zugunsten der Größe weggelassen.
-Größe des Release-Binaries (macOS arm64): ca. 2,1 MB.
+Größe des Release-Binaries (macOS arm64): ca. 2,2 MB (2 223 072 Byte mit Ortssuche).
 
 Version 6 von MapLibre ist ESM-only; der Worker wird als Modul-Worker von derselben
 Herkunft geladen (`worker-src 'self'`, `blob:` nur als Notweg erlaubt).
@@ -132,8 +279,9 @@ pmtiles extract https://build.protomaps.com/20261128.pmtiles deutschland-z7.pmti
 pmtiles show bielefeld.pmtiles                     # Kopf und Metadaten prüfen
 ```
 
-Kartendaten gehören nicht ins Repo. Für Tests erzeugen die Tests eine synthetische
-PMTiles-Datei (nur Kopf + Füllbytes).
+Kartendaten gehören nicht ins Repo. Für Tests erzeugen die Tests synthetische
+PMTiles-Dateien: nur Kopf + Füllbytes (Range-Auslieferung, kaputtes Paket) bzw. mit
+echten Verzeichnissen (auch Blattverzeichnis) und handgebauten Vektorkacheln (Ortssuche).
 
 Namensnennung: Daten © OpenStreetMap-Mitwirkende (ODbL 1.0); die Schicht `landcover`
 (Zoom 0–7) stammt aus ESA WorldCover (CC BY 4.0), Übersichtsdaten aus Natural Earth
@@ -167,14 +315,15 @@ Metadaten jedes geladenen Pakets (als Text, HTML entfernt und maskiert).
 
 ## Offene Punkte
 
-- **Ortssuche**: Protomaps-Kacheln enthalten Namen nur in den jeweils sichtbaren
-  Kacheln. Für eine Suche bräuchte es einen Ortsindex pro Paket, z. B. beim
-  Paketbau aus der `places`-Schicht (oder aus OSM-Daten) eine kleine Datei
-  (Name, Art, Einwohnerzahl, Koordinate; sortiert, ggf. gzip) neben dem `.pmtiles`.
-  Das Modul lädt sie, sucht per Präfix/Normalisierung (Umlaute, ß) und bietet
-  `GET /api/search?q=…` im einheitlichen Format (§6) an; die Oberfläche bekommt
-  ein Suchfeld mit Trefferliste und springt per `flyTo`. Ohne Index ginge nur
-  eine Suche über bereits geladene Kacheln – zu unvollständig für Laien.
+- **Ortssuche** (umgesetzt, siehe oben). Für den Zwischenspeicher fehlt noch die
+  Einbindung: `[package.metadata.funkloch] data_dir = true` im Cargo.toml des Moduls,
+  damit `make-module.sh` `data_dir = true` in `module.toml` schreibt und der Launcher
+  `--daten <datenverzeichnis>/moduldaten/funkloch-karte` übergibt. Ohne das läuft alles,
+  nur ohne Zwischenspeicher. (Bewusst noch nicht gesetzt: Mit `data_dir = true` weist
+  der Launcher im Info-Bereich und beim Entfernen auf liegenbleibende Moduldaten hin –
+  das sollte zusammen mit dem Launcher entschieden werden. Ältere Launcher ignorieren das
+  Feld; das Modul läuft dann ohne `--daten`.)
+- **Straßensuche**: siehe „Nächster Schritt“ oben.
 - **Höhenlinien/Relief**: bräuchten ein eigenes Höhenpaket (Raster-DEM als
   PMTiles, z. B. aus Copernicus GLO-30, Lizenz prüfen) und `raster-dem`/`hillshade`
   im Stil; Höhenlinien per `maplibre-contour` (BSD-3) wären möglich, kosten aber Größe.

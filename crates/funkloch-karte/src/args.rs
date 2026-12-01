@@ -18,6 +18,9 @@ pub struct Args {
     pub lang: String,
     /// Pfadpräfix, unter dem ein Reverse-Proxy das Modul anbietet (z. B. `/karte`).
     pub base_path: String,
+    /// Eigener Datenordner (vom Launcher bei `data_dir = true`); hier liegt der
+    /// Zwischenspeicher des Ortsverzeichnisses. Ohne: nur im Arbeitsspeicher.
+    pub daten: Option<PathBuf>,
 }
 
 impl Default for Args {
@@ -28,6 +31,7 @@ impl Default for Args {
             packs: Vec::new(),
             lang: "de".into(),
             base_path: "/".into(),
+            daten: None,
         }
     }
 }
@@ -49,6 +53,7 @@ Funkloch Karte – Offline-Karten im Browser
 
 Aufruf:
   funkloch-karte [--bind <adresse>] [--port <port>] [--pack <pfad>]… [--lang <sprache>]
+                 [--daten <ordner>] [--base-path <pfad>]
 
   --bind <adresse>  Netzwerkadresse (Standard 127.0.0.1 = nur dieser Rechner;
                     0.0.0.0 = im lokalen Netz sichtbar)
@@ -59,6 +64,8 @@ Aufruf:
   --base-path <pfad>
                     Pfadpräfix hinter einem Reverse-Proxy (Standard /, z. B. /karte);
                     das Modul selbst wird weiter unter / angesprochen
+  --daten <ordner>  Ordner für den Zwischenspeicher des Ortsverzeichnisses
+                    (ohne: Verzeichnis wird bei jedem Start neu aufgebaut)
   --version         Version anzeigen
 ";
 
@@ -99,6 +106,7 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
             "--pack" => out.packs.push(PathBuf::from(value("--pack")?)),
             "--lang" => out.lang = value("--lang")?.to_string_lossy().into_owned(),
             "--base-path" => out.base_path = value("--base-path")?.to_string_lossy().into_owned(),
+            "--daten" => out.daten = Some(PathBuf::from(value("--daten")?)),
             other => return Err(format!("unbekanntes Argument: {other}")),
         }
     }
@@ -127,6 +135,8 @@ mod tests {
             "de",
             "--base-path",
             "/karte",
+            "--daten",
+            "/tmp/moduldaten/funkloch-karte",
         ])
         .unwrap() else {
             panic!("erwartet Run")
@@ -139,6 +149,10 @@ mod tests {
         );
         assert_eq!(a.lang, "de");
         assert_eq!(a.base_path, "/karte");
+        assert_eq!(
+            a.daten,
+            Some(PathBuf::from("/tmp/moduldaten/funkloch-karte"))
+        );
     }
 
     #[test]
@@ -147,6 +161,7 @@ mod tests {
         assert_eq!(run(&["--version"]).unwrap(), Command::Version);
         assert!(run(&["--port", "70000"]).is_err());
         assert!(run(&["--port"]).is_err());
+        assert!(run(&["--daten"]).is_err());
         assert!(run(&["--bind", "localhost"]).is_err());
         assert!(run(&["--gibtsnicht"]).is_err());
         let Command::Run(a) = run(&["--bind", "[::1]"]).unwrap() else {

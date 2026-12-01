@@ -10,6 +10,7 @@ use funkloch_core::theme::{self, Palette, Theme};
 use serde_json::json;
 
 use crate::assets::{self, Asset};
+use crate::orte::{self, Kind, Orte};
 use crate::packs::{Pack, RangeReader};
 use crate::range::{self, Range};
 use crate::stil::{self, MapColorSet, Mode};
@@ -50,6 +51,13 @@ pub struct App {
     karten_json: Vec<u8>,
     theme_css: String,
     favicon: String,
+    /// Ortsverzeichnis (wird im Hintergrund aufgebaut, siehe `main`).
+    pub orte: Orte,
+    /// Bezeichnungen der Ortsarten (Reihenfolge wie [`Kind::ALL`]).
+    kind_labels: Vec<String>,
+    /// Vorlagen „{$art} bei {$ort}“ und „{$art} von {$ort}“.
+    near_template: String,
+    part_template: String,
 }
 
 /// Inhalt einer Antwort.
@@ -169,7 +177,12 @@ impl App {
         let lizenzen_html = lizenzen(texts, base, &packs);
         let theme_css = theme_css(&theme);
         let favicon = favicon(&theme.light, &theme.dark);
+        let kind_labels = Kind::ALL.iter().map(|k| texts.tr(k.text_key())).collect();
         App {
+            orte: Orte::default(),
+            kind_labels,
+            near_template: texts.tr("karte-ort-bei"),
+            part_template: texts.tr("karte-ort-von"),
             packs,
             port,
             lan,
@@ -276,6 +289,8 @@ impl App {
             "/health" => Reply::json(&json!({ "status": "ok", "version": VERSION }))
                 .header("Cache-Control", "no-store"),
             "/api/karten" => Reply::bytes(200, "application/json", self.karten_json.clone()),
+            "/api/search" => self.search(url, true),
+            "/api/orte" => self.search(url, false),
             "/theme.css" => Reply::bytes(
                 200,
                 "text/css; charset=utf-8",
@@ -303,6 +318,83 @@ impl App {
                 Reply::text(404, "Nicht gefunden / not found\n".into())
             }
         }
+    }
+
+    /// Beschreibung eines Treffers: „Dorf bei Bielefeld“, „Stadtteil von Köln“,
+    /// ggf. mit dem Hauptnamen („Großstadt · Bruxelles - Brussel“).
+    fn snippet(&self, hit: &orte::Hit<'_>) -> String {
+        let i = Kind::ALL.iter().position(|k| *k == hit.kind).unwrap_or(0);
+        let art = self.kind_labels.get(i).cloned().unwrap_or_default();
+        let mut s = match hit.parent {
+            Some(parent) => {
+                let t = if hit.kind.is_part() {
+                    &self.part_template
+                } else {
+                    &self.near_template
+                };
+                t.replace("{$art}", &art).replace("{$ort}", parent)
+            }
+            None => art,
+        };
+        if let Some(alt) = hit.alt {
+            s.push_str(" · ");
+            s.push_str(alt);
+        }
+        s
+    }
+
+    /// Adresse der Kartenansicht für einen Ort (mit Pfadpräfix): Position im
+    /// Hash (wie MapLibre ihn schreibt), `ziel` für die kurze Markierung.
+    fn place_url(&self, h: &orte::Hit<'_>) -> String {
+        format!(
+            "{}?ziel={:.5},{:.5}#{}/{:.5}/{:.5}",
+            self.base, h.lat, h.lon, h.zoom, h.lat, h.lon
+        )
+    }
+
+    /// `/api/search?q=…` (einheitliches Format, §6) und `/api/orte?q=…` (für
+    /// die eigene Oberfläche, mit Koordinaten und Zoomstufe).
+    fn search(&self, url: &str, unified: bool) -> Reply {
+        let q = query_param(url, "q").unwrap_or_default();
+        let limit = query_param(url, "limit")
+            .and_then(|l| l.parse::<usize>().ok())
+            .unwrap_or(orte::DEFAULT_HITS)
+            .clamp(1, orte::MAX_HITS);
+        let Some(index) = self.orte.get() else {
+            // Noch im Aufbau: einheitliche Suche antwortet „später nochmal“,
+            // die Oberfläche zeigt „Ortsverzeichnis wird vorbereitet …“.
+            let reply = if unified {
+                Reply::bytes(503, "application/json", &b"[]"[..]).header("Retry-After", "2")
+            } else {
+                Reply::json(&json!({ "bereit": false, "treffer": [] }))
+            };
+            return reply.header("Cache-Control", "no-store");
+        };
+        let q: String = q.chars().take(100).collect();
+        let hits = index.search(&q, limit);
+        let body = if unified {
+            json!(hits
+                .iter()
+                .map(|h| json!({
+                    "title": h.name,
+                    "snippet": self.snippet(h),
+                    "url": self.place_url(h),
+                }))
+                .collect::<Vec<_>>())
+        } else {
+            json!({
+                "bereit": true,
+                "treffer": hits.iter().map(|h| json!({
+                    "name": h.name,
+                    "zusatz": self.snippet(h),
+                    "lon": (h.lon * 1e5).round() / 1e5,
+                    "lat": (h.lat * 1e5).round() / 1e5,
+                    "zoom": h.zoom,
+                    "url": self.place_url(h),
+                })).collect::<Vec<_>>(),
+            })
+        };
+        Reply::json(&body).header("Cache-Control", "no-store")
     }
 
     /// `/stil/<paket|alle|leer>/<hell|dunkel>.json`
@@ -436,6 +528,37 @@ pub fn percent_decode(s: &str) -> Option<String> {
         return None;
     }
     Some(text)
+}
+
+/// Wert eines Parameters aus dem Abfrageteil einer Adresse (`+` = Leerzeichen).
+pub fn query_param(url: &str, name: &str) -> Option<String> {
+    let query = url.split_once('?')?.1.split('#').next()?;
+    let raw = query.split('&').find_map(|kv| match kv.split_once('=') {
+        Some((k, v)) if k == name => Some(v),
+        None if kv == name => Some(""),
+        _ => None,
+    })?;
+    let b = raw.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'%' => {
+                let hex = raw.get(i + 1..i + 3)?;
+                out.push(u8::from_str_radix(hex, 16).ok()?);
+                i += 3;
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            c => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
 }
 
 fn fill(template: &str, texts: &Texts, base: &str) -> String {
@@ -820,5 +943,107 @@ mod tests {
         let mut out = Vec::new();
         rd.read_to_end(&mut out).unwrap();
         assert_eq!((len, out), (3, vec![7, 7, 7]));
+    }
+
+    #[test]
+    fn query_params() {
+        assert_eq!(
+            query_param("/api/search?q=bad+oeyn&limit=3", "q").unwrap(),
+            "bad oeyn"
+        );
+        assert_eq!(query_param("/api/search?q=K%C3%B6ln", "q").unwrap(), "Köln");
+        assert_eq!(query_param("/api/search?x=1&q=", "q").unwrap(), "");
+        assert_eq!(
+            query_param("/api/search?q=a%2F..%2Fb#x", "q").unwrap(),
+            "a/../b"
+        );
+        assert!(query_param("/api/search?q=%zz", "q").is_none());
+        assert!(query_param("/api/search?q=%ff", "q").is_none());
+        assert!(query_param("/api/search", "q").is_none());
+    }
+
+    fn body_json(r: Reply) -> (u16, serde_json::Value) {
+        let status = r.status;
+        let Body::Bytes(b) = r.body else { panic!() };
+        (status, serde_json::from_slice(&b).unwrap())
+    }
+
+    fn sample_index() -> orte::Index {
+        let p = |name: &str, kind, lon, lat, zmax| orte::Place {
+            name: name.into(),
+            alt: None,
+            kind,
+            population: 0,
+            lon,
+            lat,
+            zoom: 13,
+            zmax,
+        };
+        orte::Index::new(vec![
+            p("Bielefeld", Kind::City, 8.531, 52.0191, 15),
+            p("Brackwede", Kind::Suburb, 8.5163, 51.9875, 15),
+            p("Paris", Kind::City, 2.35, 48.85, 6),
+        ])
+    }
+
+    #[test]
+    fn search_api_while_building_and_after() {
+        let (t, _) = Texts::load("de");
+        let mut a = App::new(Vec::new(), &t, 8123, false, "/karte/");
+        let h = [("Host", "127.0.0.1:8123")];
+        // Während des Aufbaus: 503 mit Retry-After (einheitlich), „bereit: false“ (Oberfläche).
+        let r = a.handle("GET", "/api/search?q=Biele", &h);
+        assert_eq!(r.status, 503);
+        assert!(r
+            .headers
+            .iter()
+            .any(|(k, v)| *k == "Retry-After" && v == "2"));
+        assert_eq!(body_json(r).1, json!([]));
+        let (s, v) = body_json(a.handle("GET", "/karte/api/orte?q=Biele", &h));
+        assert_eq!((s, &v["bereit"]), (200, &json!(false)));
+
+        a.orte = Orte::ready(sample_index());
+        let (s, v) = body_json(a.handle("GET", "/api/search?q=biele", &h));
+        assert_eq!(s, 200);
+        assert_eq!(
+            v,
+            json!([{
+                "title": "Bielefeld",
+                "snippet": "Großstadt",
+                "url": "/karte/?ziel=52.01910,8.53100#11/52.01910/8.53100",
+            }])
+        );
+        let (_, v) = body_json(a.handle("GET", "/karte/api/search?q=brack", &h));
+        assert_eq!(v[0]["snippet"], "Stadtteil von Bielefeld");
+        // Zoom auf vorhandene Daten begrenzt (Paris nur in der Weltübersicht bis z6).
+        let (_, v) = body_json(a.handle("GET", "/api/orte?q=Paris", &h));
+        assert_eq!(v["bereit"], true);
+        let t0 = &v["treffer"][0];
+        assert_eq!(
+            (t0["name"].as_str(), t0["zoom"].as_u64()),
+            (Some("Paris"), Some(6))
+        );
+        assert_eq!(t0["lon"], 2.35);
+        assert_eq!(
+            t0["url"],
+            "/karte/?ziel=48.85000,2.35000#6/48.85000/2.35000"
+        );
+        // Grenzen: leere Anfrage, limit.
+        assert_eq!(
+            body_json(a.handle("GET", "/api/search?q=", &h)).1,
+            json!([])
+        );
+        assert_eq!(body_json(a.handle("GET", "/api/search", &h)).1, json!([]));
+        let (_, v) = body_json(a.handle("GET", "/api/search?q=b&limit=1", &h));
+        assert_eq!(v.as_array().unwrap().len(), 1);
+        let (_, v) = body_json(a.handle("GET", "/api/search?q=b&limit=0", &h));
+        assert_eq!(v.as_array().unwrap().len(), 1, "mindestens 1");
+        let long = format!("/api/search?q={}", "a".repeat(5000));
+        assert_eq!(a.handle("GET", &long, &h).status, 200);
+        // Ohne Pfadpräfix beginnt die Adresse mit „/“.
+        let mut b = App::new(Vec::new(), &t, 8123, false, "/");
+        b.orte = Orte::ready(sample_index());
+        let (_, v) = body_json(b.handle("GET", "/api/search?q=Biele", &h));
+        assert_eq!(v[0]["url"], "/?ziel=52.01910,8.53100#11/52.01910/8.53100");
     }
 }

@@ -15,6 +15,9 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Funkloch Karte: Ortssuche – Suchfeld „Ort suchen“ mit Vorschlägen (Stadt, Dorf,
+  Stadtteil …), Sprung auf die Karte und kurze Markierung; vollständig offline aus den
+  vorhandenen Kartenpaketen. Das Ortsverzeichnis wird zwischengespeichert.
 - Auf USB-Stick weitergeben: In der Bibliothek schreibt „Auf USB-Stick weitergeben …“
   Funkloch für alle Systeme sowie ausgewählte Programme und Inhalte auf einen Stick.
   Andere installieren davon ohne Internet; geprüft wird wie immer (Signatur, SHA-256).

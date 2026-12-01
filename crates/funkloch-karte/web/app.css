@@ -27,6 +27,31 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 #ganz:disabled{color:var(--muted)}
 .zurueck{margin-left:auto;font-size:var(--size-small)}
 
+/* Ortssuche: Feld in der Kopfleiste, Vorschläge schweben darunter über der Karte
+   (nur Textzeilen, höchstens gut 8 Zeilen, darüber mit Scrollbalken). */
+.kopf{z-index:10}
+.suche{display:flex;flex:0 1 calc(var(--space) * 36);min-width:0;margin:0}
+.feld{position:relative;display:block;flex:1;min-width:0}
+.suche input{display:block;width:100%;min-width:0;font:inherit;font-size:var(--size-small);color:var(--text);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);min-height:calc(var(--space) * 5);padding:0 var(--space)}
+.suche input:focus{border-color:var(--text)}
+.suche input::placeholder{color:var(--muted);opacity:1}
+.vorschlaege,.suche .meldung{position:absolute;top:100%;left:0;width:max(100%, calc(var(--space) * 44));max-width:calc(100vw - var(--space) * 2);margin:calc(var(--space) / 2) 0 0;background:var(--surface);border:var(--line-width) solid var(--text);border-radius:var(--radius);z-index:20;font-size:var(--size-small)}
+.vorschlaege{padding:0;list-style:none;max-height:calc(8.5 * (1.5em + var(--space) * 1.5));max-height:min(calc(8.5 * (1.5em + var(--space) * 1.5)), 60vh);overflow-y:auto;overscroll-behavior:contain}
+.vorschlaege li{padding:calc(var(--space) * 0.75) var(--space);border-bottom:var(--line-width) solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.vorschlaege li:last-child{border-bottom:0}
+.vorschlaege .zusatz{color:var(--muted);margin-left:calc(var(--space) / 2)}
+.vorschlaege li[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.vorschlaege li[aria-selected="true"] .zusatz{color:inherit}
+.suche .meldung{display:block;padding:calc(var(--space) * 0.75) var(--space);color:var(--muted)}
+#suchknopf{display:none;white-space:nowrap}
+
+/* Ziel nach dem Sprung: Ring in Akzentfarbe, pulsiert kurz, verblasst dann. */
+.ziel{width:calc(var(--space) * 8);height:calc(var(--space) * 8);pointer-events:none;transition:opacity .8s}
+.ziel .ring{position:absolute;inset:0;border-radius:50%;border:calc(var(--line-width) * 2) solid var(--accent);box-shadow:0 0 0 var(--line-width) var(--bg),inset 0 0 0 var(--line-width) var(--bg);animation:ziel 1.2s ease-out 3}
+.ziel.weg{opacity:0}
+@keyframes ziel{0%{transform:scale(2.2);opacity:0}40%{opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.ziel .ring{animation:none}}
+
 /* Karte */
 .kartenseite{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
 .bereich{position:relative;flex:1;min-height:0}
@@ -62,6 +87,15 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .wert{font-family:var(--font-mono);font-size:var(--size-small)}
 .neben{color:var(--muted);font-size:var(--size-small)}
 .volltext{font-size:var(--size-small);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--muted)}
+
+/* Schmale Fenster: Suchfeld hinter „Suchen“; aufgeklappt füllt es die Kopfleiste. */
+@media (max-width:700px){
+#suchknopf{display:block;order:1}
+.suche{display:none}
+.suche-offen .suche{display:flex;flex:1 1 auto}
+.suche-offen .kopf>:not(.suche):not(#suchknopf):not(.unsichtbar){display:none}
+.vorschlaege,.suche .meldung{width:100%}
+}
 
 @media (max-width:480px){
 .kopf{padding-left:var(--space);padding-right:var(--space);gap:var(--space)}

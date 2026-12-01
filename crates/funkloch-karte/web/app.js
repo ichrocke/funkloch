@@ -194,7 +194,221 @@ async function start() {
   zeigePosition();
 }
 
-start().catch((e) => {
+// ---------------------------------------------------------------------------
+// Ortssuche: eigene Vorschlagsliste (wie im Wiki) – schließt zuverlässig,
+// scrollt, per Tastatur bedienbar, nur Textzeilen.
+
+let zielMarke = null;
+let zielTimer = null;
+
+// Kurze, dezente Markierung des Ziels (Ring in Akzentfarbe, verblasst).
+function markiere(lon, lat, name) {
+  if (!map) return;
+  if (zielMarke) zielMarke.remove();
+  clearTimeout(zielTimer);
+  const el = document.createElement('div');
+  el.className = 'ziel';
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', T['karte-suche-ziel'].replace('{$name}', name || ''));
+  const ring = document.createElement('span');
+  ring.className = 'ring';
+  el.append(ring);
+  zielMarke = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
+  zielTimer = setTimeout(() => {
+    el.classList.add('weg');
+    zielTimer = setTimeout(() => { if (zielMarke) { zielMarke.remove(); zielMarke = null; } }, 800);
+  }, 8000);
+}
+
+function enthalten(p, lon, lat) {
+  return p.welt || (lon >= p.bounds[0] && lon <= p.bounds[2] && lat >= p.bounds[1] && lat <= p.bounds[3]);
+}
+
+// Zum Ort springen. Zeigt die Auswahl ein Paket ohne diesen Ort, wird auf
+// „Alle zusammen“ gewechselt. Die Zoomstufe begrenzt schon der Server auf die
+// vorhandenen Daten.
+async function springe(t) {
+  if (!map) return;
+  if (auswahl !== 'alle' && info.karten.length > 1 && !aktuell.some((p) => enthalten(p, t.lon, t.lat))) {
+    $('paket').value = 'alle';
+    await wechsle('alle');
+  }
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const weit = map.getCenter().distanceTo(new maplibregl.LngLat(t.lon, t.lat)) > 2e6;
+  const ziel = { center: [t.lon, t.lat], zoom: Math.min(t.zoom, map.getMaxZoom()) };
+  if (ruhig || weit) map.jumpTo(ziel); else map.flyTo({ ...ziel, duration: 1200 });
+  markiere(t.lon, t.lat, t.name);
+}
+
+function sucheEinrichten() {
+  const form = $('suche');
+  const input = $('suchfeld');
+  const list = $('vorschlaege');
+  const meldung = $('suchmeldung');
+  const status = $('suchstatus');
+  const knopf = $('suchknopf');
+  let timer = null;
+  let ticket = 0;      // veraltete Antworten verwerfen
+  let items = [];
+  let active = -1;
+
+  const isOpen = () => !list.hidden;
+
+  function melde(text) {
+    meldung.textContent = text || '';
+    meldung.hidden = !text;
+  }
+
+  function mark(i) {
+    const rows = list.children;
+    if (active >= 0 && rows[active]) rows[active].setAttribute('aria-selected', 'false');
+    active = i;
+    if (i >= 0 && rows[i]) {
+      rows[i].setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', rows[i].id);
+      rows[i].scrollIntoView({ block: 'nearest' });
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function close() {
+    ticket++;
+    clearTimeout(timer);
+    list.hidden = true;
+    list.textContent = '';
+    items = [];
+    active = -1;
+    melde('');
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
+
+  function show(hits) {
+    list.textContent = '';
+    items = hits;
+    active = -1;
+    hits.forEach((h, i) => {
+      const li = document.createElement('li');
+      li.id = `vorschlag-${i}`;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', 'false');
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = h.name;
+      const zusatz = document.createElement('span');
+      zusatz.className = 'zusatz';
+      zusatz.textContent = h.zusatz;
+      li.append(name, ' ', zusatz);
+      li.title = `${h.name} – ${h.zusatz}`;
+      li.addEventListener('mousemove', () => { if (active !== i) mark(i); });
+      list.append(li);
+    });
+    list.hidden = hits.length === 0;
+    list.scrollTop = 0;
+    input.setAttribute('aria-expanded', hits.length ? 'true' : 'false');
+    melde(hits.length ? '' : T['karte-suche-nichts']);
+    status.textContent = hits.length
+      ? T['karte-suche-treffer'].replace('{$anzahl}', hits.length)
+      : T['karte-suche-nichts'];
+  }
+
+  function go(i) {
+    const t = items[i];
+    if (!t) return;
+    close();
+    input.value = t.name;
+    input.blur();
+    if (document.body.classList.contains('suche-offen')) klappe(false);
+    springe(t);
+  }
+
+  function frage(q, mine) {
+    fetch(`api/orte?limit=20&q=${encodeURIComponent(q)}`)
+      .then((r) => (r.ok ? r.json() : { bereit: true, treffer: [] }))
+      .then((a) => {
+        // Nur anzeigen, wenn das Feld noch aktiv ist und der Text noch stimmt.
+        if (mine !== ticket || document.activeElement !== input) return;
+        if (!a.bereit) {
+          list.hidden = true;
+          input.setAttribute('aria-expanded', 'false');
+          melde(T['karte-suche-vorbereitung']);
+          status.textContent = T['karte-suche-vorbereitung'];
+          timer = setTimeout(() => frage(q, mine), 1000);
+          return;
+        }
+        show(a.treffer);
+      })
+      .catch(() => {});
+  }
+
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { close(); return; }
+    const mine = ++ticket;
+    timer = setTimeout(() => frage(q, mine), 150);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (k === 'Escape') {
+      if (isOpen() || !meldung.hidden) { close(); e.preventDefault(); }
+      else if (document.body.classList.contains('suche-offen')) { klappe(false); e.preventDefault(); }
+    } else if (k === 'ArrowDown' || k === 'ArrowUp') {
+      if (!isOpen() || !items.length) return;
+      e.preventDefault();
+      const n = items.length;
+      mark(k === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1));
+    } else if (k === 'Enter') {
+      e.preventDefault();
+      // Ohne Auswahl: der erste (wichtigste) Vorschlag.
+      if (isOpen() && items.length) go(active >= 0 ? active : 0);
+    }
+  });
+
+  // Maus/Finger: Fokus im Feld lassen, dann auswählen.
+  list.addEventListener('mousedown', (e) => e.preventDefault());
+  list.addEventListener('click', (e) => {
+    const li = e.target.closest('li');
+    if (li) go([...list.children].indexOf(li));
+  });
+  form.addEventListener('submit', (e) => e.preventDefault());
+  input.addEventListener('blur', close);
+  document.addEventListener('pointerdown', (e) => {
+    if ((isOpen() || !meldung.hidden) && !e.target.closest('.suche')) close();
+  });
+  window.addEventListener('blur', close);
+  window.addEventListener('pageshow', close);
+
+  // Schmale Fenster: Suchfeld über „Suchen“ ein- und ausklappen.
+  function klappe(auf) {
+    document.body.classList.toggle('suche-offen', auf);
+    knopf.setAttribute('aria-expanded', auf ? 'true' : 'false');
+    knopf.textContent = auf ? knopf.dataset.zu : knopf.dataset.auf;
+    if (auf) input.focus(); else { close(); knopf.focus(); }
+  }
+  knopf.addEventListener('click', () => klappe(!document.body.classList.contains('suche-offen')));
+}
+
+// Adresse mit ?ziel=lat,lon (Links aus /api/search): Ziel kurz markieren,
+// dann den Parameter entfernen (die Position steht im Hash).
+function zielAusAdresse() {
+  const url = new URL(location.href);
+  const z = url.searchParams.get('ziel');
+  if (!z) return;
+  url.searchParams.delete('ziel');
+  history.replaceState(null, '', url);
+  const [lat, lon] = z.split(',').map(Number);
+  if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    map.once('idle', () => markiere(lon, lat, ''));
+  }
+}
+
+start().then(() => {
+  sucheEinrichten();
+  if (map) zielAusAdresse();
+}).catch((e) => {
   console.error(e);
   zeige(T['karte-fehler']);
 });

@@ -97,11 +97,13 @@ struct Job {
 }
 
 enum Finished {
+    // Plan und Katalog geboxt: sonst ist diese Variante je nach Plattform (Windows)
+    // so groß, dass clippy `large_enum_variant` meldet.
     Done {
-        plan: Plan,
+        plan: Box<Plan>,
         report: Report,
         target: PathBuf,
-        catalog: Catalog,
+        catalog: Box<Catalog>,
     },
     Cancelled,
     Failed(Message),
@@ -296,10 +298,10 @@ impl FunklochApp {
         self.stick.checked = None;
         self.stick.result = Some(match result {
             Ok(report) => Finished::Done {
-                plan: job.plan,
+                plan: Box::new(job.plan),
                 report,
                 target: job.target,
-                catalog: job.catalog,
+                catalog: Box::new(job.catalog),
             },
             Err(Error::Cancelled) => Finished::Cancelled,
             Err(e) => Finished::Failed(Message::from_error(&self.loc, &e)),
@@ -1068,10 +1070,10 @@ impl FunklochApp {
                     })
                     .collect();
                 self.stick.result = Some(Finished::Done {
-                    plan,
+                    plan: Box::new(plan),
                     report: Report { outcomes },
                     target,
-                    catalog,
+                    catalog: Box::new(catalog),
                 });
             }
             _ => {}

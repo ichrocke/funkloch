@@ -13,6 +13,25 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.3.1] – 2026-12-01
+
+### Hinzugefügt
+
+- Funkloch Wiki 0.3.0: Suche im ganzen Text. Das Wiki liest den Suchindex der
+  Kiwix-Archive (Xapian): Treffer mit Textauszug und hervorgehobenen Suchwörtern, getrennt
+  von „Artikel mit diesem Titel“, zum Blättern, mehrere Archive gemeinsam. Wortformen und
+  Umlaute sind egal („Haus“ findet „Häuser“). Archive ohne Suchindex: Titelsuche wie bisher.
+- Funkloch Wiki 0.3.0: Bei mehreren Archiven stehen Titel-Vorschläge abwechselnd je Archiv,
+  kleine Archive (z. B. das Notfall-Paket) zuerst.
+- Funkloch KI 0.1.2: „Mit Wikipedia nachschlagen“ nutzt auch die Volltextsuche des Wikis.
+
+### Geändert
+
+- Lizenz: Funkloch Wiki steht jetzt unter GPL-3.0-or-later (wegen Xapian). Im Archiv liegen
+  LICENSE-GPL und QUELLCODE.txt mit einem schriftlichen Angebot für die Weitergabe auf
+  Datenträgern. Launcher und alle anderen Module bleiben MIT OR Apache-2.0.
+- Das Wiki-Modul wächst dadurch um rund 0,8 MB je System.
+
 ## [0.3.0] – 2026-12-01
 
 ### Hinzugefügt

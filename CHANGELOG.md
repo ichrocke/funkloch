@@ -13,6 +13,13 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.3.4] – 2026-12-01
+
+Neues Aussehen „Topografie“ für den Launcher und alle Module: dunkles Petrol bzw. helles
+Kartenpapier, Signalorange, eigene Schriften, Symbole je Modul, Seitenleiste im Launcher.
+Dazu Aufräumarbeiten am USB-Stick und an liegen gebliebenen Downloads sowie ein behobener
+Fehler in der Straßensuche der Karte.
+
 - Funkloch KI 0.1.4: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `static/schriften/`, Hinweis samt Lizenztexten auf der Lizenzseite, `font-src 'self'` in der Content-Security-Policy), dunklere Kopfleiste mit Sprechblasen-Symbol, Titel in Großbuchstaben, Antworten in Barlow mit Zeilenhöhe 1,6, Links in Blaugrün. Auf schmalen Bildschirmen steht die Beschriftung der Auswahlfelder (Antworten, Grafikkarte, Sprachmodell) jetzt über dem Feld statt zu fehlen.
 - Funkloch Wiki 0.3.1: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `/_/schriften/`, Hinweis auf der Lizenzseite), dunklere Kopfleiste mit Buchsymbol und Lupe im Suchfeld, Seitentitel in Großbuchstaben mit oranger Linie, Links in Blaugrün statt Orange.
 - Funkloch Notizen 0.1.2: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `/static/schriften/`, Lizenzhinweis mit Links in der Fußzeile, `font-src 'self'` in der CSP), dunklere Kopfleiste mit Notizsymbol und Lupe im Suchfeld, Seitentitel in Großbuchstaben mit oranger Linie, Links in Blaugrün statt Orange, Editor in JetBrains Mono.

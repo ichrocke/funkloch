@@ -76,6 +76,12 @@ am Alter des Katalogs – sie greift also für jede Quelle. Im Katalog steht dan
    (ganze Dateien in passender Größe und vollständige Sätze Teile). Liegt etwas in
    Teilen, nennt die Übersicht die Teile und die Anleitung die nötige
    Launcher-Version (`stick::PARTS_SINCE_LAUNCHER`, beim Release prüfen).
+   Die Übersicht nennt zu jedem Inhaltspaket Lizenz, Namensnennung und Herkunft
+   (Katalogfelder `license`, `attribution`, `source`; Fehlendes entfällt), die
+   Anleitung weist auf die eigenen Lizenzen der Inhalte hin. Hat ein Paket eine
+   „nicht kommerziell“-Lizenz (`stick::is_non_commercial`: Kürzel `NC`, z. B.
+   `CC BY-NC-SA 3.0`), nennt die Anleitung es und bittet, den Stick nicht zu
+   verkaufen; der Launcher zeigt denselben Hinweis im Stick-Dialog (nur Hinweis).
 
 Programme muss Funkloch dafür aus dem Internet laden – auch die der eigenen
 Plattform, denn das Archiv wird nach der Installation nicht aufbewahrt. Installierte

@@ -779,6 +779,18 @@ impl FunklochApp {
                 }
             }
         }
+        // Nur Hinweis, keine Sperre: Inhalte „nicht kommerziell“ nicht verkaufen.
+        if let Some((vc, _)) = self.stick_catalog() {
+            let present: Vec<_> = checked.plan.items.iter().map(|i| (i, 0)).collect();
+            let names = stick::non_commercial_names(&vc.catalog, &present);
+            if !names.is_empty() {
+                let t = style::note(self.loc.tr_args(
+                    "stick-hint-noncommercial",
+                    &[("names", Arg::from(names.join(", ")))],
+                ));
+                style::notice(ui, style::Tone::Normal, |ui| wrap(ui, t));
+            }
+        }
         let download: u64 = checked
             .plan
             .items

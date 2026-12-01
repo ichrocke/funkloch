@@ -238,6 +238,7 @@ stick-not-enough = Auf dem Stick ist nicht genug Platz. Wähle weniger aus oder 
 stick-hint-fat = Dieser Stick nutzt FAT32: Dateien über 4 GB speichert Funkloch dort in Teilen. Sie lassen sich nur mit Funkloch ab Version { $version } installieren (ältere laden sie aus dem Internet). Mit exFAT formatiert ist das nicht nötig.
 stick-hint-temp = Zum Aufteilen lädt Funkloch große Inhalte erst auf diesen Rechner. Dafür müssen dort vorübergehend { $size } frei sein.
 stick-hint-temp-low = Auf diesem Rechner ist dafür vermutlich zu wenig Platz frei. Mach Platz frei, sonst fehlen die großen Inhalte auf dem Stick.
+stick-hint-noncommercial = Dieser Stick enthält Inhalte, die nur nicht kommerziell weitergegeben werden dürfen: { $names }. Verkaufe ihn nicht.
 stick-hint-internet = Programme und Funkloch selbst lädt Funkloch für alle Systeme aus dem Internet (bis zu { $size }). Installierte Inhalte kopiert es direkt von deinem Rechner.
 stick-hint-offline = Gerade bist du offline. Ohne Internet kommen nur deine installierten Inhalte auf den Stick.
 stick-hint-time = Das kann je nach Stick eine Weile dauern. Du kannst jederzeit abbrechen; beim nächsten Mal geht es dort weiter.

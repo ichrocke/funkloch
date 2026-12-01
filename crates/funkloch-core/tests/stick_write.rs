@@ -675,6 +675,7 @@ fn fat_writes_parts_from_installed_copy_and_installs_from_them() {
     let overview = std::fs::read_to_string(target.join(MIRROR_DIR).join(OVERVIEW_FILE)).unwrap();
     assert!(overview.contains("lexikon-b.txt"), "{overview}");
     assert!(overview.contains("in 3 Teilen"), "{overview}");
+    assert!(overview.contains("    Lizenz: CC0"), "{overview}");
     let readme = std::fs::read_to_string(target.join(INSTALL_DIR).join(README_FILE)).unwrap();
     assert!(readme.contains("in Teilen"), "{readme}");
     assert!(readme.contains(stick::PARTS_SINCE_LAUNCHER), "{readme}");

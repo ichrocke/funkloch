@@ -847,6 +847,23 @@ pub fn readme_text(catalog: &Catalog, present: &[(&Item, usize)], target: &Path)
              da ist. Teile nicht umbenennen oder einzeln löschen.\n\n"
         ));
     }
+    if present.iter().any(|(i, _)| i.kind == Kind::Pack) {
+        s.push_str(
+            "Lizenzen: Die Inhalte auf diesem Stick haben eigene Lizenzen. Sie stehen\n\
+             in „dateien/UEBERSICHT.txt“ und im Katalog von Funkloch. Wer Inhalte\n\
+             weitergibt, muss die Namensnennung mitgeben; dieser Stick tut das mit\n\
+             der Übersicht. Lass sie auf dem Stick.\n",
+        );
+        let nc = non_commercial_names(catalog, present);
+        if !nc.is_empty() {
+            s.push_str(&format!(
+                "Nur nicht kommerziell: {}. Diese Inhalte darfst du nur nicht\n\
+                 kommerziell nutzen und weitergeben. Verkaufe diesen Stick nicht.\n",
+                nc.join(", ")
+            ));
+        }
+        s.push('\n');
+    }
     s.push_str(&format!(
         "Katalog: {} (Stand {})\n",
         catalog.name,
@@ -860,6 +877,26 @@ pub fn readme_text(catalog: &Catalog, present: &[(&Item, usize)], target: &Path)
     s.replace('\n', "\r\n")
 }
 
+/// Verlangt die Lizenz „nicht kommerziell“ (Kürzel `NC` wie in `CC BY-NC-SA 3.0`)?
+pub fn is_non_commercial(license: &str) -> bool {
+    license
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|t| t.eq_ignore_ascii_case("NC"))
+}
+
+/// Namen der Pakete mit „nicht kommerziell“-Lizenz unter den vorhandenen
+/// Dateien (jedes Paket einmal, in der Reihenfolge des Plans).
+pub fn non_commercial_names(catalog: &Catalog, present: &[(&Item, usize)]) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    present
+        .iter()
+        .filter(|(i, _)| i.kind == Kind::Pack)
+        .filter_map(|(i, _)| catalog.pack(&i.id))
+        .filter(|p| is_non_commercial(&p.license) && seen.insert(p.id.clone()))
+        .map(|p| localized(&p.name, "de").to_string())
+        .collect()
+}
+
 /// Text von `dateien/UEBERSICHT.txt`: welche Datei was ist (nur zur
 /// Information). `present` wie bei [`readme_text`].
 pub fn overview_text(catalog: &Catalog, present: &[(&Item, usize)]) -> String {
@@ -869,6 +906,7 @@ pub fn overview_text(catalog: &Catalog, present: &[(&Item, usize)]) -> String {
         "Nur zur Information. Funkloch liest diese Datei nicht: Es prüft jede Datei\r\n\
          über ihre SHA-256 aus dem signierten Katalog (catalog.json).\r\n\r\n",
     );
+    let mut seen = std::collections::HashSet::new();
     for &(i, parts) in present {
         let name = match i.kind {
             Kind::Launcher => "Funkloch".to_string(),
@@ -893,6 +931,21 @@ pub fn overview_text(catalog: &Catalog, present: &[(&Item, usize)]) -> String {
             i.name,
             i.file.size
         ));
+        if i.kind == Kind::Pack && seen.insert(i.id.as_str()) {
+            if let Some(p) = catalog.pack(&i.id) {
+                let mut line = |label: &str, value: &str| {
+                    if !value.trim().is_empty() {
+                        s.push_str(&format!("    {label}: {}\r\n", value.trim()));
+                    }
+                };
+                line("Lizenz", &p.license);
+                line(
+                    "Namensnennung",
+                    p.attribution.as_deref().unwrap_or_default(),
+                );
+                line("Herkunft", p.source.as_deref().unwrap_or_default());
+            }
+        }
         if parts > 0 {
             s.push_str(&format!(
                 "    in {parts} Teilen: {}.000 bis .{:03} (Funkloch ab {PARTS_SINCE_LAUNCHER})\r\n",
@@ -907,6 +960,94 @@ pub fn overview_text(catalog: &Catalog, present: &[(&Item, usize)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn license_fixture(licenses: &[(&str, &str)]) -> (Catalog, Vec<Item>) {
+        use crate::catalog::{FileRef, LocalizedText, PackEntry};
+        let mut catalog = Catalog {
+            schema: 1,
+            generated: String::new(),
+            name: "T".into(),
+            modules: vec![],
+            packs: vec![],
+            launcher: None,
+        };
+        let mut items = Vec::new();
+        for (id, license) in licenses {
+            let file = FileRef {
+                url: format!("{id}.zim"),
+                sha256: "0".repeat(64),
+                size: 1,
+            };
+            catalog.packs.push(PackEntry {
+                id: (*id).into(),
+                module: "m".into(),
+                name: LocalizedText::from([("de".to_string(), format!("Name {id}"))]),
+                description: LocalizedText::new(),
+                version: "1".into(),
+                language: None,
+                files: vec![file.clone()],
+                license: (*license).into(),
+                source: Some("https://example.org/".into()),
+                attribution: Some(format!("Autoren von {id}")),
+                group: LocalizedText::new(),
+                order: None,
+                group_note: LocalizedText::new(),
+                contains: vec![],
+            });
+            items.push(Item {
+                kind: Kind::Pack,
+                id: (*id).into(),
+                version: "1".into(),
+                platform: None,
+                file,
+                name: format!("{id}.zim"),
+                dest: PathBuf::from(format!("dateien/{id}.zim")),
+                installed: None,
+            });
+        }
+        (catalog, items)
+    }
+
+    #[test]
+    fn texts_name_licenses_and_warn_only_for_non_commercial() {
+        let (c, items) = license_fixture(&[("wiki", "CC BY-SA 4.0"), ("ifix", "CC BY-NC-SA 3.0")]);
+        let present: Vec<(&Item, usize)> = items.iter().map(|i| (i, 0)).collect();
+        let overview = overview_text(&c, &present);
+        assert!(
+            overview.contains("    Lizenz: CC BY-SA 4.0\r\n"),
+            "{overview}"
+        );
+        assert!(
+            overview.contains("    Namensnennung: Autoren von ifix\r\n"),
+            "{overview}"
+        );
+        assert!(
+            overview.contains("    Herkunft: https://example.org/\r\n"),
+            "{overview}"
+        );
+        let readme = readme_text(&c, &present, Path::new("/x"));
+        assert!(readme.contains("eigene Lizenzen"), "{readme}");
+        assert!(
+            readme.contains("Nur nicht kommerziell: Name ifix."),
+            "{readme}"
+        );
+        assert!(!readme.contains("Name wiki."), "{readme}");
+
+        let only_sa: Vec<(&Item, usize)> = vec![(&items[0], 0)];
+        let readme = readme_text(&c, &only_sa, Path::new("/x"));
+        assert!(readme.contains("eigene Lizenzen"), "{readme}");
+        assert!(!readme.contains("nicht kommerziell"), "{readme}");
+    }
+
+    #[test]
+    fn detects_non_commercial_license() {
+        assert!(is_non_commercial("CC BY-NC-SA 3.0"));
+        assert!(is_non_commercial("CC BY-NC 4.0"));
+        assert!(!is_non_commercial("CC BY-SA 4.0"));
+        assert!(!is_non_commercial("ODbL 1.0"));
+        assert!(!is_non_commercial(""));
+        assert!(!is_non_commercial("Unlicensed-ENCODE"));
+    }
 
     #[test]
     fn fat_limit_only_for_fat() {

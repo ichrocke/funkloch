@@ -13,7 +13,7 @@ titel = "Funkloch Notfall (Entwurf)"
 # M/Description (höchstens 80 Zeichen)
 beschreibung = "Erste Hilfe, Vorsorge, Checklisten – Entwurf, fachlich noch nicht geprüft"
 # M/LongDescription
-lange_beschreibung = "Kurze Anleitungen für Notfälle ohne Netz: Erste Hilfe, Vorsorge bei Stromausfall, Hochwasser, Hitze und Unwetter, Checklisten zum Ausdrucken. ENTWURF – fachlich noch nicht geprüft. Ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Im Notfall: 112."
+lange_beschreibung = "Kurze Anleitungen für Notfälle ohne Netz: Erste Hilfe, Vorsorge bei Stromausfall, Hochwasser, Hitze und Unwetter, weitere Lagen (Brand, Gefahrstoffe, Strahlung, Krankheitswellen), draußen zurechtkommen, Checklisten zum Ausdrucken. ENTWURF – fachlich noch nicht geprüft. Ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Im Notfall: 112."
 sprache = "deu"
 ersteller = "Funkloch / Chaosinstitut"
 herausgeber = "Chaosinstitut"
@@ -255,6 +255,38 @@ datei = "lage-krankheitswelle.md"
 gruppe = "Weitere Lagen"
 titel = "Ansteckende Krankheiten und Krankheitswellen"
 weiterleitungen = ["Krankheitswelle", "Pandemie", "Grippewelle", "Händewaschen"]
+
+# --- Draußen zurechtkommen (unveröffentlichte Erweiterung) ---
+
+[[seite]]
+datei = "draussen-wasser.md"
+gruppe = "Draußen zurechtkommen"
+titel = "Wasser unterwegs finden und sicher machen"
+weiterleitungen = ["Wasseraufbereitung", "Wasser filtern", "Wasser finden"]
+
+[[seite]]
+datei = "draussen-waerme-unterschlupf.md"
+gruppe = "Draußen zurechtkommen"
+titel = "Draußen warm bleiben und Unterschlupf finden"
+weiterleitungen = ["Unterschlupf", "Biwak", "Kälte draußen", "Eingeschneit"]
+
+[[seite]]
+datei = "draussen-feuer.md"
+gruppe = "Draußen zurechtkommen"
+titel = "Feuer im Freien – sicher machen und löschen"
+weiterleitungen = ["Lagerfeuer", "Feuer löschen", "Waldbrand"]
+
+[[seite]]
+datei = "draussen-orientierung.md"
+gruppe = "Draußen zurechtkommen"
+titel = "Orientierung ohne GPS – und Hilfe rufen"
+weiterleitungen = ["Orientierung", "Verirrt", "Himmelsrichtungen", "Kompass", "Polarstern"]
+
+[[seite]]
+datei = "draussen-knoten.md"
+gruppe = "Draußen zurechtkommen"
+titel = "Knoten – drei einfache"
+weiterleitungen = ["Achterknoten", "Kreuzknoten", "Rundtörn", "Halber Schlag"]
 
 # --- Checklisten ---
 

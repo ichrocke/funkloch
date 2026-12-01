@@ -55,6 +55,14 @@ Mach einen Kurs. Frisch ihn alle paar Jahre auf. Angaben ohne Gewähr. Stand: 01
 - [Radioaktive Stoffe – Warnung vor Strahlung](lage-strahlung.md)
 - [Ansteckende Krankheiten und Krankheitswellen](lage-krankheitswelle.md)
 
+## Draußen zurechtkommen
+
+- [Wasser unterwegs finden und sicher machen](draussen-wasser.md)
+- [Draußen warm bleiben und Unterschlupf finden](draussen-waerme-unterschlupf.md)
+- [Feuer im Freien – sicher machen und löschen](draussen-feuer.md)
+- [Orientierung ohne GPS – und Hilfe rufen](draussen-orientierung.md)
+- [Drei einfache Knoten](draussen-knoten.md)
+
 ## Checklisten zum Abhaken
 
 - [Notgepäck](checkliste-notgepaeck.md)

@@ -211,6 +211,13 @@ Hinweis zu Fremdmaterial: Einige geprüfte Quellen (BBK-Merkblatt in Halle, DRK-
 
 - Kategorien angelehnt an allgemein übliche Verbandkasten-Inhalte; **nicht** gegen DIN 13164/13157 oder eine Apothekerquelle geprüft.
 
+## Weitere Lagen und Draußen zurechtkommen (Erweiterung, noch ohne Quellenabgleich)
+
+[Brand im Haus](lage-brand-im-haus.md), [Gefährliche Stoffe in der Luft](lage-gefahrstoffe.md), [Radioaktive Stoffe](lage-strahlung.md), [Ansteckende Krankheiten](lage-krankheitswelle.md), [Wasser unterwegs](draussen-wasser.md), [Warm bleiben und Unterschlupf](draussen-waerme-unterschlupf.md), [Feuer im Freien](draussen-feuer.md), [Orientierung ohne GPS](draussen-orientierung.md), [Drei einfache Knoten](draussen-knoten.md)
+
+- Diese Seiten sind **aus allgemein bekanntem Wissen frei formuliert**. Es wurde **keine** Quelle gelesen oder übernommen, und sie wurden **noch gegen keine Quelle abgeglichen**.
+- Vor einer Veröffentlichung müssen alle Aussagen gegen amtliche oder fachliche Quellen geprüft und hier eingetragen werden.
+
 ---
 
 *Hinweis: Diese Sammlung ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Angaben ohne Gewähr. Stand: 01.12.2026. ENTWURF – fachlich noch nicht geprüft.*

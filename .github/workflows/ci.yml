@@ -15,6 +15,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Funkloch Wiki muss mit Volltextsuche (Xapian) bauen; ohne diese Variable
+  # würde es still ohne sie gebaut (crates/funkloch-xapian/build.rs).
+  FUNKLOCH_XAPIAN_PFLICHT: "1"
 
 jobs:
   check:
@@ -37,6 +40,46 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
+      # Volltextsuche (Funkloch Wiki): Xapian unter Windows vorab mit MSVC
+      # bauen (configure über MSYS2, wie von Xapian dokumentiert), siehe
+      # packaging/xapian/windows-bauen.sh und docs/volltext.md. Schlägt das
+      # fehl, steht die Ursache im Schritt „Xapian bauen (Windows)“.
+      - name: MSVC-Umgebung (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Xapian-Cache (Windows)
+        if: runner.os == 'Windows'
+        id: xapian-cache
+        uses: actions/cache@v4
+        with:
+          path: xapian-msvc
+          key: xapian-msvc-${{ hashFiles('crates/funkloch-xapian/vendor/*', 'packaging/xapian/windows-bauen.sh') }}
+
+      - name: MSYS2 (Windows)
+        if: runner.os == 'Windows' && steps.xapian-cache.outputs.cache-hit != 'true'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: false
+          install: make diffutils
+          path-type: inherit
+
+      - name: Xapian bauen (Windows)
+        if: runner.os == 'Windows' && steps.xapian-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: packaging/xapian/windows-bauen.sh xapian-msvc
+
+      - name: Xapian einbinden (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "FUNKLOCH_XAPIAN_DIR=$GITHUB_WORKSPACE/xapian-msvc" >> "$GITHUB_ENV"
+          # Xapian ist mit -MT gebaut (keine MSVCP140.dll beim Nutzer) → auch Rust statisch.
+          echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@v2
 

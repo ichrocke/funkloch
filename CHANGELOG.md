@@ -13,6 +13,11 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.3.3] – 2026-12-01
+
+Grafikkarte für die KI (Vulkan, auf echter Grafikkarte noch ungetestet), große Dateien auf
+FAT32-Sticks in Teilen, Notizen ohne Zugangscode nur lesend freigegeben.
+
 ### Hinzugefügt
 
 - Einstellung „Grafikkarte für die KI“ im Launcher (Windows und Linux): „Automatisch“

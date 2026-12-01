@@ -119,7 +119,7 @@ funkloch/
 `linux-x86_64`, `linux-aarch64`, `macos-universal` (oder `macos-x86_64`/`macos-aarch64`),
 `windows-x86_64`. Der Launcher erkennt die eigene Plattform automatisch und wählt das passende Binary.
 
-**Vulkan-Varianten (Grafikkarte, ab Launcher nach 0.3.2):** Ein Modul darf zusätzlich
+**Vulkan-Varianten (Grafikkarte, ab Launcher 0.3.3):** Ein Modul darf zusätzlich
 `linux-x86_64-vulkan`, `linux-aarch64-vulkan` und `windows-x86_64-vulkan` anbieten
 (gedacht für Funkloch KI; nur bei Modulen, nicht beim Launcher, nicht für macOS). Die
 normale Variante muss es daneben weiter geben: Launcher bis 0.3.x suchen nur die genauen

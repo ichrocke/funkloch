@@ -46,7 +46,7 @@ use crate::state::{write_atomic, State};
 
 /// Erste Launcher-Version, die Dateien in Teilen lesen kann (steht in
 /// `LIESMICH.txt` auf dem Stick). **Beim Release prüfen**: Das Lesen der Teile
-/// erscheint mit der nächsten Version nach 0.3.2.
+/// erscheint mit Launcher 0.3.3.
 pub const PARTS_SINCE_LAUNCHER: &str = "0.3.3";
 
 /// Was auf den Stick soll.

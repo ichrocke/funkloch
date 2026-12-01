@@ -285,3 +285,4 @@ pre code{font-size:inherit;white-space:pre;overflow-wrap:normal}
 .top .wrap{gap:12px 20px}
 footer{margin-top:64px}
 }
+.top nav a.coffee{color:var(--accent-text);font-weight:600}

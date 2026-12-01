@@ -445,8 +445,13 @@ steht es im Beschreibungstext; funkloch-ki warnt zusätzlich vor dem Laden.
   Linux-Code nur per `cargo clippy --target …` in einem Hilfs-Crate geprüft.
 - Mittleres und großes Modell nicht geladen/getestet (Download-Rahmen); Gemma 4 E2B
   nur zum Vergleich getestet.
-- CUDA nicht ausgeliefert; Vulkan nur als Paket gebaut, nie ausgeführt (auch der
-  Rückfall auf den Prozessor nur mit dem Test-Doppelgänger geprüft). Nur CPU gemessen auf demselben Mac (`-ngl 0`, 6 Threads):
+- CUDA nicht ausgeliefert. Vulkan: Die CI (Job „KI Vulkan-Start“ in `.github/workflows/ci.yml`,
+  Selbsttest in `packaging/ki/llama-holen.sh`) startet `llama-server --version` und
+  `--list-devices` aus den Vulkan-Paketen (Linux x86_64/aarch64, Windows x86_64) auf Runnern
+  ohne Grafikkarte, unter Linux zusätzlich in einem schlanken Container ohne Vulkan-Loader;
+  ob ein Gerät gelistet wird, wird nicht geprüft. Weiterhin **nicht** geprüft: eine echte
+  Grafikkarte mit Treiber, Tempo, und der Rückfall auf den Prozessor nach einem
+  Fehler beim Laden (nur mit dem Test-Doppelgänger). Nur CPU gemessen auf demselben Mac (`-ngl 0`, 6 Threads):
   3B-Modell 32 Token/s Antwort, 138 Token/s Prompt. Ein älterer oder sparsamer
   x86-Laptop dürfte deutlich langsamer sein (nicht gemessen); die erste Antwort mit
   Systemprompt braucht dort spürbar länger.

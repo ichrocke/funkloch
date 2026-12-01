@@ -92,6 +92,58 @@ jobs:
       - name: Tests
         run: cargo test --workspace
 
+  # Vulkan-Pakete von Funkloch KI: startet llama-server mit danebenliegender
+  # Vulkan-Bibliothek? Die Runner haben keine Grafikkarte; ob sie einen
+  # Vulkan-Loader haben, steht im Protokoll. Der Docker-Schritt prüft den Fall
+  # ohne Loader sicher (schlankes ubuntu:24.04). Die Prüfung selbst liegt in
+  # packaging/ki/llama-holen.sh (Selbsttest). Echte Grafikkarte/Tempo: nicht abgedeckt.
+  ki-vulkan:
+    name: KI Vulkan-Start (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, platform: linux-x86_64-vulkan }
+          - { os: ubuntu-24.04-arm, platform: linux-aarch64-vulkan }
+          - { os: windows-latest, platform: windows-x86_64-vulkan }
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: llama.cpp-Stand lesen
+        id: llama
+        shell: bash
+        run: echo "tag=$(sed -n 's/^TAG="\([^"]*\)".*/\1/p' packaging/ki/llama-holen.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: llama-cache
+          key: llama-${{ steps.llama.outputs.tag }}-${{ hashFiles('packaging/ki/llama-holen.sh') }}-${{ matrix.platform }}
+
+      - name: Vulkan-Loader auf dem Runner?
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            if [ -f /c/Windows/System32/vulkan-1.dll ]; then echo "Vulkan-Loader: VORHANDEN (vulkan-1.dll)"; else echo "Vulkan-Loader: FEHLT (vulkan-1.dll)"; fi
+          else
+            if ldconfig -p | grep libvulkan; then echo "Vulkan-Loader: VORHANDEN"; else echo "Vulkan-Loader: FEHLT"; fi
+          fi
+
+      - name: Holen und Selbsttest (Host)
+        shell: bash
+        run: packaging/ki/llama-holen.sh ${{ matrix.platform }} ki-llama llama-cache
+
+      - name: Selbsttest ohne Vulkan-Loader (Container, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD/ki-llama:/llama:ro" ubuntu:24.04 sh -c '
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends libgomp1 >/dev/null
+            if ldconfig -p | grep libvulkan; then echo "Vulkan-Loader im Container: VORHANDEN"; else echo "Vulkan-Loader im Container: FEHLT"; fi
+            cd /llama
+            ldd ./libggml-vulkan.so | grep -i "vulkan\|not found" || true
+            ./llama-server --version
+            ./llama-server --list-devices'
+
   deny:
     name: cargo-deny
     runs-on: ubuntu-latest

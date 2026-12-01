@@ -22,6 +22,11 @@ das ganze Projekt.
   `linux-x86_64-vulkan`, `linux-aarch64-vulkan` und `windows-x86_64-vulkan` ein (Module
   mit Vulkan-Variante: `MODUL_VULKAN` in `packaging/module/liste.sh`). Nicht auf echter
   Hardware getestet.
+- CI: Job „KI Vulkan-Start“ holt die Vulkan-Pakete (Linux x86_64/aarch64, Windows x86_64)
+  und führt den erweiterten Selbsttest von `packaging/ki/llama-holen.sh` aus
+  (`llama-server --version` und `--list-devices` müssen sauber enden), unter Linux
+  zusätzlich in einem Container ohne Vulkan-Loader. Geprüft wird nur „startet ohne Treiber“,
+  nicht eine echte Grafikkarte oder das Tempo.
 - Katalog: Module dürfen unter Linux und Windows zusätzlich eine Vulkan-Variante
   (Grafikkarte) anbieten, Kennungen `linux-x86_64-vulkan`, `linux-aarch64-vulkan`,
   `windows-x86_64-vulkan` (Schema angepasst). Der Launcher nimmt sie, wenn ein

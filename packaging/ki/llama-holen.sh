@@ -113,6 +113,20 @@ case "$platform:$host" in
   macos-aarch64:Darwin-arm64|macos-x86_64:Darwin-x86_64|linux-x86_64:Linux-x86_64|linux-aarch64:Linux-aarch64)
     "$dest/llama-server" --version >/dev/null 2>&1 || { echo "llama-server startet nicht" >&2; exit 1; }
     ;;
+  # Vulkan-Pakete: Start und sauberes Ende, auch ohne Vulkan-Loader/Treiber (dann
+  # wird das Backend übersprungen und es bleibt der Prozessor). Ob ein Gerät
+  # gelistet wird, ist absichtlich nicht Teil der Prüfung (mit Software-Vulkan
+  # kann eins auftauchen); die Ausgabe kommt ins Protokoll.
+  linux-x86_64-vulkan:Linux-x86_64|linux-aarch64-vulkan:Linux-aarch64|windows-x86_64-vulkan:MINGW64_NT-*-x86_64|windows-x86_64-vulkan:MSYS_NT-*-x86_64)
+    exe="$dest/llama-server"
+    [ -f "$exe.exe" ] && exe="$exe.exe"
+    "$exe" --version >/dev/null 2>&1 || { echo "llama-server ($platform) startet nicht" >&2; exit 1; }
+    echo "llama-server --list-devices ($platform):" >&2
+    if ! "$exe" --list-devices >&2; then
+      echo "llama-server --list-devices ($platform) endet mit Fehler" >&2
+      exit 1
+    fi
+    ;;
 esac
 if [ "$(uname -s)" = "Darwin" ] && [ "$platform" = "macos-aarch64" ]; then
   # Apple Silicon startet nur signierte Programme. Die Dateien sind von

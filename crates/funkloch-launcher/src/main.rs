@@ -25,6 +25,7 @@ mod browser;
 mod fonts;
 mod format;
 mod i18n;
+mod icons;
 mod modules;
 mod online;
 mod outline;

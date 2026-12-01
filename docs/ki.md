@@ -291,7 +291,14 @@ kommen wie bei den anderen Modulen aus `crates/funkloch-ki/Cargo.toml`.
   Archivs (das wäre ≈ 26 MB, weil llama.cpp keine universellen Dateien liefert und `lipo`
   die Ad-hoc-Signaturen ungültig machte).
 - **Download der llama.cpp-Dateien** beim Packen (`llama-holen.sh`, SHA-256-Prüfung, Cache
-  `FUNKLOCH_LLAMA_CACHE`); im Workflow mit `actions/cache` (Schlüssel = Tag + Plattform).
+  `FUNKLOCH_LLAMA_CACHE`); im Workflow mit `actions/cache` (Schlüssel = Tag + Inhalt von
+  `llama-holen.sh` + Plattform).
+- **Vulkan-Varianten:** Die Linux-Jobs und der Windows-Job packen nach den normalen Archiven
+  zusätzlich `funkloch-ki-<plattform>-vulkan` (gleiches Programm, `llama/` aus den
+  Vulkan-Dateien; `MODUL_VULKAN` in `packaging/module/liste.sh`). `funkloch-pack module`
+  trägt sie unter `<plattform>-vulkan` ein und bricht ab, wenn die normale Variante derselben
+  Plattform fehlt. Lokal nachgespielt (alle Archive, Katalog, Prüfsummenliste); gemessene
+  Größen: Linux x86_64 31,6 MB, Linux aarch64 24,9 MB, Windows 33,4 MB.
 - **Lizenzen:** `THIRD-PARTY-LICENSES.txt` (cargo-about) plus `llama/LIZENZEN.txt`.
 - **Prüfung ohne Upload** (macOS arm64): Archiv entpackt, alle Programme und Bibliotheken
   `codesign --verify --strict` gültig, `--port 0` ohne Modell: ready-Zeile und `/health`;

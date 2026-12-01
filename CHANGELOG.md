@@ -17,15 +17,22 @@ das ganze Projekt.
 
 - Funkloch KI 0.1.3: Vulkan-Pakete (Grafikkarte) als eigene Archive neben der CPU-Variante
   (`funkloch-ki-linux-x86_64-vulkan`, `-linux-aarch64-vulkan`, `-windows-x86_64-vulkan`),
-  gepackt aus den offiziellen llama.cpp-Vulkan-Dateien (b12774, SHA-256 geprüft). Noch nicht
-  im Katalog und im Release-Ablauf eingetragen und nicht auf echter Hardware getestet.
+  gepackt aus den offiziellen llama.cpp-Vulkan-Dateien (b12774, SHA-256 geprüft). Der
+  Release-Ablauf baut sie in den Linux- und Windows-Jobs mit und trägt sie im Katalog unter
+  `linux-x86_64-vulkan`, `linux-aarch64-vulkan` und `windows-x86_64-vulkan` ein (Module
+  mit Vulkan-Variante: `MODUL_VULKAN` in `packaging/module/liste.sh`). Nicht auf echter
+  Hardware getestet.
 - Katalog: Module dürfen unter Linux und Windows zusätzlich eine Vulkan-Variante
   (Grafikkarte) anbieten, Kennungen `linux-x86_64-vulkan`, `linux-aarch64-vulkan`,
   `windows-x86_64-vulkan` (Schema angepasst). Der Launcher nimmt sie, wenn ein
   Vulkan-Loader vorhanden ist (nur Dateiprüfung, nichts wird geladen), sonst die normale
   Variante; eine installierte Vulkan-Variante bleibt beim Update erhalten. Abschalten
   oder erzwingen mit `FUNKLOCH_GRAFIKKARTE=aus|an`. Launcher bis 0.3.x übergehen die
-  neuen Kennungen und nehmen weiter die normale Variante. Noch keine Einträge im Katalog.
+  neuen Kennungen und nehmen weiter die normale Variante.
+- `funkloch-pack module` erkennt Archive `<id>-<kennung>-vulkan.tar.gz|zip` und trägt sie
+  unter `<kennung>-vulkan` ein; eine Vulkan-Variante ohne normale Variante derselben
+  Plattform und zwei Archive für denselben Schlüssel (`.tar.gz` und `.zip`) sind Fehler.
+  Bei „Katalog fehlerhaft“ nennt das Werkzeug jetzt auch den Grund.
 
 ### Behoben
 

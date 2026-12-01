@@ -9,7 +9,14 @@
 #   modul_typen <typen>           Pakettypen für make-module.sh ("-" → nichts)
 #   modul_feld <crate> <n>        Spalte n der Modulliste
 #   modul_macos <crate>           "universal" oder "je-architektur" (Spalte 8)
+#   MODUL_VULKAN        Crates, die zusätzlich Vulkan-Varianten (Grafikkarte) packen:
+#                       <crate>-<plattform>-vulkan.tar.gz|zip für jede Plattform in
+#                       MODUL_VULKAN_PLATTFORMEN (das Paketierskript aus Spalte 7
+#                       muss die Plattform <plattform>-vulkan kennen, siehe
+#                       packaging/ki/make-ki-module.sh); die normale Variante
+#                       derselben Plattform wird immer mitgebaut
 #   modul_dateien       Dateinamen aller Modul-Archive aller Plattformen
+#                       (mit den Vulkan-Varianten)
 #   modul_packen <crate> <plattform> <programm> <lizenzen.txt> <zielordner>
 #                       packt ein Archiv: mit make-module.sh oder dem eigenen
 #                       Paketierskript des Moduls (Spalte 7). Version aus
@@ -27,6 +34,9 @@ while IFS='|' read -r _crate _rest; do
   MODUL_CRATES="${MODUL_CRATES:+$MODUL_CRATES }$_crate"
   MODUL_P="${MODUL_P:+$MODUL_P }-p $_crate"
 done < "$MODUL_LISTE"
+
+MODUL_VULKAN="funkloch-ki"
+MODUL_VULKAN_PLATTFORMEN="linux-x86_64 linux-aarch64 windows-x86_64"
 
 modul_var() {
   _k="$(printf '%s' "$1" | tr 'a-z' 'A-Z')"
@@ -57,6 +67,14 @@ modul_dateien() {
       echo "$_c-macos-universal.tar.gz"
     fi
     echo "$_c-windows-x86_64.zip"
+  done
+  for _c in $MODUL_VULKAN; do
+    for _p in $MODUL_VULKAN_PLATTFORMEN; do
+      case "$_p" in
+        windows-*) echo "$_c-$_p-vulkan.zip" ;;
+        *) echo "$_c-$_p-vulkan.tar.gz" ;;
+      esac
+    done
   done
 }
 

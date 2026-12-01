@@ -28,6 +28,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use funkloch_core::catalog::{Catalog, FileRef, LauncherEntry, ModuleEntry, SIGNATURE_FILE};
 use funkloch_core::i18n::{Arg, Localizer};
+use funkloch_core::platform::VULKAN_SUFFIX;
 use funkloch_core::{install, signature, trusted_keys, Error};
 
 mod inhaltspaket;
@@ -71,6 +72,10 @@ const PLATFORMS: &[&str] = &[
     "windows-x86_64",
     "windows-aarch64",
 ];
+
+/// Plattformen, für die ein Modul zusätzlich eine Vulkan-Variante
+/// `<kennung>-vulkan` anbieten darf (wie `catalog/schema.json`).
+const VULKAN_PLATFORMS: &[&str] = &["linux-x86_64", "linux-aarch64", "windows-x86_64"];
 
 /// Werkzeug für Funkloch-Kataloge: Schlüssel, Signaturen, Prüfsummen.
 #[derive(Parser, Debug)]
@@ -290,6 +295,11 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{}", loc.error(&e));
+            // Die Übersetzung nennt den Grund nicht; für das Release-Protokoll
+            // (z. B. fehlende normale Variante neben einer Vulkan-Variante).
+            if let Error::CatalogInvalid { detail } = &e {
+                eprintln!("({detail})");
+            }
             ExitCode::FAILURE
         }
     }
@@ -811,16 +821,30 @@ fn write_catalog(cat: &mut Catalog, out: &Path) -> funkloch_core::Result<()> {
     funkloch_core::state::write_atomic(out, &json)
 }
 
-/// Erkennt `<id>-<plattform>.tar.gz|zip`.
-fn module_archive_platform(file_name: &str, id: &str) -> Option<&'static str> {
+/// Erkennt `<id>-<plattform>.tar.gz|zip` und `<id>-<plattform>-vulkan.tar.gz|zip`
+/// (Vulkan-Variante, nur für [`VULKAN_PLATFORMS`]) und liefert den
+/// Build-Schlüssel für den Katalog (`linux-x86_64` bzw. `linux-x86_64-vulkan`).
+fn module_archive_platform(file_name: &str, id: &str) -> Option<String> {
     let stem = file_name
         .strip_suffix(".tar.gz")
         .or_else(|| file_name.strip_suffix(".zip"))?;
     let platform = stem.strip_prefix(id)?.strip_prefix('-')?;
-    PLATFORMS.iter().copied().find(|p| *p == platform)
+    if let Some(base) = platform.strip_suffix(VULKAN_SUFFIX) {
+        return VULKAN_PLATFORMS
+            .contains(&base)
+            .then(|| platform.to_string());
+    }
+    PLATFORMS
+        .iter()
+        .find(|p| **p == platform)
+        .map(|p| p.to_string())
 }
 
 /// Baut einen Moduleintrag aus den Archiven in `dir` und prüft jedes Archiv.
+///
+/// Je Build-Schlüssel genau ein Archiv; eine Vulkan-Variante braucht die
+/// normale Variante derselben Plattform daneben (ältere Launcher und Rechner
+/// ohne Vulkan nehmen diese).
 fn module_entry(
     dir: &Path,
     id: &str,
@@ -841,6 +865,11 @@ fn module_entry(
         let Some(platform) = module_archive_platform(&name, id) else {
             continue;
         };
+        if builds.contains_key(&platform) {
+            return Err(Error::CatalogInvalid {
+                detail: format!("two archives for {id} {platform}"),
+            });
+        }
         let path = dir.join(&name);
         let manifest = install::inspect_module_archive(&path, platform.starts_with("windows"))?;
         for (field, expected, found) in [
@@ -861,12 +890,23 @@ fn module_entry(
             Some(b) => format!("{b}/{name}"),
             None => name.clone(),
         };
-        builds.insert(platform.to_string(), FileRef { url, sha256, size });
+        builds.insert(platform, FileRef { url, sha256, size });
     }
     if builds.is_empty() {
         return Err(Error::CatalogInvalid {
             detail: format!("no {id}-<platform>.tar.gz|zip in {}", dir.display()),
         });
+    }
+    for key in builds.keys() {
+        if let Some(base) = key.strip_suffix(VULKAN_SUFFIX) {
+            if !builds.contains_key(base) {
+                return Err(Error::CatalogInvalid {
+                    detail: format!(
+                        "{id} {key} without {id} {base} (Vulkan variant needs the plain one)"
+                    ),
+                });
+            }
+        }
     }
     Ok(ModuleEntry {
         id: id.to_string(),
@@ -1347,14 +1387,85 @@ mod tests {
     }
 
     #[test]
+    fn module_vulkan_variants() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dist = tmp.path().join("dist");
+        std::fs::create_dir_all(&dist).unwrap();
+        let ki = |name: &str| {
+            // Windows-Archive brauchen das Programm mit .exe.
+            let exe = if name.contains("windows") {
+                "funkloch-wiki.exe"
+            } else {
+                "funkloch-wiki"
+            };
+            module_tar(&dist.join(name), "funkloch-ki", "0.1.3", exe);
+        };
+        ki("funkloch-ki-linux-x86_64.tar.gz");
+        ki("funkloch-ki-linux-x86_64-vulkan.tar.gz");
+        ki("funkloch-ki-linux-aarch64.tar.gz");
+        ki("funkloch-ki-linux-aarch64-vulkan.tar.gz");
+        // Andere Module im selben Ordner stören nicht.
+        module_tar(
+            &dist.join("funkloch-wiki-linux-x86_64.tar.gz"),
+            "funkloch-wiki",
+            "0.2.0",
+            "funkloch-wiki",
+        );
+        let m = module_entry(&dist, "funkloch-ki", "0.1.3", Some("https://example.org/r")).unwrap();
+        assert_eq!(
+            m.builds.keys().map(String::as_str).collect::<Vec<_>>(),
+            [
+                "linux-aarch64",
+                "linux-aarch64-vulkan",
+                "linux-x86_64",
+                "linux-x86_64-vulkan"
+            ]
+        );
+        assert_eq!(
+            m.builds["linux-x86_64-vulkan"].url,
+            "https://example.org/r/funkloch-ki-linux-x86_64-vulkan.tar.gz"
+        );
+        assert_ne!(m.builds["linux-x86_64-vulkan"].sha256, String::new());
+
+        // Vulkan-Variante ohne normale Variante derselben Plattform → Fehler,
+        // auch wenn andere Plattformen vollständig sind.
+        ki("funkloch-ki-windows-x86_64-vulkan.tar.gz");
+        let err = module_entry(&dist, "funkloch-ki", "0.1.3", None).unwrap_err();
+        assert!(
+            matches!(&err, Error::CatalogInvalid { detail } if detail.contains("windows-x86_64-vulkan")),
+            "{err:?}"
+        );
+        ki("funkloch-ki-windows-x86_64.tar.gz");
+        assert_eq!(
+            module_entry(&dist, "funkloch-ki", "0.1.3", None)
+                .unwrap()
+                .builds
+                .len(),
+            6
+        );
+
+        // Zwei Archive für denselben Schlüssel (.tar.gz und .zip) → Fehler,
+        // bevor das zweite überhaupt ausgepackt wird.
+        std::fs::copy(
+            dist.join("funkloch-ki-linux-x86_64-vulkan.tar.gz"),
+            dist.join("funkloch-ki-linux-x86_64-vulkan.zip"),
+        )
+        .unwrap();
+        assert!(matches!(
+            module_entry(&dist, "funkloch-ki", "0.1.3", None),
+            Err(Error::CatalogInvalid { .. })
+        ));
+    }
+
+    #[test]
     fn module_archive_names() {
         assert_eq!(
             module_archive_platform("funkloch-wiki-linux-x86_64.tar.gz", "funkloch-wiki"),
-            Some("linux-x86_64")
+            Some("linux-x86_64".to_string())
         );
         assert_eq!(
             module_archive_platform("funkloch-wiki-windows-x86_64.zip", "funkloch-wiki"),
-            Some("windows-x86_64")
+            Some("windows-x86_64".to_string())
         );
         assert_eq!(
             module_archive_platform("funkloch-linux-x86_64.tar.gz", "funkloch-wiki"),
@@ -1362,6 +1473,32 @@ mod tests {
         );
         assert_eq!(
             module_archive_platform("funkloch-wikix-linux-x86_64.tar.gz", "funkloch-wiki"),
+            None
+        );
+        // Vulkan-Varianten nur für Linux und Windows x86_64/aarch64 wie im Schema.
+        assert_eq!(
+            module_archive_platform("funkloch-ki-linux-x86_64-vulkan.tar.gz", "funkloch-ki"),
+            Some("linux-x86_64-vulkan".to_string())
+        );
+        assert_eq!(
+            module_archive_platform("funkloch-ki-linux-aarch64-vulkan.tar.gz", "funkloch-ki"),
+            Some("linux-aarch64-vulkan".to_string())
+        );
+        assert_eq!(
+            module_archive_platform("funkloch-ki-windows-x86_64-vulkan.zip", "funkloch-ki"),
+            Some("windows-x86_64-vulkan".to_string())
+        );
+        for name in [
+            "funkloch-ki-macos-aarch64-vulkan.tar.gz",
+            "funkloch-ki-windows-aarch64-vulkan.zip",
+            "funkloch-ki-vulkan.tar.gz",
+            "funkloch-ki-linux-x86_64-cuda.tar.gz",
+        ] {
+            assert_eq!(module_archive_platform(name, "funkloch-ki"), None, "{name}");
+        }
+        // Das Archiv eines anderen Moduls zählt nicht.
+        assert_eq!(
+            module_archive_platform("funkloch-ki-linux-x86_64-vulkan.tar.gz", "funkloch"),
             None
         );
     }

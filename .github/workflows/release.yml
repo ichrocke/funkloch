@@ -23,6 +23,9 @@ name: Release
 #   funkloch-ki-macos-aarch64.tar.gz, funkloch-ki-macos-x86_64.tar.gz (je Architektur,
 #   weil llama.cpp getrennte Dateien liefert), funkloch-ki-windows-x86_64.zip,
 #   (jedes weitere Modul der Liste ebenso: <crate>-<plattform>.tar.gz bzw. .zip)
+#   Vulkan-Varianten (Grafikkarte) der Module in MODUL_VULKAN (packaging/module/liste.sh),
+#   zusätzlich zur normalen Variante: funkloch-ki-linux-x86_64-vulkan.tar.gz,
+#   funkloch-ki-linux-aarch64-vulkan.tar.gz, funkloch-ki-windows-x86_64-vulkan.zip,
 #   catalog.json, catalog.json.sig, SHA256SUMS
 
 on:
@@ -242,7 +245,9 @@ jobs:
           cargo build --release --locked -p funkloch-launcher $MODUL_P --target x86_64-apple-darwin
 
       # Gepinnte llama.cpp-Dateien für funkloch-ki (packaging/ki/llama-holen.sh prüft
-      # die SHA-256 immer, auch bei Treffern im Cache). Schlüssel = gepinnter Tag.
+      # die SHA-256 immer, auch bei Treffern im Cache). Schlüssel = gepinnter Tag +
+      # Inhalt von llama-holen.sh (neue Dateien wie die Vulkan-Varianten → neuer Cache;
+      # bei einem Treffer speichert actions/cache nichts nach).
       - name: llama.cpp-Stand lesen
         id: llama
         shell: bash
@@ -251,7 +256,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: llama-cache
-          key: llama-${{ steps.llama.outputs.tag }}-${{ matrix.platform }}
+          key: llama-${{ steps.llama.outputs.tag }}-${{ hashFiles('packaging/ki/llama-holen.sh') }}-${{ matrix.platform }}
 
       - name: Packen (Linux)
         if: runner.os == 'Linux'
@@ -275,6 +280,16 @@ jobs:
               "licenses/THIRD-PARTY-$crate.txt" dist
             bins="$bins target/${{ matrix.target }}/release/$crate"
           done
+          # Vulkan-Variante (Grafikkarte) zusätzlich zur normalen, gleiches Programm.
+          case " $MODUL_VULKAN_PLATTFORMEN " in
+            *" ${{ matrix.platform }} "*)
+              for crate in $MODUL_VULKAN; do
+                modul_packen "$crate" ${{ matrix.platform }}-vulkan \
+                  "target/${{ matrix.target }}/release/$crate" \
+                  "licenses/THIRD-PARTY-$crate.txt" dist
+              done
+              ;;
+          esac
           echo "glibc-Mindestversion (höchstes GLIBC_-Symbol):"
           for b in $bins; do
             echo "$b: $(objdump -T "$b" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
@@ -357,6 +372,16 @@ jobs:
               "target/${{ matrix.target }}/release/$crate.exe" \
               "licenses/THIRD-PARTY-$crate.txt" dist
           done
+          # Vulkan-Variante (Grafikkarte) zusätzlich zur normalen, gleiches Programm.
+          case " $MODUL_VULKAN_PLATTFORMEN " in
+            *" windows-x86_64 "*)
+              for crate in $MODUL_VULKAN; do
+                modul_packen "$crate" windows-x86_64-vulkan \
+                  "target/${{ matrix.target }}/release/$crate.exe" \
+                  "licenses/THIRD-PARTY-$crate.txt" dist
+              done
+              ;;
+          esac
 
       - uses: actions/upload-artifact@v4
         with:
@@ -406,7 +431,9 @@ jobs:
             --name "Funkloch" \
             --base-url "$base" \
             --out dist/catalog.json
-          # Prüft module.toml und Programm in jedem Archiv. Jedes Modul trägt
+          # Prüft module.toml und Programm in jedem Archiv (auch den Vulkan-Varianten
+          # <crate>-<plattform>-vulkan; ohne normale Variante daneben bricht
+          # funkloch-pack ab). Jedes Modul trägt
           # seine eigene Version und seinen eigenen min_launcher ein (aus dem
           # Cargo.toml des Moduls); ein unverändertes Modul behält seine Version
           # und wird bestehenden Nutzern nicht erneut angeboten.

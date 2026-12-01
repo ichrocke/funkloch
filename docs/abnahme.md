@@ -11,10 +11,17 @@ scripts/abnahme.sh   # wie oben, danach (macOS) codesign/xattr und module.toml d
 
 - Muss ein **Release-Build** sein: Der Entwicklungsschlüssel ist dort nicht vertraut, der offizielle Katalog
   wird nur mit dem eingebauten Release-Schlüssel geprüft (der erste Schritt bricht bei einem Debug-Build ab).
+- `funkloch-brett` und `funkloch-vorsorge` (seit Dezember 2026 in der Abnahme) sind im veröffentlichten Katalog noch nicht
+  enthalten; fehlen sie dort, melden die Schritte „noch nicht im Katalog (übersprungen)“ und gelten als ok. Sobald
+  sie im Katalog stehen, werden sie installiert und geprüft: Brett – Startseite 200, Aushang über `/aushang` (Token, Origin)
+  angelegt und auf der Startseite wiedergefunden, `/ablage` 200; Vorsorge – Startseite 200, Checkliste aus der Vorlage
+  „auto“ über `/checklisten/neu` angelegt und unter der `Location` abgerufen; die Freigabe-Probe nimmt `/brett/` und
+  `/vorsorge/` dazu. Diese Proben sind gegen den echten Katalog noch nicht gelaufen (Stand: Lauf gegen den
+  Katalog ohne die beiden Module, 35 von 35 Schritten ok); der Ablauf der Proben wurde von Hand mit curl durch die Freigabe geprüft.
 - Frischer Datenordner je Lauf (ein nicht leerer wird abgelehnt), Gesamtzeitlimit 40 Minuten, Zeitlimits für
   Netz (15/30 s), `ready`-Zeile (20 s) und jede HTTP-Anfrage (60 s). Downloads zeigen eine Fortschrittszeile.
 - Ablauf: Katalog laden und Signatur prüfen → je Modul installieren (`funkloch-wiki`, `-karte`, `-notizen`,
-  `-ki`, `-freigabe`) → Pakete `wikipedia-de-probe`, `karte-bielefeld`, `karte-welt` → Module starten wie der
+  `-brett`, `-vorsorge`, `-ki`, `-freigabe`) → Pakete `wikipedia-de-probe`, `karte-bielefeld`, `karte-welt` → Module starten wie der
   Launcher (`--bind 127.0.0.1 --port 0 --pack … --lang de`, `--daten` bei `data_dir`, `--base-path /<pfad>`
   bei `[freigabe]`, `--wiki-url` für die KI, stdin-Pipe offen) → `ready`-Zeile, `/health` (Version = Katalog),
   inhaltliche Probe → Freigabe mit den laufenden Modulen als Diensten, Abruf über Loopback → alles beenden

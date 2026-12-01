@@ -31,6 +31,8 @@ Eine plattformübergreifende Offline-Wissensstation, inspiriert von Project NOMA
 | Kartenviewer | Funkloch Karte | `funkloch-karte` |
 | später: KI-Chat | Funkloch KI | `funkloch-ki` |
 | später: Notizen | Funkloch Notizen | `funkloch-notizen` |
+| Schwarzes Brett und Dateiablage im Heimnetz (noch nicht im Katalog) | Funkloch Brett | `funkloch-brett` |
+| Checklisten, Vorräte, Rechner (noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
 | Paket-Werkzeug (CLI) | – | `funkloch-pack` |
 
 Im Stil der anderen Chaosinstitut-Projekte: kostenlos, werbefrei, ohne Account, offline-fähig.
@@ -359,6 +361,11 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   Später RAG über die installierten Pakete.
 - `funkloch-notizen`: einfache Markdown-Notizen, lokal gespeichert.
 - `funkloch-brett`: schwarzes Brett und Dateiablage für das Heimnetz (über die Freigabe, siehe docs/brett.md).
+  In `packaging/module.list` eingetragen (Pfad `brett`, schreibend), mit Launcher-Symbol und in der
+  Abnahme; noch nicht im Katalog.
+- `funkloch-vorsorge`: Checklisten, Vorräte, Wasser- und Energie-Rechner (docs/vorsorge.md). Wie das
+  Brett in der Modulliste (Pfad `vorsorge`, schreibend), mit Launcher-Symbol und in der Abnahme;
+  noch nicht im Katalog. In den Bereitschafts-Check ist es noch nicht aufgenommen.
 - Paket `notfallvorsorge-de`: deutschsprachige Notfall- und Erste-Hilfe-Infos
   (Lizenzen vorher prüfen!).
 

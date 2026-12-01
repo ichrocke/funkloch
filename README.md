@@ -53,8 +53,8 @@ Unter Linux öffnet „Ordner wählen …“ (bei den Quellen) das Auswahlfenste
 | Heimnetz-Freigabe | Funkloch Freigabe | `funkloch-freigabe` |
 | KI-Chat | Funkloch KI | `funkloch-ki` |
 | Notizen | Funkloch Notizen | `funkloch-notizen` |
-| Schwarzes Brett und Dateiablage im Heimnetz | Funkloch Brett | `funkloch-brett` |
-| Vorsorge (in Arbeit, noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
+| Schwarzes Brett und Dateiablage im Heimnetz (noch nicht im Katalog) | Funkloch Brett | `funkloch-brett` |
+| Vorsorge: Checklisten, Vorräte, Rechner (noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
 | Paket-Werkzeug (Kommandozeile) | – | `funkloch-pack` |
 
 ## Aus dem Quellcode bauen

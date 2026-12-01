@@ -109,7 +109,7 @@ fn notfall_paket() {
             assert!(!h.contains(privat), "{}: {privat}", d.path);
         }
     }
-    assert_eq!(seiten, 38);
+    assert_eq!(seiten, 47);
 
     // Titelsuche.
     let titel = |q: &str| -> Vec<String> {

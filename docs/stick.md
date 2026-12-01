@@ -58,9 +58,11 @@ am Alter des Katalogs – sie greift also für jede Quelle. Im Katalog steht dan
    Dateien über 4 GiB in Teilen geschrieben (`TargetCheck::split`, siehe
    „Aufgeteilte Dateien“). Ein vollständiger Satz Teile zählt als vorhanden.
    `too_large` bleibt nur für Dateien, die selbst in 1000 Teilen nicht passen.
-   Die Oberfläche macht solche Inhalte auf FAT32 **noch** nicht auswählbar
-   (`stick::target_holds`); `stick::target_accepts` ist die Prüfung für
-   „passt ganz oder in Teilen“.
+   Die Oberfläche sperrt nur, was `stick::target_accepts` ablehnt („passt weder
+   ganz noch in Teilen“); `stick::target_holds` („passt als ganze Datei“) dient ihr
+   nur für den Hinweis „wird in Teilen gespeichert“. Kommen aufzuteilende Dateien
+   aus dem Netz, zeigt sie vor dem Schreiben den nötigen Platz auf dem Rechner
+   (größte solche Datei) und warnt bei zu wenig, ohne zu sperren.
 3. `write`: Katalog und Signatur (atomar), dann jede Datei als `<name>.part` und
    umbenannt. Liegt eine Datei schon in passender Größe da, wird sie nur gegen die
    SHA-256 geprüft (Wiederaufnahme nach Abbruch). Quellen in dieser Reihenfolge:
@@ -101,11 +103,12 @@ Weg über „Quellen“ klappt immer.
 
 ## Grenzen und nächste Schritte
 
-- **Dateien über 4 GiB auf FAT32:** Schreiben noch nicht möglich (z. B.
-  „Wikipedia – Alle Artikel“, „KI-Sprachmodell mittel/groß“). Bis dahin: Stick
-  mit exFAT formatieren. **Lesen** geht schon: Liegt eine Datei auf dem Stick in
-  Teilen, installiert der Launcher sie (siehe unten). Das Aufteilen beim
-  Schreiben des Sticks fehlt noch.
+- **Dateien über 4 GiB auf FAT32** (z. B. „Wikipedia – Alle Artikel“,
+  „KI-Sprachmodell mittel/groß“) werden in Teilen geschrieben und beim Installieren
+  wieder zusammengesetzt (siehe unten); das braucht Funkloch ab
+  `PARTS_SINCE_LAUNCHER`. Mit exFAT ist es nicht nötig. Noch nicht mit einem
+  echten FAT32-Stick und echten Dateien über 4 GiB ausprobiert, nur in Tests mit
+  kleinen Grenzen.
 
 ### Aufgeteilte Dateien (Format; Kern in `funkloch_core::split`)
 
@@ -141,7 +144,7 @@ dateien/<sha256>.002    der letzte Teil: der Rest
   überzähligen Teil („nicht auf dem Stick“) bzw. die falsche Teilgröße. Ein
   veränderter Teil gleicher Größe fällt an der SHA-256 auf und wird – wie eine
   veränderte ganze Datei – nicht ersatzweise geladen.
-- **Schreiben (im Kern angebunden, Oberfläche folgt):** `stick::write` schreibt
+- **Schreiben (Kern und Oberfläche):** `stick::write` schreibt
   Dateien, die `check_target` als „wird aufgeteilt“ führt, mit `split::split`
   in Teile (erst `.NNN.part`, umbenannt nach geprüfter SHA-256):
   - aus der installierten Kopie oder einem Spiegel mit ganzer Datei direkt;

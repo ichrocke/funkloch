@@ -43,8 +43,16 @@ das ganze Projekt.
   beim erneuten Schreiben über alle Teile gegen die SHA-256 geprüft. Wechselt ein Ziel
   zwischen ganz und Teilen (anderes Dateisystem), wird die jeweils andere Form nach
   erfolgreichem Schreiben gelöscht. `UEBERSICHT.txt` nennt die Teile, `LIESMICH.txt` die
-  nötige Launcher-Version. **Die Oberfläche** macht Inhalte über 4 GB auf FAT32-Sticks noch
-  nicht auswählbar – das folgt in einem eigenen Schritt.
+  nötige Launcher-Version.
+- Stick-Dialog: Inhalte über 4 GB sind auf FAT32-Sticks nicht mehr gesperrt. Sie sind
+  auswählbar und tragen den Hinweis „über 4 GB – wird in Teilen gespeichert (FAT32)“; der
+  Hinweis zum FAT32-Stick nennt die nötige Funkloch-Version (`PARTS_SINCE_LAUNCHER`). Kommen
+  solche Dateien aus dem Internet, zeigt der Dialog vor dem Schreiben, wie viel Platz auf
+  diesem Rechner vorübergehend frei sein muss (die größte Datei; es wird eine nach der
+  anderen geladen), und warnt bei vermutlich zu wenig Platz, ohne zu sperren. Gesperrt bleibt
+  nur, was auch in 1000 Teilen nicht passt. Damit sind große Dateien auf FAT32 durchgängig
+  möglich (Schreiben, Lesen, Oberfläche). **Noch nicht** mit einem echten FAT32-Stick und echten
+  Dateien über 4 GiB ausprobiert, nur in Tests mit kleinen Grenzen.
 - Funkloch Freigabe 0.1.3: Schreibende Module (Notizen) werden ohne Zugangscode jetzt nur
   lesend freigegeben, statt gar nicht. Neue Option `--schreibend <pfad>`: Ohne Code lässt der
   Proxy für solche Dienste von anderen Geräten nur GET, HEAD und OPTIONS durch; alles andere

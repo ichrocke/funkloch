@@ -56,6 +56,27 @@ struct Checked {
     check: Option<TargetCheck>,
 }
 
+/// Platz, den Funkloch vorübergehend auf diesem Rechner braucht, um große Dateien
+/// aus dem Netz für einen FAT-Stick aufzuteilen: die größte solche Datei (der Kern
+/// lädt eine nach der anderen und löscht die Zwischendatei danach). 0: nichts.
+fn temp_space_needed(plan: &Plan, check: &TargetCheck) -> u64 {
+    check
+        .split
+        .iter()
+        .filter_map(|&i| plan.items.get(i))
+        .filter(|item| item.installed.is_none())
+        .map(|item| item.file.size)
+        .max()
+        .unwrap_or(0)
+}
+
+/// Ist auf dem Rechner (dort, wo die Zwischendateien liegen) sicher zu wenig frei?
+/// Unbekannter freier Platz zählt als „genug“.
+fn temp_space_missing(plan: &Plan, needed: u64) -> bool {
+    let dir = plan.downloads.clone().unwrap_or_else(std::env::temp_dir);
+    funkloch_core::paths::available_space(&dir).is_some_and(|free| free < needed)
+}
+
 /// Rückmeldungen des Hintergrund-Threads.
 enum Ev {
     Progress(u64, u64),
@@ -232,14 +253,15 @@ impl FunklochApp {
             .target
             .as_ref()
             .map(|t| stick::check_target(&plan, t));
-        // Auf FAT32 passen Dateien über 4 GB nicht: solche Inhalte abwählen.
+        // Auf FAT32 gehen Dateien über 4 GB in Teilen; nur was auch dann nicht
+        // passt (über 1000 Teile), wird abgewählt.
         if let Some(fs) = check.as_ref().map(|c| c.filesystem.clone()) {
             let catalog = vc.catalog.clone();
             let before = self.stick.packs.len();
             self.stick.packs.retain(|id| {
                 catalog
                     .pack(id)
-                    .is_none_or(|p| stick::target_holds(fs.as_deref(), p.largest_file()))
+                    .is_none_or(|p| stick::target_accepts(fs.as_deref(), p.largest_file()))
             });
             if self.stick.packs.len() != before {
                 // Mit der kleineren Auswahl neu rechnen (endet: jetzt passt alles).
@@ -607,10 +629,13 @@ impl FunklochApp {
                         ui.label(style::note(name));
                     }
                     let p = &catalog.packs[pi];
-                    let fits = stick::target_holds(fs.as_deref(), p.largest_file());
+                    let fits = stick::target_accepts(fs.as_deref(), p.largest_file());
+                    let in_parts = fits && !stick::target_holds(fs.as_deref(), p.largest_file());
                     let mut on = self.stick.packs.contains(&p.id);
                     let sub = if !fits {
                         Some((self.loc.tr("stick-too-large-sub"), true))
+                    } else if in_parts {
+                        Some((self.loc.tr("stick-split-sub"), false))
                     } else if self.state.packs.contains_key(&p.id) {
                         Some((installed_text.clone(), false))
                     } else if p.largest_file() > FAT_MAX_FILE {
@@ -718,7 +743,25 @@ impl FunklochApp {
                     ok = false;
                 }
                 if !stick::target_holds(c.filesystem.as_deref(), FAT_MAX_FILE + 1) {
-                    wrap(ui, style::note(self.loc.tr("stick-hint-fat")));
+                    wrap(
+                        ui,
+                        style::note(self.loc.tr_args(
+                            "stick-hint-fat",
+                            &[("version", Arg::from(stick::PARTS_SINCE_LAUNCHER))],
+                        )),
+                    );
+                }
+                // Große Dateien aus dem Netz kommen erst ganz auf diesen Rechner.
+                let temp = temp_space_needed(&checked.plan, c);
+                if temp > 0 {
+                    wrap(
+                        ui,
+                        style::note(self.loc.tr_args("stick-hint-temp", &[("size", size(temp))])),
+                    );
+                    if temp_space_missing(&checked.plan, temp) {
+                        let t = style::warn(ui, self.loc.tr("stick-hint-temp-low"));
+                        wrap(ui, t);
+                    }
                 }
             }
         }
@@ -1033,5 +1076,77 @@ impl FunklochApp {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use funkloch_core::catalog::FileRef;
+    use funkloch_core::stick::Item;
+
+    fn item(size: u64, installed: bool) -> Item {
+        Item {
+            kind: Kind::Pack,
+            id: "x".into(),
+            version: "1".into(),
+            platform: None,
+            file: FileRef {
+                url: "x.bin".into(),
+                sha256: "0".repeat(64),
+                size,
+            },
+            name: "x.bin".into(),
+            dest: "x.bin".into(),
+            installed: installed.then(|| PathBuf::from("/x")),
+        }
+    }
+
+    fn check(split: Vec<usize>) -> TargetCheck {
+        TargetCheck {
+            free: None,
+            filesystem: Some("vfat".into()),
+            needed: 0,
+            present: 0,
+            too_large: Vec::new(),
+            split,
+        }
+    }
+
+    #[test]
+    fn temp_space_is_largest_downloaded_split_file() {
+        let plan = Plan {
+            items: vec![
+                item(5_000, false),
+                item(9_000, true), // installiert: kein Download
+                item(7_000, false),
+                item(100, false), // wird nicht aufgeteilt
+            ],
+            ..Plan::default()
+        };
+        assert_eq!(temp_space_needed(&plan, &check(vec![0, 1, 2])), 7_000);
+        assert_eq!(temp_space_needed(&plan, &check(vec![1])), 0);
+        assert_eq!(temp_space_needed(&plan, &check(vec![])), 0);
+    }
+
+    #[test]
+    fn fat_texts_resolve_their_arguments() {
+        let loc = crate::i18n::load();
+        let t = loc.tr_args(
+            "stick-hint-fat",
+            &[("version", Arg::from(stick::PARTS_SINCE_LAUNCHER))],
+        );
+        assert!(t.contains(stick::PARTS_SINCE_LAUNCHER), "{t}");
+        assert!(!t.contains('{'), "{t}");
+        let t = loc.tr_args("stick-hint-temp", &[("size", Arg::from("7 GB"))]);
+        assert!(t.contains("7 GB") && !t.contains('{'), "{t}");
+    }
+
+    #[test]
+    fn big_files_are_accepted_on_fat_in_parts() {
+        let big = FAT_MAX_FILE + 1;
+        assert!(!stick::target_holds(Some("vfat"), big));
+        assert!(stick::target_accepts(Some("vfat"), big));
+        assert!(stick::target_accepts(Some("exfat"), big));
     }
 }

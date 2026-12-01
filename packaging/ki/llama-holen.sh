@@ -31,6 +31,8 @@ esac
 file="llama-$TAG-bin-$asset"
 url="https://github.com/ggml-org/llama.cpp/releases/download/$TAG/$file"
 mkdir -p "$cache"
+# Absolut machen: weiter unten wird in einen anderen Ordner gewechselt (unzip).
+cache="$(cd "$cache" && pwd)"
 if [ ! -f "$cache/$file" ]; then
   echo "Lade $url" >&2
   curl -fsSL --retry 3 -o "$cache/$file.part" "$url"

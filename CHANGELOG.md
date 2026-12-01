@@ -13,7 +13,16 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
-## [0.2.0] – 2026-12-01
+## [0.2.1] – 2026-12-01
+
+Erste Veröffentlichung dieses Standes; 0.2.0 wurde nie veröffentlicht (der
+Release-Lauf scheiterte beim Packen des KI-Moduls für Windows).
+
+### Behoben
+
+- Funkloch KI 0.1.1: Paketierung für Windows (Cache-Pfad).
+
+## [0.2.0] – 2026-12-01 (nicht veröffentlicht)
 
 ### Hinzugefügt
 

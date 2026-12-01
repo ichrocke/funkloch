@@ -250,6 +250,10 @@ fn relative_urls_resolve_against_remote_catalog() {
     assert!(CatalogLocation::url("ftp://example.org/catalog.json").is_err());
 }
 
+fn localized_de(t: &funkloch_core::catalog::LocalizedText) -> &str {
+    t.get("de").map(String::as_str).unwrap_or_default()
+}
+
 /// Die gepflegte Vorlage `catalog/catalog.base.json` (Pakete für das Release).
 #[test]
 fn base_template_is_valid() {
@@ -270,6 +274,12 @@ fn base_template_is_valid() {
         }
         // Jedes Paket gehört zu einem bekannten Modul und trägt dessen Inhaltslizenz.
         match p.module.as_str() {
+            // Einzige Ausnahme „nicht kommerziell“: iFixit (Entscheidung 2026-12-01,
+            // Funkloch ist nicht kommerziell); der Eintrag muss das in der Beschreibung sagen.
+            "funkloch-wiki" if p.id == "ifixit-de" => {
+                assert_eq!(p.license, "CC BY-NC-SA 3.0");
+                assert!(localized_de(&p.description).contains("nicht kommerzielle"));
+            }
             "funkloch-wiki" => assert!(
                 p.license == "CC BY-SA 4.0" || p.license == "CC BY 4.0",
                 "{}",

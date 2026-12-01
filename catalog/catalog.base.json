@@ -941,6 +941,30 @@
       "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0 (apache.org/licenses/LICENSE-2.0)"
     },
     {
+      "id": "ifixit-de",
+      "module": "funkloch-wiki",
+      "name": {
+        "de": "Reparaturanleitungen (iFixit)"
+      },
+      "description": {
+        "de": "Schritt-für-Schritt-Anleitungen zum Reparieren von Handys, Computern, Geräten und mehr, mit Bildern und Videos. Nur für nicht kommerzielle Nutzung und Weitergabe (Lizenz CC BY-NC-SA)."
+      },
+      "version": "2026-03",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://download.kiwix.org/zim/ifixit/ifixit_de_all_2026-03.zim",
+          "sha256": "9d7586851d7e8ee581371944ac94e929391217a92814342bc2205d09186dca6a",
+          "size": 3592670002
+        }
+      ],
+      "license": "CC BY-NC-SA 3.0",
+      "source": "https://download.kiwix.org/zim/ifixit/ (Kiwix/openZIM); Original: https://www.ifixit.com",
+      "attribution": "Inhalte von iFixit (ifixit.com) und iFixit-Autorinnen und -Autoren, Lizenz CC BY-NC-SA 3.0 (creativecommons.org/licenses/by-nc-sa/3.0/)",
+      "group": { "de": "Reparatur" },
+      "order": 30
+    },
+    {
       "id": "notfall-de",
       "module": "funkloch-wiki",
       "name": {

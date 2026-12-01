@@ -1,7 +1,7 @@
 [package]
 name = "funkloch-wiki"
 description = "Funkloch Wiki – liest ZIM-Archive (z. B. Wikipedia) offline und zeigt sie im Browser"
-version = "0.3.0"
+version = "0.3.1"
 edition.workspace = true
 # Das ausgelieferte Programm bindet Xapian (GPL-2.0-or-later) für die
 # Volltextsuche ein und enthält Apache-2.0-Bibliotheken (z. B. ring) → als

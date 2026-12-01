@@ -106,6 +106,7 @@ license-own-code = Der eigene Quellcode von Funkloch Wiki steht zusätzlich unte
 license-source = Den vollständigen Quellcode gibt es kostenlos unter github.com/ichrocke/funkloch (Funkloch Wiki { $version }, Stand { $commit }), die Quellen von Xapian liegen dort in crates/funkloch-xapian/vendor. Die Datei QUELLCODE.txt neben dem Programm nennt dasselbe.
 license-others = Die Lizenztexte aller eingebauten Bibliotheken stehen in THIRD-PARTY-LICENSES.txt neben dem Programm. Die Inhalte der Archive haben eigene Lizenzen (siehe Übersicht).
 license-gpl-text = Text der GPL lesen
+license-fonts = Schriften: Barlow, Barlow Condensed (© The Barlow Project Authors) und JetBrains Mono (© The JetBrains Mono Project Authors), beide unter der SIL Open Font License 1.1. Lizenztexte:
 license-lead-no-xapian = Diese Ausgabe von Funkloch Wiki enthält Xapian nicht (keine Suche im ganzen Text) und steht unter MIT oder Apache-2.0.
 
 ## Fehler beim Lesen eines Archivs

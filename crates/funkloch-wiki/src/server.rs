@@ -30,11 +30,55 @@ use crate::zim::{Blob, Dirent, MAX_SEARCH_RESULTS};
 const WIKI_CSS: &str = include_str!("../assets/wiki.css");
 const WIKI_JS: &str = include_str!("../assets/wiki.js");
 const ICON_SVG: &[u8] = include_bytes!("../../../packaging/icon/funkloch.svg");
+/// Eingebettete Schriften (SIL OFL 1.1) und ihre Lizenztexte: (Dateiname, Typ, Inhalt).
+const FONTS: &[(&str, &str, &[u8])] = &[
+    (
+        "barlow-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-400-normal.woff2"),
+    ),
+    (
+        "barlow-500.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-500-normal.woff2"),
+    ),
+    (
+        "barlow-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-700.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-700-normal.woff2"),
+    ),
+    (
+        "jetbrains-mono-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/jetbrains-mono-latin-400-normal.woff2"),
+    ),
+    (
+        "OFL-Barlow.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-Barlow.txt"),
+    ),
+    (
+        "OFL-JetBrainsMono.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-JetBrainsMono.txt"),
+    ),
+];
 /// GPL-Text (Funkloch Wiki steht wegen Xapian unter GPL-3.0-or-later).
 const LICENSE_GPL: &str = include_str!("../../../LICENSE-GPL");
 
 /// Content-Security-Policy der eigenen Seiten.
-pub const CSP_UI: &str = "default-src 'none'; style-src 'self'; script-src 'self'; \
+pub const CSP_UI: &str =
+    "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; \
 img-src 'self' data:; frame-src 'self'; connect-src 'self'; form-action 'self'; \
 base-uri 'none'; frame-ancestors 'self'";
 
@@ -291,7 +335,12 @@ impl App {
             ),
             "/_/icon.svg" | "/favicon.ico" => static_file("image/svg+xml", ICON_SVG.to_vec()),
             p => {
-                if let Some(rest) = p.strip_prefix("/lesen/") {
+                if let Some(name) = p.strip_prefix("/_/schriften/") {
+                    match FONTS.iter().find(|(n, _, _)| *n == name) {
+                        Some((_, typ, data)) => static_file(typ, data.to_vec()),
+                        None => self.not_found(),
+                    }
+                } else if let Some(rest) = p.strip_prefix("/lesen/") {
                     self.viewer(rest)
                 } else if let Some(rest) = p.strip_prefix("/inhalt/") {
                     self.content(req, rest)

@@ -65,9 +65,9 @@ fn layout(
 fn top_bar(loc: &Localizer, base: &str, query: &str) -> String {
     format!(
         "<header class=\"bar\"><div class=\"ticks\"></div><div class=\"bar-inner\">\
-<a class=\"brand\" href=\"{b}/\" target=\"_top\">{name}</a>\
+<a class=\"brand\" href=\"{b}/\" target=\"_top\">{BOOK_ICON}<span>{name}</span></a>\
 <form class=\"search\" action=\"{b}/suche\" method=\"get\" role=\"search\" target=\"_top\">\
-<span class=\"field\"><input type=\"search\" name=\"q\" value=\"{q}\" placeholder=\"{ph}\" aria-label=\"{label}\" \
+<span class=\"field\">{LENS_ICON}<input type=\"search\" name=\"q\" value=\"{q}\" placeholder=\"{ph}\" aria-label=\"{label}\" \
 autocomplete=\"off\" enterkeyhint=\"search\">\
 <ul id=\"vorschlaege\" class=\"suggest\" role=\"listbox\" aria-label=\"{sug}\" hidden></ul></span>\
 <button type=\"submit\">{button}</button></form>\
@@ -84,6 +84,14 @@ autocomplete=\"off\" enterkeyhint=\"search\">\
         b = esc(base),
     )
 }
+
+/// Buchsymbol der Kopfleiste (Strichpfad, Farbe über CSS).
+const BOOK_ICON: &str =
+    "<svg class=\"icon brand-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">\
+<path d=\"M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11\"/></svg>";
+/// Lupe im Suchfeld.
+const LENS_ICON: &str = "<svg class=\"icon lens\" viewBox=\"0 0 20 20\" aria-hidden=\"true\">\
+<path d=\"M9 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M13.5 13.5 17 17\"/></svg>";
 
 /// Maßstabsbalken als Trenner (wie im Launcher).
 const SCALE: &str = "<div class=\"scale\" aria-hidden=\"true\"><span></span><span></span><span></span><span></span></div>";
@@ -511,6 +519,13 @@ pub fn license(loc: &Localizer, base: &str) -> String {
         );
         main.push_str(&format!("<p>{}</p>", esc(&text)));
     }
+    // Eingebettete Schriften (SIL OFL 1.1): Hinweis und Lizenztexte.
+    main.push_str(&format!(
+        "<p>{} <a href=\"{b}/_/schriften/OFL-Barlow.txt\">Barlow</a> · \
+<a href=\"{b}/_/schriften/OFL-JetBrainsMono.txt\">JetBrains Mono</a></p>",
+        esc(&loc.tr("license-fonts")),
+        b = esc(base),
+    ));
     main.push_str(&format!(
         "<p><a href=\"{}/_/LICENSE-GPL.txt\">{}</a></p></main>",
         esc(base),

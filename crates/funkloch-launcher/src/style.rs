@@ -450,7 +450,6 @@ pub fn secondary(ui: &mut egui::Ui, enabled: bool, text: &str) -> egui::Response
 /// Aufklappzeile: kleines Dreieck (zu: nach rechts, offen: nach unten) und Text.
 pub fn disclosure(ui: &mut egui::Ui, open: bool, text: &str) -> egui::Response {
     let p = pal(ui);
-    let font = TextStyle::Body.resolve(ui.style());
     let (rect, resp) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), space(4.0)), Sense::click());
     let ink = if resp.hovered() || resp.has_focus() {
@@ -475,7 +474,20 @@ pub fn disclosure(ui: &mut egui::Ui, open: bool, text: &str) -> egui::Response {
     };
     ui.painter()
         .add(egui::Shape::convex_polygon(points, ink, Stroke::NONE));
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, ink);
+    // Wie ein Abschnittstitel: Festbreite, Großbuchstaben, gesperrt.
+    let galley = egui::WidgetText::from(
+        RichText::new(text.to_uppercase())
+            .family(crate::fonts::family(crate::fonts::MONO_MEDIUM))
+            .size(theme::builtin().font.size_small as f32)
+            .extra_letter_spacing(1.0)
+            .color(ink),
+    )
+    .into_galley(
+        ui,
+        Some(egui::TextWrapMode::Truncate),
+        rect.width() - m * 3.0,
+        TextStyle::Body,
+    );
     ui.painter().galley(
         egui::pos2(
             rect.min.x + m * 2.5,
@@ -522,7 +534,7 @@ pub fn nested(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 
 /// Einheitliche Höhe einer Listenzeile.
 pub fn row_height() -> f32 {
-    space(5.0)
+    space(5.5)
 }
 
 /// Breite der Aktionsspalte im Katalog.

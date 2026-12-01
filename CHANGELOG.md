@@ -28,7 +28,7 @@ das ganze Projekt.
   Überschriften sind weg; Abschnittstitel in Einstellungen, Quellen, Freigabe und beim Stick
   stehen in Festbreite und Großbuchstaben. Stick-Dialog: Zielordner in einer Fläche, Summe
   mit Platzbalken, FAT32-, Zwischendatei- und Restdatei-Hinweise als ruhige Hinweiskästen.
-  Der Bildschirmfoto-Modus () wartet, bis die Kataloge geladen sind.
+  Der Bildschirmfoto-Modus (`--debug-screenshot`) wartet, bis die Kataloge geladen sind.
 - Theme: neue optionale Schlüssel `accent_fill` und `on_accent_fill` je Schema (Füllfarbe
   für Hauptknöpfe und Balken und der Text darauf; fehlen sie, gelten `accent`/`on_accent`).
   Beide Schemata: #FF8A3D mit Text #10262B. `accent` bleibt die Farbe für Text, Symbole und

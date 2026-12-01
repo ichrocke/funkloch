@@ -15,6 +15,9 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Katalog: drei Sprachmodelle für Funkloch KI – Ministral 3 klein (2,1 GB, ab 8 GB
+  Arbeitsspeicher), mittel (5,2 GB, ab 16 GB) und groß (8,2 GB, ab 32 GB), Lizenz
+  Apache-2.0. Damit ist die KI startbar.
 - Abnahmetest `scripts/abnahme.sh`: installiert und startet alle Module aus dem
   veröffentlichten Katalog in einem frischen Datenverzeichnis und prüft sie
   (Protokoll in `docs/abnahme.md`).

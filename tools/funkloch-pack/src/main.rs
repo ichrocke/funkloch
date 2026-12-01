@@ -1154,6 +1154,7 @@ mod tests {
             let url = &p.files[0].url;
             url.starts_with("https://download.kiwix.org/")
                 || url.starts_with("https://funkloch.chaosinstitut.de/karten/")
+                || url.starts_with("https://huggingface.co/mistralai/")
         }));
     }
 

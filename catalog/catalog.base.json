@@ -618,6 +618,72 @@
       "license": "ODbL 1.0",
       "source": "OpenStreetMap, aufbereitet mit Protomaps (Stand 2026-11-30)",
       "attribution": "© OpenStreetMap-Mitwirkende (openstreetmap.org/copyright); Landbedeckung: ESA WorldCover (CC BY 4.0); Natural Earth"
+    },
+    {
+      "id": "ki-modell-klein",
+      "module": "funkloch-ki",
+      "name": {
+        "de": "Sprachmodell klein (für Rechner ab 8 GB Arbeitsspeicher)"
+      },
+      "description": {
+        "de": "Ministral 3 (3B): antwortet auf Deutsch, schnell und ohne Internet. Braucht beim Arbeiten etwa 3,5 GB Arbeitsspeicher. Gut zum Formulieren und Erklären, bei Fakten unzuverlässig. Sprachmodelle machen Fehler – bei Gesundheit und Notfällen nicht darauf verlassen und im Zweifel nachschlagen."
+      },
+      "version": "2512",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+          "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+          "size": 2147023008
+        }
+      ],
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF",
+      "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0 (apache.org/licenses/LICENSE-2.0)"
+    },
+    {
+      "id": "ki-modell-mittel",
+      "module": "funkloch-ki",
+      "name": {
+        "de": "Sprachmodell mittel (für Rechner ab 16 GB Arbeitsspeicher)"
+      },
+      "description": {
+        "de": "Ministral 3 (8B): genauer als das kleine Modell, antwortet etwas langsamer. Braucht etwa 7 GB Arbeitsspeicher. Passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei). Sprachmodelle machen Fehler – bei Gesundheit und Notfällen nicht darauf verlassen und im Zweifel nachschlagen."
+      },
+      "version": "2512",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+          "sha256": "33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761",
+          "size": 5198911904
+        }
+      ],
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF",
+      "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0 (apache.org/licenses/LICENSE-2.0)"
+    },
+    {
+      "id": "ki-modell-gross",
+      "module": "funkloch-ki",
+      "name": {
+        "de": "Sprachmodell groß (für Rechner ab 32 GB Arbeitsspeicher)"
+      },
+      "description": {
+        "de": "Ministral 3 (14B): die genauesten Antworten der drei, aber am langsamsten. Braucht etwa 10 GB Arbeitsspeicher. Passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei). Sprachmodelle machen Fehler – bei Gesundheit und Notfällen nicht darauf verlassen und im Zweifel nachschlagen."
+      },
+      "version": "2512",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
+          "sha256": "824e0f3373e69b84f2cae46fdcb9bd1ebc6ab3bfc7acc125d818b7b8178cc613",
+          "size": 8239593024
+        }
+      ],
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF",
+      "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0 (apache.org/licenses/LICENSE-2.0)"
     }
   ]
 }

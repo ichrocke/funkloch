@@ -148,7 +148,15 @@ fn forward(mut client: TcpStream, backend: &str) {
     upstream.write_all(req.as_bytes()).unwrap();
     let mut resp = Vec::new();
     let _ = upstream.read_to_end(&mut resp);
+    // Der Proxy schließt nach jeder Antwort. Das muss der Client erfahren,
+    // sonst hebt er die Verbindung auf und schickt die nächste Anfrage auf
+    // eine schon geschlossene (tiny_http nennt `Connection: close` nicht
+    // selbst): sporadisch „Peer disconnected“.
+    if let Some(end) = resp.windows(4).position(|w| w == b"\r\n\r\n") {
+        resp.splice(end..end, b"\r\nConnection: close".iter().copied());
+    }
     let _ = client.write_all(&resp);
+    let _ = client.shutdown(std::net::Shutdown::Write);
 }
 
 fn fetch(agent: &ureq::Agent, url: &str) -> (u16, String, String) {

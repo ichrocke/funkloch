@@ -1043,6 +1043,8 @@ fn ki_frage(http: &Http, url: &str, status: &serde_json::Value) -> Result<String
             .0
             .post(&u)
             .header("Content-Type", "application/json")
+            // Das KI-Modul nimmt schreibende Anfragen nur mit diesem Kopf an.
+            .header("X-Funkloch-KI", "1")
             .header("Origin", url.trim_end_matches('/'))
             .send(body);
         Http::lesen(r, &u)

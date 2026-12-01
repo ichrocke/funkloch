@@ -17,6 +17,9 @@ publish.workspace = true
 # Nur erhöhen, wenn das Modul wirklich etwas Neues vom Launcher verlangt.
 [package.metadata.funkloch]
 min_launcher = "0.2.0"
+# Weitere Ordner, die ins Programm eingehen: Änderungen dort verlangen eine
+# neue Version dieses Moduls (scripts/versionen-pruefen.sh).
+weitere_ordner = ["crates/funkloch-xapian"]
 
 # Lässt sich das Modul im Heimnetz freigeben (funkloch-freigabe)? Landet als
 # Abschnitt [freigabe] in module.toml (packaging/module/make-module.sh).

@@ -15,6 +15,13 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Kern für große Dateien auf FAT32-Sticks (`funkloch_core::split`): Dateien in Teile
+  `dateien/<sha256>.000`, `.001`, … zu je 4 GiB − 1 MiB aufteilen (gestreamt, erst nach
+  geprüfter SHA-256 umbenannt) und wieder zusammensetzen (fehlende, zu kurze und
+  überzählige Teile, Größe und SHA-256 werden geprüft); erkennen, ob eine Datei ganz oder
+  in Teilen vorliegt, und ob ein Ziel aufteilen muss (nur bei erkanntem FAT). Noch **nicht**
+  an das Schreiben des Sticks und die Installation angebunden – Dateien über 4 GiB lassen
+  sich weiterhin nicht auf FAT32-Sticks schreiben. Format in `docs/stick.md`.
 - Funkloch KI 0.1.3: Vulkan-Pakete (Grafikkarte) als eigene Archive neben der CPU-Variante
   (`funkloch-ki-linux-x86_64-vulkan`, `-linux-aarch64-vulkan`, `-windows-x86_64-vulkan`),
   gepackt aus den offiziellen llama.cpp-Vulkan-Dateien (b12774, SHA-256 geprüft). Der

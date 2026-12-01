@@ -13,6 +13,7 @@
 //! - [`selfupdate`] – Selbstaktualisierung des Launchers
 //! - [`mirror`] – Spiegel neben einem lokalen Katalog lesen (USB-Stick)
 //! - [`stick`] – Spiegel schreiben (Funkloch auf einen USB-Stick)
+//! - [`split`] – große Dateien für FAT32-Sticks in Teile aufteilen und zusammensetzen
 //! - [`manifest`] – `module.toml`
 //! - [`share`] – Freigabe im Heimnetz (`funkloch-freigabe`)
 //! - [`i18n`] – Übersetzungen (Fluent)
@@ -39,6 +40,7 @@ pub mod platform;
 pub mod selfupdate;
 pub mod share;
 pub mod signature;
+pub mod split;
 pub mod state;
 pub mod stick;
 pub mod theme;

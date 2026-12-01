@@ -91,11 +91,37 @@ Weg über „Quellen“ klappt immer.
 
 ## Grenzen und nächste Schritte
 
-- **Dateien über 4 GiB auf FAT32:** nicht möglich (z. B. „Wikipedia – Alle
-  Artikel“). Nächster Schritt: große Dateien in Teile unter 4 GiB aufteilen
-  (`dateien/<sha256>.000`, `.001`, …) und beim Kopieren in der richtigen
-  Reihenfolge zusammensetzen – die SHA-256 der ganzen Datei bleibt die Prüfung.
-  Bis dahin: Stick mit exFAT formatieren.
+- **Dateien über 4 GiB auf FAT32:** noch nicht möglich (z. B. „Wikipedia – Alle
+  Artikel“, „KI-Sprachmodell mittel/groß“). Bis dahin: Stick mit exFAT formatieren.
+  Der Kern für das Aufteilen ist da (siehe unten), aber noch nicht an das
+  Schreiben und Installieren angebunden.
+
+### Aufgeteilte Dateien (Format; Kern in `funkloch_core::split`)
+
+Der Stick ist nur Transport: Installiert wird immer die ganze Datei auf die
+Festplatte, kein Modul liest vom Stick. Deshalb genügt es, große Dateien beim
+Schreiben aufzuteilen und beim Installieren wieder zusammenzusetzen.
+
+```text
+dateien/<sha256>.000    je 4 GiB − 1 MiB (PART_SIZE), alle Teile gleich groß
+dateien/<sha256>.001
+dateien/<sha256>.002    der letzte Teil: der Rest
+```
+
+- Immer drei Ziffern (`.000` bis `.999`), also sortierbar und auf FAT32 gültig.
+  Die Teilgröße steht nirgends; sie ergibt sich aus dem ersten Teil.
+- Geprüft wird wie bei ganzen Dateien gegen den signierten Katalog: Gesamtgröße
+  und SHA-256 der ganzen Datei. Fehlende, zu kurze oder überzählige Teile werden
+  vorher erkannt (`check_parts`). Es gibt keine neue Datei, der vertraut wird.
+- Aufteilen (`split`) schreibt erst alle Teile als `<sha256>.NNN.part` und benennt
+  sie erst um, wenn die ganze Datei geprüft ist; Abbruch oder Fehler löschen die
+  Arbeitsdateien.
+- Liegt die Datei ganz da, hat sie Vorrang vor Teilen daneben (`layout`).
+- Aufgeteilt wird nur bei erkanntem FAT/FAT32 und mehr als 4 GiB − 1 Byte
+  (`needs_split`, Erkennung über `paths::filesystem_name` für macOS, Linux und
+  Windows). Unbekanntes Dateisystem → nicht aufteilen.
+- Ältere Launcher kennen die Teile nicht: Sie sehen die Datei als „Nur mit
+  Internet“ und laden sie bei Bedarf aus dem Netz.
 - **Ein Katalog je Stick:** Der Stick entsteht aus einer Quelle (der offiziellen,
   sonst einer mit Launcher). Einträge anderer Quellen lassen sich nicht dazulegen.
 - **Internet für Programme:** Programm- und Launcher-Archive werden geladen.

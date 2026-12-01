@@ -232,16 +232,21 @@ impl<'a> Layer<'a> {
 
     /// Objekt Nummer `i`.
     pub fn feature(&self, i: usize) -> Result<Feature, Error> {
+        self.feature_with_geometry(i, &mut Vec::new())
+    }
+
+    /// Objekt Nummer `i`; die ganze Geometrie (Befehle und Parameter, roh)
+    /// landet in `geom` (wird wiederverwendet, siehe [`lines`]).
+    pub fn feature_with_geometry(&self, i: usize, geom: &mut Vec<u64>) -> Result<Feature, Error> {
         let raw = self.features.get(i).ok_or(Error("Objekt"))?;
         let mut tags = Vec::new();
-        let mut geom = Vec::new();
+        geom.clear();
         let mut geom_type = 0;
         for f in Fields::new(raw) {
             match f? {
                 (2, f) => packed(f, &mut tags)?,
                 (3, Field::Varint(v)) => geom_type = u32::try_from(v).unwrap_or(0),
-                // Nur der Anfang der Geometrie wird gebraucht.
-                (4, f) => packed(f, &mut geom)?,
+                (4, f) => packed(f, geom)?,
                 _ => {}
             }
         }
@@ -277,6 +282,63 @@ impl<'a> Layer<'a> {
     }
 }
 
+/// Höchstzahl Punkte einer Linie, die [`lines`] annimmt (Schutz vor
+/// unsinnigen Zählern in kaputten Kacheln).
+pub const MAX_POINTS: usize = 1 << 20;
+
+/// Zerlegt eine Liniengeometrie (Typ 2) in Teilstücke: `points` bekommt alle
+/// Punkte (absolut im Raster), `parts` das Ende jedes Teilstücks (Index in
+/// `points`, ausschließlich). Teilstücke mit weniger als zwei Punkten fallen weg.
+pub fn lines(
+    geom: &[u64],
+    points: &mut Vec<(i64, i64)>,
+    parts: &mut Vec<usize>,
+) -> Result<(), Error> {
+    points.clear();
+    parts.clear();
+    let (mut x, mut y) = (0i64, 0i64);
+    let mut i = 0;
+    let mut start = 0;
+    while i < geom.len() {
+        let cmd = geom[i];
+        i += 1;
+        let (id, count) = (cmd & 7, (cmd >> 3) as usize);
+        match id {
+            1 | 2 => {
+                let n = count.checked_mul(2).ok_or(Error("Geometrie"))?;
+                if n > geom.len() - i || points.len() + count > MAX_POINTS {
+                    return Err(Error("Geometrie"));
+                }
+                if id == 1 {
+                    // Neues Teilstück.
+                    if points.len() - start >= 2 {
+                        parts.push(points.len());
+                    } else {
+                        points.truncate(start);
+                    }
+                    start = points.len();
+                } else if points.len() == start {
+                    return Err(Error("Geometrie"));
+                }
+                for k in 0..count {
+                    x = x.saturating_add(zigzag(geom[i + 2 * k]));
+                    y = y.saturating_add(zigzag(geom[i + 2 * k + 1]));
+                    points.push((x, y));
+                }
+                i += n;
+            }
+            7 => {}
+            _ => return Err(Error("Geometrie")),
+        }
+    }
+    if points.len() - start >= 2 {
+        parts.push(points.len());
+    } else {
+        points.truncate(start);
+    }
+    Ok(())
+}
+
 /// Baut eine Kachel (für Tests).
 #[cfg(test)]
 pub mod build {
@@ -310,12 +372,61 @@ pub mod build {
         pub int: Vec<(&'a str, i64)>,
     }
 
+    /// Eine Linie (ein oder mehrere Teilstücke) mit Texteigenschaften.
+    pub struct Line<'a> {
+        /// Teilstücke, Punkte im Raster.
+        pub parts: Vec<Vec<(i64, i64)>>,
+        /// Texteigenschaften.
+        pub text: Vec<(&'a str, &'a str)>,
+    }
+
     /// Schicht `name` mit Punkten, Raster 4096.
     pub fn layer(name: &str, points: &[Point<'_>]) -> Vec<u8> {
+        let feats: Vec<_> = points
+            .iter()
+            .map(|p| {
+                let mut geom = Vec::new();
+                put(&mut geom, 1 << 3 | 1);
+                put(&mut geom, zz(p.x));
+                put(&mut geom, zz(p.y));
+                (1, geom, p.text.clone(), p.int.clone())
+            })
+            .collect();
+        build_layer(name, &feats)
+    }
+
+    /// Schicht `name` mit Linien, Raster 4096.
+    pub fn line_layer(name: &str, lines: &[Line<'_>]) -> Vec<u8> {
+        let feats: Vec<_> = lines
+            .iter()
+            .map(|l| {
+                let mut geom = Vec::new();
+                let (mut x, mut y) = (0, 0);
+                for part in &l.parts {
+                    for (i, &(px, py)) in part.iter().enumerate() {
+                        if i == 0 {
+                            put(&mut geom, 1 << 3 | 1);
+                        } else if i == 1 {
+                            put(&mut geom, ((part.len() - 1) as u64) << 3 | 2);
+                        }
+                        put(&mut geom, zz(px - x));
+                        put(&mut geom, zz(py - y));
+                        (x, y) = (px, py);
+                    }
+                }
+                (2, geom, l.text.clone(), Vec::new())
+            })
+            .collect();
+        build_layer(name, &feats)
+    }
+
+    type Feat<'a> = (u64, Vec<u8>, Vec<(&'a str, &'a str)>, Vec<(&'a str, i64)>);
+
+    fn build_layer(name: &str, feats_in: &[Feat<'_>]) -> Vec<u8> {
         let mut keys: Vec<&str> = Vec::new();
         let mut values: Vec<Vec<u8>> = Vec::new();
         let mut feats = Vec::new();
-        for p in points {
+        for (geom_type, geom, text, int) in feats_in {
             let mut tags = Vec::new();
             let mut tag = |k: &str, v: Vec<u8>, keys: &mut Vec<&str>| {
                 let ki = keys.iter().position(|x| *x == k).unwrap_or_else(|| {
@@ -329,26 +440,22 @@ pub mod build {
                 put(&mut tags, ki as u64);
                 put(&mut tags, vi as u64);
             };
-            for (k, v) in &p.text {
+            for (k, v) in text {
                 let mut val = Vec::new();
                 bytes(&mut val, 1, v.as_bytes());
                 tag(k, val, &mut keys);
             }
-            for (k, v) in &p.int {
+            for (k, v) in int {
                 let mut val = Vec::new();
                 put(&mut val, 6 << 3);
                 put(&mut val, zz(*v));
                 tag(k, val, &mut keys);
             }
-            let mut geom = Vec::new();
-            put(&mut geom, 1 << 3 | 1);
-            put(&mut geom, zz(p.x));
-            put(&mut geom, zz(p.y));
             let mut f = Vec::new();
             bytes(&mut f, 2, &tags);
             put(&mut f, 3 << 3);
-            put(&mut f, 1);
-            bytes(&mut f, 4, &geom);
+            put(&mut f, *geom_type);
+            bytes(&mut f, 4, geom);
             feats.push(f);
         }
         let mut l = Vec::new();
@@ -448,5 +555,39 @@ mod tests {
         assert!(layer(&[0xff; 11], "places").is_err());
         assert!(layer(b"", "places").unwrap().is_none());
         assert!(parse_value(b"").is_err());
+    }
+
+    #[test]
+    fn reads_lines() {
+        use super::build::{line_layer, Line};
+        let tile = line_layer(
+            "roads",
+            &[Line {
+                parts: vec![vec![(10, 10), (20, 10), (20, 30)], vec![(-5, 0), (0, 0)]],
+                text: vec![("name", "Weg")],
+            }],
+        );
+        let l = layer(&tile, "roads").unwrap().unwrap();
+        let mut geom = Vec::new();
+        let f = l.feature_with_geometry(0, &mut geom).unwrap();
+        assert_eq!(f.geom_type, 2);
+        let (mut pts, mut parts) = (Vec::new(), Vec::new());
+        lines(&geom, &mut pts, &mut parts).unwrap();
+        assert_eq!(pts, [(10, 10), (20, 10), (20, 30), (-5, 0), (0, 0)]);
+        assert_eq!(parts, [3, 5]);
+        // Kaputte Geometrien: Fehler, keine Panik.
+        assert!(
+            lines(&[2 << 3 | 2, 1, 1], &mut pts, &mut parts).is_err(),
+            "LineTo ohne MoveTo"
+        );
+        assert!(lines(&[9, 2], &mut pts, &mut parts).is_err(), "zu kurz");
+        assert!(
+            lines(&[3], &mut pts, &mut parts).is_err(),
+            "unbekannter Befehl"
+        );
+        assert!(lines(&[(u64::MAX >> 3) << 3 | 2], &mut pts, &mut parts).is_err());
+        // Einzelner Punkt ohne Linie: kein Teilstück.
+        lines(&[9, 2, 2], &mut pts, &mut parts).unwrap();
+        assert!(parts.is_empty() && pts.is_empty());
     }
 }

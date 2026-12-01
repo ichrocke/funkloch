@@ -16,15 +16,17 @@ karte-zoom-rein = Vergrößern
 karte-zoom-raus = Verkleinern
 karte-karte-label = Karte. Mit den Pfeiltasten verschiebst du sie, mit Plus und Minus zoomst du.
 
-## Ortssuche
+## Orts- und Straßensuche
 
 karte-suchen = Suchen
 karte-schliessen = Schließen
-karte-suche-label = Ort suchen
-karte-suche-platzhalter = Ort suchen, z. B. Bielefeld
+karte-suche-label = Ort oder Straße suchen
+karte-suche-platzhalter = Ort oder Straße, z. B. Bielefeld
 karte-suche-vorschlaege = Vorschläge
 karte-suche-vorbereitung = Ortsverzeichnis wird vorbereitet …
-karte-suche-nichts = Kein Ort gefunden.
+karte-suche-strassen-vorbereitung = Straßen werden vorbereitet …
+karte-suche-strassen-teilweise = Straßen großer Kartenpakete fehlen (kein Datenordner).
+karte-suche-nichts = Nichts gefunden.
 karte-suche-treffer = { $anzahl } Vorschläge. Mit den Pfeiltasten auswählen, mit Enter springen.
 karte-suche-ziel = Ziel: { $name }
 
@@ -46,6 +48,12 @@ karte-art-ort = Ort
 # „Dorf bei Bielefeld“, „Stadtteil von Köln“
 karte-ort-bei = { $art } bei { $ort }
 karte-ort-von = { $art } von { $ort }
+# Straßen: „Straße in Bielefeld“, „Straße in Berlin-Schöneberg“
+karte-art-strasse = Straße
+karte-strasse-in = Straße in { $ort }
+# kurz für schmale Bildschirme: „Detmolder Straße  in Bielefeld-Sieker“
+karte-strasse-in-kurz = in { $ort }
+karte-ortsteil-name = { $ort }-{ $teil }
 
 ## Position (Festbreitenschrift)
 

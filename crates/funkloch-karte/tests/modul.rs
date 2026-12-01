@@ -475,8 +475,18 @@ fn search_with_broken_pack_and_data_dir() {
     assert_eq!(r.status, 200);
     assert_eq!(r.header("content-type"), Some("application/json"));
     assert_eq!(r.body, b"[]");
-    let r = m.get("/karte/api/orte?q=Biele", &[]);
-    let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+    // Straßenverzeichnis: Paket unbrauchbar → übersprungen, Suche trotzdem fertig.
+    let t = Instant::now();
+    let v = loop {
+        let r = m.get("/karte/api/orte?q=Biele", &[]);
+        let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+        if v["strassen"] != "aufbau" || t.elapsed() > Duration::from_secs(10) {
+            break v;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
     assert_eq!(v["bereit"], true);
+    assert_eq!(v["strassen"], "bereit");
+    assert_eq!(v["treffer"], serde_json::json!([]));
     assert_eq!(m.get("/health", &[]).status, 200);
 }

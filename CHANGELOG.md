@@ -32,6 +32,11 @@ das ganze Projekt.
 - `funkloch-pack zim` baut aus Markdown-Seiten ein ZIM-Archiv (reproduzierbar, Titelsuche,
   Weiterleitungen); `crates/funkloch-zim` ist der zugehörige ZIM-Schreiber.
 
+- Funkloch Karte 0.2.1: Straßensuche im selben Suchfeld („Detmolder Str“, „hauptstr
+  bielefeld“) aus den vorhandenen Kartenpaketen; Straßen stehen unter den Orten mit
+  „Straße in …“, die Karte springt auf die ganze Straße. Das Straßenverzeichnis liegt
+  kompakt im Datenordner (Deutschland 31 MB).
+
 ### Geändert
 
 - Freigabe-Adresse und QR-Code stehen in der Bibliothek beim Programm „Freigabe“.

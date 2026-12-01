@@ -17,6 +17,7 @@ mod pmtiles;
 mod range;
 mod server;
 mod stil;
+mod strassen;
 mod texte;
 mod wache;
 
@@ -92,22 +93,32 @@ fn main() {
     let lan = !args.bind.is_loopback();
     let app = Arc::new(server::App::new(packs, &texts, port, lan, &base));
 
-    // Ortsverzeichnis im Hintergrund aufbauen; bis dahin meldet die Suche
-    // „wird vorbereitet“. Die Karte selbst ist sofort bedienbar.
+    // Orts- und danach Straßenverzeichnis im Hintergrund aufbauen; bis dahin
+    // meldet die Suche „wird vorbereitet“. Die Karte selbst ist sofort bedienbar.
     {
         let bg = Arc::clone(&app);
         let daten = args.daten.clone();
         let started = std::thread::Builder::new()
             .name("ortsverzeichnis".into())
             .spawn(move || {
-                bg.orte.build(&bg.packs, daten.as_deref(), &mut |m| {
-                    eprintln!("funkloch-karte: {m}");
-                });
+                let mut log = |m: String| eprintln!("funkloch-karte: {m}");
+                bg.orte.build(&bg.packs, daten.as_deref(), &mut log);
+                // Danach die Straßen (brauchen die Orte für „Straße in …“).
+                if let Some(orte) = bg.orte.get() {
+                    bg.strassen
+                        .build(&bg.packs, orte, daten.as_deref(), &mut log);
+                }
+                if let Some(d) = daten.as_deref() {
+                    strassen::cleanup_cache(d, &bg.packs, &mut log);
+                }
             });
         if let Err(e) = started {
             // Leeres Verzeichnis statt ewig „wird vorbereitet“.
             eprintln!("funkloch-karte: Ortsverzeichnis nicht gestartet: {e}");
             app.orte.build(&[], None, &mut |_| {});
+            if let Some(orte) = app.orte.get() {
+                app.strassen.build(&[], orte, None, &mut |_| {});
+            }
         }
     }
 

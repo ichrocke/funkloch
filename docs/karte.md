@@ -17,11 +17,12 @@ funkloch-karte --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang d
 - Auf stdout steht genau eine Zeile: `{"event":"ready","url":"http://127.0.0.1:<port>/"}`.
   Alle anderen Meldungen gehen nach stderr.
 - `GET /health` → `{"status":"ok","version":"…"}`.
-- `GET /api/search?q=…[&limit=n]` → Ortssuche im einheitlichen Format
-  `[{"title","snippet","url"}]` (siehe „Ortssuche“ unten).
+- `GET /api/search?q=…[&limit=n]` → Orts- und Straßensuche im einheitlichen Format
+  `[{"title","snippet","url"}]` (siehe „Ortssuche“ und „Straßensuche“ unten).
 - `--daten <ordner>` (optional, vom Launcher bei `data_dir = true`): Zwischenspeicher
-  des Ortsverzeichnisses. Ohne die Option wird das Verzeichnis bei jedem Start im
-  Arbeitsspeicher neu aufgebaut.
+  des Orts- und Straßenverzeichnisses (`<daten>/orte/`). Ohne die Option wird das
+  Ortsverzeichnis bei jedem Start im Arbeitsspeicher neu aufgebaut, das
+  Straßenverzeichnis nur für kleine Pakete (siehe „Straßensuche“).
 - Beenden: SIGTERM/SIGINT (Windows: Strg+C/Konsolen-Schließen) → Ende mit Code 0.
   Außerdem beendet sich das Modul, wenn **stdin eine Pipe ist und geschlossen wird**
   (Launcher abgestürzt) und unter Unix, wenn der Elternprozess verschwindet.
@@ -130,9 +131,10 @@ hinzukäme, sind fast ausschließlich Flurnamen („Auf dem Bergfeld …“); be
 - `GET /api/search?q=…` (§6): `[{"title":"Bielefeld","snippet":"Großstadt",
   "url":"/karte/?ziel=52.01910,8.53100#11/52.01910/8.53100"}]`. `url` beginnt mit dem
   `--base-path`. Während des Aufbaus: **503** mit `Retry-After: 2` und `[]`.
-- `GET /api/orte?q=…` (für die eigene Oberfläche): `{"bereit":true,"treffer":[{"name",
-  "zusatz","lon","lat","zoom","url"}]}`; während des Aufbaus `{"bereit":false,…}` → die
-  Oberfläche zeigt „Ortsverzeichnis wird vorbereitet …“ und fragt jede Sekunde nach.
+- `GET /api/orte?q=…` (für die eigene Oberfläche): `{"bereit":true,"strassen":"bereit",
+  "treffer":[{"art":"ort","name","zusatz","lon","lat","zoom","url"}, …]}` (Straßen siehe
+  unten); während des Aufbaus `{"bereit":false,…}` → die Oberfläche zeigt
+  „Ortsverzeichnis wird vorbereitet …“ und fragt jede Sekunde nach.
 - Kartenansicht per Adresse: `#zoom/breite/länge` (MapLibre-Hash, war schon da);
   `?ziel=breite,länge` markiert das Ziel kurz (Ring in Akzentfarbe, ~8 s, ohne
   Animation bei `prefers-reduced-motion`) und wird danach aus der Adresse entfernt.
@@ -177,20 +179,189 @@ Thread; geprüft: Zoom-Knopf reagiert, `/api/search` antwortet 503).
 - Gleichnamige Großstädte (Birmingham GB/US) haben keine Unterscheidung (kein Land je Ort).
 - Die Umlaut-Toleranz gilt in eine Richtung: „ö“ in der Eingabe findet „oe“ im Namen und
   umgekehrt, aber „o“ findet kein „oe“.
-- Zwischenspeicher von Paketen, die nicht mehr geladen werden, bleiben liegen (klein).
+- Zwischenspeicher von Paketen, die nicht mehr geladen werden, werden seit 0.2.1 nach
+  dem Aufbau entfernt (siehe „Straßensuche“).
 
-### Nächster Schritt: Straßensuche (eingeschätzt, nicht umgesetzt)
+## Straßensuche (seit 0.2.1)
 
-Mit demselben Verfahren machbar: Die Schicht `roads` hat `name` (und `name:de`) ab Zoom
-~12, vollständig auf der höchsten Stufe. Gemessen (z14, ein Eintrag je Name und z12-Kachel
-≈ 5–10 km): **NRW 233 000 Einträge / 109 000 Namen, 1,1 s; Deutschland 1,4 Mio. Einträge
-/ 500 000 Namen, 7,3 s einfädig (~2 s mit 4 Threads)**. Index etwa 6–7× so groß wie das
-Ortsverzeichnis: ~90–100 MB RAM für Deutschland in der jetzigen Form, Zwischenspeicher
-~20 MB gzip. Sinnvoll erst mit kompakterem Index (sortierte Schlüssel statt Zeichenketten
-je Eintrag, Treffer nach Ort gruppieren: „Hauptstraße · Bielefeld“) und Nachladen nur auf
-Anfrage. Hausnummern: nur `addr_housenumber` an Gebäuden, ohne Straßennamen – eine
-Adresssuche bräuchte eine räumliche Zuordnung zur nächsten Straße (ungenau) oder ein
-eigenes Adresspaket beim Paketbau.
+Im selben Suchfeld: „Detmolder Str“ → „Detmolder Straße · Straße in Bielefeld-Sieker“.
+Auswahl zeigt die ganze Straße (Ausschnitt auf ihre Ausdehnung) und markiert kurz einen
+Punkt auf der Straße. Orte stehen immer vorn, Straßen darunter (mit Trennlinie und dem
+Zusatz „Straße in …“; auf schmalen Bildschirmen kurz „in Bielefeld-Sieker“, damit der
+Ort sichtbar bleibt). Vollständig offline, Pakete müssen nicht neu gebaut werden.
+
+### Quelle und Zoomstufe
+
+Schicht `roads` der Protomaps-Basemap (v4): Linien mit `name`/`name:de`, `kind`
+(`highway`, `major_road`, `minor_road`, `path`, `other`, `rail`, `aeroway` …) und
+`kind_detail`. Gezählt (benannte Linien, Bielefeld-Paket):
+
+| Zoom | Kacheln | Objekte | verschiedene Namen | was fehlt |
+|---|---|---|---|---|
+| 13 | 56 | 1 818 | 206 | alle Wohnstraßen (nur Haupt- und Durchgangsstraßen benannt) |
+| 14 | 224 | 12 049 | 3 933 | 5 kleine Straßen (z. B. „Mohrunger Straße“, „Menkeweg“) |
+| 15 | 868 | 18 661 | 3 871 | – (weniger Namen nur, weil z14-Kacheln weiter über den Rand reichen) |
+
+NRW: z14 15 455 Kacheln / 107 570 Namen, z15 60 742 Kacheln / 106 999 Namen (+ einige
+kleine Straßen, weniger Überhang). **Entscheidung**: Je Paket die höchste Zoomstufe bis 15
+(`scan_zoom`), mindestens 14. Bundesländer, Städte: z15; Deutschland (bis z14): z14 –
+dort fehlen die ~0,1 % Straßen, die erst auf z15 stehen. Welt (z6), Europa (z10) und DACH
+(z13) liefern **keine** Straßen (auf z13 fehlen die Wohnstraßen; lieber gar keine als eine
+scheinbar vollständige, aber lückenhafte Straßensuche). Genommen werden benannte Linien
+außer `rail`, `aeroway`, Bahnsteigen, Haltestellen, Rastplätzen; dazu Plätze, die nur als
+Fläche eingetragen sind (`pois` mit `kind=pedestrian`).
+
+### Zusammenführen (`src/strassen.rs`)
+
+- **Je Kachel**: Linien dekodieren (eigener MVT-Leser, jetzt mit ganzer Geometrie),
+  gleichnamige Linien der Kachel, die weniger als 300 m auseinander liegen, zu einem Stück
+  zusammenfassen: Ausdehnung, Länge, Mitte (halbe Länge) des längsten Teilstücks.
+- **Ort je Stück** (aus dem fertigen Ortsverzeichnis): kleinste Bewertung
+  Abstand / Radius, Radius nach Art und Einwohnern (Großstadt 3 km + √Einw./150, Stadt
+  1,5 km + …, Dorf 1 km, Stadtteil 1,2 km, Weiler 0,4 km), höchstens 3; Stadtteile zählen
+  zu ihrer Stadt (`parent` aus dem Ortsverzeichnis). Ohne passenden Ort: keiner.
+- **Straße** = gleicher Name + gleicher Ort + Abstand der Ausdehnungen ≤ 1 km (ohne Ort:
+  250 m). „Hauptstraße“ gibt es im Deutschland-Paket 7 208-mal (dazu 39 „Hauptstrasse“) – jede Ortslage einzeln;
+  eine Straße durch mehrere Orte (z. B. Herforder Straße: Bielefeld, Leopoldshöhe, Enger,
+  Herford) ergibt je Ort einen Treffer. Ein letzter Durchgang führt Stücke zusammen, die
+  erst über ein später gelesenes Stück zusammenhängen.
+- **Punkt**: die Mitte eines ausreichend langen Stücks (≥ ¼ des längsten, höchstens
+  100 m verlangt), die der Mitte der Ausdehnung am nächsten liegt – liegt also auf der
+  Straße, nicht daneben und nicht am Ende. **Ortsteil** für die Anzeige („Bielefeld-Sieker“):
+  nächster Stadtteil dieser Stadt am Punkt.
+- **Speicher beim Aufbau**: Straße 32 Byte (Punkt in Mikrograd, Ausdehnung als 4 × u16 um
+  den Punkt, Längen als u16), in Blöcken zu 32 768 (kein Umkopieren beim Wachsen);
+  Namen in einem Text mit offener Adressierung (4 Byte je Platz). Streamend und parallel
+  wie beim Ortsverzeichnis (bis 4 Arbeiter, begrenzte Warteschlange). Obergrenzen:
+  8 Mio. Straßen, 4 Mio. Namen, Name ≤ 200 Byte, Linie ≤ 1 Mio. Punkte.
+
+### Index (Datei `<daten>/orte/<paket>.strassen`)
+
+Kennung `FUNKLOCH-STRASSEN-1` + Paketkennung (Name, Größe, Änderungszeit, Zoomstufe),
+Kopf mit Abschnitten, CRC-32 über Kopf und Daten. Abschnitte:
+
+| Abschnitt | Inhalt | liegt |
+|---|---|---|
+| Datensätze | je Straße: Ort, Ortsteil (Nummern), Punkt relativ zum Ort (1e-5°, ~1 m), Ausdehnung um den Punkt (4 × 1e-4°, aufgerundet) – Varints, nach Namen gruppiert | Platte |
+| Namen | sortiert, frontkodiert, Blöcke zu 16; je Name Länge seiner Datensätze | Platte |
+| Schlüssel | jeder Wortanfang jedes vereinheitlichten Namens ohne Leerzeichen (beide Umlautformen, ohne Füllwörter wie „am“, „der“), sortiert, frontkodiert, Blöcke zu 64; je Schlüssel Namensnummer und Wortnummer | Platte |
+| Orte | Name, Art, Einwohner, Punkt der bezogenen Orte und Ortsteile | RAM |
+| Blockverzeichnisse | Offsets der Namens- und Schlüsselblöcke, erster Schlüssel je Block | RAM |
+
+Suchen: Binärsuche im ersten Schlüssel je Block (RAM), dann nur die passenden Blöcke,
+Namen und Datensätze positionsbasiert lesen (`read_at`/`seek_read`, kein mmap, geht
+unter Windows). Beim Öffnen wird die Datei einmal ganz gelesen (Prüfsumme, ~20 ms bei
+31 MB im Seitencache). Anderes Paket, andere Zoomstufe, anderes Format, gekürzte oder
+veränderte Datei → verworfen und neu gebaut (Hilfsdatei, dann umbenennen). Nach dem
+Aufbau werden Zwischenspeicher (`*.orte`, `*.strassen`, `*.tmp`) von Paketen entfernt,
+die nicht mehr geladen sind.
+
+**Ohne `--daten`**: Der Index entsteht im Arbeitsspeicher (gleiches Format), aber nur
+für Pakete bis zusammen 40 000 Kacheln (auf Zoom 14 umgerechnet) bzw. 16 MB Index
+(vorab über die Kachelzahl geschätzt: NRW 15 200 → 5,8 MB, Bayern 28 000 → 6,1 MB,
+Deutschland 161 000 → 31 MB). Größere Pakete werden ausgelassen, die Vorschlagsliste sagt dezent „Straßen
+großer Kartenpakete fehlen (kein Datenordner)“. Begründung: Deutschland bräuchte bei jedem
+Start 6–19 s und gut 30 MB zusätzlich; mit `data_dir = true` (im Cargo.toml des Moduls
+gesetzt) übergibt der Launcher `--daten`.
+
+### Suche
+
+- Vereinheitlichung wie bei Orten (klein, ohne Akzente, ß → ss, Trennzeichen → Leerzeichen,
+  Umlaute zweifach), dazu am Wortende „straße“/„strasse“/„str.“ → „str“ und „platz“/„pl.“
+  → „pl“; das letzte Wort darf ein angefangenes „stra…“/„pla…“ sein. Damit finden
+  „detmolder str“, „Detmolder Str.“, „Detmolderstr“, „detmolder stra“ die Detmolder Straße,
+  „jahnpl.“ den Jahnplatz. Leerzeichen und Bindestriche zählen nicht.
+- „Straße Ort“ und „Straße, Ort“: zusätzlich zur ganzen Eingabe als Straßenname wird an
+  den letzten Leerzeichen (bzw. am Komma) in Straße + Ort geteilt; der Ort muss mit einem
+  Wortanfang des Ortes oder Ortsteils passen („hauptstr bielefeld“, „hauptstr brackwede“).
+- Reihenfolge: ganzer Name vor Anfang, mit Ort eingegrenzt vor ohne, Wortanfang vorn vor
+  späterem Wort, dann Nähe zur Kartenmitte (`bei=breite,länge`, Stufen <1, <3, <7, <15 km
+  …), dann Ortsgröße (Art, Einwohner), dann genauer Abstand, Alphabet. Ohne Kartenmitte:
+  Ortsgröße. Doppel aus mehreren Paketen (und Stücke, die gleich aussähen: gleicher Name,
+  Ort und Ortsteil unter 10 km) erscheinen einmal.
+- Orte zuerst, dann Straßen; von `limit` (20) bleiben bis zu 5 Plätze für Straßen frei,
+  wenn es mehr passende Orte gibt.
+- Grenzen je Anfrage (kurze Eingaben wie „am“ träfen sonst Hunderttausende): 60 000
+  Schlüssel, 6 000 Namen, 120 000 Datensätze; bei ≤ 3 Zeichen 1 500 Namen / 20 000
+  Datensätze. Kandidaten ohne eigene Zeichenketten, nur die besten 4 × `limit` bleiben.
+
+### Schnittstelle
+
+- `/api/orte`: Straßen als `{"art":"strasse","name","zusatz":"Straße in Bielefeld-Sieker",
+  "kurz":"in Bielefeld-Sieker","lon","lat","zoom","zmax","bbox":[w,s,o,n],"url"}`
+  (`zoom`: passend für ~480 × 320 px, `zmax`: Zoomstufe des Pakets); dazu
+  `"strassen":"bereit"|"aufbau"|"teilweise"`. Die Oberfläche übergibt die Kartenmitte
+  (`bei=`), passt den Ausschnitt an `bbox` an (höchstens bis `zmax`, darüber würde nur
+  vergrößert) und markiert den Punkt. Während des Aufbaus zeigt die Liste unten dezent „Straßen werden
+  vorbereitet …“ und fragt alle 3 s nach; Orte gibt es schon.
+- `/api/search`: Straßen im einheitlichen Format, `snippet` „Straße in …“, `url` mit
+  `--base-path`, `?ziel=` auf dem Punkt der Straße, Hash auf die Mitte der Ausdehnung.
+  Während des Straßenaufbaus nur Orte (200).
+
+### Messwerte (MacBook, Apple Silicon, Release, 4 Arbeiter, Dateien im Seitencache)
+
+Aufbau = Straßenverzeichnis neu (nach dem Ortsverzeichnis); RSS = ganzer Prozess
+(ohne Straßen siehe Messwerte der Ortssuche: Deutschland ~50 MB, alle ~154 MB);
+„Index im RAM“ = Orte und Blockverzeichnisse der Straßenindizes; Suche = `/api/orte`
+mit Orten und Straßen, 3. Lauf, Spanne über „Detmolder Straße“, „detmolder str“,
+„Hauptstraße“, „hauptstr bielefeld“, „Bahnhofstr“, „Mühlenweg“, „Marktplatz“, „am“, „ha“.
+
+| Paket (Zoom) | Kacheln | Straßen | Namen | Aufbau | RSS-Spitze Aufbau | RSS Betrieb* | Index im RAM | Datei | Suche |
+|---|---|---|---|---|---|---|---|---|---|
+| Bielefeld (z15) | 868 | 4 778 | 3 864 | 0,04 s | 13 MB | 8 MB | 15 KB | 161 KB | 0,5–0,7 ms |
+| Bremen (z15) | 953 | 6 896 | 6 040 | 0,05 s | 13 MB | 8 MB | 30 KB | 265 KB | 0,4–0,7 ms |
+| NRW (z15) | 60 742 | 228 458 | 106 999 | 1,3 s | 38 MB | 16 MB | 0,9 MB | 5,8 MB | 1,2–4,2 ms |
+| Deutschland (z14) | 161 358 | 1 373 276 | 490 343 | 6,3 s | 143 MB | 50 MB | 6,8 MB | 31,5 MB | 3,9–8,1 ms |
+| alle 21 (18 mit Straßen) | 821 051 | 2,85 Mio.** | – | 15,5 s | 267 MB | 155 MB | 14,7 MB | 68,8 MB | 9,7–30,6 ms |
+
+\* aus dem Zwischenspeicher gestartet; nach den Suchen +1–5 MB. Öffnen der Indizes
+(einschließlich Prüfsumme): 17 ms (Deutschland), 38 ms (alle).
+\** Summe über die Pakete; dieselbe Straße steht in Deutschland, Bundesland und Stadt,
+die Suche zeigt sie einmal.
+
+Gegen die Richtwerte: Aufbau Deutschland 6,3 s (< 60 s; bei stark ausgelastetem Rechner
+bis 19 s gemessen), zusätzlicher RAM im Betrieb 6,8 MB (< 30 MB), Datei 31,5 MB
+(< 40 MB), Suche ≤ 8 ms (< 50 ms; alle 21 Pakete ≤ 31 ms). Die RSS-Spitze beim ersten
+Aufbau für Deutschland liegt bei ~140 MB (Orte-Aufbau allein ~60 MB; vor der
+Speicheroptimierung 181 MB). Ohne Datenordner: NRW wird bei jedem Start in 1,1 s gebaut
+und liegt mit 6,7 MB im Arbeitsspeicher (RSS 46 MB, weil die Speicherverwaltung den
+Aufbau-Speicher behält); Deutschland wird ausgelassen.
+
+### Grenzen
+
+- **Unbenannte Straßen** (Feldwege, Zufahrten) und Straßen nur mit Nummer (`ref`, z. B.
+  „B 61“ ohne Namen) sind nicht suchbar.
+- **Zoomstufen**: Deutschland (z14) fehlen die ~0,1 % kleinen Straßen, die erst auf z15
+  stehen (gefunden mit Bundesland- oder Stadtpaket); DACH, Europa, Welt: keine Straßen.
+- **Ortszuordnung** ohne Gemeindegrenzen (die Pakete haben keine): nächster Ort nach
+  Größe. An Gemeindegrenzen und bei eingemeindeten Dörfern kann der Ort danebenliegen; der
+  Ortsteil kommt aus dem Ortsverzeichnis und erbt dessen Fehler (Nienhagen gilt dort als
+  Stadtteil von Bielefeld). Eine lange Straße innerhalb eines Ortes trägt den Ortsteil ihres
+  Punktes.
+- **Punkt**: Mitte eines Kachelstücks nahe der Mitte der Ausdehnung, nicht die exakte
+  Mitte der Straße.
+- Die Zahl der Straßen schwankt zwischen zwei Aufbauten um wenige Einträge (Reihenfolge
+  der parallel gelesenen Kacheln beim Zusammenführen).
+- Auf macOS behält die Speicherverwaltung nach dem ersten Aufbau freigegebenen Speicher
+  eine Weile (gemessen: Deutschland 99–142 MB statt ~50 MB bis zum nächsten Start bzw. bis
+  das System ihn zurückholt); aus dem Zwischenspeicher gestartet tritt das nicht auf.
+
+### Hausnummern (eingeschätzt, nicht umgesetzt)
+
+Die Pakete enthalten Hausnummern nur als `addr_housenumber` an Gebäuden (Schicht
+`buildings`, höchste Zoomstufe) – ohne Straßennamen und ohne Adresspunkte ohne Gebäude.
+Möglich wären:
+
+1. **Zuordnung zur nächsten Straße** beim Aufbau (Gebäude → nächstes benanntes Straßenstück
+   der Kachel): ohne neue Pakete, aber ungenau an Ecken und bei Hinterhäusern, und
+   Deutschland hat nur z14 (Gebäude dort teils zusammengefasst). Eher nicht.
+2. **Eigenes Adresspaket beim Paketbau** aus OSM (`addr:street`, `addr:housenumber`,
+   `addr:postcode`, `addr:city`), z. B. mit osmium: in Deutschland gut 20 Mio. Adressen.
+   Kompakt (Straßennummer aus diesem Index ~3 Byte, Hausnummer ~2 Byte, Punkt als Delta
+   zur Straße ~4 Byte) ~10 Byte je Adresse → ~200 MB, komprimiert vielleicht 80–120 MB;
+   Suche „Detmolder Str 12“ = Straße wie jetzt, dann Hausnummer in ihrem Block. Das ist der
+   saubere Weg (auch Postleitzahlen), braucht aber ein neues Pakettyp und Platz.
+
 
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt
 
@@ -207,8 +378,8 @@ Range-Variante braucht nur Dateizugriff: positionsbasiertes Lesen
 `u64`-Offsets (Dateien > 4 GB, getestet mit einer 5-GiB-Sparse-Datei), korrekte
 206/416, `ETag`, `If-Range`, `If-None-Match`, `HEAD`. Für die Auslieferung liest
 der Server selbst nur den 127-Byte-Kopf (Ausdehnung, Zoomstufen, Kacheltyp) und die
-Metadaten (Namensnennung); für das Ortsverzeichnis zusätzlich Verzeichnisse und Kacheln
-(siehe „Ortssuche“).
+Metadaten (Namensnennung); für Orts- und Straßenverzeichnis zusätzlich Verzeichnisse
+und Kacheln (siehe „Ortssuche“, „Straßensuche“).
 
 HTTP: `tiny_http` (MIT/Apache-2.0, synchron, 8 Threads). Mehrere Byte-Spannen in
 einer Anfrage werden bewusst nicht unterstützt (dann 200 mit ganzer Datei, wie
@@ -261,7 +432,8 @@ je sechs Unicode-Bereiche: 0–255 (Latin-1, Deutsch), 256–511 und 512–767
 (z. B. Vietnamesisch, Arabisch): Der Server antwortet mit einer leeren Glyphen-Datei,
 diese Zeichen fehlen dann. Chinesisch/Japanisch/Koreanisch zeichnet MapLibre mit
 der Systemschrift. Kursiv (für Gewässer üblich) wurde zugunsten der Größe weggelassen.
-Größe des Release-Binaries (macOS arm64): ca. 2,2 MB (2 223 072 Byte mit Ortssuche).
+Größe des Release-Binaries (macOS arm64): ca. 2,3 MB (2 223 072 Byte mit Ortssuche,
+2 339 168 Byte mit Straßensuche).
 
 Version 6 von MapLibre ist ESM-only; der Worker wird als Modul-Worker von derselben
 Herkunft geladen (`worker-src 'self'`, `blob:` nur als Notweg erlaubt).
@@ -301,7 +473,7 @@ Metadaten jedes geladenen Pakets (als Text, HTML entfernt und maskiert).
   Letztere = `cargo about`-Ausgabe für die Rust-Abhängigkeiten plus
   `assets/THIRD-PARTY.txt` (MapLibre, pmtiles.js, Noto Sans). Eintrag im Katalog
   über `funkloch-pack module` mit `min_launcher` = Release-Version.
-- **Testkanal** (`scripts/test-release-mac.sh`): Kartenmodul (macOS) ist drin.
+- **Testkanal:** entfällt; alles läuft über die normalen Releases.
 - **Launcher**: `funkloch-core::launch::start` startet Module mit stdin/stdout/stderr
   als Pipes und hält die stdin-Pipe bis `stop()` offen; das passt zur Beendigungs-
   Logik der Karte (geprüft, keine Änderung im Kern nötig).
@@ -323,7 +495,8 @@ Metadaten jedes geladenen Pakets (als Text, HTML entfernt und maskiert).
   der Launcher im Info-Bereich und beim Entfernen auf liegenbleibende Moduldaten hin –
   das sollte zusammen mit dem Launcher entschieden werden. Ältere Launcher ignorieren das
   Feld; das Modul läuft dann ohne `--daten`.)
-- **Straßensuche**: siehe „Nächster Schritt“ oben.
+- **Straßensuche** (umgesetzt in 0.2.1, siehe oben). Offen: Hausnummern (eigenes
+  Adresspaket), Gemeindegrenzen für eine genauere Ortszuordnung.
 - **Höhenlinien/Relief**: bräuchten ein eigenes Höhenpaket (Raster-DEM als
   PMTiles, z. B. aus Copernicus GLO-30, Lizenz prüfen) und `raster-dem`/`hillshade`
   im Stil; Höhenlinien per `maplibre-contour` (BSD-3) wären möglich, kosten aber Größe.

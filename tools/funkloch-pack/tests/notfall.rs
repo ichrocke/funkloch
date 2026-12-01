@@ -134,7 +134,7 @@ fn notfall_paket() {
 
     // Druckfassung: alle Teile, Pflichthinweis, keine Links nach außen.
     let d = std::fs::read_to_string(&druck).unwrap();
-    assert!(d.contains("Teil 37 von 37"));
+    assert!(d.contains("Teil 46 von 46"));
     assert!(d.contains("ENTWURF – fachlich noch nicht geprüft"));
     assert!(!d.contains("<script"));
     assert!(!d.contains("href=\"http"));

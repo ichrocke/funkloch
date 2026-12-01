@@ -50,7 +50,7 @@ pub fn scan_zoom(pack: &Pack) -> u8 {
     pack.header.max_zoom.min(SCAN_MAX_ZOOM)
 }
 /// Kennung des Dateiformats (ändert sich das Format, wird neu gebaut).
-const MAGIC: &[u8; 20] = b"FUNKLOCH-STRASSEN-1\n";
+const MAGIC: &[u8; 20] = b"FUNKLOCH-STRASSEN-2\n";
 /// Obergrenzen beim Aufbau.
 const MAX_CLUSTERS: usize = 8_000_000;
 const MAX_NAMES: usize = 4_000_000;
@@ -635,22 +635,35 @@ impl NameTable {
     }
 }
 
-/// Einheit der Ausdehnung im Builder: 2e-5 Grad (gut 2 m).
-const OFF_UNIT: i64 = 20;
-
-/// Eine zusammengeführte Straße (32 Byte; Deutschland hat gut eine Million).
+/// Eine zusammengeführte Straße (44 Byte; Deutschland hat gut eine Million).
+///
+/// Der Punkt der Straße steht erst nach dem Zusammenführen fest: Bis dahin
+/// sammelt die Straße die Punkte ihrer Stücke (der erste in `pt`, weitere in
+/// der Liste `cands` des Builders). So hängt das Ergebnis nicht von der
+/// Reihenfolge ab, in der die Stücke eintreffen (die Arbeiter-Threads liefern
+/// ihre Stapel in wechselnder Reihenfolge).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Cluster {
     name: u32,
     settle: u32,
-    /// Punkt auf der Straße (Mitte eines Stücks, möglichst nahe der Mitte der Ausdehnung).
+    /// Ausdehnung (West, Süd, Ost, Nord) in Mikrograd.
+    bbox: [i32; 4],
+    /// Punkt auf der Straße; nach `finish` der endgültige.
     pt: [i32; 2],
-    /// Ausdehnung um `pt` (West, Süd, Ost, Nord) in [`OFF_UNIT`].
-    off: [u16; 4],
     /// Länge des Stücks, aus dem `pt` stammt (m).
     ptlen: u16,
     /// Längstes Stück bisher (m).
     maxlen: u16,
+    next: u32,
+    /// Weitere Punkte (Anfang der Liste im Builder) oder `NONE`.
+    cands: u32,
+}
+
+/// Punkt eines weiteren Stücks einer Straße.
+#[derive(Debug, Clone, Copy)]
+struct Extra {
+    pt: [i32; 2],
+    len: u16,
     next: u32,
 }
 
@@ -682,62 +695,80 @@ fn meters(m: f32) -> u16 {
 
 impl Cluster {
     fn new(name: u32, p: &Piece, next: u32) -> Self {
-        let mut c = Cluster {
+        Cluster {
             name,
             settle: p.settle,
+            bbox: p.bbox,
             pt: p.pt,
-            off: [0; 4],
             ptlen: meters(p.best),
             maxlen: meters(p.best),
             next,
-        };
-        c.set_bbox(&p.bbox);
-        c
+            cands: NONE,
+        }
     }
 
     /// Ausdehnung in Mikrograd.
     fn bbox(&self) -> [i32; 4] {
-        let o = |i: usize| i64::from(self.off[i]) * OFF_UNIT;
-        let (x, y) = (i64::from(self.pt[0]), i64::from(self.pt[1]));
-        [x - o(0), y - o(1), x + o(2), y + o(3)].map(|v| v.clamp(-180_000_000, 180_000_000) as i32)
+        self.bbox
     }
 
-    fn set_bbox(&mut self, b: &[i32; 4]) {
-        let up = |d: i64| ((d.max(0) + OFF_UNIT - 1) / OFF_UNIT).min(65_535) as u16;
-        let (x, y) = (i64::from(self.pt[0]), i64::from(self.pt[1]));
-        self.off = [
-            up(x - i64::from(b[0])),
-            up(y - i64::from(b[1])),
-            up(i64::from(b[2]) - x),
-            up(i64::from(b[3]) - y),
+    /// Vergrößert Ausdehnung und längstes Stück (unabhängig von der Reihenfolge).
+    fn grow(&mut self, bbox: &[i32; 4], maxlen: u16) {
+        let m = self.bbox;
+        self.bbox = [
+            m[0].min(bbox[0]),
+            m[1].min(bbox[1]),
+            m[2].max(bbox[2]),
+            m[3].max(bbox[3]),
         ];
+        self.maxlen = self.maxlen.max(maxlen);
     }
 
-    /// Nimmt ein Stück (oder eine andere Straße) auf. Als Punkt bleibt die Mitte
-    /// eines ausreichend langen Stücks, die der Mitte der Ausdehnung am nächsten
-    /// liegt – so liegt der Punkt auf der Straße und nicht an einem Ende.
-    fn absorb(&mut self, bbox: &[i32; 4], pt: [i32; 2], len: u16, maxlen: u16) {
-        let mine = self.bbox();
-        let b = [
-            mine[0].min(bbox[0]),
-            mine[1].min(bbox[1]),
-            mine[2].max(bbox[2]),
-            mine[3].max(bbox[3]),
-        ];
-        self.maxlen = self.maxlen.max(maxlen).max(len);
+    /// Wählt den Punkt aus allen gesammelten: unter den ausreichend langen
+    /// Stücken das, dessen Mitte der Mitte der ganzen Ausdehnung am nächsten
+    /// liegt (bei Gleichstand das längere, dann der kleinere Punkt). Das
+    /// Ergebnis hängt nur von der Menge der Stücke ab, nicht von ihrer Reihenfolge.
+    fn choose_point(&mut self, cands: &[Extra]) {
+        if self.cands == NONE {
+            return;
+        }
         let need = (self.maxlen / 4).min(100);
-        let cx = (i64::from(b[0]) + i64::from(b[2])) / 2;
-        let cy = (i64::from(b[1]) + i64::from(b[3])) / 2;
+        let cx = (i64::from(self.bbox[0]) + i64::from(self.bbox[2])) / 2;
+        let cy = (i64::from(self.bbox[1]) + i64::from(self.bbox[3])) / 2;
         let cos = (cy as f64 / 1e6).to_radians().cos();
         let d = |p: [i32; 2]| {
             let dx = (i64::from(p[0]) - cx) as f64 * cos;
             let dy = (i64::from(p[1]) - cy) as f64;
             dx * dx + dy * dy
         };
-        if len >= need && (self.ptlen < need || d(pt) < d(self.pt)) {
+        let mut best: Option<([i32; 2], u16)> = None;
+        let mut consider = |pt: [i32; 2], len: u16| {
+            if len < need {
+                return;
+            }
+            let better = match best {
+                None => true,
+                Some((bp, bl)) => d(pt)
+                    .total_cmp(&d(bp))
+                    .then(bl.cmp(&len))
+                    .then(pt.cmp(&bp))
+                    .is_lt(),
+            };
+            if better {
+                best = Some((pt, len));
+            }
+        };
+        consider(self.pt, self.ptlen);
+        let mut i = self.cands;
+        while i != NONE {
+            let c = &cands[i as usize];
+            consider(c.pt, c.len);
+            i = c.next;
+        }
+        if let Some((pt, len)) = best {
             (self.pt, self.ptlen) = (pt, len);
         }
-        self.set_bbox(&b);
+        self.cands = NONE;
     }
 }
 
@@ -778,6 +809,8 @@ pub struct Builder {
     clusters: Chunks,
     /// Name → zuletzt benutzte Straße dieses Namens (weitere über `next`).
     head: Vec<u32>,
+    /// Punkte weiterer Stücke zusammengeführter Straßen (verkettet).
+    cands: Vec<Extra>,
 }
 
 /// Ergebnis des Zusammenführens.
@@ -827,7 +860,14 @@ impl Builder {
             let c = self.clusters.get_mut(cur);
             let next = c.next;
             if c.settle == p.settle && gap_m(&c.bbox(), &p.bbox) <= limit {
-                c.absorb(&p.bbox, p.pt, meters(p.best), meters(p.best));
+                let len = meters(p.best);
+                c.grow(&p.bbox, len);
+                self.cands.push(Extra {
+                    pt: p.pt,
+                    len,
+                    next: c.cands,
+                });
+                c.cands = (self.cands.len() - 1) as u32;
                 // Zuletzt benutzte nach vorn: Kacheln kommen räumlich geordnet.
                 if prev != NONE {
                     let head = self.head[id as usize];
@@ -856,6 +896,7 @@ impl Builder {
             mut names,
             mut clusters,
             head,
+            mut cands,
         } = self;
         drop(head);
         names.seal();
@@ -882,9 +923,21 @@ impl Builder {
                             }
                             let o = *clusters.get(ib);
                             if gap_m(&clusters.get(ia).bbox(), &o.bbox()) <= limit {
-                                clusters
-                                    .get_mut(ia)
-                                    .absorb(&o.bbox(), o.pt, o.ptlen, o.maxlen);
+                                // Punkte von `o` (erster und Liste) an die Liste von `ia`.
+                                cands.push(Extra {
+                                    pt: o.pt,
+                                    len: o.ptlen,
+                                    next: o.cands,
+                                });
+                                let first = (cands.len() - 1) as u32;
+                                let mut tail = first;
+                                while cands[tail as usize].next != NONE {
+                                    tail = cands[tail as usize].next;
+                                }
+                                let a = clusters.get_mut(ia);
+                                cands[tail as usize].next = a.cands;
+                                a.cands = first;
+                                a.grow(&o.bbox(), o.maxlen);
                                 alive[ib as usize] = false;
                                 changed = true;
                             }
@@ -899,6 +952,10 @@ impl Builder {
         }
         perm.retain(|&i| alive[i as usize]);
         drop(alive);
+        for &i in &perm {
+            clusters.get_mut(i).choose_point(&cands);
+        }
+        drop(cands);
         // Namen sortieren: Rang.
         let mut order: Vec<u32> = (0..names.len() as u32).collect();
         order.sort_unstable_by(|&a, &b| names.get(a).cmp(names.get(b)));
@@ -2532,6 +2589,8 @@ mod tests {
                 }
             }
         }
+        let mut tiles: Vec<_> = tiles.into_iter().collect();
+        tiles.sort_by_key(|(k, _)| *k);
         tiles
             .into_iter()
             .map(|((x, y), list)| {
@@ -2557,29 +2616,34 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn segments_from_many_tiles_become_one_street() {
-        let o = orte();
-        let loc = Locator::new(&o);
-        // Detmolder Straße: 7 km, quer durch mehrere z14-Kacheln.
+    type Got = (String, Option<String>, [i32; 4], [i32; 2]);
+
+    /// Die Straßen des Beispiels (Detmolder Straße, Hauptstraße, Bahnstrecke)
+    /// als Kacheln, in fester Reihenfolge.
+    fn many_tiles() -> Vec<(u64, Vec<u8>)> {
         let detmolder = line((8.535, 52.015), (8.630, 51.990), 40);
         let haupt_brackwede = line((8.500, 51.988), (8.510, 51.994), 4);
         // Zweites Stück derselben Hauptstraße 600 m weiter (Lücke): gleiche Straße.
         let haupt_brackwede2 = line((8.515, 51.998), (8.518, 52.000), 2);
         let haupt_oerl = line((8.664, 51.954), (8.670, 51.957), 3);
         let bahn = line((8.53, 52.02), (8.56, 52.02), 3);
-        let tiles = road_tiles(&[
+        road_tiles(&[
             ("Detmolder Straße", "major_road", &detmolder),
             ("Hauptstraße", "minor_road", &haupt_brackwede),
             ("Hauptstraße", "minor_road", &haupt_brackwede2),
             ("Hauptstraße", "minor_road", &haupt_oerl),
             ("Bahnstrecke", "rail", &bahn),
-        ]);
-        assert!(tiles.len() >= 5, "mehrere Kacheln: {}", tiles.len());
+        ])
+    }
+
+    /// Baut die Straßen aus den Kacheln in der gegebenen Reihenfolge.
+    fn build_got(tiles: &[(u64, Vec<u8>)]) -> (Vec<Got>, usize) {
+        let o = orte();
+        let loc = Locator::new(&o);
         let mut b = Builder::default();
         let mut sc = Scratch::default();
         let mut pieces = 0;
-        for (id, t) in &tiles {
+        for (id, t) in tiles {
             let mut batch = Batch::default();
             pieces_in_tile(
                 t,
@@ -2594,9 +2658,7 @@ mod tests {
             b.add_batch(&batch).unwrap();
         }
         let built = b.finish();
-        assert!(pieces > 5, "{pieces}");
-        type Got = (String, Option<String>, [i32; 4], [i32; 2]);
-        let got: Vec<Got> = built
+        let got = built
             .iter()
             .map(|(r, c)| {
                 (
@@ -2607,6 +2669,41 @@ mod tests {
                 )
             })
             .collect();
+        (got, pieces)
+    }
+
+    /// Der Punkt einer Straße hängt nicht von der Reihenfolge der Kacheln ab
+    /// (im Betrieb liefern die Arbeiter-Threads ihre Stapel in wechselnder Folge).
+    #[test]
+    fn street_point_does_not_depend_on_tile_order() {
+        let tiles = many_tiles();
+        let (reference, _) = build_got(&tiles);
+        let mut orders: Vec<Vec<(u64, Vec<u8>)>> = Vec::new();
+        orders.push(tiles.iter().rev().cloned().collect());
+        // Gemischt mit festem Startwert (einfacher Kongruenzgenerator).
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        for _ in 0..40 {
+            let mut v = tiles.clone();
+            for i in (1..v.len()).rev() {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                v.swap(i, (seed >> 33) as usize % (i + 1));
+            }
+            orders.push(v);
+        }
+        for v in &orders {
+            let ids: Vec<u64> = v.iter().map(|t| t.0).collect();
+            assert_eq!(build_got(v).0, reference, "Reihenfolge {ids:?}");
+        }
+    }
+
+    #[test]
+    fn segments_from_many_tiles_become_one_street() {
+        let tiles = many_tiles();
+        assert!(tiles.len() >= 5, "mehrere Kacheln: {}", tiles.len());
+        let (got, pieces) = build_got(&tiles);
+        assert!(pieces > 5, "{pieces}");
         assert_eq!(got.len(), 3, "{got:?}");
         let d = &got[0];
         assert_eq!(

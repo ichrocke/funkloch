@@ -229,8 +229,9 @@ Fläche eingetragen sind (`pois` mit `kind=pedestrian`).
   100 m verlangt), die der Mitte der Ausdehnung am nächsten liegt – liegt also auf der
   Straße, nicht daneben und nicht am Ende. **Ortsteil** für die Anzeige („Bielefeld-Sieker“):
   nächster Stadtteil dieser Stadt am Punkt.
-- **Speicher beim Aufbau**: Straße 32 Byte (Punkt in Mikrograd, Ausdehnung als 4 × u16 um
-  den Punkt, Längen als u16), in Blöcken zu 32 768 (kein Umkopieren beim Wachsen);
+- **Speicher beim Aufbau**: Straße 44 Byte (Punkt und Ausdehnung in Mikrograd, Längen als u16;
+  die Punkte aller Stücke werden gesammelt und erst am Ende gewählt, damit die
+  Reihenfolge der Kacheln nichts ändert), in Blöcken zu 32 768 (kein Umkopieren beim Wachsen);
   Namen in einem Text mit offener Adressierung (4 Byte je Platz). Streamend und parallel
   wie beim Ortsverzeichnis (bis 4 Arbeiter, begrenzte Warteschlange). Obergrenzen:
   8 Mio. Straßen, 4 Mio. Namen, Name ≤ 200 Byte, Linie ≤ 1 Mio. Punkte.

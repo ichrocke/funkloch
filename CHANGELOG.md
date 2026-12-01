@@ -18,6 +18,10 @@ das ganze Projekt.
 - Funkloch Notizen 0.1.2: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `/static/schriften/`, Lizenzhinweis mit Links in der Fußzeile, `font-src 'self'` in der CSP), dunklere Kopfleiste mit Notizsymbol und Lupe im Suchfeld, Seitentitel in Großbuchstaben mit oranger Linie, Links in Blaugrün statt Orange, Editor in JetBrains Mono.
 - Funkloch Freigabe 0.1.4: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `/_freigabe/schriften/`, wie das Stylesheet ohne Zugangscode, Lizenzhinweis auf der Startseite), Kopfleiste mit Funksymbol, Dienste als große Karten mit Modulsymbol, großes Code-Eingabefeld in JetBrains Mono, Links in Blaugrün.
 
+### Behoben
+
+- Funkloch Karte 0.2.2: Der Punkt einer Straße in der Straßensuche hing davon ab, in welcher Reihenfolge die Kacheln beim Aufbau des Index eintrafen (die Arbeiter-Threads liefern sie in wechselnder Folge); er konnte so am Rand statt in der Mitte der Straße landen, und ein Test dazu schlug gelegentlich fehl. Die Punkte aller Stücke werden jetzt gesammelt und erst am Ende gewählt, unabhängig von der Reihenfolge. Das Indexformat trägt die Kennung `FUNKLOCH-STRASSEN-2`, damit bestehende Zwischenspeicher einmal neu gebaut werden.
+
 ### Geändert
 
 - USB-Stick: Die Zwischendatei, die zum Aufteilen großer Dateien (FAT32) auf der Festplatte

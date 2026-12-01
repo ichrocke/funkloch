@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-karte"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "ctrlc",
  "flate2",

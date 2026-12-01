@@ -11,8 +11,10 @@
 //! Die Teile sind nur ein Transportformat: Installiert wird immer die ganze
 //! Datei; Module lesen nie Teile.
 //!
-//! Noch nicht an den Stick-Spiegel ([`crate::stick`]) und die Installation
-//! angebunden.
+//! Gelesen werden Teile beim Installieren von einem Stick
+//! ([`crate::mirror::Mirror::find`], [`crate::mirror::Mirror::scan`]).
+//! Geschrieben werden sie noch nicht ([`crate::stick`] schreibt nur ganze
+//! Dateien).
 
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
@@ -137,10 +139,9 @@ fn list_parts(whole: &Path) -> Result<Vec<Part>> {
         let name = entry.file_name();
         let Some(index) = name
             .to_str()
-            .and_then(|n| n.strip_prefix(stem))
-            .and_then(|n| n.strip_prefix('.'))
-            .filter(|n| n.len() == 3 && n.bytes().all(|b| b.is_ascii_digit()))
-            .and_then(|n| n.parse::<usize>().ok())
+            .and_then(parse_part_name)
+            .filter(|(s, _)| *s == stem)
+            .map(|(_, i)| i)
         else {
             continue;
         };
@@ -156,6 +157,16 @@ fn list_parts(whole: &Path) -> Result<Vec<Part>> {
     }
     parts.sort_by_key(|p| p.index);
     Ok(parts)
+}
+
+/// Zerlegt einen Teilnamen `<stamm>.NNN` (genau drei Ziffern) in Stamm und
+/// Nummer. Arbeitsdateien (`.part`) und ähnliche Namen ergeben `None`.
+pub(crate) fn parse_part_name(name: &str) -> Option<(&str, usize)> {
+    let (stem, suffix) = name.rsplit_once('.')?;
+    if stem.is_empty() || suffix.len() != 3 || !suffix.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((stem, suffix.parse().ok()?))
 }
 
 fn part_label(label: &str, index: usize) -> String {

@@ -29,7 +29,7 @@ use crate::catalog::{
     localized, Catalog, FileRef, Resolved, VerifiedCatalog, CATALOG_FILE, SIGNATURE_FILE,
 };
 use crate::error::{Error, Result};
-use crate::install::{copy_verified, locate, not_on_stick, Offset, Progress, Tracker};
+use crate::install::{copy_local, copy_verified, locate, not_on_stick, Offset, Progress, Tracker};
 use crate::mirror::{Mirror, INSTALL_DIR, MIRROR_DIR, OVERVIEW_FILE, README_FILE};
 use crate::net::Net;
 use crate::paths::{
@@ -423,8 +423,11 @@ fn write_item(
         None => {
             let located = locate(&catalog.location, &item.file)?;
             match &located.source {
+                // Liegt die Datei auf dem Quell-Stick in Teilen, entsteht hier
+                // (noch) die ganze Datei; für FAT zu große Dateien fängt
+                // `check_target` vorher ab. Schreiben in Teile: Teil 2b.
                 Resolved::Local(src) => {
-                    copy_verified(src, &part, &item.file, &item.name, tracker)
+                    copy_local(&located, src, &part, &item.file, &item.name, tracker)
                         .map_err(|e| source_error(e, src))?;
                     Outcome::FromMirror
                 }
@@ -443,9 +446,18 @@ fn write_item(
 
 /// Eine fehlende oder unlesbare Quelldatei betrifft nur diese eine Datei,
 /// nicht das ganze Schreiben (anders als ein Fehler auf dem Ziel).
+/// Teile der Quelle (`<src>.000` …) zählen dabei wie die Quelle selbst.
 fn source_error(e: Error, src: &Path) -> Error {
+    let from_source = |path: &Path| {
+        path == src
+            || (path.parent() == src.parent()
+                && crate::split::parse_part_name(
+                    &path.file_name().unwrap_or_default().to_string_lossy(),
+                )
+                .is_some_and(|(stem, _)| src.file_name().is_some_and(|n| n == stem)))
+    };
     match e {
-        Error::Io { path, source } if path == src => Error::NotOnStick {
+        Error::Io { path, source } if from_source(&path) => Error::NotOnStick {
             file: path.display().to_string(),
             detail: source.to_string(),
         },

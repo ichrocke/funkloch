@@ -23,7 +23,7 @@ use sha2::{Digest, Sha256};
 use crate::catalog::{CatalogLocation, FileRef, ModuleEntry, PackEntry, Resolved};
 use crate::error::{Error, Result};
 use crate::manifest::{ModuleManifest, MANIFEST_FILE};
-use crate::mirror::Mirror;
+use crate::mirror::{Found, Mirror};
 use crate::names::{compare_versions, validate_id, validate_version};
 use crate::net::{part_path, Net};
 use crate::paths::DataDir;
@@ -196,28 +196,76 @@ impl Progress for Offset<'_, '_> {
 }
 
 /// Woher eine Datei aus dem Katalog kommt.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) struct Located {
     /// Lokale Datei (Spiegel oder relative Adresse) oder Adresse im Netz.
+    /// Bei `parts` ist es der Pfad der ganzen Datei im Spiegel
+    /// (`dateien/<sha256>`), die nur in Teilen daliegt.
     pub(crate) source: Resolved,
+    /// Die Datei liegt im Spiegel als vollständiger Satz Teile und wird beim
+    /// Kopieren zusammengesetzt ([`copy_local`]).
+    pub(crate) parts: bool,
     /// Die Quelle hat einen Spiegel (Stick), in dem die Datei aber fehlt.
     pub(crate) missing_on_stick: bool,
+    /// Warum Teile im Spiegel nicht reichen (fehlender, überzähliger oder zu
+    /// kurzer Teil). Gemeldet nur, wenn auch das Netz nicht hilft.
+    pub(crate) stick_problem: Option<Error>,
 }
 
 /// Sucht eine Datei: bei lokalen Quellen mit Spiegel zuerst dort (über die
-/// SHA-256 aus dem signierten Katalog), sonst über ihre Adresse.
+/// SHA-256 aus dem signierten Katalog; ganz oder in Teilen), sonst über ihre
+/// Adresse. Ein unvollständiger Satz Teile zählt wie eine fehlende Datei.
 pub(crate) fn locate(location: &CatalogLocation, file: &FileRef) -> Result<Located> {
     let mirror = Mirror::for_location(location);
-    if let Some(p) = mirror.as_ref().and_then(|m| m.find(file)) {
-        return Ok(Located {
-            source: Resolved::Local(p),
-            missing_on_stick: false,
-        });
+    let mut stick_problem = None;
+    match mirror.as_ref().map(|m| m.find(file)) {
+        Some(Found::Whole(p)) => {
+            return Ok(Located {
+                source: Resolved::Local(p),
+                parts: false,
+                missing_on_stick: false,
+                stick_problem: None,
+            })
+        }
+        Some(Found::Parts(p)) => {
+            return Ok(Located {
+                source: Resolved::Local(p),
+                parts: true,
+                missing_on_stick: false,
+                stick_problem: None,
+            })
+        }
+        Some(Found::Missing(problem)) => stick_problem = problem,
+        None => {}
     }
     Ok(Located {
         source: location.resolve(&file.url)?,
+        parts: false,
         missing_on_stick: mirror.is_some(),
+        stick_problem,
     })
+}
+
+/// Kopiert eine lokal gefundene Datei geprüft nach `dst` – oder setzt sie aus
+/// ihren Teilen zusammen ([`crate::split::assemble`]), mit derselben Prüfung
+/// (Größe, SHA-256), demselben Fortschritt und Abbrechen und denselben
+/// Aufräumregeln (`dst` wird bei Fehler oder Abbruch gelöscht).
+pub(crate) fn copy_local(
+    located: &Located,
+    src: &Path,
+    dst: &Path,
+    expected: &FileRef,
+    label: &str,
+    tracker: &mut Tracker<'_>,
+) -> Result<()> {
+    if !located.parts {
+        return copy_verified(src, dst, expected, label, tracker);
+    }
+    let base = tracker.done;
+    let mut offset = Offset { tracker, base };
+    crate::split::assemble(src, dst, expected, label, &mut offset)?;
+    tracker.done = base + expected.size;
+    Ok(())
 }
 
 /// Holt eine Datei aus dem Katalog nach `dst` – kopiert (lokal) oder lädt sie
@@ -232,7 +280,7 @@ fn fetch_verified(
     tracker: &mut Tracker<'_>,
 ) -> Result<()> {
     match &located.source {
-        Resolved::Local(src) => copy_verified(src, dst, expected, label, tracker),
+        Resolved::Local(src) => copy_local(located, src, dst, expected, label, tracker),
         Resolved::Remote(url) => {
             let part = part_path(downloads, expected);
             let base = tracker.done;
@@ -247,11 +295,32 @@ fn fetch_verified(
 
 /// Fehlt eine Datei auf dem Stick und gibt es kein Netz, sagt die Meldung das
 /// deutlich („Diese Datei ist nicht auf dem Stick“) statt nur „offline“.
+/// Liegen dort unvollständige Teile, wird stattdessen deren Fehler gemeldet
+/// (welcher Teil fehlt oder die falsche Größe hat).
 pub(crate) fn not_on_stick(e: Error, located: &Located, label: &str) -> Error {
     match e {
-        Error::Offline { detail, .. } if located.missing_on_stick => Error::NotOnStick {
-            file: label.to_string(),
-            detail,
+        Error::Offline { detail, .. } if located.missing_on_stick => match &located.stick_problem {
+            Some(Error::SizeMismatch {
+                file,
+                expected,
+                actual,
+            }) => Error::SizeMismatch {
+                file: file.clone(),
+                expected: *expected,
+                actual: *actual,
+            },
+            Some(Error::NotOnStick { file, detail }) => Error::NotOnStick {
+                file: file.clone(),
+                detail: detail.clone(),
+            },
+            Some(other) => Error::NotOnStick {
+                file: label.to_string(),
+                detail: other.to_string(),
+            },
+            None => Error::NotOnStick {
+                file: label.to_string(),
+                detail,
+            },
         },
         other => other,
     }

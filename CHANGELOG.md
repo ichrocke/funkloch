@@ -20,8 +20,15 @@ das ganze Projekt.
   geprüfter SHA-256 umbenannt) und wieder zusammensetzen (fehlende, zu kurze und
   überzählige Teile, Größe und SHA-256 werden geprüft); erkennen, ob eine Datei ganz oder
   in Teilen vorliegt, und ob ein Ziel aufteilen muss (nur bei erkanntem FAT). Noch **nicht**
-  an das Schreiben des Sticks und die Installation angebunden – Dateien über 4 GiB lassen
+  an das Schreiben des Sticks angebunden (Lesen: siehe nächster Eintrag) – Dateien über 4 GiB lassen
   sich weiterhin nicht auf FAT32-Sticks schreiben. Format in `docs/stick.md`.
+- Installieren von einem Stick, auf dem eine Datei in Teilen liegt (`dateien/<sha256>.000`,
+  `.001`, …): Der Launcher setzt sie beim Installieren zusammen, mit derselben Größen- und
+  SHA-256-Prüfung, demselben Fortschritt und Abbrechen wie beim Kopieren einer ganzen Datei.
+  „Auf dem Stick“ gilt nur für einen vollständigen Satz Teile; eine ganze Datei daneben hat
+  Vorrang. Fehlt ein Teil oder hat einer die falsche Größe, lädt der Launcher die Datei mit
+  Internet aus dem Netz, ohne Internet nennt die Meldung den Teil. **Schreiben** in Teile
+  (Stick auf FAT32 mit Dateien über 4 GiB) geht noch nicht.
 - Funkloch Freigabe 0.1.3: Schreibende Module (Notizen) werden ohne Zugangscode jetzt nur
   lesend freigegeben, statt gar nicht. Neue Option `--schreibend <pfad>`: Ohne Code lässt der
   Proxy für solche Dienste von anderen Geräten nur GET, HEAD und OPTIONS durch; alles andere

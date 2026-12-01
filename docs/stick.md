@@ -26,8 +26,10 @@ SHA-256:
 Installiert der Launcher aus einer **lokalen** Quelle, sucht er jede Datei zuerst
 im Spiegel (`dateien/<sha256>` aus dem signierten Katalog, für Launcher-Archive
 auch `Funkloch installieren/<Dateiname>`) und kopiert sie mit derselben Größen-
-und SHA-256-Prüfung wie jede andere Datei. Fehlt sie, nimmt er die Adresse aus
-dem Katalog; ohne Netz meldet er „Diese Datei ist nicht auf dem Stick“.
+und SHA-256-Prüfung wie jede andere Datei. Liegt sie dort in Teilen
+(`dateien/<sha256>.000` …, siehe unten „Aufgeteilte Dateien“), setzt er sie
+dabei zusammen. Fehlt sie, nimmt er die Adresse aus dem Katalog;
+ohne Netz meldet er „Diese Datei ist nicht auf dem Stick“.
 
 Die Vertrauenskette bleibt unverändert: ein veränderter Katalog fällt an der
 Signatur auf, eine veränderte Datei an der Prüfsumme (sie wird nicht installiert,
@@ -91,10 +93,11 @@ Weg über „Quellen“ klappt immer.
 
 ## Grenzen und nächste Schritte
 
-- **Dateien über 4 GiB auf FAT32:** noch nicht möglich (z. B. „Wikipedia – Alle
-  Artikel“, „KI-Sprachmodell mittel/groß“). Bis dahin: Stick mit exFAT formatieren.
-  Der Kern für das Aufteilen ist da (siehe unten), aber noch nicht an das
-  Schreiben und Installieren angebunden.
+- **Dateien über 4 GiB auf FAT32:** Schreiben noch nicht möglich (z. B.
+  „Wikipedia – Alle Artikel“, „KI-Sprachmodell mittel/groß“). Bis dahin: Stick
+  mit exFAT formatieren. **Lesen** geht schon: Liegt eine Datei auf dem Stick in
+  Teilen, installiert der Launcher sie (siehe unten). Das Aufteilen beim
+  Schreiben des Sticks fehlt noch.
 
 ### Aufgeteilte Dateien (Format; Kern in `funkloch_core::split`)
 
@@ -117,6 +120,22 @@ dateien/<sha256>.002    der letzte Teil: der Rest
   sie erst um, wenn die ganze Datei geprüft ist; Abbruch oder Fehler löschen die
   Arbeitsdateien.
 - Liegt die Datei ganz da, hat sie Vorrang vor Teilen daneben (`layout`).
+- **Lesen (angebunden):** `Mirror::find` liefert `Found::Whole`, `Found::Parts`
+  (nur bei vollständigem Satz für die Größe aus dem Katalog) oder
+  `Found::Missing` mit dem Grund; beim Installieren setzt `split::assemble` die
+  Teile in die Arbeitsdatei zusammen – gleiche Prüfung, gleicher Fortschritt,
+  Abbruch und Fehler löschen die Arbeitsdatei. `Mirror::scan` zählt für „Auf dem
+  Stick“ nur vollständige Sätze (Teilgrößen, keine Lücke, kein überzähliger
+  Teil). Arbeitsdateien (`.part`), andere Ziffernzahlen und fremde Endungen
+  zählen nicht.
+- **Unvollständige Teile** gelten wie eine fehlende Datei: Mit Internet lädt der
+  Launcher sie aus dem Netz; ohne Internet meldet er den fehlenden oder
+  überzähligen Teil („nicht auf dem Stick“) bzw. die falsche Teilgröße. Ein
+  veränderter Teil gleicher Größe fällt an der SHA-256 auf und wird – wie eine
+  veränderte ganze Datei – nicht ersatzweise geladen.
+- **Schreiben (noch nicht angebunden):** `stick::write` schreibt weiter nur ganze
+  Dateien; ein Stick → Stick mit Teilen auf der Quelle ergibt auf dem Ziel die
+  ganze Datei (für FAT zu große Dateien sind vorher ausgeschlossen).
 - Aufgeteilt wird nur bei erkanntem FAT/FAT32 und mehr als 4 GiB − 1 Byte
   (`needs_split`, Erkennung über `paths::filesystem_name` für macOS, Linux und
   Windows). Unbekanntes Dateisystem → nicht aufteilen.

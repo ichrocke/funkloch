@@ -384,8 +384,16 @@ Bibliothek beim Programm „Freigabe“.
 4. **Quellen:** Katalog-URL(s) und lokale Ordner (USB-Stick) hinzufügen/entfernen.
 5. **Einstellungen:** Datenverzeichnis, Sprache, LAN-Freigabe an/aus.
 
-Weitergabe per USB-Stick: In der Bibliothek „Auf USB-Stick weitergeben …“ (eigene
-Ansicht ohne eigenen Reiter): Zielordner wählen, Auswahl (vorbelegt: alles Installierte)
+Aufbau (Design „Topografie“): Seitenleiste links mit Logo, den Bereichen Bibliothek,
+Katalog, USB-Stick, Quellen und Einstellungen (Strich-Symbole, `icons.rs`) und unten dem
+Verbindungszustand und der Launcher-Version; bei schmalem Fenster nur Symbole. Schriften
+Barlow, Barlow Condensed und JetBrains Mono sind eingebettet (SIL OFL 1.1,
+`crates/funkloch-launcher/assets/schriften/`, Lizenztexte unter Einstellungen → Schriften).
+Farben weiter nur aus `design/theme.toml`; Seitenleiste, Akzent als Textfarbe und
+Höhenlinien leitet `style/topo.rs` daraus ab.
+
+Weitergabe per USB-Stick: In der Bibliothek „Auf USB-Stick weitergeben …“ oder über
+„USB-Stick“ in der Seitenleiste: Zielordner wählen, Auswahl (vorbelegt: alles Installierte)
 mit „Benötigt X von Y frei“, Fortschritt mit Abbrechen, Zusammenfassung. Startet
 Funkloch selbst von einem Stick, bietet es ihn als Quelle an (`docs/stick.md`).
 

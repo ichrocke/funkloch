@@ -27,6 +27,7 @@ use funkloch_core::state::{Source, State, ThemeChoice};
 use funkloch_core::{cache, Error, VerifyingKey};
 
 use crate::format;
+use crate::icons;
 #[cfg(feature = "screenshot")]
 use crate::modules::ModState;
 use crate::modules::{ModEvent, Runner};
@@ -1306,41 +1307,65 @@ impl FunklochApp {
     // ------------------------------------------------------------------
     // Oberfläche
 
-    fn top_bar(&mut self, ui: &mut egui::Ui) {
-        style::ticks(ui);
-        style::bar_frame(ui).show(ui, |ui| {
-            style::centered(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(style::h2(self.loc.tr("app-name")).strong());
-                    ui.add_space(style::space(2.0));
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    for (view, key) in [
-                        (View::Library, "nav-library"),
-                        (View::Catalog, "nav-catalog"),
-                        (View::Sources, "nav-sources"),
-                        (View::Settings, "nav-settings"),
-                    ] {
-                        let selected = self.view == view
-                            || (view == View::Library && self.view == View::Stick);
-                        if style::tab(ui, selected, &self.loc.tr(key)).clicked() {
-                            self.view = view;
-                        }
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // Zeigt das Ergebnis des letzten Katalogabrufs aus dem Netz.
-                        let (key, filled, muted) = match self.net_status {
-                            NetStatus::LocalOnly => ("status-offline-local", false, false),
-                            NetStatus::Unknown => ("status-unknown", false, true),
-                            NetStatus::Checking => ("status-checking", false, true),
-                            NetStatus::Online => ("status-online", true, false),
-                            NetStatus::Offline => ("status-offline", false, false),
-                        };
-                        style::status_badge(ui, filled, muted, &self.loc.tr(key))
-                            .on_hover_text(self.loc.tr(&format!("{key}-hint")));
-                    });
-                })
-            });
+    /// Seitenleiste links: Logo, Bereiche, unten Verbindungszustand und Version.
+    /// Schmal (`compact`): nur Symbole, Namen als Hinweis beim Darüberfahren.
+    fn side_bar(&mut self, ui: &mut egui::Ui, compact: bool) {
+        ui.spacing_mut().item_spacing.y = style::space(0.75);
+        style::logo(ui, &self.loc.tr("app-name"), compact);
+        for (view, key, icon) in [
+            (View::Library, "nav-library", icons::BIBLIOTHEK),
+            (View::Catalog, "nav-catalog", icons::KATALOG),
+            (View::Stick, "nav-stick", icons::STICK),
+            (View::Sources, "nav-sources", icons::QUELLEN),
+            (View::Settings, "nav-settings", icons::EINSTELLUNGEN),
+        ] {
+            let selected = self.view == view;
+            if style::side_item(ui, icon, &self.loc.tr(key), selected, compact).clicked()
+                && !selected
+            {
+                if view == View::Stick {
+                    // Wie „Auf USB-Stick weitergeben …“ in der Bibliothek.
+                    self.stick_open();
+                } else {
+                    self.view = view;
+                }
+            }
+        }
+        // Unten bündig: Höhe des Fußes vom letzten Bild merken.
+        let foot_id = ui.scope_id().with("seitenleiste-fuss");
+        let foot_h = ui.ctx().data(|d| d.get_temp::<f32>(foot_id));
+        ui.add_space((ui.available_height() - foot_h.unwrap_or(0.0)).max(0.0));
+        let foot = ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = style::space(1.0);
+            // Zeigt das Ergebnis des letzten Katalogabrufs aus dem Netz.
+            let (key, filled, muted) = match self.net_status {
+                NetStatus::LocalOnly => ("status-offline-local", false, false),
+                NetStatus::Unknown => ("status-unknown", false, true),
+                NetStatus::Checking => ("status-checking", false, true),
+                NetStatus::Online => ("status-online", true, false),
+                NetStatus::Offline => ("status-offline", false, false),
+            };
+            style::net_box(
+                ui,
+                filled,
+                muted,
+                &self.loc.tr(key),
+                &self.loc.tr(&format!("{key}-hint")),
+                compact,
+            );
+            style::sidebar_foot(
+                ui,
+                &self
+                    .loc
+                    .tr_args("nav-version", &[("version", Arg::from(VERSION))]),
+                compact,
+            );
         });
+        let h = foot.response.rect.height();
+        if foot_h.is_none_or(|old| (old - h).abs() > 0.5) {
+            ui.ctx().data_mut(|d| d.insert_temp(foot_id, h));
+            ui.ctx().request_repaint();
+        }
     }
 
     /// Gut sichtbarer Hinweis auf eine neue Version mit EINER Schaltfläche.
@@ -1720,8 +1745,8 @@ impl FunklochApp {
     }
 
     fn settings_view(&mut self, ui: &mut egui::Ui) {
-        ui.heading(self.loc.tr("settings-title"));
-        style::scale_bar(ui);
+        style::page_title(ui, &self.loc.tr("settings-title"), None);
+        ui.add_space(style::space(2.0));
         style::card(ui, |ui| {
             ui.label(style::h2(self.loc.tr("settings-updates-title")).strong());
             ui.label(style::note(
@@ -2084,9 +2109,14 @@ impl eframe::App for FunklochApp {
         }
         self.handle_dropped_folders(&ctx);
 
-        egui::Panel::top("top")
-            .frame(style::panel_frame(ui))
-            .show(ui, |ui| self.top_bar(ui));
+        let (side_w, compact) = style::sidebar_width(ui.ctx().content_rect().width());
+        let side = egui::Panel::left("nav")
+            .resizable(false)
+            .show_separator_line(false)
+            .exact_size(side_w)
+            .frame(style::sidebar_frame(ui, compact))
+            .show(ui, |ui| self.side_bar(ui, compact));
+        style::sidebar_rule(ui, side.response.rect);
         let bar = egui::Panel::bottom("bottom")
             .frame(style::panel_frame(ui))
             .show(ui, |ui| self.bottom_bar(ui));
@@ -2107,6 +2137,7 @@ impl eframe::App for FunklochApp {
         egui::CentralPanel::default()
             .frame(style::central_frame(ui))
             .show(ui, |ui| {
+                style::contours(ui, ui.max_rect().expand(style::space(2.0)));
                 style::centered(ui, |ui| {
                     self.update_banner(ui);
                     self.stick_found_banner(ui);

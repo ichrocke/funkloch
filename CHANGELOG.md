@@ -41,6 +41,14 @@ das ganze Projekt.
   `QUELLEN.toml`, geprüft vom Test `schriften_pruefsummen`). Die Lizenztexte
   zeigt der Launcher unter „Einstellungen → Schriften“. Das Programm wird dadurch
   etwa 1,3 MB größer.
+- Launcher: Seitenleiste links statt Reiterzeile oben – Logo, Bereiche mit
+  Strich-Symbolen (Bibliothek, Katalog, USB-Stick, Quellen, Einstellungen), unten
+  Verbindungszustand und Launcher-Version; bei schmalem Fenster nur Symbole mit
+  Hinweis beim Darüberfahren. „USB-Stick“ öffnet dieselbe Ansicht wie „Auf USB-Stick
+  weitergeben …“ in der Bibliothek. Dezente Höhenlinien oben rechts im Hauptbereich.
+  Die Symbole sind SVG-Pfade, gezeichnet mit dem egui-Painter (keine neue
+  Abhängigkeit). Farben für Seitenleiste, Akzent als Text und Höhenlinien werden aus
+  `design/theme.toml` abgeleitet; die Datei selbst bleibt unverändert.
 
 ## [0.3.3] – 2026-12-01
 

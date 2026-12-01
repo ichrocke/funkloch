@@ -7,6 +7,10 @@
 //! dem egui-Painter als Linienzug – egui rastert erst beim Zeichnen, darum sind
 //! die Symbole bei jeder Skalierung scharf. Keine neue Abhängigkeit.
 
+// Programm- und Suchsymbole nutzen Bibliothek und Katalog, sobald sie nach der
+// Vorlage umgebaut sind (folgt).
+#![allow(dead_code)]
+
 use eframe::egui::{self, pos2, Color32, Pos2, Rect, Shape, Stroke, Vec2};
 
 /// Ein Symbol: Pfad und Größe seines Koordinatenraums (Kantenlänge).
@@ -34,6 +38,8 @@ pub const NOTIZEN: Icon = icon("M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7");
 pub const FREIGABE: Icon = icon("M3 10a13 13 0 0 1 18 0 M6.5 13.5a8 8 0 0 1 11 0 M12 18h.01");
 pub const BIBLIOTHEK: Icon = icon("M4 4h5v16H4z M10 4h5v16h-5z M16.5 6l3.5-1 3 14-3.5 1z");
 pub const KATALOG: Icon = icon("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z");
+/// Quellen: Ordner (nicht in der Vorlage; im selben Strichstil ergänzt).
+pub const QUELLEN: Icon = icon("M3 6h6l2 2h10v11H3z M3 10h18");
 pub const STICK: Icon = icon("M9 9h6v12H9z M10 9V4h4v5 M11.5 6.5h1");
 pub const EINSTELLUNGEN: Icon = icon(
     "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 3v3 M12 18v3 M3 12h3 M18 12h3 \
@@ -309,6 +315,7 @@ mod tests {
             BIBLIOTHEK,
             KATALOG,
             STICK,
+            QUELLEN,
             EINSTELLUNGEN,
             SUCHE,
             LOGO,

@@ -10,6 +10,9 @@ use eframe::egui::{
 use funkloch_core::state::ThemeChoice;
 use funkloch_core::theme::{self, Palette, Rgb};
 
+mod topo;
+pub use topo::*;
+
 /// `Rgb` → egui-Farbe.
 pub fn col(c: Rgb) -> Color32 {
     Color32::from_rgb(c.0[0], c.0[1], c.0[2])
@@ -441,59 +444,8 @@ pub fn secondary(ui: &mut egui::Ui, enabled: bool, text: &str) -> egui::Response
     ui.add_enabled(enabled, egui::Button::new(text))
 }
 
-/// Reiter: Text, aktiv mit Unterstreichung in Akzentfarbe.
-pub fn tab(ui: &mut egui::Ui, selected: bool, text: &str) -> egui::Response {
-    let p = pal(ui);
-    let font = TextStyle::Body.resolve(ui.style());
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        font,
-        if selected { col(p.text) } else { col(p.muted) },
-    );
-    let pad = space(2.0);
-    let size = egui::vec2(galley.size().x + 2.0 * pad, space(4.0));
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let color = if selected || resp.hovered() {
-        col(p.text)
-    } else {
-        col(p.muted)
-    };
-    ui.painter().galley(
-        egui::pos2(rect.min.x + pad, rect.center().y - galley.size().y / 2.0),
-        galley,
-        color,
-    );
-    if selected {
-        let h = line_width() * 3.0;
-        ui.painter().rect_filled(
-            egui::Rect::from_min_max(egui::pos2(rect.min.x, rect.max.y - h), rect.max),
-            0.0,
-            col(p.accent),
-        );
-    }
-    resp
-}
-
 // ----------------------------------------------------------------------
 // Kartendetails
-
-/// Teilstriche am oberen Fensterrand (wie ein Kartenrand).
-pub fn ticks(ui: &mut egui::Ui) {
-    let (rect, _) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), space(1.0)), Sense::hover());
-    let color = col(pal(ui).line);
-    let mut x = rect.min.x;
-    while x < rect.max.x {
-        ui.painter().line_segment(
-            [
-                egui::pos2(x + 0.5, rect.min.y),
-                egui::pos2(x + 0.5, rect.max.y),
-            ],
-            Stroke::new(line_width(), color),
-        );
-        x += space(1.0);
-    }
-}
 
 /// Maßstabsbalken als Trenner: vier Segmente, abwechselnd gefüllt und leer.
 pub fn scale_bar(ui: &mut egui::Ui) {
@@ -896,41 +848,6 @@ pub fn detail(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
             add(ui);
         });
     ui.add_space(space(1.0));
-}
-
-/// Statusmarke: gefülltes Quadrat = verbunden, leeres = nicht verbunden.
-pub fn status_badge(ui: &mut egui::Ui, filled: bool, muted: bool, text: &str) -> egui::Response {
-    let p = pal(ui);
-    let ink = if muted { col(p.muted) } else { col(p.text) };
-    egui::Frame::new()
-        .inner_margin(Margin::symmetric(0, margin(0.5)))
-        .show(ui, |ui| {
-            let galley = ui.painter().layout_no_wrap(
-                text.to_owned(),
-                TextStyle::Body.resolve(ui.style()),
-                ink,
-            );
-            let m = space(1.0);
-            let size = egui::vec2(m * 2.0 + galley.size().x, galley.size().y);
-            let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-            let marker = egui::Rect::from_center_size(
-                egui::pos2(rect.min.x + m / 2.0, rect.center().y),
-                egui::vec2(m, m),
-            );
-            if filled {
-                ui.painter().rect_filled(marker, 0.0, ink);
-            } else {
-                ui.painter().rect_stroke(
-                    marker,
-                    0.0,
-                    Stroke::new(line_width(), ink),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            ui.painter()
-                .galley(egui::pos2(rect.min.x + m * 2.0, rect.min.y), galley, ink);
-        })
-        .response
 }
 
 /// Fortschrittsbalken in Akzentfarbe.

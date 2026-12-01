@@ -13,6 +13,12 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- Abnahmetest `scripts/abnahme.sh`: installiert und startet alle Module aus dem
+  veröffentlichten Katalog in einem frischen Datenverzeichnis und prüft sie
+  (Protokoll in `docs/abnahme.md`).
+
 ## [0.2.1] – 2026-12-01
 
 Erste Veröffentlichung dieses Standes; 0.2.0 wurde nie veröffentlicht (der

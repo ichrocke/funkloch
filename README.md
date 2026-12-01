@@ -154,6 +154,18 @@ Kiwix-Einträge (Exit 2 = neuere Stände, Exit 1 = Fehler oder toter Link);
 muss in den Repository-Einstellungen „Allow GitHub Actions to create and approve
 pull requests“ eingeschaltet sein. Signiert wird erst beim Release.
 
+### Release abnehmen
+
+Nach dem Veröffentlichen prüft ein Abnahmetest das **echte** Release über den normalen Weg (Katalog laden, Signatur prüfen, Module und je ein kleines Paket installieren, starten, Probe, Freigabe davorschalten, beenden):
+
+```sh
+cargo run --release -p funkloch-core --example abnahme -- [--katalog <url>] [--daten <ordner>]
+# oder mit anschließender Prüfung von Signatur, xattr und module.toml (macOS):
+scripts/abnahme.sh
+```
+
+Es muss ein Release-Build sein (der Entwicklungsschlüssel ist dort nicht vertraut; der offizielle Katalog wird nur mit dem eingebauten Release-Schlüssel geprüft). Jeder Lauf nimmt einen frischen Datenordner, lädt rund 225 MB herunter und endet mit einer deutschen Zusammenfassung je Schritt; Exit-Code ≠ 0 bei Fehlern. Ergebnisse und bekannte Auffälligkeiten: [docs/abnahme.md](docs/abnahme.md). Nicht abgedeckt: Oberfläche des Launchers, Windows/Linux, zweites Gerät im Heimnetz.
+
 ### Schneller Testbuild (nur macOS)
 
 Ein echtes Release braucht wegen der Warteschlange bei GitHub oft eine

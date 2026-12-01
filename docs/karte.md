@@ -584,6 +584,27 @@ Oberfläche rechnet nichts selbst.
   movable-type.co.uk, proj4js/mgrs, GeographicLib GeoConvert), dazu Rundreisen über die
   ganze Welt (UTM < 1 cm, MGRS innerhalb des Rasterfelds) und Zonen-Ausnahmen.
 
+## Messen (seit 0.2.3, `src/messen.rs`)
+
+Knopf mit dem Lineal: Punkte antippen (oder mit der Tastatur die Karte verschieben und
+„Kartenmitte als Punkt“; ein Fadenkreuz zeigt die Mitte). Die Tafel listet jede
+Teilstrecke mit Entfernung und Richtung („1. 1,40 km · Richtung 47° (NO)“) und die Summe;
+„Rückgängig“ (auch Strg/Cmd+Z) nimmt den letzten Punkt weg, „Fertig“ oder Escape beendet
+und löscht die Linie. `?messen=lat,lon;lat,lon` öffnet eine Messung mit diesen Punkten.
+
+- **Rechnung im Server:** `GET /api/messen?punkte=lat,lon;lat,lon;…` (höchstens 200 Punkte)
+  → `{"teile":[{"m","text","grad","richtung"}],"summe":{"m","text"}}`.
+- **Formeln:** Großkreis auf der Kugel mit R₁ = 6 371 008,8 m (IUGG), Haversine; Richtung
+  als Anfangsrichtung des Großkreises (Aviation Formulary von E. Williams). Abweichung
+  zum Ellipsoid höchstens etwa 0,5 %.
+- **Anzeige:** unter 100 m auf 1 m, unter 1 km auf 5 m, darüber 3 gültige Stellen in km,
+  ab 1000 km ganze km. Richtung in ganzen Grad (0–359) und 16 Himmelsrichtungen (N, NNO, …).
+- **Rechtweisend:** 0° ist geografisch Nord. Die Tafel sagt, dass ein Magnetkompass um die
+  örtliche Missweisung abweicht; einen Wert dafür nennt die Karte bewusst nicht.
+- **Tests:** E. Williams LAX→JFK (0,623585 rad, Kurs 1,150035 rad), C. Veness
+  Cambridge→Paris (404 279 m bei R = 6371 km, 156,2°, zurück 337,9°), Sonderfälle
+  (Datumsgrenze, Gegenpunkt, Himmelsrichtungen).
+
 
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt
 

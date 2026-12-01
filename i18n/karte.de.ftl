@@ -101,6 +101,19 @@ karte-koord-form-gms = Koordinate (Grad, Minuten, Sekunden)
 karte-koord-form-utm = Koordinate (UTM)
 karte-koord-form-mgrs = Koordinate (MGRS, Mitte des Rasterfelds)
 
+## Messen (Entfernung und Richtung)
+
+karte-messen = Messen
+karte-messen-anleitung = Tippe nacheinander auf die Punkte, zwischen denen du messen willst. Mit der Tastatur: Karte verschieben und „Kartenmitte als Punkt“ wählen.
+karte-messen-mitte = Kartenmitte als Punkt
+karte-messen-zurueck = Rückgängig
+karte-messen-fertig = Fertig
+# { $nr } = Nummer der Teilstrecke, { $entfernung } z. B. „1,23 km“, { $grad } z. B. „66“, { $richtung } z. B. „ONO“
+karte-messen-teil = { $nr }. { $entfernung } · Richtung { $grad }° ({ $richtung })
+karte-messen-summe = Gesamt: { $entfernung }
+karte-messen-ein-punkt = Erster Punkt gesetzt. Tippe auf den nächsten.
+karte-messen-nord = Die Richtung ist rechtweisend: 0° ist geografisch Nord. Ein Magnetkompass zeigt nach magnetisch Nord und weicht je nach Ort und Jahr davon ab (Missweisung). Die Entfernung ist die kürzeste Linie über die Erdoberfläche (Luftlinie), nicht der Weg.
+
 ## Namensnennung (Pflicht, immer sichtbar)
 
 karte-osm = © OpenStreetMap-Mitwirkende

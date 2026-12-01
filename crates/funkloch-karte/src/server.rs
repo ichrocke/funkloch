@@ -12,6 +12,7 @@ use serde_json::json;
 use crate::assets::{self, Asset};
 use crate::hausnummern::{self, AdressTreffer, Adressbestand, Zeile};
 use crate::koordinaten;
+use crate::messen;
 use crate::orte::{self, Kind, Orte};
 use crate::packs::{Pack, RangeReader};
 use crate::range::{self, Range};
@@ -344,6 +345,7 @@ impl App {
             "/api/search" => self.search(url, true),
             "/api/orte" => self.search(url, false),
             "/api/koordinaten" => self.koordinaten(url),
+            "/api/messen" => messen_antwort(url),
             "/theme.css" => Reply::bytes(
                 200,
                 "text/css; charset=utf-8",
@@ -730,6 +732,34 @@ impl App {
             &packs,
         )))
     }
+}
+
+/// `/api/messen?punkte=lat,lon;lat,lon;…`: Teilstrecken (Entfernung, Richtung)
+/// und Summe. Rechnung und Formeln in [`messen`].
+fn messen_antwort(url: &str) -> Reply {
+    let Some(punkte) = query_param(url, "punkte").and_then(|p| messen::punkte_lesen(&p)) else {
+        return Reply::text(400, "Ungültige Punkte\n".into());
+    };
+    let mut summe = 0.0;
+    let teile: Vec<serde_json::Value> = punkte
+        .windows(2)
+        .map(|w| {
+            let m = messen::entfernung(w[0], w[1]);
+            summe += m;
+            let t = messen::peilung(w[0], w[1]);
+            json!({
+                "m": (m * 10.0).round() / 10.0,
+                "text": messen::entfernung_text(m),
+                "grad": messen::peilung_grad(t),
+                "richtung": messen::himmelsrichtung(t),
+            })
+        })
+        .collect();
+    Reply::json(&json!({
+        "teile": teile,
+        "summe": { "m": (summe * 10.0).round() / 10.0, "text": messen::entfernung_text(summe) },
+    }))
+    .header("Cache-Control", "no-store")
 }
 
 fn accepts_gzip(headers: &dyn Headers) -> bool {
@@ -1624,6 +1654,32 @@ mod tests {
         ] {
             let r = a.handle("GET", &format!("/api/koordinaten{q}"), &h);
             assert_eq!(r.status, 400, "{q}");
+        }
+    }
+
+    #[test]
+    fn messen_schnittstelle() {
+        let a = app(false);
+        let h = [("Host", "127.0.0.1:8123")];
+        // Veness: Cambridge → Paris 404 km, 156,2° (SSO); zurück 337,9° (NNW)
+        let (s, v) = body_json(a.handle(
+            "GET",
+            "/api/messen?punkte=52.205,0.119%3B48.857,2.351%3B52.205,0.119",
+            &h,
+        ));
+        assert_eq!(s, 200);
+        assert_eq!(v["teile"][0]["text"], "404 km");
+        assert_eq!(v["teile"][0]["grad"], 156);
+        assert_eq!(v["teile"][0]["richtung"], "SSO");
+        assert_eq!(v["teile"][1]["grad"], 338);
+        assert_eq!(v["teile"][1]["richtung"], "NNW");
+        assert_eq!(v["summe"]["text"], "809 km");
+        // Ein Punkt: keine Teilstrecke
+        let (_, v) = body_json(a.handle("GET", "/api/messen?punkte=52,8", &h));
+        assert_eq!(v["teile"], json!([]));
+        assert_eq!(v["summe"]["text"], "0 m");
+        for q in ["", "?punkte=95,1", "?punkte=a,b"] {
+            assert_eq!(a.handle("GET", &format!("/api/messen{q}"), &h).status, 400);
         }
     }
 

@@ -484,6 +484,7 @@ async function zeigePunkt(lon, lat) {
   if (mine !== punktTicket || !r.ok) return;
   punktDaten = await r.json();
   punktFuellen();
+  if (!$('mess').hidden) return;  // Beim Messen keine Punkt-Tafel.
   $('punkt').hidden = false;
   document.body.classList.add('tafel-offen');
 }
@@ -548,6 +549,105 @@ function punktEinrichten() {
 // Andere Werkzeuge (Messen) können Klicks auf die Karte übernehmen.
 let werkzeugKlick = null;
 
+// ---------------------------------------------------------------------------
+// Messen: Punkte antippen → Teilstrecken mit Entfernung und Richtung, Summe.
+// Gerechnet wird im Server (src/messen.rs); hier nur Linie und Anzeige.
+
+let messPunkte = [];   // [lon, lat]
+let messTicket = 0;
+
+const akzent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#c05621';
+const grund = () => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff';
+
+function messEbenen() {
+  if (!map || !map.isStyleLoaded() || map.getSource('messen')) return;
+  map.addSource('messen', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'messen-linie-grund', type: 'line', source: 'messen', filter: ['==', '$type', 'LineString'],
+    paint: { 'line-color': grund(), 'line-width': 6 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+  map.addLayer({ id: 'messen-linie', type: 'line', source: 'messen', filter: ['==', '$type', 'LineString'],
+    paint: { 'line-color': akzent(), 'line-width': 3, 'line-dasharray': [2, 1] }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+  map.addLayer({ id: 'messen-punkte', type: 'circle', source: 'messen', filter: ['==', '$type', 'Point'],
+    paint: { 'circle-radius': 5, 'circle-color': akzent(), 'circle-stroke-color': grund(), 'circle-stroke-width': 2 } });
+}
+
+function messZeichnen() {
+  messEbenen();
+  const src = map && map.getSource('messen');
+  if (!src) return;
+  const f = messPunkte.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: p }, properties: {} }));
+  if (messPunkte.length > 1) {
+    f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: messPunkte }, properties: {} });
+  }
+  src.setData({ type: 'FeatureCollection', features: f });
+}
+
+async function messRechnen() {
+  const mine = ++messTicket;
+  messZeichnen();
+  const liste = $('strecken');
+  $('mess-zurueck').disabled = !messPunkte.length;
+  if (messPunkte.length < 2) {
+    liste.textContent = '';
+    $('mess-summe').textContent = messPunkte.length === 1 ? T['karte-messen-ein-punkt'] : '';
+    return;
+  }
+  const q = messPunkte.map(([lon, lat]) => `${lat.toFixed(7)},${lon.toFixed(7)}`).join(';');
+  const r = await fetch(`api/messen?punkte=${encodeURIComponent(q)}`);
+  if (mine !== messTicket || !r.ok) return;
+  const d = await r.json();
+  liste.textContent = '';
+  d.teile.forEach((t, i) => {
+    const li = document.createElement('li');
+    li.textContent = T['karte-messen-teil'].replace('{$nr}', i + 1).replace('{$entfernung}', t.text)
+      .replace('{$grad}', t.grad).replace('{$richtung}', t.richtung);
+    liste.append(li);
+  });
+  liste.lastChild.scrollIntoView({ block: 'nearest' });
+  $('mess-summe').textContent = T['karte-messen-summe'].replace('{$entfernung}', d.summe.text);
+}
+
+function messPunkt(lon, lat) {
+  if (messPunkte.length >= 200) return;
+  lon = ((lon + 180) % 360 + 360) % 360 - 180;
+  messPunkte.push([lon, lat]);
+  messRechnen();
+}
+
+function messenAn(an) {
+  $('messen').setAttribute('aria-pressed', an ? 'true' : 'false');
+  $('mess').hidden = !an;
+  document.body.classList.toggle('messen-an', an);
+  document.body.classList.toggle('tafel-offen', an);
+  if (an) {
+    punktSchliessen();
+    document.body.classList.add('tafel-offen');
+    werkzeugKlick = (e) => { messPunkt(e.lngLat.lng, e.lngLat.lat); return true; };
+    map.getCanvas().style.cursor = 'crosshair';
+    messRechnen();
+    $('mess-hier').focus();
+  } else {
+    werkzeugKlick = null;
+    map.getCanvas().style.cursor = '';
+    messPunkte = [];
+    messRechnen();
+    $('messen').focus();
+  }
+}
+
+function messenEinrichten() {
+  $('messen').addEventListener('click', () => messenAn($('mess').hidden));
+  $('mess-fertig').addEventListener('click', () => messenAn(false));
+  $('mess-hier').addEventListener('click', () => { const c = map.getCenter(); messPunkt(c.lng, c.lat); });
+  $('mess-zurueck').addEventListener('click', () => { messPunkte.pop(); messRechnen(); });
+  document.addEventListener('keydown', (e) => {
+    if ($('mess').hidden || e.target.closest('.suche')) return;
+    if (e.key === 'Escape') messenAn(false);
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); messPunkte.pop(); messRechnen(); }
+  });
+  // Neuer Stil (hell/dunkel, anderes Paket): Ebenen neu anlegen.
+  map.on('style.load', () => { if (messPunkte.length) messZeichnen(); });
+}
+
 // Adresse mit ?ziel=lat,lon (Links aus /api/search): Ziel kurz markieren,
 // dann den Parameter entfernen (die Position steht im Hash).
 function zielAusAdresse() {
@@ -559,6 +659,17 @@ function zielAusAdresse() {
     history.replaceState(null, '', url);
     const [lat, lon] = p.split(',').map(Number);
     if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) zeigePunkt(lon, lat);
+  }
+  // ?messen=lat,lon;lat,lon: Messung mit diesen Punkten öffnen (Link zum Weitergeben).
+  const m = url.searchParams.get('messen');
+  if (m !== null) {
+    url.searchParams.delete('messen');
+    history.replaceState(null, '', url);
+    const pkt = m.split(';').map((s) => s.split(',').map(Number))
+      .filter(([la, lo]) => Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180);
+    messenAn(true);
+    const los = () => { for (const [la, lo] of pkt.slice(0, 200)) messPunkte.push([lo, la]); messRechnen(); };
+    los();  // Linie folgt, sobald der Kartenstil geladen ist (style.load).
   }
   const z = url.searchParams.get('ziel');
   if (!z) return;
@@ -572,7 +683,7 @@ function zielAusAdresse() {
 
 start().then(() => {
   sucheEinrichten();
-  if (map) { punktEinrichten(); zielAusAdresse(); }
+  if (map) { punktEinrichten(); messenEinrichten(); zielAusAdresse(); }
 }).catch((e) => {
   console.error(e);
   zeige(T['karte-fehler']);

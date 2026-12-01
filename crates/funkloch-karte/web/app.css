@@ -110,6 +110,15 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .umschalter{display:inline-flex}
 .umschalter .knopf+.knopf{margin-left:calc(var(--line-width) * -1)}
 .knopf[aria-pressed="true"]{background:var(--accent-fill);color:var(--on-accent-fill);border-color:var(--accent-fill)}
+.strecken{margin:var(--space) 0 0;padding:0;list-style:none;font-family:var(--k-mono);max-height:calc(var(--space) * 20);overflow-y:auto}
+.strecken li{padding:calc(var(--space) / 2) 0;border-top:var(--line-width) solid var(--line)}
+.tafel .summe{font-family:var(--k-mono);font-size:var(--size-body);font-weight:400;margin-top:var(--space)}
+.tafel-knoepfe{display:flex;flex-wrap:wrap;gap:var(--space);margin-top:var(--space)}
+.tafel-knoepfe .knopf{min-height:calc(var(--space) * 5.5)}
+.knopf.haupt{background:var(--accent-fill);color:var(--on-accent-fill);border-color:var(--accent-fill)}
+.knopf.haupt:hover:not(:disabled){border-color:var(--text)}
+/* Beim Messen: Fadenkreuz in der Kartenmitte (für „Kartenmitte als Punkt“). */
+.messen-an .bereich::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--space) * 4);height:calc(var(--space) * 4);transform:translate(-50%,-50%);pointer-events:none;z-index:2;background:linear-gradient(var(--accent),var(--accent)) center/var(--line-width) 100% no-repeat,linear-gradient(var(--accent),var(--accent)) center/100% var(--line-width) no-repeat}
 .punktmarke{width:calc(var(--space) * 3);height:calc(var(--space) * 3);border-radius:50%;border:calc(var(--line-width) * 2) solid var(--accent);background:color-mix(in srgb, var(--accent) 25%, transparent);box-shadow:0 0 0 var(--line-width) var(--bg);pointer-events:none}
 
 /* Maßstab (MapLibre), im Stil einer Kartenlegende */

@@ -35,7 +35,20 @@
 </div>
 <div class="werkzeuge" role="toolbar" aria-label="{{karte-werkzeuge}}" aria-orientation="vertical">
 <button type="button" class="knopf quadrat" id="mitte" title="{{karte-koord-mitte}}" aria-label="{{karte-koord-mitte}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v4 M10 14.5v4 M1.5 10h4 M14.5 10h4"/></svg></button>
+<button type="button" class="knopf quadrat" id="messen" title="{{karte-messen}}" aria-label="{{karte-messen}}" aria-pressed="false" aria-controls="mess"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2.5 13.5 13.5 2.5l4 4-11 11z M6 10l1.5 1.5 M8.5 7.5l2 2 M11 5l1.5 1.5"/></svg></button>
 </div>
+<section class="tafel" id="mess" aria-labelledby="mess-titel" hidden>
+<div class="tafel-kopf"><h2 id="mess-titel">{{karte-messen}}</h2></div>
+<p class="neben" id="mess-anleitung">{{karte-messen-anleitung}}</p>
+<ol class="strecken" id="strecken"></ol>
+<p class="summe" id="mess-summe" role="status" aria-live="polite"></p>
+<div class="tafel-knoepfe">
+<button type="button" class="knopf" id="mess-hier">{{karte-messen-mitte}}</button>
+<button type="button" class="knopf" id="mess-zurueck" disabled>{{karte-messen-zurueck}}</button>
+<button type="button" class="knopf haupt" id="mess-fertig">{{karte-messen-fertig}}</button>
+</div>
+<p class="neben">{{karte-messen-nord}}</p>
+</section>
 <section class="tafel" id="punkt" aria-labelledby="punkt-titel" hidden>
 <div class="tafel-kopf"><h2 id="punkt-titel">{{karte-koord-titel}}</h2><button type="button" class="knopf klein zu" id="punkt-zu" aria-label="{{karte-schliessen}}" title="{{karte-schliessen}}">&times;</button></div>
 <dl class="koord" id="koord">

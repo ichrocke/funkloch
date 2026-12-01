@@ -233,7 +233,7 @@ Katalog ungültig. Gröbere Karten „enthalten“ genauere nicht (dafür `group
 Ältere Launcher ignorieren die Felder (der Parser lehnt unbekannte Felder nicht ab).
 
 Bitte dazu ein **JSON-Schema** (`catalog/schema.json`) und Tests anlegen, die das Beispiel validieren.
-Lizenz- und Namensnennungsangaben werden im Launcher und in den Modulen angezeigt (Pflicht bei CC BY-SA und ODbL).
+Lizenz- und Namensnennungsangaben werden im Launcher und in den Modulen angezeigt (Pflicht bei CC BY-SA, CC BY-NC-SA und ODbL).
 
 ## 6. Modul-Schnittstelle
 

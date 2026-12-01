@@ -365,7 +365,7 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   Abnahme; noch nicht im Katalog.
 - `funkloch-vorsorge`: Checklisten, Vorräte, Wasser- und Energie-Rechner (docs/vorsorge.md). Wie das
   Brett in der Modulliste (Pfad `vorsorge`, schreibend), mit Launcher-Symbol und in der Abnahme;
-  noch nicht im Katalog. In den Bereitschafts-Check ist es noch nicht aufgenommen.
+  noch nicht im Katalog.
 - Paket `notfallvorsorge-de`: deutschsprachige Notfall- und Erste-Hilfe-Infos
   (Lizenzen vorher prüfen!).
 
@@ -406,7 +406,7 @@ Höhenlinien leitet `style/topo.rs` daraus ab. Das Theme kennt zwei Akzentrollen
 Abschnittstitel stehen überall in Festbreite und Großbuchstaben (`style::section_label`).
 
 Bereitschaft: Seite „Käme ich offline zurecht?“ – ein Satz als Gesamtaussage, darunter
-Nachschlagen, Karten, Notfall-Paket, KI und Notizen (zusätzlich), Weitergeben, Speicher,
+Nachschlagen, Karten, Notfall-Paket, KI, Notizen, Schwarzes Brett und Vorsorge (zusätzlich; Brett und Vorsorge nur, wenn installiert oder wenn der geladene Katalog sie anbietet, sonst fehlt der Punkt; beim Brett steht dabei, dass es für andere Geräte die Freigabe und einen Zugangscode braucht), Weitergeben, Speicher,
 Aktualität und „Ohne Internet startbar“, jeweils mit Zustand (in Ordnung / Hinweis / fehlt /
 zusätzlich als Zeichen und Wort) und Knopf zur passenden Stelle. Berechnet von
 `funkloch_core::bereitschaft::pruefen` aus `state.json`, dem geladenen Katalog (darf

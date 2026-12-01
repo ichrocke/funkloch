@@ -41,7 +41,13 @@ const GRUPPEN: [(&str, &[Punkt]); 3] = [
     ),
     (
         "bereit-gruppe-zusatz",
-        &[Punkt::Ki, Punkt::Notizen, Punkt::Weitergeben],
+        &[
+            Punkt::Ki,
+            Punkt::Notizen,
+            Punkt::Brett,
+            Punkt::Vorsorge,
+            Punkt::Weitergeben,
+        ],
     ),
     (
         "bereit-gruppe-geraet",

@@ -31,6 +31,10 @@ pub const KARTE_MODULE: &str = "funkloch-karte";
 pub const KI_MODULE: &str = "funkloch-ki";
 /// Programm für Notizen.
 pub const NOTIZEN_MODULE: &str = "funkloch-notizen";
+/// Programm für das schwarze Brett und die Dateiablage im Heimnetz.
+pub const BRETT_MODULE: &str = "funkloch-brett";
+/// Programm für Checklisten, Vorräte und Rechner zur Vorsorge.
+pub const VORSORGE_MODULE: &str = "funkloch-vorsorge";
 
 /// Das Notfall-Paket ist ein Wiki-Paket wie andere auch; der Katalog hat kein
 /// Feld dafür. Erkannt wird es an der Kennung: Sie beginnt mit `notfall`
@@ -78,6 +82,10 @@ pub enum Punkt {
     Ki,
     /// Notizen (wahlweise).
     Notizen,
+    /// Schwarzes Brett und Dateiablage (wahlweise; nur, wo der Katalog es anbietet).
+    Brett,
+    /// Vorsorge: Checklisten, Vorräte, Rechner (wahlweise; nur, wo der Katalog es anbietet).
+    Vorsorge,
     /// Weitergeben im Heimnetz (Freigabe).
     Weitergeben,
     /// Speicherplatz im Datenordner.
@@ -97,6 +105,8 @@ impl Punkt {
             Punkt::Notfall => "notfall",
             Punkt::Ki => "ki",
             Punkt::Notizen => "notizen",
+            Punkt::Brett => "brett",
+            Punkt::Vorsorge => "vorsorge",
             Punkt::Weitergeben => "weitergeben",
             Punkt::Speicher => "speicher",
             Punkt::Aktualitaet => "aktualitaet",
@@ -245,18 +255,27 @@ pub struct Eingaben<'a> {
 }
 
 /// Berechnet alle Befunde in der Reihenfolge der Anzeige.
+///
+/// Brett und Vorsorge erscheinen nur, wenn sie installiert sind oder der
+/// geladene Katalog sie anbietet (siehe [`zusatzmodul`]).
 pub fn pruefen(e: &Eingaben<'_>) -> Vec<Befund> {
-    vec![
-        nachschlagen(e),
-        karten(e),
-        notfall(e),
-        ki(e),
-        notizen(e),
+    let mut out = vec![nachschlagen(e), karten(e), notfall(e), ki(e), notizen(e)];
+    out.extend(brett(e));
+    out.extend(vorsorge(e));
+    out.extend([
         weitergeben(e),
         speicher(e),
         aktualitaet(e),
         ohne_internet(e),
-    ]
+    ]);
+    out
+}
+
+/// Bietet der geladene Katalog dieses Programm an? Ohne Katalog: nein.
+fn im_katalog(e: &Eingaben<'_>, modul: &str) -> bool {
+    e.katalog
+        .as_ref()
+        .is_some_and(|k| k.modules.iter().any(|m| m.id == modul))
 }
 
 fn installiert(e: &Eingaben<'_>, modul: &str) -> bool {
@@ -448,6 +467,61 @@ fn notizen(e: &Eingaben<'_>) -> Befund {
             .katalog(NOTIZEN_MODULE)
             .wahlweise()
     }
+}
+
+/// Wahlweises Zusatzprogramm: installiert → in Ordnung (erster Schlüssel);
+/// nicht installiert → „zusätzlich“ mit Knopf zum Katalog (zweiter Schlüssel),
+/// aber nur, wenn der Katalog es anbietet; sonst `None` (nichts Unerreichbares
+/// empfehlen).
+fn zusatzmodul(
+    e: &Eingaben<'_>,
+    punkt: Punkt,
+    modul: &str,
+    schluessel: (&'static str, &'static str),
+) -> Option<Befund> {
+    if installiert(e, modul) {
+        Some(Befund::neu(punkt, Zustand::Ok, Zeile::neu(schluessel.0)).wahlweise())
+    } else if im_katalog(e, modul) {
+        Some(
+            Befund::neu(punkt, Zustand::Zusaetzlich, Zeile::neu(schluessel.1))
+                .katalog(modul)
+                .wahlweise(),
+        )
+    } else {
+        None
+    }
+}
+
+fn brett(e: &Eingaben<'_>) -> Option<Befund> {
+    let mut b = zusatzmodul(e, Punkt::Brett, BRETT_MODULE, ("brett-ok", "brett-fehlt"))?;
+    if b.zustand == Zustand::Ok {
+        // Für andere Geräte braucht das Brett die Freigabe und einen Code;
+        // das ist ein Hinweis zur Nutzung, kein Mangel (Zustand bleibt „in Ordnung“).
+        if !installiert(e, SHARE_MODULE) {
+            b.dazu(Zustand::Ok, Zeile::neu("brett-ohne-freigabe"));
+            if im_katalog(e, SHARE_MODULE) {
+                b.ziel = Some(Ziel::Katalog(SHARE_MODULE.to_string()));
+            }
+        } else if e.state.settings.freigabe.code().is_none() {
+            b.dazu(Zustand::Ok, Zeile::neu("brett-ohne-code"));
+            b.ziel = Some(Ziel::Einstellungen);
+        }
+    }
+    Some(b)
+}
+
+fn vorsorge(e: &Eingaben<'_>) -> Option<Befund> {
+    let b = zusatzmodul(
+        e,
+        Punkt::Vorsorge,
+        VORSORGE_MODULE,
+        ("vorsorge-ok", "vorsorge-fehlt"),
+    )?;
+    Some(if b.zustand == Zustand::Ok {
+        b.bereit()
+    } else {
+        b
+    })
 }
 
 fn weitergeben(e: &Eingaben<'_>) -> Befund {
@@ -752,6 +826,112 @@ mod tests {
         add(&mut s, paket("ki-klein", KI_MODULE, "2512", "Klein"));
         s.settings.freigabe.code = Some("geheim".into());
         s
+    }
+
+    fn katalog_mit(module: &[ModuleEntry]) -> Option<KatalogSicht<'_>> {
+        Some(KatalogSicht {
+            modules: module.iter().collect(),
+            packs: Vec::new(),
+        })
+    }
+
+    fn angebot(id: &str) -> ModuleEntry {
+        ModuleEntry {
+            id: id.into(),
+            name: Default::default(),
+            description: Default::default(),
+            version: "0.1.0".into(),
+            min_launcher: None,
+            builds: BTreeMap::new(),
+        }
+    }
+
+    fn punkte(b: &[Befund]) -> Vec<Punkt> {
+        b.iter().map(|x| x.punkt).collect()
+    }
+
+    #[test]
+    fn brett_und_vorsorge_ohne_angebot_fehlen_in_der_liste() {
+        // Weder installiert noch im (leeren oder fehlenden) Katalog.
+        let s = State::default();
+        let b = pruefen(&eingaben(&s));
+        assert!(!punkte(&b).contains(&Punkt::Brett));
+        assert!(!punkte(&b).contains(&Punkt::Vorsorge));
+        let mut e = eingaben(&s);
+        e.katalog = None;
+        let b = pruefen(&e);
+        assert!(!punkte(&b).contains(&Punkt::Brett));
+        assert!(!punkte(&b).contains(&Punkt::Vorsorge));
+        // Katalog bietet nur andere Programme an.
+        let m = [angebot(NOTIZEN_MODULE)];
+        let mut e = eingaben(&s);
+        e.katalog = katalog_mit(&m);
+        assert!(!punkte(&pruefen(&e)).contains(&Punkt::Brett));
+    }
+
+    #[test]
+    fn brett_und_vorsorge_im_katalog_sind_zusaetzlich() {
+        let s = State::default();
+        let m = [angebot(BRETT_MODULE), angebot(VORSORGE_MODULE)];
+        let mut e = eingaben(&s);
+        e.katalog = katalog_mit(&m);
+        let b = pruefen(&e);
+        // Reihenfolge: nach den Notizen, vor „Weitergeben“.
+        let p = punkte(&b);
+        let pos = |x| p.iter().position(|y| *y == x).unwrap();
+        assert_eq!(pos(Punkt::Brett), pos(Punkt::Notizen) + 1);
+        assert_eq!(pos(Punkt::Vorsorge), pos(Punkt::Brett) + 1);
+        assert_eq!(pos(Punkt::Weitergeben), pos(Punkt::Vorsorge) + 1);
+        for (punkt, modul, key) in [
+            (Punkt::Brett, BRETT_MODULE, "brett-fehlt"),
+            (Punkt::Vorsorge, VORSORGE_MODULE, "vorsorge-fehlt"),
+        ] {
+            let x = befund(&b, punkt);
+            assert_eq!(x.zustand, Zustand::Zusaetzlich);
+            assert!(x.wahlweise && !x.bereit);
+            assert_eq!(schluessel(x), [key]);
+            assert_eq!(x.ziel, Some(Ziel::Katalog(modul.into())));
+        }
+    }
+
+    #[test]
+    fn brett_und_vorsorge_installiert() {
+        let mut s = mit_modulen(&[BRETT_MODULE, VORSORGE_MODULE]);
+        // Auch ohne Katalog: Installiertes wird gezeigt.
+        let mut e = eingaben(&s);
+        e.katalog = None;
+        let b = pruefen(&e);
+        let v = befund(&b, Punkt::Vorsorge);
+        assert_eq!(v.zustand, Zustand::Ok);
+        assert!(v.bereit && v.wahlweise);
+        assert_eq!(schluessel(v), ["vorsorge-ok"]);
+        // Brett ohne Freigabe: Hinweis auf die Freigabe, kein Mangel.
+        let br = befund(&b, Punkt::Brett);
+        assert_eq!(br.zustand, Zustand::Ok);
+        assert_eq!(schluessel(br), ["brett-ok", "brett-ohne-freigabe"]);
+        assert_eq!(br.ziel, None, "Freigabe nicht im Katalog: kein Knopf");
+        // Freigabe im Katalog: Knopf dorthin.
+        let m = [angebot(SHARE_MODULE)];
+        let mut e = eingaben(&s);
+        e.katalog = katalog_mit(&m);
+        let b = pruefen(&e);
+        assert_eq!(
+            befund(&b, Punkt::Brett).ziel,
+            Some(Ziel::Katalog(SHARE_MODULE.into()))
+        );
+        // Freigabe da, aber ohne Code.
+        s.modules.insert(SHARE_MODULE.into(), modul(SHARE_MODULE));
+        let b = pruefen(&eingaben(&s));
+        let br = befund(&b, Punkt::Brett);
+        assert_eq!(schluessel(br), ["brett-ok", "brett-ohne-code"]);
+        assert_eq!(br.zustand, Zustand::Ok);
+        assert_eq!(br.ziel, Some(Ziel::Einstellungen));
+        // Mit Code: nur die Aussage.
+        s.settings.freigabe.code = Some("geheim".into());
+        let b = pruefen(&eingaben(&s));
+        let br = befund(&b, Punkt::Brett);
+        assert_eq!(schluessel(br), ["brett-ok"]);
+        assert_eq!(br.ziel, None);
     }
 
     #[test]

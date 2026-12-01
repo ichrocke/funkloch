@@ -106,3 +106,39 @@ Fußzeile mit Stand, Lizenz und „Seite x von y“ (CSS-Seitenränder, Chrome a
 Version 131). Schwarz auf weiß, Schrittlisten werden nicht zerteilt, wenn sie
 auf eine Seite passen. Das PDF ist nicht bytegleich reproduzierbar (Chrome
 schreibt ein Erstellungsdatum hinein).
+
+## Unveröffentlichte Erweiterung
+
+Im Repository liegen neun neue Seiten, die **noch nicht veröffentlicht** sind:
+„Weitere Lagen“ (`lage-brand-im-haus.md`, `lage-gefahrstoffe.md`,
+`lage-strahlung.md`, `lage-krankheitswelle.md`) und „Draußen zurechtkommen“
+(`draussen-wasser.md`, `draussen-waerme-unterschlupf.md`, `draussen-feuer.md`,
+`draussen-orientierung.md`, `draussen-knoten.md`). Sie sind in `paket.toml`,
+in der Übersicht und in `quellen.md` eingetragen; `quellen.md` sagt
+ausdrücklich, dass sie noch gegen keine Quelle abgeglichen sind. Themen, die
+es schon gab (Stromausfall, Hochwasser, Sturm, Hitze, Wärme ohne Heizung,
+Warnwege), wurden nicht doppelt angelegt.
+
+Katalog (`catalog/catalog.base.json`, Paket `notfall-de`, Version `2026-12`)
+und die Dateien auf der Webseite sind **unverändert**: Dort liegt weiter die
+Fassung ohne diese Seiten.
+
+**Achtung Dateiname:** `datum` in `paket.toml` steht noch auf `2026-12-01`.
+Ein Bau heißt deshalb genauso wie die veröffentlichte Datei
+(`notfall-de-2026-12.zim`), hat aber anderen Inhalt. Diese lokale Datei
+nicht hochladen.
+
+Für eine Veröffentlichung nötig:
+
+1. Fachliche Prüfung der neuen Seiten durch den Inhaber (Prüfliste aus dem
+   Bericht zur Erweiterung) und Abgleich gegen Quellen; Funde in
+   `quellen.md` eintragen.
+2. `datum` in `paket.toml` auf den neuen Stand setzen (neuer Monat → neue
+   Version und neuer Dateiname) und die Zeile „Stand: …“ am Ende **jeder**
+   Seite anpassen.
+3. `sh scripts/notfall-bauen.sh` – ZIM und PDF entstehen in
+   `inhalte-ausgabe/`; Ausgabe mit Größe und SHA-256 notieren.
+4. ZIM (und PDF) nach `site/inhalte/` bzw. auf den Server hochladen.
+5. Katalogeintrag `notfall-de` anpassen: `version`, `url`, `sha256`, `size`;
+   die Beschreibung kann die neuen Themen nennen.
+6. CHANGELOG-Eintrag von „unveröffentlicht“ auf veröffentlicht umstellen.

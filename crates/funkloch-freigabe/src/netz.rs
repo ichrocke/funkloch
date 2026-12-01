@@ -130,7 +130,7 @@ pub fn lan_adressen(bind: IpAddr) -> Vec<IpAddr> {
 
 /// Kommt die Adresse für andere Geräte in Frage? Nur Heimnetz, kein Loopback,
 /// keine IPv6-Link-lokalen Adressen (brauchen eine Zonenangabe, die Browser nicht können).
-fn anbietbar(ip: IpAddr) -> bool {
+pub fn anbietbar(ip: IpAddr) -> bool {
     if ip.is_loopback() || ip.is_unspecified() || !quelle_im_heimnetz(ip) {
         return false;
     }

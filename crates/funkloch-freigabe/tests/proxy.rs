@@ -26,19 +26,55 @@ fn kopf<'a>(v: &'a serde_json::Value, name: &str) -> Option<&'a str> {
 fn ready_line_and_health() {
     let f = Freigabe::start(&[]);
     let urls = f.ready["urls"].as_array().unwrap();
-    assert_eq!(f.ready.as_object().unwrap().len(), 3);
+    assert_eq!(
+        f.ready.as_object().unwrap().len(),
+        3,
+        "ohne Netz kein name_url"
+    );
     assert_eq!(urls[0], f.ready["url"]);
     assert_eq!(f.ready["url"], format!("http://127.0.0.1:{}/", f.port));
     let r = f.get("/health");
     assert_eq!(r.status, 200);
     let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
     assert_eq!(v["status"], "ok");
-    assert_eq!(v["version"], "0.1.1");
+    assert_eq!(v["version"], "0.1.2");
+}
+
+/// Im Heimnetz-Modus meldet sich die Freigabe per mDNS an. Ob das klappt, hängt
+/// vom Rechner ab (Multicast, Firewall, kein Netz): Die Zeile hat `name_url`
+/// nur bei Erfolg und dann in der Form `http://funkloch[-N].local:<port>/`.
+/// Die Freigabe läuft in jedem Fall; die Hauptadresse bleibt die IP-Adresse.
+#[test]
+fn ready_line_with_name_url() {
+    let mut f = Freigabe::start_mit(
+        &[
+            "--bind",
+            "0.0.0.0",
+            "--port",
+            "0",
+            "--name",
+            "funkloch-test",
+        ],
+        &[],
+    );
+    let url = f.ready["url"].as_str().unwrap();
+    assert!(!url.contains(".local"), "url bleibt die IP-Adresse: {url}");
+    if let Some(n) = f.ready.get("name_url") {
+        let n = n.as_str().unwrap();
+        let rest = n.strip_prefix("http://funkloch-test").unwrap();
+        let rest = rest.trim_start_matches(|c: char| c == '-' || c.is_ascii_digit());
+        assert_eq!(rest, format!(".local:{}/", f.port), "{n}");
+    }
+    assert_eq!(f.get("/health").status, 200);
+    // Sauberes Beenden über das Ende von stdin (meldet auch den Namen ab).
+    drop(f.stdin.take());
+    assert!(beendet_bald(&mut f));
 }
 
 #[test]
 fn ready_line_in_lan_mode() {
-    let f = Freigabe::start_mit(&["--bind", "0.0.0.0", "--port", "0"], &[]);
+    let f = Freigabe::start_mit(&["--bind", "0.0.0.0", "--port", "0", "--kein-mdns"], &[]);
+    assert!(f.ready.get("name_url").is_none());
     let urls: Vec<&str> = f.ready["urls"]
         .as_array()
         .unwrap()
@@ -404,7 +440,7 @@ fn bad_arguments() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&out.stdout).trim(),
-        "funkloch-freigabe 0.1.1"
+        "funkloch-freigabe 0.1.2"
     );
 }
 

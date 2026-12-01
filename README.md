@@ -29,6 +29,10 @@ Die Kartendaten stehen unter der ODbL 1.0 (© OpenStreetMap-Mitwirkende); die Na
 
 Oben gibt es ein Suchfeld: Es findet Artikel, deren Titel mit dem Eingegebenen beginnt (Groß- und Kleinschreibung egal). Eine Suche im ganzen Text gibt es noch nicht. Die Wikipedia-Inhalte stehen unter CC BY-SA 4.0 (Wikipedia-Autorinnen und -Autoren); der Hinweis steht unter jedem Artikel. Funkloch Wiki lädt beim Lesen nichts aus dem Internet.
 
+## Notfall-Paket (Entwurf)
+
+Für Funkloch Wiki gibt es ein selbst geschriebenes **Notfall-Paket**: kurze Anleitungen zu Erster Hilfe, Vorsorge (Stromausfall, Wasser, Hochwasser, Hitze …) und Checklisten zum Abhaken. **Es ist ein Entwurf und noch nicht fachlich geprüft**; jede Seite sagt das oben. Es ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Die Texte liegen als Markdown in [inhalte/notfall/](inhalte/notfall/) (Lizenz CC BY 4.0, siehe [inhalte/notfall/LIZENZ.md](inhalte/notfall/LIZENZ.md)); `sh scripts/notfall-bauen.sh` baut daraus das ZIM-Archiv und ein Druck-PDF nach `inhalte-ausgabe/`. Technik: [docs/notfall.md](docs/notfall.md).
+
 ## Auf einem USB-Stick weitergeben
 
 In der **Bibliothek** auf **„Auf USB-Stick weitergeben …“** klicken, den Stick (oder einen Ordner darauf) wählen und ankreuzen, was mit soll – vorbelegt ist alles, was du installiert hast. Funkloch schreibt sich selbst für Windows, macOS und Linux, die Programme und die Inhalte auf den Stick. Programme lädt es dafür aus dem Internet; installierte Inhalte kopiert es. Bricht das Schreiben ab, geht es beim nächsten Mal weiter.
@@ -47,7 +51,7 @@ Unter Linux öffnet „Ordner wählen …“ (bei den Quellen) das Auswahlfenste
 | Wikipedia/ZIM-Leser | Funkloch Wiki | `funkloch-wiki` |
 | Kartenviewer | Funkloch Karte | `funkloch-karte` |
 | Heimnetz-Freigabe | Funkloch Freigabe | `funkloch-freigabe` |
-| KI-Chat (Testkanal, noch nicht im Release) | Funkloch KI | `funkloch-ki` |
+| KI-Chat | Funkloch KI | `funkloch-ki` |
 | Notizen | Funkloch Notizen | `funkloch-notizen` |
 | Paket-Werkzeug (Kommandozeile) | – | `funkloch-pack` |
 
@@ -123,7 +127,7 @@ Die Dateinamen sind fest (ohne Version), damit Links wie `https://github.com/ich
 
 Module im Release:
 
-- **Zentrale Modulliste `packaging/module.list`:** eine Zeile je Modul (Crate, Kürzel, Anzeigename, Katalogbeschreibung, Pakettypen, zusätzliche Lizenzdatei, eigenes Paketierskript, macOS-Art). Release-Workflow, `scripts/test-release-mac.sh`, `scripts/versionen-pruefen.sh` und `packaging/modul-info.py` lesen sie; im Workflow steckt keine Modulliste mehr. **Ein neues Modul hinzufügen:** Crate anlegen (eigene `version`, `[package.metadata.funkloch] min_launcher`, ggf. `needs_packs = false` (startet ohne Inhaltspaket), `data_dir = true` (Launcher übergibt `--daten <datenverzeichnis>/moduldaten/<id>`) und `[package.metadata.funkloch.freigabe]`) und eine Zeile in `packaging/module.list` ergänzen, mehr nicht. Bringt das Modul mehr mit als sein Programm (Beispiel Funkloch KI: `llama-server` samt Bibliotheken), trägt Spalte 7 sein eigenes Paketierskript ein (Aufruf `<skript> <version> <plattform> <programm> <lizenzen.txt> <zielordner>`, Beispiel `packaging/ki/make-ki-module.sh`), und Spalte 8 `je-architektur` bewirkt, dass macOS zwei Archive (`macos-aarch64`, `macos-x86_64`) statt eines universellen bekommt. `modul_packen` und `modul_dateien` in `packaging/module/liste.sh` kapseln beides für Workflow und Testskript.
+- **Zentrale Modulliste `packaging/module.list`:** eine Zeile je Modul (Crate, Kürzel, Anzeigename, Katalogbeschreibung, Pakettypen, zusätzliche Lizenzdatei, eigenes Paketierskript, macOS-Art). Release-Workflow, `scripts/versionen-pruefen.sh` und `packaging/modul-info.py` lesen sie; im Workflow steckt keine Modulliste mehr. **Ein neues Modul hinzufügen:** Crate anlegen (eigene `version`, `[package.metadata.funkloch] min_launcher`, ggf. `needs_packs = false` (startet ohne Inhaltspaket), `data_dir = true` (Launcher übergibt `--daten <datenverzeichnis>/moduldaten/<id>`) und `[package.metadata.funkloch.freigabe]`) und eine Zeile in `packaging/module.list` ergänzen, mehr nicht. Bringt das Modul mehr mit als sein Programm (Beispiel Funkloch KI: `llama-server` samt Bibliotheken), trägt Spalte 7 sein eigenes Paketierskript ein (Aufruf `<skript> <version> <plattform> <programm> <lizenzen.txt> <zielordner>`, Beispiel `packaging/ki/make-ki-module.sh`), und Spalte 8 `je-architektur` bewirkt, dass macOS zwei Archive (`macos-aarch64`, `macos-x86_64`) statt eines universellen bekommt. `modul_packen` und `modul_dateien` in `packaging/module/liste.sh` kapseln beides für den Workflow.
 - **Funkloch KI:** `packaging/ki/make-ki-module.sh` packt `funkloch-ki` zusammen mit `llama/` (`llama-server`, Bibliotheken, `LIZENZEN.txt`, `VERSION.txt`). Die Dateien lädt `packaging/ki/llama-holen.sh` beim Packen von GitHub (gepinnter llama.cpp-Tag, SHA-256 je Plattform im Skript, Abbruch bei Abweichung; nichts davon liegt im Repository, der Workflow cached sie je Plattform und Tag). Ein neuer llama.cpp-Stand = Tag und Prüfsummen in `llama-holen.sh` ändern, `crates/funkloch-ki/Cargo.toml` erhöhen. Archive: `funkloch-ki-linux-x86_64.tar.gz`, `…-linux-aarch64.tar.gz`, `…-macos-aarch64.tar.gz`, `…-macos-x86_64.tar.gz`, `…-windows-x86_64.zip`. Die Lizenztexte von llama.cpp und seinen Bibliotheken stehen in `llama/LIZENZEN.txt`, die der Rust-Bibliotheken in `THIRD-PARTY-LICENSES.txt`. Sprachmodelle sind Pakete (`"module": "funkloch-ki"`, Endung `.gguf`) in `catalog/catalog.base.json`; Auswahl und fertige Einträge: [docs/ki.md](docs/ki.md).
 - Der Workflow baut alle Module der Liste (macOS universell, ad hoc signiert; Funkloch KI je Architektur) und packt sie mit `packaging/module/make-module.sh` (enthält `module.toml`, Programm, Lizenzen). Ein Modul ohne Pakettypen (Funkloch Freigabe) bekommt `accepts_packs = []`.
 - **Freigabe im Heimnetz:** Gibt ein Modul in seinem `Cargo.toml` `[package.metadata.funkloch.freigabe]` (`pfad`, `name`, `schreibt`) an, schreibt `make-module.sh` daraus den Abschnitt `[freigabe]` in `module.toml` (Wiki: `wiki`, Karte: `karte`, Notizen: `notizen` mit `schreibt = true`); `needs_packs`/`data_dir` landen ebenso in `module.toml`, wenn sie vom Standard abweichen. Ohne diese Metadaten gibt es den Abschnitt nicht, das Modul wird dann nicht freigegeben. Format: [docs/freigabe.md](docs/freigabe.md).
@@ -166,34 +170,13 @@ scripts/abnahme.sh
 
 Es muss ein Release-Build sein (der Entwicklungsschlüssel ist dort nicht vertraut; der offizielle Katalog wird nur mit dem eingebauten Release-Schlüssel geprüft). Jeder Lauf nimmt einen frischen Datenordner, lädt rund 225 MB herunter und endet mit einer deutschen Zusammenfassung je Schritt; Exit-Code ≠ 0 bei Fehlern. Ergebnisse und bekannte Auffälligkeiten: [docs/abnahme.md](docs/abnahme.md). Nicht abgedeckt: Oberfläche des Launchers, Windows/Linux, zweites Gerät im Heimnetz.
 
-### Schneller Testbuild (nur macOS)
-
-Ein echtes Release braucht wegen der Warteschlange bei GitHub oft eine
-Viertelstunde. Zum Ausprobieren geht es schneller:
-
-```sh
-scripts/test-release-mac.sh
-```
-
-Das baut `Funkloch.app` und alle Module der Liste (Funkloch Wiki, Karte, Freigabe, KI), jedes mit seiner eigenen Version plus laufender Nummer (z. B. Launcher 0.2.0.3, Wiki 0.2.1.1; die Nummer zählt je Programm und Basisversion getrennt, ein Testbuild ist neuer als die Basisversion und älter als die nächste echte). Die Testversion gelangt über `FUNKLOCH_VERSION_OVERRIDE` (Launcher), `FUNKLOCH_<KÜRZEL>_VERSION_OVERRIDE` (z. B. `FUNKLOCH_WIKI_…`, `FUNKLOCH_KARTE_…`, `FUNKLOCH_FREIGABE_…`, `FUNKLOCH_KI_…`) in die Programme; `--version` und `/health` melden dieselbe Version wie der Katalog. Das Skript übernimmt die Pakete aus
-`catalog/catalog.base.json`, signiert mit dem lokalen Schlüssel
-(`~/.config/funkloch-release/release-secret.key`) und lädt in das Vorab-Release
-`test` hoch. Voraussetzung: `cargo install cargo-about --locked --features cli`. Damit ein installierter Launcher diese Builds anbietet, trägst Du
-unter „Quellen“ einmal diese Adresse ein:
-
-`https://github.com/ichrocke/funkloch/releases/download/test/catalog.json`
-
-Windows und Linux bekommen Testbuilds nicht. Zum Ausprobieren danach im
-Launcher (Testversion) unter „Katalog“ Funkloch Wiki, Funkloch Karte, Funkloch Freigabe, Funkloch KI (lädt `llama-server` mit, rund 13 MB) und „Wikipedia Deutsch –
-Probe“ bzw. das KI-Sprachmodell (2,1 GB) installieren und in der Bibliothek starten.
-
 ## Lizenz
 
 Der Code steht unter **MIT OR Apache-2.0**. Du kannst Dir eine der beiden Lizenzen aussuchen, siehe [LICENSE-MIT](LICENSE-MIT) und [LICENSE-APACHE](LICENSE-APACHE).
 
 **Ausnahme: Funkloch Wiki steht unter der GPL** (GPL-3.0-or-later, siehe [LICENSE-GPL](LICENSE-GPL)). Für die Suche im ganzen Text liest es den Suchindex der Kiwix-Archive, und den kann nur die Bibliothek [Xapian](https://xapian.org) lesen, die unter der GPL steht. Ein Programm mit Xapian darf nur unter der GPL weitergegeben werden; weil darin auch Bibliotheken unter Apache-2.0 stecken, ist es Version 3. Der eigene Quellcode von Funkloch Wiki (`crates/funkloch-wiki`) steht zusätzlich unter MIT OR Apache-2.0 und lässt sich ohne Xapian weiterverwenden (`--no-default-features`); `crates/funkloch-xapian` (die Anbindung samt Xapian-Quellen) steht unter GPL-2.0-or-later. Der Launcher startet Funkloch Wiki als eigenes Programm und spricht nur über HTTP mit ihm; Launcher und alle anderen Module bleiben deshalb unter MIT OR Apache-2.0. Wo es den Quellcode zu einem Release gibt, steht in `QUELLCODE.txt` im Archiv von Funkloch Wiki. Einzelheiten: [docs/volltext.md](docs/volltext.md).
 
-Inhalte, die über Funkloch geladen werden, haben eigene Lizenzen und sind nicht Teil dieses Repositories, zum Beispiel Wikipedia (CC BY-SA 4.0) und OpenStreetMap (ODbL). Die nötige Namensnennung zeigt Funkloch bei den jeweiligen Paketen an. Die Lizenztexte der Bibliotheken, die in den Programmen stecken, liegen jedem Download als `THIRD-PARTY-LICENSES.txt` bei.
+Die Texte des Notfall-Pakets in `inhalte/notfall/` stehen unter CC BY 4.0 (siehe [inhalte/notfall/LIZENZ.md](inhalte/notfall/LIZENZ.md)). Andere Inhalte, die über Funkloch geladen werden, haben eigene Lizenzen und sind nicht Teil dieses Repositories, zum Beispiel Wikipedia (CC BY-SA 4.0) und OpenStreetMap (ODbL). Die nötige Namensnennung zeigt Funkloch bei den jeweiligen Paketen an. Die Lizenztexte der Bibliotheken, die in den Programmen stecken, liegen jedem Download als `THIRD-PARTY-LICENSES.txt` bei.
 
 ## Danke
 

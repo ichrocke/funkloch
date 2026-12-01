@@ -1,11 +1,11 @@
 # Funkloch Freigabe (`funkloch-freigabe`)
 
 Macht die laufenden Funkloch-Module im **Heimnetz** erreichbar: Handy oder
-Tablet öffnen `http://<adresse-des-rechners>:8080/` im Browser und sehen eine
+Tablet öffnen `http://funkloch.local:8080/` (oder die IP-Adresse des Rechners) im Browser und sehen eine
 Übersicht „Funkloch im Netz“ mit Wiki, Karte usw. Es ist das einzige Modul, das
 absichtlich im lokalen Netz lauscht; alle anderen bleiben auf `127.0.0.1`.
 
-Stand: Stufe 1 (Modul selbst, eigene Version `0.1.1`). Release, Testkanal und
+Stand: Stufe 1 (Modul selbst, eigene Version `0.1.2`; mDNS-Name `funkloch.local` seit 0.1.2). Release, Testkanal und
 Katalog sind eingebunden; die Einbindung in den Launcher folgt.
 
 ## Aufbau
@@ -66,12 +66,54 @@ Handy ──HTTP──▶ funkloch-freigabe (0.0.0.0:8080)
 - Rechnername für den Hinweis „Die Seiten kommen von …“: `gethostname` (Unix,
   `libc`) bzw. `COMPUTERNAME` (Windows).
 
+## Name im Heimnetz (mDNS, ab 0.1.2)
+
+Die Freigabe meldet sich per mDNS an: der Name `funkloch.local` (A-Einträge auf die
+Heimnetz-Adressen dieses Rechners, folgt einem Netzwechsel) und ein Dienst
+`_http._tcp` mit dem Instanznamen „Funkloch“ auf dem Port der Freigabe.
+
+- **Crate `mdns-sd` 0.22** (Apache-2.0 OR MIT, reines Rust, ohne tokio, ohne
+  Systemdienst; `default-features = false` lässt `async` und `log` weg). Zusätzliche
+  Abhängigkeiten: `flume`, `mio`, `socket2`, `socket-pktinfo`, `fastrand`, `spin`
+  (`if-addrs` war schon da); `cargo deny check` besteht ohne Änderung an `deny.toml`.
+  Release-Build macOS arm64: 852 KB → 1,15 MB (+298 KB). Das ist mehr als die
+  frühere Schätzung (+150–250 KB).
+  Alternativen: `libmdns` (nur Antworten, kein Probing/Konflikterkennung, braucht
+  tokio-Stack), Bonjour/Avahi über FFI (Systemdienst nötig, Linux ohne Avahi
+  geht nicht). `mdns-sd` bindet 5353 mit `SO_REUSEPORT` und lebt deshalb neben
+  mDNSResponder (macOS, Windows 10+) und Avahi.
+- **Nur Heimnetz-Schnittstellen:** Angemeldet wird nur auf Schnittstellen mit
+  Heimnetz-Adresse (dieselbe Auswahl wie bei der Anzeige; kein Loopback, kein
+  Internet, bei `--bind 0.0.0.0` nur IPv4). Mit `--bind 127.0.0.1` oder ohne
+  Heimnetz-Adresse gibt es keine Anmeldung.
+- **Namenskonflikt:** Vor dem Anmelden prüft das Crate den Namen (Probing nach RFC
+  6762). Ist `funkloch.local` im Netz schon mit einer **anderen** Adresse vergeben
+  (zweiter Rechner mit Funkloch), nimmt die Freigabe `funkloch-2.local`, dann `-3` usw.
+  und sagt das auf stderr; `name_url` nennt den endgültigen Namen. Der Dienstname
+  wird entsprechend zu „Funkloch (2)“. Geprüft auf macOS mit `dns-sd -P` als zweitem
+  Teilnehmer mit anderer IP. Zwei Freigaben auf **demselben** Rechner (gleiche IP)
+  behalten beide `funkloch.local`; das ist kein Konflikt, und die Adresse mit
+  Port unterscheidet sie. `--name <name>` setzt einen eigenen Namen.
+- **Beenden:** Bei SIGTERM/SIGINT, Ende von stdin und Ende des Elternprozesses
+  meldet die Freigabe Dienst und Name mit Goodbye-Paketen ab (höchstens 3 s
+  Wartezeit). Bei hartem Abbruch (SIGKILL, Absturz) verschwinden die Einträge erst
+  nach ihrer Lebensdauer (bis 2 Minuten).
+- **Fehlschlag** (Port 5353 gesperrt, keine Multicast-Schnittstelle, Firewall,
+  keine Bestätigung nach 5 s): Die Freigabe läuft normal weiter, nur die IP-Adresse
+  gilt; die Meldung steht auf stderr, `name_url` fehlt in der `ready`-Zeile.
+  Der Start verzögert sich um die Probing-Zeit (~1–2 s) beziehungsweise bei Fehlschlag
+  bis zu 5 s.
+- **Sicherheit:** Es wird nichts Neues erreichbar; die `Host`-Prüfung erlaubt
+  `*.local` schon länger. Der Name ist nur eine Bequemlichkeit.
+- **Ungeprüft:** Windows und Linux (nur gebaut wurde auf macOS), ein echtes zweites
+  Gerät (Handy), Android. Linux mit und ohne laufendes Avahi ist offen.
+
 ## Aufruf
 
 ```
 funkloch-freigabe [--bind 0.0.0.0] [--port 8080] [--lang de]
                   [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]
-                  [--code-auch-lokal] [--alle-quellen]
+                  [--code-auch-lokal] [--alle-quellen] [--name <name>] [--kein-mdns]
 ```
 
 Der Zugangscode kommt bevorzugt aus der Umgebungsvariable `FUNKLOCH_FREIGABE_CODE`
@@ -83,13 +125,17 @@ nicht gesetzt.
 - `--dienst wiki="Funkloch Wiki"=http://127.0.0.1:53412/`: Pfadsegment
   (`a–z`, `0–9`, `-`; nicht `dateien`, `health`), Anzeigename, interne Adresse.
   Nur Loopback (`127.x`, `localhost`, `[::1]`), nur `http`, kein Pfad.
+- `--name <name>`: Name im Heimnetz ohne `.local`, Standard `funkloch`; nur `a–z`,
+  `0–9`, `-` (nicht am Anfang/Ende), höchstens 63 Zeichen. `--kein-mdns`: keine Anmeldung.
 - `--port`: Standard 8080. Belegt → verständliche Meldung, Code 1; `--port 0` wählt
   einen freien Port.
 - stdout: genau eine Zeile
-  `{"event":"ready","url":"http://192.168.178.20:8080/","urls":["http://192.168.178.20:8080/",…,"http://127.0.0.1:8080/"]}`.
+  `{"event":"ready","url":"http://192.168.178.20:8080/","urls":["http://192.168.178.20:8080/",…,"http://127.0.0.1:8080/"],"name_url":"http://funkloch.local:8080/"}`.
   `url` ist die erste Heimnetz-Adresse (ohne Netz: `127.0.0.1`); die
-  Loopback-Adresse steht immer zuletzt in `urls`.
-- `GET /health` → `{"status":"ok","version":"0.1.1"}` (auch ohne Anmeldung).
+  Loopback-Adresse steht immer zuletzt in `urls`. `name_url` steht **nur**, wenn die
+  mDNS-Anmeldung geklappt hat (bei Port 80 ohne `:80`); `url` und `urls` bleiben
+  unverändert, ältere Launcher ignorieren das neue Feld.
+- `GET /health` → `{"status":"ok","version":"0.1.2"}` (auch ohne Anmeldung).
 - Beenden wie bei der Karte: SIGTERM/SIGINT, Ende der stdin-Pipe, Ende des
   Elternprozesses (Unix). Es gibt nichts zu speichern.
 - Version: eigene Crate-Version (`crates/funkloch-freigabe/Cargo.toml`,
@@ -171,7 +217,16 @@ Grenzen (ehrlich):
    (stdin als Pipe offen halten wie bei den anderen Modulen). Startet oder stoppt
    ein Modul, die Freigabe neu starten (Stufe 1 kennt kein Nachladen; Neustart
    dauert Millisekunden, angemeldete Geräte müssen den Code dann neu eingeben).
-4. Aus der `ready`-Zeile: `url` (Heimnetz-Adresse) groß anzeigen; zum lokalen
+4. Aus der `ready`-Zeile: `name_url` (falls vorhanden, sonst `url`) groß anzeigen, die
+   IP-Adresse klein als Ausweichadresse; „Adresse kopieren“ kopiert die Hauptadresse;
+   `ModuleProcess::name_url()` im Kern wertet das Feld aus (nur `http://<name>.local[:port]/`
+   ohne Anmeldedaten und Pfad). Der **QR-Code enthält die IP-Adresse**: Chrome und
+   andere Android-Browser überlassen `.local` dem System, und das löst mDNS erst seit
+   Android 12 (DNS-Resolver, Ende 2021) auf, nicht auf Android 10/11 und laut Berichten
+   auch auf neueren Geräten je nach Update, Hersteller und „Privatem DNS“ nicht
+   verlässlich. Der QR-Code ist der Weg ohne Tippen und muss überall klappen; die
+   IP kann sich zwar ändern (DHCP), wird aber unmittelbar vor dem Scannen angezeigt.
+   iOS und macOS lösen `.local` zuverlässig auf. Zum lokalen
    Öffnen den letzten Eintrag von `urls` (`127.0.0.1`) nehmen – der Launcher öffnet
    bisher nur Loopback-Adressen.
 5. Port belegt (Code 1, Meldung auf stderr): einen anderen Port anbieten oder `--port 0`.
@@ -219,16 +274,34 @@ derselbe Pfad doppelt vor, gewinnt das zuerst installierte Modul (Meldung).
   `[package.metadata.funkloch]` in `crates/funkloch-freigabe/Cargo.toml`.
 - Lizenzhinweise: neue Abhängigkeit `if-addrs` (MIT OR BSD-3-Clause), `libc`
   direkt (MIT OR Apache-2.0, war schon im Baum); beides erfasst `cargo about`.
-- Größe: Release-Build auf macOS arm64 rund 0,85 MB (universell, Archiv ~0,9 MB).
+- Neue Abhängigkeit seit 0.1.2: `mdns-sd` (Apache-2.0 OR MIT) mit `flume`, `mio`,
+  `socket2`, `socket-pktinfo`, `fastrand`, `spin`; `cargo about` erfasst sie.
+- Größe: Release-Build auf macOS arm64 rund 1,15 MB (vor mDNS 0,85 MB; Archiv entsprechend größer).
 
 ## Nächste Stufen
 
-- **mDNS-Name `funkloch.local`**: Crate `mdns-sd` (MIT OR Apache-2.0, reines Rust,
-  ohne tokio; bringt `flume`, `socket2`, `if-addrs`, `log` mit; geschätzt
-  +150–250 KB). Einen `A`-Eintrag `funkloch.local` (bei Kollision
-  `funkloch-2.local`) und einen Dienst `_http._tcp` ankündigen. Die Host-Prüfung
-  lässt `*.local` schon zu. Android-Browser lösen `.local` erst seit einigen
-  Versionen auf – die IP-Adresse bleibt deshalb immer sichtbar.
+- **Port 80 statt 8080** (Einschätzung, nicht umgesetzt): Mit Port 80 wäre die Adresse
+  `http://funkloch.local/`. Geprüft/recherchiert:
+  - macOS: Seit Mojave (2018) darf jedes Programm Port 80 binden; auf diesem Mac
+    (normaler Benutzer) hat `funkloch-freigabe --port 80` ohne Rechte geklappt.
+  - Windows: Es gibt keine „privilegierten“ Ports; ein Normalbenutzer darf Port 80
+    binden. Häufig ist er aber schon belegt (IIS, Dienst „WWW-Publishing“,
+    Entwicklungswerkzeuge, VPN-/Sync-Programme); auch hier fragt die Firewall wie bei 8080.
+    Nicht auf Windows geprüft.
+  - Linux: Ports unter 1024 sind für Normalbenutzer gesperrt
+    (`net.ipv4.ip_unprivileged_port_start = 1024`), außer ein Administrator senkt den
+    Wert oder gibt dem Programm `CAP_NET_BIND_SERVICE`. Beides geht nicht ohne
+    Administratorrechte; ein Launcher sollte das nicht selbst versuchen. Manche
+    Distributionen und Container setzen den Wert auf 0, aber nicht die üblichen Desktops.
+  - Der Launcher erlaubt in den Einstellungen bisher nur 1024–65535; Port 80 wäre also
+    eine neue Ausnahme in der Eingabeprüfung (und in `share::port_available`).
+  - Empfehlung: **Keine** Einstellung „Port 80 versuchen“ für alle. Standard bleibt 8080 –
+    stabil und überall gleich. Falls gewünscht: Ein Schalter „Kurze Adresse
+    (Port 80), falls möglich“, der nur auf macOS und Windows angeboten wird und bei
+    belegtem Port stillschweigend auf 8080 zurückfällt (Adresse und QR-Code zeigen immer
+    den tatsächlichen Port). Wert: nur Tippkomfort bei der Namensadresse; der QR-Code
+    braucht ihn nicht. Das Risiko (belegter Port, Firewall-Fragen, wechselnde Adresse je
+    nach Rechner) ist höher als der Nutzen, deshalb erst nach Rückmeldung aus der Praxis.
 - **QR-Code im Launcher**: Crate `qrcode` (MIT OR Apache-2.0, ohne
   Standardfunktionen keine Abhängigkeiten, ~50 KB) oder `qrcodegen` (MIT, eine
   Datei). Der Launcher zeichnet die Module als Rechtecke in egui – kein Bild-Crate

@@ -200,6 +200,16 @@ Einzelheiten: `docs/stick.md`.
 }
 ```
 
+**Gruppen und „enthält“ (optional, ab Launcher nach 0.2.2):** Jedes Paket darf
+`group` (lokalisiert, z. B. `{ "de": "Bundesländer" }`), `order` (Ganzzahl),
+`group_note` (lokalisiert, ein Satz über der Gruppe) und `contains` (Liste von
+Paket-IDs, deren Inhalt es vollständig mit abdeckt; transitiv) tragen. Der Launcher
+gliedert die Inhalte eines Programms danach; Gruppen stehen nach dem kleinsten
+`order`, Pakete darin nach `order`, dann Name; ohne Gruppe unter „Weitere“.
+Unbekannte IDs in `contains` werden übergangen, Selbst- und Kreisbezüge machen den
+Katalog ungültig. Gröbere Karten „enthalten“ genauere nicht (dafür `group_note`).
+Ältere Launcher ignorieren die Felder (der Parser lehnt unbekannte Felder nicht ab).
+
 Bitte dazu ein **JSON-Schema** (`catalog/schema.json`) und Tests anlegen, die das Beispiel validieren.
 Lizenz- und Namensnennungsangaben werden im Launcher und in den Modulen angezeigt (Pflicht bei CC BY-SA und ODbL).
 
@@ -330,6 +340,19 @@ Ansichten:
 1. **Bibliothek:** installierte Module + Pakete, Button „Starten“, Speicherverbrauch.
 2. **Katalog:** verfügbare Module/Pakete mit Größe, Lizenz, Sprache; „Installieren“/„Aktualisieren“.
    Vor dem Download: Gesamtgröße und freien Speicherplatz anzeigen.
+
+Katalog und Bibliothek sind gleich aufgebaut (umgesetzt 2026-12-01): links eine schmale
+Programmliste (Name ohne „Funkloch“, Zahl der Inhalte, Marke installiert/läuft/Update),
+rechts nur das gewählte Programm – Kopf mit Hauptaktion und Info, darunter die Inhalte
+in Gruppen (Katalogfeld `group`, standardmäßig eingeklappt; bis fünf Inhalte oder eine
+Gruppe: ohne Gliederung). Ein Suchfeld über beiden Spalten (Strg/Cmd+F, Esc leert); mit
+Suche zeigt die Liste Trefferzahlen, oben „Alle Treffer“, Gruppen klappen auf. Mehrere
+Quellen werden zusammengeführt: je ID gilt der gültige Eintrag mit der höchsten Version,
+bei Gleichstand der von einem Stick, auf dem die Dateien liegen, sonst die zuerst genannte
+Quelle. Pakete mit `contains`: „auch in … enthalten“, „Schon enthalten“ (Installieren nur
+noch über Info), nach dem Installieren eines größeren Pakets ein Hinweis auf überflüssige
+kleinere (nie automatisch löschen). Der Freigabe-Bereich (Adresse, QR-Code) steht in der
+Bibliothek beim Programm „Freigabe“.
 3. **Downloads:** Fortschritt, Pausieren/Fortsetzen (HTTP-Range-Resume), Fehler verständlich auf Deutsch.
 4. **Quellen:** Katalog-URL(s) und lokale Ordner (USB-Stick) hinzufügen/entfernen.
 5. **Einstellungen:** Datenverzeichnis, Sprache, LAN-Freigabe an/aus.

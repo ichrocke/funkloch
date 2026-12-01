@@ -28,6 +28,7 @@ start-geraet-titel = Dieses Gerät
 start-geraet = Die Seiten kommen von „{ $name }“.
 start-geraet-ohne-name = Die Seiten kommen von dem Gerät, auf dem Funkloch läuft.
 start-adressen = Andere Geräte im selben Netz öffnen:
+start-adressen-ip = Falls der Name nicht geht, nimm die Zahlen-Adresse:
 start-hinweis-netz = Nur für dein Heimnetz gedacht. Die Verbindung ist nicht verschlüsselt.
 
 ## Anmeldung

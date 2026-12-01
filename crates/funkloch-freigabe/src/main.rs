@@ -11,6 +11,7 @@
 
 mod args;
 mod dateien;
+mod mdns;
 mod netz;
 mod proxy;
 mod range;
@@ -137,6 +138,29 @@ fn main() {
             }
         );
     }
+
+    // Name im Heimnetz (mDNS). Klappt das nicht, läuft die Freigabe mit der
+    // IP-Adresse normal weiter; der Hinweis geht nur nach stderr.
+    let mut anmeldung = None;
+    if args.mdns && !app.adressen.is_empty() && !args.bind.is_loopback() {
+        match mdns::anmelden(&args.name, port, args.bind) {
+            Ok(a) => {
+                if a.host != args.name {
+                    eprintln!(
+                        "funkloch-freigabe: Der Name {}.local ist schon vergeben, \
+                         nehme stattdessen {}.local",
+                        args.name, a.host
+                    );
+                }
+                app.name_url = Some(mdns::name_url(&a.host, port));
+                anmeldung = Some(a);
+            }
+            Err(e) => {
+                eprintln!("funkloch-freigabe: Kein Name im Netz (nur die IP-Adresse geht): {e}")
+            }
+        }
+    }
+    let name_url = app.name_url.clone();
     let app = Arc::new(app);
 
     {
@@ -147,17 +171,28 @@ fn main() {
 
     {
         let mut out = std::io::stdout().lock();
-        let line = serde_json::json!({ "event": "ready", "url": url, "urls": urls });
+        let mut line = serde_json::json!({ "event": "ready", "url": url, "urls": urls });
+        if let Some(n) = &name_url {
+            line["name_url"] = n.clone().into();
+        }
         let _ = writeln!(out, "{line}");
         let _ = out.flush();
     }
-    eprintln!("funkloch-freigabe: bereit unter {}", urls.join(", "));
+    eprintln!(
+        "funkloch-freigabe: bereit unter {}{}",
+        name_url.map(|n| format!("{n}, ")).unwrap_or_default(),
+        urls.join(", ")
+    );
 
     let (tx, rx) = std::sync::mpsc::channel();
     wache::start(tx);
     let grund = rx.recv().unwrap_or("Wächter beendet");
     eprintln!("funkloch-freigabe: beende ({grund})");
     server.unblock();
+    // Goodbye-Pakete: Name und Dienst verschwinden sofort aus dem Netz.
+    if let Some(a) = anmeldung {
+        a.abmelden();
+    }
     // Die Freigabe speichert nichts: Es gibt nichts zu sichern.
     std::process::exit(0);
 }

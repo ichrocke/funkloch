@@ -51,7 +51,11 @@
       ],
       "license": "CC BY-SA 4.0",
       "source": "https://download.kiwix.org/zim/wikipedia/",
-      "attribution": "Inhalte: Wikipedia-Autorinnen und -Autoren"
+      "attribution": "Inhalte: Wikipedia-Autorinnen und -Autoren",
+      "group": { "de": "Wikipedia", "en": "Wikipedia" },
+      "order": 10,
+      "group_note": { "de": "Die Größen bauen aufeinander auf – du brauchst nur eine." },
+      "contains": ["wikipedia-de-probe"]
     },
     {
       "id": "karte-deutschland",
@@ -64,7 +68,9 @@
       ],
       "license": "ODbL 1.0",
       "source": "https://protomaps.com / OpenStreetMap",
-      "attribution": "© OpenStreetMap-Mitwirkende"
+      "attribution": "© OpenStreetMap-Mitwirkende",
+      "group": { "de": "Deutschland", "en": "Germany" },
+      "order": 20
     }
   ]
 }

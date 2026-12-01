@@ -247,7 +247,7 @@ pub fn fold(s: &str, umlaut_e: bool) -> String {
 /// Passt `q` (ohne Leerzeichen) an einen Wortanfang von `key`? Leerzeichen in
 /// `key` werden dabei übersprungen („bad oeyn“ = „badoeyn“ = „Bad Oeynhausen“).
 /// Ergebnis: (Nummer des Wortes, ganzer Name getroffen).
-fn match_key(key: &str, q: &str) -> Option<(u16, bool)> {
+pub fn match_key(key: &str, q: &str) -> Option<(u16, bool)> {
     let k = key.as_bytes();
     let q = q.as_bytes();
     let mut word = 0u16;
@@ -305,7 +305,7 @@ impl Place {
 }
 
 /// Abstand in km (Näherung, für kurze Strecken genau genug).
-fn dist_km(a: (f64, f64), b: (f64, f64)) -> f64 {
+pub fn dist_km(a: (f64, f64), b: (f64, f64)) -> f64 {
     let mid = ((a.1 + b.1) / 2.0).to_radians();
     let dx = (a.0 - b.0) * mid.cos();
     let dy = a.1 - b.1;
@@ -733,6 +733,23 @@ pub struct Index {
     text: String,
 }
 
+/// Ein Ort des Index mit Verweis auf die nächste größere Stadt.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlaceInfo<'a> {
+    /// Anzeigename.
+    pub name: &'a str,
+    /// Art.
+    pub kind: Kind,
+    /// Einwohner (0 = unbekannt).
+    pub population: u32,
+    /// Länge (Grad).
+    pub lon: f64,
+    /// Breite (Grad).
+    pub lat: f64,
+    /// Nächste größere Stadt (Nummer im Index).
+    pub parent: Option<u32>,
+}
+
 /// Ein Treffer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Hit<'a> {
@@ -811,6 +828,19 @@ impl Index {
     /// Anzahl der Orte.
     pub fn len(&self) -> usize {
         self.entries.len()
+    }
+
+    /// Ort Nummer `i` (für die Ortszuordnung der Straßen).
+    pub fn info(&self, i: u32) -> Option<PlaceInfo<'_>> {
+        let e = self.entries.get(i as usize)?;
+        Some(PlaceInfo {
+            name: self.name(e.name),
+            kind: e.kind,
+            population: e.population,
+            lon: f64::from(e.lon),
+            lat: f64::from(e.lat),
+            parent: (e.parent != NO_PARENT).then_some(e.parent),
+        })
     }
 
     /// Ungefährer Speicherbedarf in Byte.

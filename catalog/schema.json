@@ -89,7 +89,16 @@
         "files": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/file" } },
         "license": { "type": "string", "minLength": 1, "description": "Pflicht – wird im Launcher angezeigt." },
         "source": { "type": "string" },
-        "attribution": { "type": "string", "description": "Namensnennung – Pflicht bei CC BY-SA und ODbL." }
+        "attribution": { "type": "string", "description": "Namensnennung – Pflicht bei CC BY-SA und ODbL." },
+        "group": { "$ref": "#/$defs/localizedText", "description": "Optional: Gruppe innerhalb des Programms (z. B. Bundesländer). Ohne Gruppe: „Weitere“." },
+        "order": { "type": "integer", "description": "Optional: Reihenfolge. Gruppen nach dem kleinsten Wert ihrer Pakete, Pakete in der Gruppe nach diesem Wert, dann nach Name." },
+        "group_note": { "$ref": "#/$defs/localizedText", "description": "Optional: ein Satz zur Orientierung über der Gruppe (es gilt der erste Eintrag der Gruppe, der einen hat)." },
+        "contains": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" },
+          "description": "Optional: Pakete, deren Inhalt dieses Paket vollständig mit abdeckt (transitiv). Unbekannte IDs werden ignoriert; Selbst- und Kreisbezüge sind ungültig."
+        }
       }
     }
   }

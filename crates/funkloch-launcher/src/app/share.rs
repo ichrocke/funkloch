@@ -34,11 +34,14 @@ pub(super) struct ShareState {
     pub args: Option<(Vec<OsString>, EnvVars)>,
     /// Adressen im Heimnetz aus der ready-Zeile (Hauptadresse zuerst).
     pub addresses: Vec<String>,
+    /// Adresse mit mDNS-Namen (`http://funkloch.local:8080/`), wenn die Freigabe
+    /// sie meldet (ab Freigabe 0.1.2); sonst `None`.
+    name_url: Option<String>,
     /// Adresse auf diesem Rechner (zum Öffnen hier).
     local: Option<String>,
     /// Der gewählte Port war belegt.
     port_busy: Option<u16>,
-    /// QR-Code der Hauptadresse (zwischengespeichert).
+    /// QR-Code der Adresse mit IP (zwischengespeichert).
     qr: Option<(String, Qr)>,
     /// Freigabe-Angaben der installierten Module (aus `module.toml`).
     pub specs: HashMap<String, ShareSpec>,
@@ -167,6 +170,7 @@ impl FunklochApp {
         self.share.on = false;
         self.share.args = None;
         self.share.addresses.clear();
+        self.share.name_url = None;
         self.share.local = None;
         // Die Zeile und der Kasten oben zeigen den Zustand; keine Meldung nötig.
         self.runner.stop(SHARE_MODULE);
@@ -221,6 +225,7 @@ impl FunklochApp {
         }
         if let Some(ModState::Running(p)) = self.runner.state(SHARE_MODULE) {
             self.share.addresses = p.addresses().to_vec();
+            self.share.name_url = p.name_url().map(str::to_string);
             self.share.local = Some(p.url().to_string());
         }
     }
@@ -229,6 +234,7 @@ impl FunklochApp {
         self.share.on = false;
         self.share.args = None;
         self.share.addresses.clear();
+        self.share.name_url = None;
         let log = match error {
             Error::ModuleExited { log, .. } | Error::ModuleNotReady { log, .. } => log.as_str(),
             _ => "",
@@ -257,6 +263,7 @@ impl FunklochApp {
         self.share.on = false;
         self.share.args = None;
         self.share.addresses.clear();
+        self.share.name_url = None;
         if was_on {
             self.notices
                 .push(Notice::Error(Message::plain(self.loc.tr("share-exited"))));
@@ -312,15 +319,20 @@ impl FunklochApp {
         if !self.share.on || self.share.addresses.is_empty() && self.share.local.is_none() {
             return;
         }
-        let main = self
+        // Hauptadresse: der Name (leichter zu merken und zu tippen), sonst die IP-Adresse.
+        // QR-Code: immer die IP-Adresse. Nicht jedes Android-Gerät löst `.local` auf
+        // (erst ab Android 12 im System, je nach Gerät und Update unzuverlässig); der
+        // QR-Code soll ohne Tippen und ohne Überlegen auf jedem Handy klappen.
+        let ip = self
             .share
             .addresses
             .first()
             .or(self.share.local.as_ref())
             .cloned()
             .unwrap_or_default();
-        if self.share.qr.as_ref().map(|(u, _)| u) != Some(&main) {
-            self.share.qr = Qr::encode(&main).map(|q| (main.clone(), q));
+        let main = self.share.name_url.clone().unwrap_or_else(|| ip.clone());
+        if self.share.qr.as_ref().map(|(u, _)| u) != Some(&ip) {
+            self.share.qr = Qr::encode(&ip).map(|q| (ip.clone(), q));
         }
         let (services, not_shared) = self.share_services();
         let mut copy = None;
@@ -332,6 +344,15 @@ impl FunklochApp {
                 |ui| {
                     ui.label(style::h2(self.loc.tr("share-title")).strong());
                     ui.add(egui::Label::new(style::address(&main)).selectable(true));
+                    if self.share.name_url.is_some() {
+                        ui.add(
+                            egui::Label::new(style::note(
+                                self.loc
+                                    .tr_args("share-fallback", &[("url", Arg::from(ip.as_str()))]),
+                            ))
+                            .selectable(true),
+                        );
+                    }
                     ui.horizontal(|ui| {
                         if style::primary(ui, true, &self.loc.tr("share-copy")).clicked() {
                             copy = Some(main.clone());
@@ -404,7 +425,7 @@ impl FunklochApp {
                 },
                 |ui| {
                     if let Some((_, q)) = &self.share.qr {
-                        style::qr(ui, q.size(), |x, y| q.dark(x, y)).on_hover_text(&main);
+                        style::qr(ui, q.size(), |x, y| q.dark(x, y)).on_hover_text(&ip);
                     }
                 },
             );

@@ -57,6 +57,11 @@ pub fn content_max() -> f32 {
     theme::builtin().shape.content_max as f32
 }
 
+/// Größte Breite der Seite im Fenster: Programmliste plus Inhaltsspalte.
+pub fn page_max() -> f32 {
+    content_max() + nav_wide() + space(3.0)
+}
+
 /// Übersetzt die gespeicherte Wahl in die egui-Einstellung.
 pub fn preference(choice: ThemeChoice) -> ThemePreference {
     match choice {
@@ -206,26 +211,33 @@ pub fn panel_frame(ui: &egui::Ui) -> egui::Frame {
     egui::Frame::new().fill(col(pal(ui).bg))
 }
 
-/// Innenabstand des Inhalts einer Leiste; fluchtet mit der Inhaltsspalte.
-pub fn bar_frame(ui: &egui::Ui) -> egui::Frame {
-    let side = ((ui.available_width() - content_max()) / 2.0).max(space(2.0));
-    egui::Frame::new().inner_margin(Margin::symmetric(
-        side.round().min(127.0) as i8,
-        margin(1.0),
-    ))
+/// Innenabstand des Inhalts einer Leiste (den Inhalt mit [`centered`] mittig setzen).
+pub fn bar_frame(_ui: &egui::Ui) -> egui::Frame {
+    egui::Frame::new().inner_margin(Margin::symmetric(margin(2.0), margin(1.0)))
 }
 
-/// Rahmen des Hauptbereichs; der Inhalt wird mittig auf `content_max` begrenzt.
+/// Rahmen des Hauptbereichs (den Inhalt mit [`centered`] mittig auf [`page_max`] begrenzen).
 pub fn central_frame(ui: &egui::Ui) -> egui::Frame {
-    let side = ((ui.available_width() - content_max()) / 2.0).max(space(2.0));
     egui::Frame::new()
         .fill(col(pal(ui).bg))
-        .inner_margin(Margin {
-            left: side.round().min(127.0) as i8,
-            right: side.round().min(127.0) as i8,
-            top: margin(2.0),
-            bottom: margin(2.0),
-        })
+        .inner_margin(Margin::symmetric(margin(2.0), margin(2.0)))
+}
+
+/// Setzt den Inhalt mittig auf höchstens [`page_max`] Breite. So fluchten
+/// Kopfleiste, Hauptbereich und Statuszeile bei jeder Fensterbreite.
+pub fn centered<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let avail = ui.available_rect_before_wrap();
+    let w = avail.width().min(page_max());
+    let x = (avail.center().x - w / 2.0).round();
+    let rect = egui::Rect::from_min_max(egui::pos2(x, avail.min.y), egui::pos2(x + w, avail.max.y));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(*ui.layout()));
+    let r = add(&mut child);
+    let used = child.min_rect();
+    ui.advance_cursor_after_rect(egui::Rect::from_min_max(
+        avail.min,
+        egui::pos2(avail.max.x, used.max.y.max(avail.min.y)),
+    ));
+    r
 }
 
 /// Zeile/Karte: Fläche mit feinem Rahmen, kein Schatten.
@@ -301,11 +313,9 @@ pub fn notice(ui: &mut egui::Ui, tone: Tone, add: impl FnOnce(&mut egui::Ui)) {
 /// Rahmen der Statuszeile am unteren Rand: feine Linie oben, kein Kasten;
 /// der Inhalt fluchtet mit der Inhaltsspalte.
 pub fn status_frame(ui: &egui::Ui) -> egui::Frame {
-    let side = ((ui.available_width() - content_max()) / 2.0).max(space(2.0));
-    let m = side.round().min(127.0) as i8;
     egui::Frame::new()
         .fill(col(pal(ui).bg))
-        .inner_margin(Margin::symmetric(m, margin(0.5)))
+        .inner_margin(Margin::symmetric(margin(2.0), margin(0.5)))
 }
 
 /// Linie über der Statuszeile (über die ganze Fensterbreite).
@@ -984,4 +994,259 @@ pub fn address(text: impl Into<String>) -> RichText {
         .family(FontFamily::Monospace)
         .size(theme::builtin().font.size_h2 as f32)
         .strong()
+}
+
+// ----------------------------------------------------------------------
+// Zwei Spalten: Programmliste links, gewähltes Programm rechts
+
+/// Breite der Programmliste bei genug Platz.
+fn nav_wide() -> f32 {
+    space(22.0)
+}
+
+/// Abstand zwischen Programmliste und Inhaltsspalte (die Linie liegt mittig darin).
+pub fn column_gap() -> f32 {
+    space(3.0)
+}
+
+/// Breite der Programmliste für die verfügbare Breite; `None`: kein Platz für
+/// zwei Spalten, die Liste wird zur einzeiligen Auswahl oben.
+pub fn nav_width(avail: f32) -> Option<f32> {
+    if avail >= space(100.0) {
+        Some(nav_wide())
+    } else if avail >= space(64.0) {
+        Some(space(17.0))
+    } else {
+        None
+    }
+}
+
+/// Feine senkrechte Linie zwischen den Spalten.
+pub fn column_rule(ui: &egui::Ui, x: f32, top: f32, bottom: f32) {
+    ui.painter().vline(
+        x.round() + line_width() / 2.0,
+        top..=bottom,
+        Stroke::new(line_width(), col(pal(ui).line)),
+    );
+}
+
+/// Zustandsmarke eines Programms in der Programmliste.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    None,
+    /// Leeres Quadrat.
+    Installed,
+    /// Gefülltes Quadrat.
+    Running,
+    /// Kleines Dreieck nach oben in Akzentfarbe.
+    Update,
+}
+
+/// Eintrag der Programmliste.
+pub struct NavItem<'a> {
+    pub name: &'a str,
+    /// Zahl rechts (Inhalte bzw. Treffer).
+    pub count: Option<String>,
+    pub mark: Mark,
+    /// Tooltip der Marke (sagt in Worten, was sie bedeutet).
+    pub mark_hint: &'a str,
+    pub selected: bool,
+    /// Gedämpft (z. B. keine Treffer).
+    pub dimmed: bool,
+}
+
+/// Höhe eines Eintrags der Programmliste.
+pub fn nav_height() -> f32 {
+    space(4.0)
+}
+
+/// Eine Zeile der Programmliste: Name, Marke, Zahl. Ausgewählt: Fläche und
+/// Akzentlinie links. Tastatur: fokussierbar (Pfeiltasten wertet der Aufrufer aus).
+pub fn nav_item(ui: &mut egui::Ui, item: &NavItem<'_>) -> egui::Response {
+    let p = pal(ui);
+    let (rect, resp) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), nav_height()),
+        Sense::click(),
+    );
+    let painter = ui.painter();
+    if item.selected {
+        painter.rect_filled(rect, radius(), col(p.surface));
+        let bar =
+            egui::Rect::from_min_size(rect.min, egui::vec2(line_width() * 3.0, rect.height()));
+        painter.rect_filled(bar, 0.0, col(p.accent));
+    } else if resp.hovered() {
+        painter.rect_stroke(
+            rect,
+            radius(),
+            Stroke::new(line_width(), col(p.line)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    if resp.has_focus() {
+        painter.rect_stroke(
+            rect,
+            radius(),
+            Stroke::new(line_width(), col(p.text)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let ink = if item.dimmed && !item.selected {
+        col(p.muted)
+    } else {
+        col(p.text)
+    };
+    let pad = space(1.5);
+    let mut right = rect.max.x - space(1.0);
+    if let Some(c) = &item.count {
+        let g = painter.layout_no_wrap(
+            c.clone(),
+            TextStyle::Monospace.resolve(ui.style()),
+            col(p.muted),
+        );
+        right -= g.size().x;
+        painter.galley(
+            egui::pos2(right, rect.center().y - g.size().y / 2.0),
+            g,
+            col(p.muted),
+        );
+        right -= space(1.0);
+    }
+    let m = space(1.0);
+    let mark_rect = egui::Rect::from_center_size(
+        egui::pos2(right - m / 2.0, rect.center().y),
+        egui::vec2(m, m),
+    );
+    let stroke = Stroke::new(line_width(), col(p.muted));
+    match item.mark {
+        Mark::None => {}
+        Mark::Installed => {
+            painter.rect_stroke(mark_rect, 0.0, stroke, egui::StrokeKind::Inside);
+        }
+        Mark::Running => {
+            painter.rect_filled(mark_rect, 0.0, col(p.text));
+        }
+        Mark::Update => {
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    egui::pos2(mark_rect.center().x, mark_rect.min.y),
+                    egui::pos2(mark_rect.max.x, mark_rect.max.y),
+                    egui::pos2(mark_rect.min.x, mark_rect.max.y),
+                ],
+                col(p.accent),
+                Stroke::NONE,
+            ));
+        }
+    }
+    if item.mark != Mark::None {
+        right -= m + space(1.0);
+        let hover =
+            egui::Rect::from_center_size(mark_rect.center(), egui::vec2(m * 2.0, rect.height()));
+        let id = resp.id.with("mark");
+        ui.interact(hover, id, Sense::hover())
+            .on_hover_text(item.mark_hint);
+    }
+    let font = TextStyle::Body.resolve(ui.style());
+    let max_w = (right - rect.min.x - pad).max(space(2.0));
+    let job = egui::text::LayoutJob {
+        wrap: egui::text::TextWrapping::truncate_at_width(max_w),
+        ..egui::text::LayoutJob::simple_singleline(item.name.to_owned(), font, ink)
+    };
+    let g = painter.layout_job(job);
+    painter.galley(
+        egui::pos2(rect.min.x + pad, rect.center().y - g.size().y / 2.0),
+        g,
+        ink,
+    );
+    resp
+}
+
+/// Kopf des gewählten Programms: Name, darunter Werte und Zustand; rechts
+/// die Aktionen und „Info“.
+pub struct Head<'a> {
+    pub key: &'a str,
+    pub name: &'a str,
+    /// Version und Größe (Festbreite).
+    pub values: &'a str,
+    /// Zustand in Worten, ggf. Warnfarbe.
+    pub status: Option<(&'a str, bool)>,
+    pub action_w: f32,
+    pub info_open: bool,
+    pub info_label: &'a str,
+    pub info_hint: &'a str,
+}
+
+/// Zeichnet den Programmkopf. Liefert `true`, wenn „Info“ geklickt wurde.
+pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui)) -> bool {
+    let p = pal(ui);
+    let height = space(7.0);
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
+    let info_w = space(6.0);
+    let gap = space(1.0);
+    let info_r = egui::Rect::from_min_max(egui::pos2(rect.max.x - info_w, rect.min.y), rect.max);
+    let action_r = egui::Rect::from_min_max(
+        egui::pos2(info_r.min.x - gap - h.action_w, rect.min.y),
+        egui::pos2(info_r.min.x - gap, rect.max.y),
+    );
+    let name_r = egui::Rect::from_min_max(
+        rect.min,
+        egui::pos2(
+            (action_r.min.x - gap).max(rect.min.x + space(8.0)),
+            rect.max.y,
+        ),
+    );
+    let child = |ui: &mut egui::Ui, r, layout, tag: &str| {
+        ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt((h.key, tag))
+                .max_rect(r)
+                .layout(layout),
+        )
+    };
+    {
+        let mut ui = child(ui, name_r, Layout::top_down(Align::Min), "name");
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let t = theme::builtin();
+        let used = t.font.size_h2 as f32 * 1.25 + t.font.size_small as f32 * 1.25;
+        ui.add_space(((height - used) / 2.0).max(0.0));
+        ui.add(egui::Label::new(h2(h.name).strong()).truncate())
+            .on_hover_text(h.name);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = space(1.0);
+            ui.add(egui::Label::new(value(h.values)));
+            if let Some((text, warn)) = h.status {
+                let t = RichText::new(text).small();
+                let t = if warn {
+                    t.color(ui.visuals().error_fg_color)
+                } else {
+                    t.weak()
+                };
+                ui.add(egui::Label::new(t).truncate()).on_hover_text(text);
+            }
+        });
+    }
+    {
+        let mut ui = child(ui, action_r, Layout::right_to_left(Align::Center), "act");
+        action(&mut ui);
+    }
+    let clicked;
+    {
+        let mut ui = child(ui, info_r, Layout::right_to_left(Align::Center), "info");
+        let b = egui::Button::new(RichText::new(h.info_label).color(col(p.muted)))
+            .frame_when_inactive(h.info_open)
+            .selected(h.info_open)
+            .min_size(egui::vec2(info_w, space(3.5)));
+        clicked = ui.add(b).on_hover_text(h.info_hint).clicked();
+    }
+    ui.painter().hline(
+        rect.x_range(),
+        rect.max.y - line_width() / 2.0,
+        Stroke::new(line_width(), col(p.line)),
+    );
+    clicked
+}
+
+/// Zwischenüberschrift (z. B. ein Programm unter „Alle Treffer“).
+pub fn subhead(text: impl Into<String>) -> RichText {
+    RichText::new(text).strong()
 }

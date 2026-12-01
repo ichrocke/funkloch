@@ -1,5 +1,6 @@
 //! Hauptfenster: Bibliothek, Katalog, Quellen und Einstellungen.
 
+mod browse;
 mod helper;
 mod share;
 mod stick;
@@ -16,7 +17,6 @@ use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::install::Installer;
 use funkloch_core::instance::{Acquired, InstanceLock};
 use funkloch_core::mirror::{Mirror, MirrorIndex};
-use funkloch_core::names::compare_versions;
 use funkloch_core::paths::{
     available_space, dir_size, filesystem_holds_file, filesystem_name, resolve_data_dir, DataDir,
     FAT_MAX_FILE,
@@ -26,9 +26,10 @@ use funkloch_core::state::{Source, State, ThemeChoice};
 use funkloch_core::{cache, Error, VerifyingKey};
 
 use crate::format;
-use crate::modules::{ModEvent, ModState, Runner};
+#[cfg(feature = "screenshot")]
+use crate::modules::ModState;
+use crate::modules::{ModEvent, Runner};
 use crate::online::{self, Fetched, NetConfig};
-use crate::outline;
 use crate::style;
 use crate::worker::{Event, Job, Task, Worker, UPDATE_JOB_ID, VERSION};
 use funkloch_core::share::SHARE_MODULE;
@@ -190,6 +191,8 @@ enum Confirm {
         /// Größte einzelne Datei (für die FAT32-Prüfung).
         largest: u64,
         task: Task,
+        /// Hinweis: Ein größerer Inhalt enthält diesen schon.
+        tip: Option<String>,
     },
     Remove {
         label: String,
@@ -208,6 +211,8 @@ struct LibraryActions {
     stop: Option<String>,
     open: Option<String>,
     to_catalog: bool,
+    /// Zum Katalog wechseln und dieses Programm wählen.
+    catalog_pick: Option<String>,
     share_on: bool,
     share_off: bool,
 }
@@ -301,18 +306,10 @@ pub struct FunklochApp {
     picker: Option<crate::picker::Picker>,
     /// Suchtext im Katalog.
     search: String,
-    /// Suchwörter (vereinfacht), für die `search_open` gilt.
-    search_seen: String,
-    /// Aufgeklappte Abschnitte (Katalog) – nur für diese Sitzung gemerkt.
-    browse_open: HashMap<String, bool>,
-    /// Wie `browse_open`, aber während einer Suche (gilt nur für diese Suche).
-    search_open: HashMap<String, bool>,
-    /// Aufgeklappte Abschnitte in der Bibliothek.
-    library_open: HashMap<String, bool>,
+    /// Zwei Spalten in Katalog und Bibliothek: Auswahl, Gruppen, Suche der Bibliothek.
+    browse: browse::BrowseState,
     /// Zeile, deren Detailbereich offen ist: (Bereich, Kennung). Es ist immer nur eine offen.
     info_open: Option<(String, String)>,
-    /// Inhalte im Katalog nach Größe statt nach Name sortieren.
-    sort_by_size: bool,
     #[cfg(feature = "screenshot")]
     shot: Option<crate::shot::Shot>,
     #[cfg(feature = "screenshot")]
@@ -323,6 +320,8 @@ pub struct FunklochApp {
     shot_state: Option<String>,
     #[cfg(feature = "screenshot")]
     shot_started: std::collections::HashSet<String>,
+    #[cfg(feature = "screenshot")]
+    shot_group: Option<String>,
 }
 
 impl FunklochApp {
@@ -372,12 +371,8 @@ impl FunklochApp {
             instance_lock: lock,
             picker: None,
             search: String::new(),
-            search_seen: String::new(),
-            browse_open: HashMap::new(),
-            search_open: HashMap::new(),
-            library_open: HashMap::new(),
+            browse: browse::BrowseState::default(),
             info_open: None,
-            sort_by_size: false,
             #[cfg(feature = "screenshot")]
             shot: None,
             #[cfg(feature = "screenshot")]
@@ -388,6 +383,8 @@ impl FunklochApp {
             shot_state: None,
             #[cfg(feature = "screenshot")]
             shot_started: Default::default(),
+            #[cfg(feature = "screenshot")]
+            shot_group: None,
         };
         let root = match resolve_data_dir(data_dir) {
             Ok(r) => r,
@@ -445,8 +442,22 @@ impl FunklochApp {
             _ => self.view,
         };
         if let Some(q) = a.search {
-            self.search = q;
+            if self.view == View::Library {
+                self.browse.lib_search = q;
+            } else {
+                self.search = q;
+            }
         }
+        if let Some(p) = a.program {
+            let pick = match p.as_str() {
+                "alle" => browse::Pick::All,
+                "weitere" => browse::Pick::Other,
+                _ => browse::Pick::Program(p),
+            };
+            self.browse.catalog = Some(pick.clone());
+            self.browse.library = Some(pick);
+        }
+        self.shot_group = a.group;
         self.shot_open = a.open;
         self.shot_info = a.info;
         self.shot_state = a.state;
@@ -539,6 +550,7 @@ impl FunklochApp {
                     size: 6 << 30,
                     largest: 5 << 30,
                     task: Task::RemovePack(String::new()),
+                    tip: None,
                 });
             }
             "freigabe-erklaerung" if self.confirm.is_none() => {
@@ -566,6 +578,13 @@ impl FunklochApp {
                     size: pack.total_size(),
                     largest: pack.largest_file(),
                     task: Task::InstallPack(location, Box::new(pack)),
+                    tip: Some(self.loc.tr_args(
+                        "within-tip",
+                        &[
+                            ("name", Arg::from("Wichtigste Artikel (ohne Bilder)")),
+                            ("size", Arg::from(format::size(&self.loc, 1_277_264_387))),
+                        ],
+                    )),
                 });
             }
             "laden" | "laden-meldung" | "laden-fehler" if self.running.is_none() => {
@@ -582,6 +601,9 @@ impl FunklochApp {
                     total,
                     cancel_requested: false,
                 });
+            }
+            "ueberfluessig" if self.notices.is_empty() => {
+                self.note_superfluous("wikipedia-de-alle");
             }
             "meldung" if self.notices.is_empty() => {
                 self.notices.push(Notice::Success(
@@ -1069,6 +1091,7 @@ impl FunklochApp {
         };
         let mut finished = false;
         let mut updated = false;
+        let mut installed_pack: Option<String> = None;
         for ev in worker.poll() {
             match ev {
                 Event::Progress { id, done, total } => {
@@ -1079,6 +1102,9 @@ impl FunklochApp {
                 }
                 Event::Finished { id } => {
                     if let Some(r) = self.running.take_if(|r| r.job.id == id) {
+                        if let Task::InstallPack(_, p) = &r.job.task {
+                            installed_pack = Some(p.id.clone());
+                        }
                         let key = match r.job.task {
                             Task::InstallModule(..) | Task::InstallPack(..) => "job-installed",
                             Task::RemoveModule(_) | Task::RemovePack(_) => "job-removed",
@@ -1121,6 +1147,9 @@ impl FunklochApp {
         }
         if finished {
             self.reload_state();
+            if let Some(id) = installed_pack {
+                self.note_superfluous(&id);
+            }
             self.start_next();
         }
         if updated {
@@ -1266,34 +1295,36 @@ impl FunklochApp {
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         style::ticks(ui);
         style::bar_frame(ui).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(style::h2(self.loc.tr("app-name")).strong());
-                ui.add_space(style::space(2.0));
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for (view, key) in [
-                    (View::Library, "nav-library"),
-                    (View::Catalog, "nav-catalog"),
-                    (View::Sources, "nav-sources"),
-                    (View::Settings, "nav-settings"),
-                ] {
-                    let selected =
-                        self.view == view || (view == View::Library && self.view == View::Stick);
-                    if style::tab(ui, selected, &self.loc.tr(key)).clicked() {
-                        self.view = view;
+            style::centered(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(style::h2(self.loc.tr("app-name")).strong());
+                    ui.add_space(style::space(2.0));
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    for (view, key) in [
+                        (View::Library, "nav-library"),
+                        (View::Catalog, "nav-catalog"),
+                        (View::Sources, "nav-sources"),
+                        (View::Settings, "nav-settings"),
+                    ] {
+                        let selected = self.view == view
+                            || (view == View::Library && self.view == View::Stick);
+                        if style::tab(ui, selected, &self.loc.tr(key)).clicked() {
+                            self.view = view;
+                        }
                     }
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // Zeigt das Ergebnis des letzten Katalogabrufs aus dem Netz.
-                    let (key, filled, muted) = match self.net_status {
-                        NetStatus::LocalOnly => ("status-offline-local", false, false),
-                        NetStatus::Unknown => ("status-unknown", false, true),
-                        NetStatus::Checking => ("status-checking", false, true),
-                        NetStatus::Online => ("status-online", true, false),
-                        NetStatus::Offline => ("status-offline", false, false),
-                    };
-                    style::status_badge(ui, filled, muted, &self.loc.tr(key))
-                        .on_hover_text(self.loc.tr(&format!("{key}-hint")));
-                });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Zeigt das Ergebnis des letzten Katalogabrufs aus dem Netz.
+                        let (key, filled, muted) = match self.net_status {
+                            NetStatus::LocalOnly => ("status-offline-local", false, false),
+                            NetStatus::Unknown => ("status-unknown", false, true),
+                            NetStatus::Checking => ("status-checking", false, true),
+                            NetStatus::Online => ("status-online", true, false),
+                            NetStatus::Offline => ("status-offline", false, false),
+                        };
+                        style::status_badge(ui, filled, muted, &self.loc.tr(key))
+                            .on_hover_text(self.loc.tr(&format!("{key}-hint")));
+                    });
+                })
             });
         });
     }
@@ -1366,9 +1397,11 @@ impl FunklochApp {
         let rect = ui.max_rect();
         style::status_frame(ui).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 0.0;
-            self.job_line(ui);
-            self.status_line(ui);
+            style::centered(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                self.job_line(ui);
+                self.status_line(ui);
+            });
         });
         style::status_rule(ui, rect);
     }
@@ -1522,802 +1555,8 @@ impl FunklochApp {
         }
     }
 
-    fn library_view(&mut self, ui: &mut egui::Ui) {
-        let Some(installer) = &self.installer else {
-            return;
-        };
-        let total: u64 = self.sizes.values().sum();
-        let is_empty = self.state.modules.is_empty() && self.state.packs.is_empty();
-        let mut to_stick = false;
-        ui.horizontal(|ui| {
-            ui.heading(self.loc.tr("library-title"));
-            if !is_empty {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    to_stick = style::secondary(ui, true, &self.loc.tr("stick-open"))
-                        .on_hover_text(self.loc.tr("stick-open-hint"))
-                        .clicked();
-                });
-            }
-        });
-        if !is_empty {
-            let mut line = self.loc.tr_args(
-                "library-storage",
-                &[("used", Arg::from(format::size(&self.loc, total)))],
-            );
-            if let Some(free) = available_space(installer.data().root()) {
-                let free_text = self.loc.tr_args(
-                    "library-free",
-                    &[("free", Arg::from(format::size(&self.loc, free)))],
-                );
-                line = format!("{line} · {free_text}");
-            }
-            ui.label(style::note(line));
-        }
-        style::scale_bar(ui);
-        self.share_panel(ui);
-
-        if self.state.modules.is_empty() && self.state.packs.is_empty() {
-            ui.label(style::h2(self.loc.tr("library-empty")));
-            ui.add_space(style::space(1.0));
-            if style::primary(ui, true, &self.loc.tr("library-go-catalog")).clicked() {
-                self.view = View::Catalog;
-            }
-            return;
-        }
-
-        let mut acts = LibraryActions::default();
-        let mut info = self.info_open.take();
-        let mut open_map = std::mem::take(&mut self.library_open);
-        ui.label(style::h2(self.loc.tr("library-modules")).strong());
-        if self.state.modules.is_empty() {
-            ui.label(self.loc.tr("library-no-modules"));
-        }
-        ui.add_space(style::space(1.0));
-        for m in self.state.modules.values() {
-            self.library_module_row(ui, m, &mut info, &mut acts);
-            let mut mine: Vec<_> = self
-                .state
-                .packs
-                .values()
-                .filter(|p| p.module == m.id)
-                .collect();
-            let title = self.library_title(
-                "library-packs-for",
-                Some(display_name(&m.name, &m.id, self.loc.lang())),
-                &mine,
-            );
-            self.library_packs(
-                ui,
-                &mut open_map,
-                &mut info,
-                &m.id,
-                title,
-                &mut mine,
-                &mut acts,
-            );
-            ui.add_space(style::space(1.0));
-        }
-        let mut orphans: Vec<_> = self
-            .state
-            .packs
-            .values()
-            .filter(|p| !self.state.modules.contains_key(&p.module))
-            .collect();
-        if !orphans.is_empty() {
-            let title = self.library_title("library-packs-other", None, &orphans);
-            self.library_packs(
-                ui,
-                &mut open_map,
-                &mut info,
-                "",
-                title,
-                &mut orphans,
-                &mut acts,
-            );
-        }
-        self.library_open = open_map;
-        self.info_open = info;
-        if to_stick {
-            self.stick_open();
-        }
-        if let Some(id) = acts.start {
-            self.start_module(&id);
-        }
-        if let Some(id) = acts.restart {
-            self.restart_module(&id);
-        }
-        if let Some(id) = acts.stop {
-            // Die Zeile zeigt „Wird beendet …“ und dann wieder „Starten“.
-            self.runner.stop(&id);
-        }
-        if let Some(url) = acts.open {
-            self.open_browser(&url);
-        }
-        if acts.to_catalog {
-            self.view = View::Catalog;
-        }
-        if acts.remove.is_some() {
-            self.confirm = acts.remove;
-        }
-        if acts.share_on {
-            self.share_turn_on();
-        }
-        if acts.share_off {
-            self.share_stop();
-        }
-    }
-
-    /// Kopfzeile eines Inhalts-Abschnitts in der Bibliothek: Anzahl und Gesamtgröße.
-    fn library_title(
-        &self,
-        key: &str,
-        name: Option<String>,
-        packs: &[&funkloch_core::state::InstalledPack],
-    ) -> String {
-        let size: u64 = packs
-            .iter()
-            .map(|p| self.sizes.get(&format!("p:{}", p.id)).copied().unwrap_or(0))
-            .sum();
-        let mut args = vec![
-            ("count", Arg::from(packs.len())),
-            ("size", Arg::from(format::size(&self.loc, size))),
-        ];
-        if let Some(n) = name {
-            args.push(("name", Arg::from(n)));
-        }
-        self.loc.tr_args(key, &args)
-    }
-
     fn row_info_texts(&self) -> (String, String) {
         (self.loc.tr("action-info"), self.loc.tr("action-info-hint"))
-    }
-
-    /// Eine Programmzeile der Bibliothek samt Detailbereich.
-    fn library_module_row(
-        &self,
-        ui: &mut egui::Ui,
-        m: &funkloch_core::state::InstalledModule,
-        info: &mut Option<(String, String)>,
-        acts: &mut LibraryActions,
-    ) {
-        let is_share = m.id == SHARE_MODULE;
-        let has_packs = is_share || funkloch_core::launch::can_start(m, self.state.packs.values());
-        let run_state = self.runner.state(&m.id);
-        let name = display_name(&m.name, &m.id, self.loc.lang());
-        let size = self.sizes.get(&format!("m:{}", m.id)).copied().unwrap_or(0);
-        let size_text = format::size(&self.loc, size);
-        let busy = self.is_busy_with(&m.id);
-        let sub = match &run_state {
-            _ if is_share => Some((self.share_row_sub(), false)),
-            Some(ModState::Running(p)) => {
-                let running = self
-                    .loc
-                    .tr_args("module-running", &[("url", Arg::from(p.url()))]);
-                Some((
-                    match self.helper_hint(&m.id) {
-                        Some(hint) => format!("{running} · {hint}"),
-                        None => running,
-                    },
-                    false,
-                ))
-            }
-            Some(ModState::Starting) => Some((self.loc.tr("action-starting"), false)),
-            Some(ModState::Stopping) => Some((self.loc.tr("action-stopping"), false)),
-            None if !has_packs => Some((self.loc.tr("row-needs-pack"), false)),
-            None => Some((self.loc.tr("kind-module"), false)),
-        };
-        let (label, hint) = self.row_info_texts();
-        self.force_info(info, "lib-m", &m.id);
-        let is_open = info
-            .as_ref()
-            .is_some_and(|(s, i)| s == "lib-m" && *i == m.id);
-        let key = format!("lib-m:{}", m.id);
-        let w = style::action_col_wide();
-        let clicked = style::list_row(
-            ui,
-            &style::ListRow {
-                key: &key,
-                name: &name,
-                program: true,
-                sub: sub.as_ref().map(|(t, w)| (t.as_str(), *w)),
-                version: &m.version,
-                size: &size_text,
-                action_w: w,
-                info_open: is_open,
-                info_label: &label,
-                info_hint: &hint,
-            },
-            |ui| {
-                if is_share {
-                    // Eine einzige Schaltfläche über die ganze Spalte: sie ist selbst „beenden“.
-                    let (on, key) = match run_state {
-                        Some(ModState::Stopping) => (true, "action-stopping"),
-                        Some(_) => (true, "share-action-off"),
-                        None => (false, "share-action-on"),
-                    };
-                    let emph = if on {
-                        style::Emph::Outline
-                    } else {
-                        style::Emph::Filled
-                    };
-                    let enabled = !busy && !matches!(run_state, Some(ModState::Stopping));
-                    if style::compact(ui, emph, enabled, &self.loc.tr(key), w).clicked() {
-                        if on {
-                            acts.share_off = true;
-                        } else {
-                            acts.share_on = true;
-                        }
-                    }
-                    return;
-                }
-                // Rechts: „Beenden“ (nur wenn etwas läuft oder startet), links
-                // davon die Hauptaktion. Ohne „Beenden“ bleibt der Platz frei,
-                // damit die Hauptaktion immer an derselben Stelle steht.
-                let stop_w = style::action_stop_w();
-                let main_w = style::action_main_w();
-                if matches!(run_state, Some(ModState::Running(_) | ModState::Starting)) {
-                    if style::compact(
-                        ui,
-                        style::Emph::Outline,
-                        true,
-                        &self.loc.tr("action-stop"),
-                        stop_w,
-                    )
-                    .clicked()
-                    {
-                        acts.stop = Some(m.id.clone());
-                    }
-                } else {
-                    // Platz von „Beenden“ samt Abstand freihalten.
-                    ui.add_space(stop_w + ui.spacing().item_spacing.x);
-                }
-                match &run_state {
-                    Some(ModState::Running(p)) => {
-                        if style::compact(
-                            ui,
-                            style::Emph::Filled,
-                            true,
-                            &self.loc.tr("action-open-browser"),
-                            main_w,
-                        )
-                        .clicked()
-                        {
-                            acts.open = Some(p.url().to_string());
-                        }
-                    }
-                    Some(ModState::Starting) => {
-                        style::compact(
-                            ui,
-                            style::Emph::Filled,
-                            false,
-                            &self.loc.tr("action-starting"),
-                            main_w,
-                        );
-                    }
-                    Some(ModState::Stopping) => {
-                        style::compact(
-                            ui,
-                            style::Emph::Filled,
-                            false,
-                            &self.loc.tr("action-stopping"),
-                            main_w,
-                        );
-                    }
-                    None => {
-                        if style::compact(
-                            ui,
-                            style::Emph::Filled,
-                            has_packs && !busy,
-                            &self.loc.tr("action-start"),
-                            main_w,
-                        )
-                        .on_disabled_hover_text(self.loc.tr("module-needs-pack"))
-                        .clicked()
-                        {
-                            acts.start = Some(m.id.clone());
-                        }
-                    }
-                }
-            },
-        );
-        toggle_info(info, clicked, "lib-m", &m.id);
-        if !is_open {
-            return;
-        }
-        style::detail(ui, |ui| {
-            if let Some(i) = &self.installer {
-                if let Ok(dir) = i.data().module_dir(&m.id, &m.version) {
-                    ui.add(
-                        egui::Label::new(style::value(self.loc.tr_args(
-                            "label-location",
-                            &[("path", Arg::from(dir.display().to_string()))],
-                        )))
-                        .wrap(),
-                    );
-                }
-            }
-            ui.add(
-                egui::Label::new(style::value(
-                    self.loc
-                        .tr_args("label-platform", &[("platform", Arg::from(&m.platform))]),
-                ))
-                .wrap(),
-            );
-            ui.add(
-                egui::Label::new(style::value(
-                    self.loc.tr_args("label-id", &[("id", Arg::from(&m.id))]),
-                ))
-                .wrap(),
-            );
-            if let Some(own) = self.module_data_path(m) {
-                ui.add(
-                    egui::Label::new(self.loc.tr_args(
-                        "module-data-kept",
-                        &[("path", Arg::from(own.display().to_string()))],
-                    ))
-                    .wrap(),
-                );
-            }
-            if run_state.is_none() && !has_packs {
-                ui.add(egui::Label::new(self.loc.tr("module-needs-pack")).wrap());
-                if ui.link(self.loc.tr("library-go-catalog")).clicked() {
-                    acts.to_catalog = true;
-                }
-            }
-            if matches!(run_state, Some(ModState::Running(_))) {
-                self.helper_restart_buttons(ui, m, acts);
-            }
-            ui.horizontal(|ui| match &run_state {
-                Some(_) if is_share => {}
-                Some(ModState::Running(_) | ModState::Starting) => {
-                    if style::secondary(ui, true, &self.loc.tr("action-stop")).clicked() {
-                        acts.stop = Some(m.id.clone());
-                    }
-                }
-                Some(ModState::Stopping) => {}
-                None => {
-                    if style::secondary(ui, !busy, &self.loc.tr("action-remove")).clicked() {
-                        acts.remove = Some(Confirm::Remove {
-                            label: name.clone(),
-                            task: Task::RemoveModule(m.id.clone()),
-                        });
-                    }
-                }
-            });
-        });
-    }
-
-    /// Aufklappbare Liste installierter Inhalte (unter ihrem Programm oder „Weitere Inhalte“).
-    /// Standard: aufgeklappt – die Inhalte sind ja installiert.
-    #[allow(clippy::too_many_arguments)]
-    fn library_packs(
-        &self,
-        ui: &mut egui::Ui,
-        open_map: &mut HashMap<String, bool>,
-        info: &mut Option<(String, String)>,
-        key: &str,
-        title: String,
-        packs: &mut [&funkloch_core::state::InstalledPack],
-        acts: &mut LibraryActions,
-    ) {
-        if packs.is_empty() {
-            return;
-        }
-        let lang = self.loc.lang().to_string();
-        packs.sort_by_cached_key(|p| {
-            (
-                outline::fold(&display_name(&p.name, &p.id, &lang)),
-                p.id.clone(),
-            )
-        });
-        let open = open_map.get(key).copied().unwrap_or(true);
-        if style::disclosure(ui, open, &title).clicked() {
-            open_map.insert(key.to_string(), !open);
-        }
-        if !open {
-            return;
-        }
-        let (label, hint) = self.row_info_texts();
-        style::nested(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            for p in packs.iter() {
-                self.force_info(info, "lib-p", &p.id);
-                let is_open = info
-                    .as_ref()
-                    .is_some_and(|(s, i)| s == "lib-p" && *i == p.id);
-                let rect = egui::Rect::from_min_size(
-                    ui.cursor().min,
-                    egui::vec2(ui.available_width(), style::row_height()),
-                );
-                if !is_open && !ui.is_rect_visible(rect) {
-                    ui.allocate_space(rect.size());
-                    continue;
-                }
-                let name = display_name(&p.name, &p.id, &lang);
-                let size = self.sizes.get(&format!("p:{}", p.id)).copied().unwrap_or(0);
-                let size_text = format::size(&self.loc, size);
-                let missing = !self.state.modules.contains_key(&p.module);
-                let sub = missing.then(|| self.loc.tr("row-module-missing"));
-                let rkey = format!("lib-p:{}", p.id);
-                let clicked = style::list_row(
-                    ui,
-                    &style::ListRow {
-                        key: &rkey,
-                        name: &name,
-                        program: false,
-                        sub: sub.as_deref().map(|t| (t, false)),
-                        version: &p.version,
-                        size: &size_text,
-                        action_w: style::action_col_wide(),
-                        info_open: is_open,
-                        info_label: &label,
-                        info_hint: &hint,
-                    },
-                    |_| {},
-                );
-                toggle_info(info, clicked, "lib-p", &p.id);
-                if !is_open {
-                    continue;
-                }
-                ui.add_space(style::space(1.0));
-                style::detail(ui, |ui| {
-                    if missing {
-                        ui.add(
-                            egui::Label::new(self.loc.tr_args(
-                                "label-needs-module",
-                                &[("module", Arg::from(&p.module))],
-                            ))
-                            .wrap(),
-                        );
-                    }
-                    if let Some(l) = &p.language {
-                        ui.label(style::value(
-                            self.loc
-                                .tr_args("label-language", &[("language", Arg::from(l))]),
-                        ));
-                    }
-                    license_block(
-                        ui,
-                        &self.loc,
-                        &p.license,
-                        p.attribution.as_deref(),
-                        p.source.as_deref(),
-                    );
-                    if let Some(i) = &self.installer {
-                        if let Ok(dir) = i.data().pack_dir(&p.id, &p.version) {
-                            ui.add(
-                                egui::Label::new(style::value(self.loc.tr_args(
-                                    "label-location",
-                                    &[("path", Arg::from(dir.display().to_string()))],
-                                )))
-                                .wrap(),
-                            );
-                        }
-                    }
-                    ui.add(
-                        egui::Label::new(style::value(
-                            self.loc.tr_args("label-id", &[("id", Arg::from(&p.id))]),
-                        ))
-                        .wrap(),
-                    );
-                    // Solange ein Modul das Paket geöffnet hat, nicht löschen
-                    // (unter Windows ginge es ohnehin nicht).
-                    let in_use = self.state.modules.values().any(|m| {
-                        self.runner.state(&m.id).is_some()
-                            && !funkloch_core::launch::pack_files(m, p).is_empty()
-                    });
-                    let busy = self.is_busy_with(&p.id) || in_use;
-                    if style::secondary(ui, !busy, &self.loc.tr("action-remove"))
-                        .on_disabled_hover_text(self.loc.tr("pack-in-use"))
-                        .clicked()
-                    {
-                        acts.remove = Some(Confirm::Remove {
-                            label: name.clone(),
-                            task: Task::RemovePack(p.id.clone()),
-                        });
-                    }
-                });
-            }
-        });
-    }
-
-    fn catalog_view(&mut self, ui: &mut egui::Ui) {
-        let free = self
-            .installer
-            .as_ref()
-            .and_then(|i| available_space(i.data().root()));
-        ui.horizontal(|ui| {
-            ui.heading(self.loc.tr("catalog-title"));
-            if let Some(free) = free {
-                ui.add_space(style::space(1.0));
-                ui.label(style::note(self.loc.tr_args(
-                    "library-free",
-                    &[("free", Arg::from(format::size(&self.loc, free)))],
-                )));
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if style::secondary(ui, true, &self.loc.tr("action-reload")).clicked() {
-                    self.reload_sources(true);
-                }
-            });
-        });
-        let loading = self
-            .sources
-            .iter()
-            .any(|s| matches!(s.status, SourceStatus::Loading));
-        if loading {
-            ui.add_space(style::space(1.0));
-            ui.label(self.loc.tr("catalog-loading"));
-        }
-        style::scale_bar(ui);
-        if self.sources.iter().all(|s| s.status.catalog().is_none()) {
-            if loading {
-                return;
-            }
-            ui.label(style::h2(self.loc.tr("catalog-empty")));
-            ui.add_space(style::space(1.0));
-            if style::primary(ui, true, &self.loc.tr("catalog-go-sources")).clicked() {
-                self.view = View::Sources;
-            }
-            return;
-        }
-
-        self.search_bar(ui);
-        // Neue Suche: die Auf-/Zu-Wahl der vorigen Suche gilt nicht mehr.
-        let folded = outline::terms(&self.search).join(" ");
-        if folded != self.search_seen {
-            self.search_open.clear();
-            self.search_seen = folded;
-        }
-        let searching = !self.search_seen.is_empty();
-        let lang = self.loc.lang().to_string();
-        let sort = if self.sort_by_size {
-            outline::Sort::Size
-        } else {
-            outline::Sort::Name
-        };
-        let outlines: Vec<Option<outline::Outline>> = self
-            .sources
-            .iter()
-            .map(|sv| {
-                sv.status.catalog().map(|vc| {
-                    outline::build(
-                        &vc.catalog.modules,
-                        &vc.catalog.packs,
-                        &self.search,
-                        &lang,
-                        sort,
-                    )
-                })
-            })
-            .collect();
-        let hits: usize = outlines.iter().flatten().map(|o| o.hits).sum();
-        let total: usize = outlines.iter().flatten().map(|o| o.total).sum();
-        if searching {
-            if hits == 0 {
-                ui.add(
-                    egui::Label::new(style::h2(self.loc.tr_args(
-                        "catalog-search-none",
-                        &[("query", Arg::from(self.search.trim()))],
-                    )))
-                    .wrap(),
-                );
-                return;
-            }
-            ui.label(style::value(self.loc.tr_args(
-                "catalog-search-count",
-                &[("hits", Arg::from(hits)), ("total", Arg::from(total))],
-            )));
-            ui.add_space(style::space(1.0));
-        }
-
-        let mut browse_open = std::mem::take(&mut self.browse_open);
-        let mut search_open = std::mem::take(&mut self.search_open);
-        let mut info = self.info_open.take();
-        let mut action: Option<Confirm> = None;
-        let mut first = true;
-        for (sv, outline) in self.sources.iter().zip(&outlines) {
-            let (Some(vc), Some(outline)) = (sv.status.catalog(), outline) else {
-                continue;
-            };
-            if searching && outline.sections.is_empty() {
-                continue;
-            }
-            if !first {
-                style::scale_bar(ui);
-            }
-            first = false;
-            ui.label(style::h2(&vc.catalog.name).strong());
-            ui.add(egui::Label::new(style::value(source_label(&sv.source))).wrap());
-            if let SourceStatus::Cached(_, msg) = &sv.status {
-                ui.add(
-                    egui::Label::new(style::warn(
-                        ui,
-                        self.loc
-                            .tr_args("catalog-cached", &[("reason", Arg::from(&msg.text))]),
-                    ))
-                    .wrap(),
-                );
-            }
-            ui.add_space(style::space(1.0));
-            if vc.catalog.modules.is_empty() && vc.catalog.packs.is_empty() {
-                ui.label(self.loc.tr("catalog-no-entries"));
-            }
-            let (modules, packs) = (&vc.catalog.modules, &vc.catalog.packs);
-            let label = source_label(&sv.source);
-            let (scope_m, scope_p) = (format!("{label}|m"), format!("{label}|p"));
-            for section in &outline.sections {
-                let id = section.module.map_or("", |i| modules[i].id.as_str());
-                let key = format!("{label}|{id}");
-                let module = section.module.map(|i| &modules[i]);
-                let installed = module.is_some_and(|m| self.state.modules.contains_key(&m.id));
-                if let Some(m) = module {
-                    if let Some(c) = self.catalog_row(
-                        ui,
-                        Offer::Module(m, &vc.location),
-                        &scope_m,
-                        &mut info,
-                        false,
-                        sv.mirror.as_ref(),
-                    ) {
-                        action = Some(c);
-                    }
-                }
-                if section.packs.is_empty() {
-                    ui.add_space(style::space(1.0));
-                    continue;
-                }
-                let name = module.map(|m| display_name(&m.name, &m.id, &lang));
-                let shown = section.packs.len();
-                let size_sum: u64 = section.packs.iter().map(|&i| packs[i].total_size()).sum();
-                let size_text = format::size(&self.loc, size_sum);
-                let title = match (&name, searching && shown < section.packs_total) {
-                    (Some(n), false) => self.loc.tr_args(
-                        "catalog-packs-for",
-                        &[
-                            ("name", Arg::from(n)),
-                            ("count", Arg::from(shown)),
-                            ("size", Arg::from(size_text)),
-                        ],
-                    ),
-                    (Some(n), true) => self.loc.tr_args(
-                        "catalog-packs-for-filtered",
-                        &[
-                            ("name", Arg::from(n)),
-                            ("shown", Arg::from(shown)),
-                            ("total", Arg::from(section.packs_total)),
-                            ("size", Arg::from(size_text)),
-                        ],
-                    ),
-                    (None, _) => self.loc.tr_args(
-                        "catalog-packs-other",
-                        &[("count", Arg::from(shown)), ("size", Arg::from(size_text))],
-                    ),
-                };
-                // Standard: Programm installiert (oder gar kein Programm) → auf; mit Suche: Inhalt trifft → auf.
-                let default_open = if searching {
-                    section.pack_hit
-                } else {
-                    installed || module.is_none()
-                };
-                #[cfg(feature = "screenshot")]
-                let default_open = match (searching, self.shot_open) {
-                    (false, Some(o)) => o,
-                    _ => default_open,
-                };
-                let map = if searching {
-                    &mut search_open
-                } else {
-                    &mut browse_open
-                };
-                let open = map.get(&key).copied().unwrap_or(default_open);
-                if style::disclosure(ui, open, &title).clicked() {
-                    map.insert(key, !open);
-                }
-                if !open {
-                    ui.add_space(style::space(1.0));
-                    continue;
-                }
-                style::nested(ui, |ui| {
-                    if let (Some(m), false, Some(n)) = (module, installed, &name) {
-                        ui.add(
-                            egui::Label::new(
-                                self.loc
-                                    .tr_args("catalog-needs-module", &[("name", Arg::from(n))]),
-                            )
-                            .wrap(),
-                        );
-                        let ok = !self.is_busy_with(&m.id)
-                            && self
-                                .installer
-                                .as_ref()
-                                .is_some_and(|i| i.check_module(m).is_ok());
-                        if style::secondary(ui, ok, &self.loc.tr("action-install-module")).clicked()
-                        {
-                            action = Some(self.install_module_confirm(m, &vc.location, n));
-                        }
-                        ui.add_space(style::space(1.0));
-                    }
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    for &pi in &section.packs {
-                        let pack = &packs[pi];
-                        self.force_info(&mut info, &scope_p, &pack.id);
-                        let is_open = info
-                            .as_ref()
-                            .is_some_and(|(s, i)| *s == scope_p && *i == pack.id);
-                        let rect = egui::Rect::from_min_size(
-                            ui.cursor().min,
-                            egui::vec2(ui.available_width(), style::row_height()),
-                        );
-                        // Nur sichtbare Zeilen zeichnen: so bleiben auch viele hundert Einträge flüssig.
-                        if !is_open && !ui.is_rect_visible(rect) {
-                            ui.allocate_space(rect.size());
-                            continue;
-                        }
-                        if let Some(c) = self.catalog_row(
-                            ui,
-                            Offer::Pack(pack, &vc.location),
-                            &scope_p,
-                            &mut info,
-                            module.is_none(),
-                            sv.mirror.as_ref(),
-                        ) {
-                            action = Some(c);
-                        }
-                    }
-                });
-                ui.add_space(style::space(1.0));
-            }
-        }
-        self.browse_open = browse_open;
-        self.search_open = search_open;
-        self.info_open = info;
-        if action.is_some() {
-            self.confirm = action;
-        }
-    }
-
-    /// Suchfeld oben im Katalog. Strg/Cmd+F setzt den Fokus, Esc leert.
-    fn search_bar(&mut self, ui: &mut egui::Ui) {
-        let id = ui.make_persistent_id("catalog-search");
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
-            ui.memory_mut(|m| m.request_focus(id));
-        }
-        let mut clear = false;
-        let size = egui::vec2(ui.available_width(), style::space(4.0));
-        ui.allocate_ui_with_layout(
-            size,
-            egui::Layout::right_to_left(egui::Align::Center),
-            |ui| {
-                let sort_key = if self.sort_by_size {
-                    "catalog-sort-size"
-                } else {
-                    "catalog-sort-name"
-                };
-                if style::secondary(ui, true, &self.loc.tr(sort_key)).clicked() {
-                    self.sort_by_size = !self.sort_by_size;
-                }
-                if !self.search.is_empty()
-                    && style::secondary(ui, true, &self.loc.tr("catalog-search-clear")).clicked()
-                {
-                    clear = true;
-                }
-                let resp = ui.add(
-                    egui::TextEdit::singleline(&mut self.search)
-                        .id(id)
-                        .hint_text(self.loc.tr("catalog-search-hint"))
-                        .desired_width(f32::INFINITY),
-                );
-                let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
-                if esc && (resp.has_focus() || resp.lost_focus()) {
-                    clear = true;
-                }
-            },
-        );
-        if clear {
-            self.search.clear();
-        }
-        ui.add_space(style::space(1.0));
     }
 
     fn install_module_confirm(
@@ -2331,183 +1570,8 @@ impl FunklochApp {
             size: Installer::module_download_size(m).unwrap_or(0),
             largest: 0,
             task: Task::InstallModule(location.clone(), Box::new(m.clone())),
+            tip: None,
         }
-    }
-
-    /// Eine Zeile im Katalog samt Detailbereich. Liefert eine Bestätigungsanfrage, wenn geklickt wurde.
-    fn catalog_row(
-        &self,
-        ui: &mut egui::Ui,
-        offer: Offer<'_>,
-        scope: &str,
-        info: &mut Option<(String, String)>,
-        show_needs: bool,
-        stick: Option<&MirrorIndex>,
-    ) -> Option<Confirm> {
-        let lang = self.loc.lang();
-        let (id, name, description, version) = match &offer {
-            Offer::Module(m, _) => (&m.id, &m.name, &m.description, &m.version),
-            Offer::Pack(p, _) => (&p.id, &p.name, &p.description, &p.version),
-        };
-        let is_module = matches!(offer, Offer::Module(..));
-        let installed_version = match &offer {
-            Offer::Module(..) => self.state.modules.get(id).map(|m| m.version.as_str()),
-            Offer::Pack(..) => self.state.packs.get(id).map(|p| p.version.as_str()),
-        };
-        let update = installed_version.is_some_and(|v| compare_versions(version, v).is_gt());
-        // Älterer Stand (z. B. vom Stick) als installiert: nie zurückstufen.
-        let older = installed_version.is_some_and(|v| compare_versions(version, v).is_lt());
-        let label = display_name(name, id, lang);
-        // Module, die es für dieses System nicht gibt: Fehlertext statt Schaltfläche.
-        let unavailable = match (&offer, &self.installer) {
-            (Offer::Module(m, _), Some(installer)) => installer.check_module(m).err(),
-            _ => None,
-        };
-        let size = match &offer {
-            Offer::Module(m, _) => Installer::module_download_size(m),
-            Offer::Pack(p, _) => Some(p.total_size()),
-        };
-        let size_text = size.map_or(String::new(), |s| format::size(&self.loc, s));
-        // Stick-Quelle: Liegt alles, was die Installation braucht, auf dem Stick?
-        let on_stick = stick.map(|idx| match &offer {
-            Offer::Module(m, _) => {
-                funkloch_core::platform::select_build(&m.builds).is_some_and(|(_, f)| idx.has(f))
-            }
-            Offer::Pack(p, _) => idx.has_all(p.files.iter()),
-        });
-        let main = if unavailable.is_some() {
-            Some((self.loc.tr("row-unavailable"), true))
-        } else if update {
-            Some((self.loc.tr("row-update"), false))
-        } else if older {
-            Some((self.loc.tr("row-newer-installed"), false))
-        } else if is_module {
-            Some((self.loc.tr("kind-module"), false))
-        } else {
-            None
-        };
-        let stick_text = on_stick.map(|on| {
-            self.loc.tr(if on {
-                "row-on-stick"
-            } else {
-                "row-not-on-stick"
-            })
-        });
-        let sub = match (main, stick_text) {
-            (Some((t, w)), Some(s)) => Some((format!("{t} · {s}"), w)),
-            (Some(m), None) => Some(m),
-            (None, Some(s)) => Some((s, false)),
-            (None, None) => None,
-        };
-        let (info_label, info_hint) = self.row_info_texts();
-        self.force_info(info, scope, id);
-        let is_open = info.as_ref().is_some_and(|(s, i)| s == scope && i == id);
-        let key = format!("{scope}:{id}");
-        let w = style::action_col();
-        let mut result = None;
-        let clicked = style::list_row(
-            ui,
-            &style::ListRow {
-                key: &key,
-                name: &label,
-                program: is_module,
-                sub: sub.as_ref().map(|(t, w)| (t.as_str(), *w)),
-                version,
-                size: &size_text,
-                action_w: w,
-                info_open: is_open,
-                info_label: &info_label,
-                info_hint: &info_hint,
-            },
-            |ui| {
-                if self.is_busy_with(id) {
-                    style::compact(
-                        ui,
-                        style::Emph::Outline,
-                        false,
-                        &self.loc.tr("action-busy"),
-                        w,
-                    );
-                    return;
-                }
-                if unavailable.is_some() {
-                    style::compact(
-                        ui,
-                        style::Emph::Outline,
-                        false,
-                        &self.loc.tr("action-unavailable"),
-                        w,
-                    );
-                    return;
-                }
-                let (key, emph, newer) = match installed_version {
-                    None => ("action-install", style::Emph::Outline, true),
-                    Some(_) if update => ("action-update", style::Emph::Filled, true),
-                    Some(_) => ("action-installed", style::Emph::Outline, false),
-                };
-                let clicked = style::compact(ui, emph, newer, &self.loc.tr(key), w).clicked();
-                if clicked {
-                    result = Some(match &offer {
-                        Offer::Module(m, loc) => self.install_module_confirm(m, loc, &label),
-                        Offer::Pack(p, loc) => Confirm::Install {
-                            label: label.clone(),
-                            size: p.total_size(),
-                            largest: p.largest_file(),
-                            task: Task::InstallPack((*loc).clone(), Box::new((*p).clone())),
-                        },
-                    });
-                }
-            },
-        );
-        toggle_info(info, clicked, scope, id);
-        if is_open {
-            ui.add_space(style::space(1.0));
-            style::detail(ui, |ui| {
-                let desc = localized(description, lang);
-                if !desc.is_empty() {
-                    ui.add(egui::Label::new(desc).wrap());
-                }
-                if let Some(e) = &unavailable {
-                    ui.add(egui::Label::new(style::warn(ui, self.loc.error(e))).wrap());
-                }
-                let mut facts = Vec::new();
-                if let (Some(v), true) = (installed_version, update) {
-                    facts.push(
-                        self.loc
-                            .tr_args("label-installed-version", &[("version", Arg::from(v))]),
-                    );
-                }
-                if let Offer::Pack(p, _) = &offer {
-                    if let Some(l) = &p.language {
-                        facts.push(
-                            self.loc
-                                .tr_args("label-language", &[("language", Arg::from(l))]),
-                        );
-                    }
-                }
-                facts.push(self.loc.tr_args("label-id", &[("id", Arg::from(id))]));
-                ui.add(egui::Label::new(style::value(facts.join(" · "))).wrap());
-                if let Offer::Pack(p, _) = &offer {
-                    if show_needs && !self.state.modules.contains_key(&p.module) {
-                        ui.add(
-                            egui::Label::new(self.loc.tr_args(
-                                "label-needs-module",
-                                &[("module", Arg::from(&p.module))],
-                            ))
-                            .wrap(),
-                        );
-                    }
-                    license_block(
-                        ui,
-                        &self.loc,
-                        &p.license,
-                        p.attribution.as_deref(),
-                        p.source.as_deref(),
-                    );
-                }
-            });
-        }
-        result
     }
 
     fn sources_view(&mut self, ui: &mut egui::Ui) {
@@ -2734,6 +1798,7 @@ impl FunklochApp {
                     label,
                     size,
                     largest,
+                    tip,
                     ..
                 } => {
                     ui.label(
@@ -2798,6 +1863,9 @@ impl FunklochApp {
                             egui::Label::new(style::warn(ui, self.loc.tr("confirm-fat-limit")))
                                 .wrap(),
                         );
+                    }
+                    if let Some(t) = tip {
+                        ui.add(egui::Label::new(style::note(t)).wrap());
                     }
                     ("confirm-install-yes", enough && fits)
                 }
@@ -2974,24 +2042,32 @@ impl eframe::App for FunklochApp {
             egui::Panel::bottom("stick-bottom")
                 .frame(style::panel_frame(ui))
                 .show(ui, |ui| {
-                    style::bar_frame(ui).show(ui, |ui| self.stick_bottom(ui));
+                    style::bar_frame(ui)
+                        .show(ui, |ui| style::centered(ui, |ui| self.stick_bottom(ui)));
                 });
         }
         egui::CentralPanel::default()
             .frame(style::central_frame(ui))
             .show(ui, |ui| {
-                self.update_banner(ui);
-                self.stick_found_banner(ui);
-                ui.add_space(style::space(1.0));
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| match self.view {
+                style::centered(ui, |ui| {
+                    self.update_banner(ui);
+                    self.stick_found_banner(ui);
+                    ui.add_space(style::space(1.0));
+                    match self.view {
+                        // Zwei Spalten mit je eigenem Scrollbereich.
                         View::Library => self.library_view(ui),
                         View::Catalog => self.catalog_view(ui),
-                        View::Sources => self.sources_view(ui),
-                        View::Settings => self.settings_view(ui),
-                        View::Stick => self.stick_view(ui),
-                    });
+                        _ => {
+                            egui::ScrollArea::vertical()
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| match self.view {
+                                    View::Sources => self.sources_view(ui),
+                                    View::Settings => self.settings_view(ui),
+                                    _ => self.stick_view(ui),
+                                });
+                        }
+                    }
+                });
             });
         self.confirm_dialog(&ctx);
         #[cfg(feature = "screenshot")]

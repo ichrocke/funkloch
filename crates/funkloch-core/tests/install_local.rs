@@ -138,6 +138,10 @@ impl Stick {
             license: "CC BY-SA 4.0".into(),
             source: Some("https://example.org".into()),
             attribution: Some("Test-Autorinnen".into()),
+            group: Default::default(),
+            order: None,
+            group_note: Default::default(),
+            contains: Vec::new(),
         }
     }
 

@@ -19,7 +19,8 @@ pub struct Args {
     /// Pfadpräfix, unter dem ein Reverse-Proxy das Modul anbietet (z. B. `/karte`).
     pub base_path: String,
     /// Eigener Datenordner (vom Launcher bei `data_dir = true`); hier liegt der
-    /// Zwischenspeicher des Ortsverzeichnisses. Ohne: nur im Arbeitsspeicher.
+    /// Zwischenspeicher von Orts- und Straßenverzeichnis. Ohne: nur im
+    /// Arbeitsspeicher (Straßen nur für kleine Pakete).
     pub daten: Option<PathBuf>,
 }
 
@@ -64,8 +65,9 @@ Aufruf:
   --base-path <pfad>
                     Pfadpräfix hinter einem Reverse-Proxy (Standard /, z. B. /karte);
                     das Modul selbst wird weiter unter / angesprochen
-  --daten <ordner>  Ordner für den Zwischenspeicher des Ortsverzeichnisses
-                    (ohne: Verzeichnis wird bei jedem Start neu aufgebaut)
+  --daten <ordner>  Ordner für den Zwischenspeicher von Orts- und
+                    Straßenverzeichnis (ohne: Ortsverzeichnis wird bei jedem Start
+                    neu aufgebaut, Straßen nur für kleine Kartenpakete)
   --version         Version anzeigen
 ";
 

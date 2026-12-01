@@ -14,6 +14,9 @@
 //! - `stick`: USB-Stick-Ordner schreiben (geprüfter Katalog, Programme für alle
 //!   Plattformen, Inhalte, Launcher-Archive; siehe `docs/stick.md`) – dieselbe
 //!   Funktion wie „Auf USB-Stick weitergeben …“ im Launcher
+//! - `zim`: aus einem Ordner mit Markdown-Seiten (z. B. `inhalte/notfall/`) ein
+//!   ZIM-Archiv für Funkloch Wiki bauen, auf Wunsch mit Druckfassung (HTML für
+//!   ein PDF); siehe `docs/notfall.md`
 //!
 //! Meldungen kommen aus `i18n/de.ftl`; die Hilfetexte von `--help` stehen
 //! (wie bei clap üblich) direkt im Code.
@@ -26,6 +29,31 @@ use clap::{Parser, Subcommand};
 use funkloch_core::catalog::{Catalog, FileRef, LauncherEntry, ModuleEntry, SIGNATURE_FILE};
 use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::{install, signature, trusted_keys, Error};
+
+mod inhaltspaket;
+
+/// Sichere Markdown-Darstellung aus Funkloch Notizen (dieselbe Datei, damit
+/// beide gleich rendern; sie braucht nur `crate::texte::html`).
+#[path = "../../../crates/funkloch-notizen/src/markdown.rs"]
+mod markdown;
+
+/// Für `markdown`: Text für HTML maskieren (wie `funkloch-notizen`).
+mod texte {
+    pub fn html(s: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        for c in s.chars() {
+            match c {
+                '&' => out.push_str("&amp;"),
+                '<' => out.push_str("&lt;"),
+                '>' => out.push_str("&gt;"),
+                '"' => out.push_str("&quot;"),
+                '\'' => out.push_str("&#39;"),
+                c => out.push(c),
+            }
+        }
+        out
+    }
+}
 
 const FTL_DE: &str = include_str!("../../../i18n/de.ftl");
 
@@ -211,10 +239,46 @@ enum Command {
         #[arg(long)]
         public: Option<String>,
     },
+    /// Baut aus einem Ordner mit Markdown-Seiten (paket.toml, *.md, stil.css)
+    /// ein ZIM-Archiv für Funkloch Wiki – reproduzierbar (gleiche Eingabe →
+    /// gleiche Bytes). Beispiel:
+    ///
+    /// funkloch-pack zim --quelle inhalte/notfall --aus inhalte-ausgabe/notfall-de-2026-12.zim
+    Zim {
+        /// Quellordner mit paket.toml.
+        #[arg(long)]
+        quelle: PathBuf,
+        /// Zieldatei (.zim).
+        #[arg(long)]
+        aus: PathBuf,
+        /// Zusätzlich die Druckfassung (alle Seiten in einer HTML-Datei) schreiben.
+        #[arg(long)]
+        druck: Option<PathBuf>,
+        /// Seitenzahlen der Teile für das Inhaltsverzeichnis der Druckfassung
+        /// (durch Komma getrennt; ermittelt scripts/notfall-bauen.sh).
+        #[arg(long)]
+        druck_seiten: Option<String>,
+    },
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    // `zim` meldet sich direkt auf Deutsch (eigene Fehlertexte, kein Katalogbezug).
+    if let Command::Zim {
+        quelle,
+        aus,
+        druck,
+        druck_seiten,
+    } = &cli.command
+    {
+        return match inhaltspaket::befehl(quelle, aus, druck.as_deref(), druck_seiten.as_deref()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("Fehler: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let loc = match Localizer::new("de", FTL_DE) {
         Ok(l) => l,
         Err(errs) => {
@@ -482,6 +546,7 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
                 &keys,
             )
         }
+        Command::Zim { .. } => unreachable!("wird in main() behandelt"),
         Command::Hash { file } => {
             let (sha, size) = install::hash_file(&file)?;
             println!("sha256 {sha}");
@@ -1154,6 +1219,7 @@ mod tests {
             let url = &p.files[0].url;
             url.starts_with("https://download.kiwix.org/")
                 || url.starts_with("https://funkloch.chaosinstitut.de/karten/")
+                || url.starts_with("https://funkloch.chaosinstitut.de/inhalte/")
                 || url.starts_with("https://huggingface.co/mistralai/")
         }));
     }
@@ -1223,6 +1289,10 @@ mod tests {
             license: "CC0".into(),
             source: None,
             attribution: None,
+            group: Default::default(),
+            order: None,
+            group_note: Default::default(),
+            contains: Vec::new(),
         });
         write_catalog(&mut cat, &cat_path).unwrap();
         let key = signature::generate_signing_key().unwrap();

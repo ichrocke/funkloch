@@ -195,7 +195,7 @@ async function start() {
 }
 
 // ---------------------------------------------------------------------------
-// Ortssuche: eigene Vorschlagsliste (wie im Wiki) – schließt zuverlässig,
+// Orts- und Straßensuche: eigene Vorschlagsliste (wie im Wiki) – schließt zuverlässig,
 // scrollt, per Tastatur bedienbar, nur Textzeilen.
 
 let zielMarke = null;
@@ -226,7 +226,8 @@ function enthalten(p, lon, lat) {
 
 // Zum Ort springen. Zeigt die Auswahl ein Paket ohne diesen Ort, wird auf
 // „Alle zusammen“ gewechselt. Die Zoomstufe begrenzt schon der Server auf die
-// vorhandenen Daten.
+// vorhandenen Daten. Straßen: Ausschnitt auf die ganze Straße, Markierung auf
+// dem Punkt der Straße.
 async function springe(t) {
   if (!map) return;
   if (auswahl !== 'alle' && info.karten.length > 1 && !aktuell.some((p) => enthalten(p, t.lon, t.lat))) {
@@ -235,7 +236,14 @@ async function springe(t) {
   }
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const weit = map.getCenter().distanceTo(new maplibregl.LngLat(t.lon, t.lat)) > 2e6;
-  const ziel = { center: [t.lon, t.lat], zoom: Math.min(t.zoom, map.getMaxZoom()) };
+  let ziel = { center: [t.lon, t.lat], zoom: Math.min(t.zoom, map.getMaxZoom()) };
+  if (t.art === 'strasse' && Array.isArray(t.bbox)) {
+    const eng = map.getContainer().clientWidth < 500;
+    // Höchstens bis zur Zoomstufe des Pakets (`zmax`), sonst nur vergrößert.
+    const cam = map.cameraForBounds([[t.bbox[0], t.bbox[1]], [t.bbox[2], t.bbox[3]]],
+      { padding: eng ? 32 : 64, maxZoom: Math.min(t.zmax || t.zoom, 17, map.getMaxZoom()) });
+    if (cam) ziel = { center: cam.center, zoom: cam.zoom };
+  }
   if (ruhig || weit) map.jumpTo(ziel); else map.flyTo({ ...ziel, duration: 1200 });
   markiere(t.lon, t.lat, t.name);
 }
@@ -284,7 +292,9 @@ function sucheEinrichten() {
     input.removeAttribute('aria-activedescendant');
   }
 
-  function show(hits) {
+  // Zeilen: Orte, dann Straßen (Zusatz „Straße in …“, erste Straße mit
+  // Trennlinie); darunter ggf. dezent „Straßen werden vorbereitet …“.
+  function show(hits, strassen) {
     list.textContent = '';
     items = hits;
     active = -1;
@@ -293,24 +303,49 @@ function sucheEinrichten() {
       li.id = `vorschlag-${i}`;
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', 'false');
+      if (h.art === 'strasse') {
+        li.className = i > 0 && hits[i - 1].art !== 'strasse' ? 'strasse trenner' : 'strasse';
+      }
       const name = document.createElement('span');
       name.className = 'name';
       name.textContent = h.name;
       const zusatz = document.createElement('span');
       zusatz.className = 'zusatz';
-      zusatz.textContent = h.zusatz;
+      if (h.kurz) {
+        // Schmale Bildschirme: „in Bielefeld-Sieker“ statt „Straße in …“,
+        // damit der Ort sichtbar bleibt (umgeschaltet per CSS).
+        const voll = document.createElement('span');
+        voll.className = 'voll';
+        voll.textContent = h.zusatz;
+        const kurz = document.createElement('span');
+        kurz.className = 'kurz';
+        kurz.textContent = h.kurz;
+        zusatz.append(voll, kurz);
+      } else {
+        zusatz.textContent = h.zusatz;
+      }
       li.append(name, ' ', zusatz);
       li.title = `${h.name} – ${h.zusatz}`;
       li.addEventListener('mousemove', () => { if (active !== i) mark(i); });
       list.append(li);
     });
+    const hinweisText = strassen === 'aufbau' ? T['karte-suche-strassen-vorbereitung']
+      : strassen === 'teilweise' ? T['karte-suche-strassen-teilweise'] : '';
+    if (hinweisText && hits.length) {
+      const li = document.createElement('li');
+      li.className = 'hinweiszeile';
+      li.setAttribute('role', 'presentation');
+      li.textContent = hinweisText;
+      list.append(li);
+    }
     list.hidden = hits.length === 0;
     list.scrollTop = 0;
     input.setAttribute('aria-expanded', hits.length ? 'true' : 'false');
-    melde(hits.length ? '' : T['karte-suche-nichts']);
+    const nichts = hinweisText ? `${T['karte-suche-nichts']} ${hinweisText}` : T['karte-suche-nichts'];
+    melde(hits.length ? '' : nichts);
     status.textContent = hits.length
-      ? T['karte-suche-treffer'].replace('{$anzahl}', hits.length)
-      : T['karte-suche-nichts'];
+      ? T['karte-suche-treffer'].replace('{$anzahl}', hits.length) + (hinweisText ? ` ${hinweisText}` : '')
+      : nichts;
   }
 
   function go(i) {
@@ -324,7 +359,10 @@ function sucheEinrichten() {
   }
 
   function frage(q, mine) {
-    fetch(`api/orte?limit=20&q=${encodeURIComponent(q)}`)
+    // Kartenmitte: Straßen in der Nähe zuerst.
+    const c = map ? map.getCenter() : null;
+    const bei = c ? `&bei=${c.lat.toFixed(4)},${c.lng.toFixed(4)}` : '';
+    fetch(`api/orte?limit=20&q=${encodeURIComponent(q)}${bei}`)
       .then((r) => (r.ok ? r.json() : { bereit: true, treffer: [] }))
       .then((a) => {
         // Nur anzeigen, wenn das Feld noch aktiv ist und der Text noch stimmt.
@@ -337,7 +375,10 @@ function sucheEinrichten() {
           timer = setTimeout(() => frage(q, mine), 1000);
           return;
         }
-        show(a.treffer);
+        // Auswahl mit Pfeiltasten nicht durch Nachladen verlieren.
+        if (active < 0 || !isOpen()) show(a.treffer, a.strassen);
+        // Straßen noch im Aufbau: in Ruhe nachfragen, bis sie fertig sind.
+        if (a.strassen === 'aufbau') timer = setTimeout(() => frage(q, mine), 3000);
       })
       .catch(() => {});
   }
@@ -370,7 +411,7 @@ function sucheEinrichten() {
   // Maus/Finger: Fokus im Feld lassen, dann auswählen.
   list.addEventListener('mousedown', (e) => e.preventDefault());
   list.addEventListener('click', (e) => {
-    const li = e.target.closest('li');
+    const li = e.target.closest('li[role="option"]');
     if (li) go([...list.children].indexOf(li));
   });
   form.addEventListener('submit', (e) => e.preventDefault());

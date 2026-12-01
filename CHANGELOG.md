@@ -13,6 +13,41 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.3.0] – 2026-12-01
+
+### Hinzugefügt
+
+- Katalog und Bibliothek zweispaltig: links die Programme, rechts nur das gewählte mit
+  seinen Inhalten in Gruppen, die standardmäßig eingeklappt sind. Die Suche steht über
+  beiden Spalten, zeigt Trefferzahlen je Programm und gilt jetzt auch in der Bibliothek.
+- Der Launcher zeigt, wenn ein kleines Paket in einem großen enthalten ist („auch in …
+  enthalten“, „Schon enthalten“, Tipp beim Installieren, Hinweis auf überflüssige Pakete).
+- Katalogfelder `group`, `order`, `group_note` und `contains` (ältere Launcher ignorieren sie).
+- Funkloch Freigabe 0.1.2: meldet sich im Heimnetz als `funkloch.local` an (mDNS),
+  zusätzlich zur IP-Adresse; bei Namenskonflikt `funkloch-2.local` usw. Der Launcher zeigt
+  den Namen als Hauptadresse, die IP-Adresse als Ausweichweg; der QR-Code enthält weiter
+  die IP-Adresse.
+- Notfall-Paket für Funkloch Wiki (Entwurf, fachlich noch nicht geprüft): Erste Hilfe,
+  Vorsorge, Checklisten. Texte unter CC BY 4.0 in `inhalte/notfall/`, dazu ein Druck-PDF.
+- `funkloch-pack zim` baut aus Markdown-Seiten ein ZIM-Archiv (reproduzierbar, Titelsuche,
+  Weiterleitungen); `crates/funkloch-zim` ist der zugehörige ZIM-Schreiber.
+
+- Funkloch Karte 0.2.1: Straßensuche im selben Suchfeld („Detmolder Str“, „hauptstr
+  bielefeld“) aus den vorhandenen Kartenpaketen; Straßen stehen unter den Orten mit
+  „Straße in …“, die Karte springt auf die ganze Straße. Das Straßenverzeichnis liegt
+  kompakt im Datenordner (Deutschland 31 MB).
+
+### Geändert
+
+- Freigabe-Adresse und QR-Code stehen in der Bibliothek beim Programm „Freigabe“.
+- Mehrere Quellen werden in der Anzeige zusammengeführt; die Herkunft steht im Info-Bereich.
+- Der Sortierschalter im Katalog ist entfallen.
+
+### Entfernt
+
+- Testkanal (Vorab-Release „test“ und `scripts/test-release-mac.sh`): Alles läuft über die
+  normalen Releases.
+
 ## [0.2.2] – 2026-12-01
 
 ### Hinzugefügt

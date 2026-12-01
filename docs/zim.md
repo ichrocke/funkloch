@@ -60,3 +60,44 @@ Abhängigkeiten in reinem Rust:
   (github.com/openzim/zim-testing-suite, u. a. ein v5-Archiv mit xz-Clustern
   und 23 absichtlich beschädigte Dateien je Variante). Werkzeug:
   `cargo run --release -p funkloch-wiki --example zimprobe -- <datei.zim> [suche] [pfad]`.
+
+## ZIM schreiben (`crates/funkloch-zim`)
+
+Für eigene Inhaltspakete (zuerst das Notfall-Paket, siehe `docs/notfall.md`)
+gibt es einen kleinen ZIM-**Schreiber** als eigenes Bibliotheks-Crate
+`crates/funkloch-zim` (rund 800 Zeilen mit Tests, nur `ruzstd` als Abhängigkeit).
+Er wird von `funkloch-pack zim` benutzt und **nicht ausgeliefert**; das Modul
+Funkloch Wiki hängt nicht davon ab (sein Programm bleibt unverändert).
+
+Warum ein eigenes Crate statt der Testhilfe `crates/funkloch-wiki/tests/common/`?
+Die Testhilfe erzeugt absichtlich auch alte und ungewöhnliche Varianten (v5,
+xz, 64-Bit-Cluster, ohne Titelindex), um den Leser zu prüfen; sie bleibt dafür
+bestehen. Der Schreiber schreibt nur das aktuelle Format, dafür vollständig:
+
+- Header v6.1, Namensräume `C` (Inhalte), `M` (Metadaten, `M/Counter` wird
+  ergänzt), `W/mainPage`, `X/listing/titleOrdered/v0` (alle Einträge; darauf
+  zeigt wie bei libzim auch der Titelzeiger im Header) und `…/v1` (Artikel und
+  ihre Weiterleitungen – darin sucht Funkloch Wiki)
+- Text in zstd-Clustern (höchstens 1 MiB je Cluster), Bilder und Indizes
+  unkomprimiert
+- MD5-Prüfsumme am Dateiende (eigene MD5-Umsetzung nach RFC 1321 mit den
+  Testvektoren – MD5 dient hier nur gegen Übertragungsfehler; die Echtheit
+  sichert SHA-256 im signierten Katalog)
+- reproduzierbar: feste Reihenfolge, UUID aus dem Inhalt, keine Uhrzeit
+- prüft Doppelte, Weiterleitungen ins Leere oder auf Weiterleitungen, Hauptseite
+
+Nicht enthalten: Volltextindex (Xapian), alte Namensräume, Archive größer als
+der Arbeitsspeicher.
+
+Prüfung: `cargo test -p funkloch-zim` schreibt Archive und liest sie mit dem
+Leser von Funkloch Wiki (Inhalte, Weiterleitungen, Metadaten, Titelsuche, MD5).
+Gegenprobe mit der Referenzimplementierung (Dezember 2026): `zimcheck` gibt es
+nicht über Homebrew; stattdessen wurde gegen **libzim 9.8.2** (`brew install
+libzim`, nur als Prüfwerkzeug, nichts davon eingebunden) ein kleines
+C++-Programm gebaut, das `Archive::check()` (MD5) und alle
+`checkIntegrity`-Prüfungen (Prüfsumme, Verzeichniszeiger und -reihenfolge,
+Titelindex, Cluster-Zeiger und -Offsets, MIME-Typen) aufruft, alle Einträge
+liest und `SuggestionSearcher` befragt: alles in Ordnung. Die
+Inhaltsprüfungen von `zimcheck` (Links, Metadaten-Regeln) deckt der Test
+`tools/funkloch-pack/tests/notfall.rs` für das Notfall-Paket selbst ab.
+

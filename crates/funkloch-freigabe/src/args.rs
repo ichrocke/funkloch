@@ -39,6 +39,10 @@ pub struct Args {
     pub alle_quellen: bool,
     /// Den Zugangscode auch von diesem Rechner (Loopback) verlangen.
     pub code_auch_lokal: bool,
+    /// Im lokalen Netz per mDNS anmelden (`funkloch.local`).
+    pub mdns: bool,
+    /// Name im Netz ohne `.local` (Standard `funkloch`).
+    pub name: String,
 }
 
 impl Default for Args {
@@ -52,6 +56,8 @@ impl Default for Args {
             code: None,
             alle_quellen: false,
             code_auch_lokal: false,
+            mdns: true,
+            name: crate::mdns::STANDARD_NAME.into(),
         }
     }
 }
@@ -77,7 +83,7 @@ Funkloch Freigabe – Funkloch im Heimnetz auf Handy und Tablet
 Aufruf:
   funkloch-freigabe [--bind <adresse>] [--port <port>]
                     [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]
-                    [--code-auch-lokal] [--alle-quellen]
+                    [--code-auch-lokal] [--alle-quellen] [--name <name>] [--kein-mdns]
 
 Zugangscode: bevorzugt über die Umgebungsvariable FUNKLOCH_FREIGABE_CODE
 (--code steht in der Prozessliste und ist für andere Benutzer sichtbar).
@@ -96,6 +102,10 @@ Zugangscode: bevorzugt über die Umgebungsvariable FUNKLOCH_FREIGABE_CODE
   --code-auch-lokal Den Code auch auf diesem Rechner (127.0.0.1) verlangen
                     (Standard: von diesem Rechner aus ohne Code)
   --alle-quellen    Auch Geräte außerhalb des Heimnetzes zulassen (nicht empfohlen)
+  --name <name>     Name im Heimnetz ohne .local (Standard funkloch, also
+                    funkloch.local; nur a-z, 0-9 und Bindestrich). Ist er schon
+                    vergeben, wird funkloch-2 usw. genommen.
+  --kein-mdns       Den Namen nicht im Netz anmelden (nur die IP-Adresse)
   --lang <sprache>  Sprache der Oberfläche (Standard de)
   --version         Version anzeigen
 ";
@@ -183,6 +193,12 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
                 let c = value("--code")?.to_string_lossy().into_owned();
                 out.code = Some(code_pruefen(&c, "--code")?);
             }
+            "--name" => {
+                let n = value("--name")?.to_string_lossy().into_owned();
+                crate::mdns::name_pruefen(&n).map_err(|e| format!("--name: {e}"))?;
+                out.name = n;
+            }
+            "--kein-mdns" => out.mdns = false,
             "--alle-quellen" => out.alle_quellen = true,
             "--code-auch-lokal" => out.code_auch_lokal = true,
             other => return Err(format!("unbekanntes Argument: {other}")),
@@ -360,6 +376,28 @@ mod tests {
             parse_mit_umgebung([OsString::from("-h")], env(&"x".repeat(201))).unwrap(),
             Command::Help
         );
+    }
+
+    #[test]
+    fn mdns_options() {
+        let Command::Run(a) = run(&[]).unwrap() else {
+            panic!()
+        };
+        assert!(a.mdns);
+        assert_eq!(a.name, "funkloch");
+        let Command::Run(a) = run(&["--kein-mdns", "--name=kueche-1"]).unwrap() else {
+            panic!()
+        };
+        assert!(!a.mdns);
+        assert_eq!(a.name, "kueche-1");
+        let Command::Run(a) = run(&["--name", "wohnzimmer"]).unwrap() else {
+            panic!()
+        };
+        assert_eq!(a.name, "wohnzimmer");
+        for bad in ["Küche", "", "-x", "a.local", "A"] {
+            assert!(run(&["--name", bad]).is_err(), "{bad}");
+        }
+        assert!(run(&["--name"]).is_err());
     }
 
     #[test]

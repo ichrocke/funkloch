@@ -14,6 +14,7 @@ use crate::orte::{self, Kind, Orte};
 use crate::packs::{Pack, RangeReader};
 use crate::range::{self, Range};
 use crate::stil::{self, MapColorSet, Mode};
+use crate::strassen::{self, Strassen, StreetHit};
 use crate::texte::{html, Texts};
 
 /// Content-Security-Policy: nichts aus dem Internet, nur eigene Dateien.
@@ -53,12 +54,23 @@ pub struct App {
     favicon: String,
     /// Ortsverzeichnis (wird im Hintergrund aufgebaut, siehe `main`).
     pub orte: Orte,
+    /// Straßenverzeichnis (danach im Hintergrund aufgebaut).
+    pub strassen: Strassen,
     /// Bezeichnungen der Ortsarten (Reihenfolge wie [`Kind::ALL`]).
     kind_labels: Vec<String>,
     /// Vorlagen „{$art} bei {$ort}“ und „{$art} von {$ort}“.
     near_template: String,
     part_template: String,
+    /// „Straße“, „Straße in {$ort}“, „{$ort}-{$teil}“.
+    street_label: String,
+    street_in_template: String,
+    street_in_short_template: String,
+    district_template: String,
 }
+
+/// So viele Plätze in der Trefferliste bleiben für Straßen frei, wenn es
+/// mehr passende Orte gibt (Orte stehen immer vorn).
+const STREET_SLOTS: usize = 5;
 
 /// Inhalt einer Antwort.
 pub enum Body {
@@ -180,9 +192,14 @@ impl App {
         let kind_labels = Kind::ALL.iter().map(|k| texts.tr(k.text_key())).collect();
         App {
             orte: Orte::default(),
+            strassen: Strassen::default(),
             kind_labels,
             near_template: texts.tr("karte-ort-bei"),
             part_template: texts.tr("karte-ort-von"),
+            street_label: texts.tr("karte-art-strasse"),
+            street_in_template: texts.tr("karte-strasse-in"),
+            street_in_short_template: texts.tr("karte-strasse-in-kurz"),
+            district_template: texts.tr("karte-ortsteil-name"),
             packs,
             port,
             lan,
@@ -352,47 +369,141 @@ impl App {
         )
     }
 
+    /// Ort einer Straße: „Bielefeld“, „Berlin-Schöneberg“.
+    fn street_place(&self, h: &StreetHit) -> Option<String> {
+        Some(match (&h.place, &h.part) {
+            // „Bielefeld-Mitte“ statt „Bielefeld-Bielefeld-Mitte“,
+            // „Schloß Holte-Stukenbrock“ statt „…-Stukenbrock-Stukenbrock“.
+            (Some(p), Some(t)) if t.contains(p.as_str()) => t.clone(),
+            (Some(p), Some(t)) if p.contains(t.as_str()) => p.clone(),
+            (Some(p), Some(t)) => self
+                .district_template
+                .replace("{$ort}", p)
+                .replace("{$teil}", t),
+            (Some(p), None) => p.clone(),
+            (None, _) => return None,
+        })
+    }
+
+    /// Beschreibung einer Straße: „Straße in Bielefeld“, „Straße in Berlin-Schöneberg“.
+    fn street_snippet(&self, h: &StreetHit) -> String {
+        match self.street_place(h) {
+            Some(ort) => self.street_in_template.replace("{$ort}", &ort),
+            None => self.street_label.clone(),
+        }
+    }
+
+    /// Kurzform für schmale Bildschirme: „in Bielefeld-Sieker“.
+    fn street_snippet_short(&self, h: &StreetHit) -> String {
+        match self.street_place(h) {
+            Some(ort) => self.street_in_short_template.replace("{$ort}", &ort),
+            None => self.street_label.clone(),
+        }
+    }
+
+    /// Adresse für eine Straße: Ansicht auf die Mitte der Ausdehnung, Markierung
+    /// auf dem Punkt der Straße.
+    fn street_url(&self, h: &StreetHit) -> String {
+        let [w, s, e, n] = h.bbox;
+        format!(
+            "{}?ziel={:.5},{:.5}#{}/{:.5}/{:.5}",
+            self.base,
+            h.lat,
+            h.lon,
+            h.zoom(),
+            (s + n) / 2.0,
+            (w + e) / 2.0
+        )
+    }
+
     /// `/api/search?q=…` (einheitliches Format, §6) und `/api/orte?q=…` (für
-    /// die eigene Oberfläche, mit Koordinaten und Zoomstufe).
+    /// die eigene Oberfläche, mit Koordinaten und Zoomstufe). Orte stehen vorn,
+    /// Straßen dahinter; `bei=breite,länge` (Kartenmitte) ordnet Straßen nach Nähe.
     fn search(&self, url: &str, unified: bool) -> Reply {
         let q = query_param(url, "q").unwrap_or_default();
         let limit = query_param(url, "limit")
             .and_then(|l| l.parse::<usize>().ok())
             .unwrap_or(orte::DEFAULT_HITS)
             .clamp(1, orte::MAX_HITS);
+        let center = query_param(url, "bei").and_then(|b| {
+            let (lat, lon) = b.split_once(',')?;
+            let (lat, lon) = (
+                lat.trim().parse::<f64>().ok()?,
+                lon.trim().parse::<f64>().ok()?,
+            );
+            ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lon, lat))
+        });
         let Some(index) = self.orte.get() else {
             // Noch im Aufbau: einheitliche Suche antwortet „später nochmal“,
             // die Oberfläche zeigt „Ortsverzeichnis wird vorbereitet …“.
             let reply = if unified {
                 Reply::bytes(503, "application/json", &b"[]"[..]).header("Retry-After", "2")
             } else {
-                Reply::json(&json!({ "bereit": false, "treffer": [] }))
+                Reply::json(&json!({ "bereit": false, "strassen": "aufbau", "treffer": [] }))
             };
             return reply.header("Cache-Control", "no-store");
         };
         let q: String = q.chars().take(100).collect();
-        let hits = index.search(&q, limit);
+        let mut places = index.search(&q, limit);
+        let streets = self.strassen.search(&q, center, limit);
+        let reserve = streets.len().min(STREET_SLOTS.min(limit / 2));
+        places.truncate(limit - reserve);
+        let streets = &streets[..streets.len().min(limit - places.len())];
+        let ready = match self.strassen.status() {
+            strassen::Status::Ready => "bereit",
+            strassen::Status::Building => "aufbau",
+            strassen::Status::Partial => "teilweise",
+        };
         let body = if unified {
-            json!(hits
+            let mut v: Vec<serde_json::Value> = places
                 .iter()
-                .map(|h| json!({
+                .map(|h| {
+                    json!({
+                        "title": h.name,
+                        "snippet": self.snippet(h),
+                        "url": self.place_url(h),
+                    })
+                })
+                .collect();
+            v.extend(streets.iter().map(|h| {
+                json!({
                     "title": h.name,
-                    "snippet": self.snippet(h),
-                    "url": self.place_url(h),
-                }))
-                .collect::<Vec<_>>())
+                    "snippet": self.street_snippet(h),
+                    "url": self.street_url(h),
+                })
+            }));
+            json!(v)
         } else {
-            json!({
-                "bereit": true,
-                "treffer": hits.iter().map(|h| json!({
+            let r5 = |x: f64| (x * 1e5).round() / 1e5;
+            let mut v: Vec<serde_json::Value> = places
+                .iter()
+                .map(|h| {
+                    json!({
+                        "art": "ort",
+                        "name": h.name,
+                        "zusatz": self.snippet(h),
+                        "lon": r5(h.lon),
+                        "lat": r5(h.lat),
+                        "zoom": h.zoom,
+                        "url": self.place_url(h),
+                    })
+                })
+                .collect();
+            v.extend(streets.iter().map(|h| {
+                json!({
+                    "art": "strasse",
                     "name": h.name,
-                    "zusatz": self.snippet(h),
-                    "lon": (h.lon * 1e5).round() / 1e5,
-                    "lat": (h.lat * 1e5).round() / 1e5,
-                    "zoom": h.zoom,
-                    "url": self.place_url(h),
-                })).collect::<Vec<_>>(),
-            })
+                    "zusatz": self.street_snippet(h),
+                    "kurz": self.street_snippet_short(h),
+                    "lon": r5(h.lon),
+                    "lat": r5(h.lat),
+                    "zoom": h.zoom(),
+                    "zmax": h.zmax,
+                    "bbox": h.bbox.map(r5),
+                    "url": self.street_url(h),
+                })
+            }));
+            json!({ "bereit": true, "strassen": ready, "treffer": v })
         };
         Reply::json(&body).header("Cache-Control", "no-store")
     }
@@ -1045,5 +1156,96 @@ mod tests {
         b.orte = Orte::ready(sample_index());
         let (_, v) = body_json(b.handle("GET", "/api/search?q=Biele", &h));
         assert_eq!(v[0]["url"], "/?ziel=52.01910,8.53100#11/52.01910/8.53100");
+    }
+
+    #[test]
+    fn streets_in_search_while_building_and_after() {
+        let (t, _) = Texts::load("de");
+        let mut a = App::new(Vec::new(), &t, 8123, false, "/karte/");
+        let h = [("Host", "127.0.0.1:8123")];
+        a.orte = Orte::ready(sample_index());
+        // Orte fertig, Straßen im Aufbau: Orte kommen, Hinweis „aufbau“.
+        let (s, v) = body_json(a.handle("GET", "/api/orte?q=Biele", &h));
+        assert_eq!(
+            (s, &v["bereit"], &v["strassen"]),
+            (200, &json!(true), &json!("aufbau"))
+        );
+        assert_eq!(v["treffer"][0]["name"], "Bielefeld");
+        assert_eq!(v["treffer"][0]["art"], "ort");
+        let (s, v) = body_json(a.handle("GET", "/api/search?q=Biele", &h));
+        assert_eq!((s, v.as_array().unwrap().len()), (200, 1));
+        // Straßen fertig.
+        let streets = crate::strassen::test_index(
+            &sample_index(),
+            &[
+                ("Bielefelder Straße", &[(8.528, 52.021), (8.534, 52.021)]),
+                (
+                    "Detmolder Straße",
+                    &[(8.535, 52.015), (8.56, 52.01), (8.58, 52.005)],
+                ),
+                ("Hauptstraße", &[(8.515, 51.986), (8.517, 51.988)]),
+            ],
+            15,
+        );
+        a.strassen = Strassen::ready(vec![streets]);
+        let (_, v) = body_json(a.handle("GET", "/karte/api/orte?q=Biele&bei=52.0,8.5", &h));
+        assert_eq!(v["strassen"], "bereit");
+        let tr = v["treffer"].as_array().unwrap();
+        let arten: Vec<_> = tr
+            .iter()
+            .map(|x| (x["art"].as_str(), x["name"].as_str()))
+            .collect();
+        assert_eq!(
+            arten,
+            [
+                (Some("ort"), Some("Bielefeld")),
+                (Some("strasse"), Some("Bielefelder Straße"))
+            ],
+            "Orte zuerst, dann Straßen"
+        );
+        let st = &tr[1];
+        assert_eq!(st["zusatz"], "Straße in Bielefeld");
+        assert_eq!(st["kurz"], "in Bielefeld");
+        assert_eq!(st["zmax"], 15);
+        assert_eq!(st["bbox"], json!([8.528, 52.021, 8.534, 52.021]));
+        assert!(st["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("/karte/?ziel=52.02100,8.53400#"));
+        // Stadtteil im Zusatz.
+        let (_, v) = body_json(a.handle("GET", "/api/orte?q=hauptstr", &h));
+        assert_eq!(v["treffer"][0]["zusatz"], "Straße in Bielefeld-Brackwede");
+        // Einheitliches Format mit Pfadpräfix, Eingrenzung auf einen Ort.
+        let (s, v) = body_json(a.handle("GET", "/karte/api/search?q=detmolder+str", &h));
+        assert_eq!(s, 200);
+        assert_eq!(v.as_array().unwrap().len(), 1);
+        assert_eq!(v[0]["title"], "Detmolder Straße");
+        assert_eq!(v[0]["snippet"], "Straße in Bielefeld");
+        let url = v[0]["url"].as_str().unwrap();
+        assert!(url.starts_with("/karte/?ziel=52.01000,8.56000#"), "{url}");
+        let (_, v) = body_json(a.handle("GET", "/api/search?q=Hauptstra%C3%9Fe%2C+Bielefeld", &h));
+        assert_eq!(v[0]["title"], "Hauptstraße");
+        let (_, v) = body_json(a.handle("GET", "/api/search?q=hauptstr+paris", &h));
+        assert_eq!(v, json!([]));
+        // limit gilt für Orte und Straßen zusammen, Orte zuerst.
+        let titles = |url: &str| -> Vec<serde_json::Value> {
+            let (_, v) = body_json(a.handle("GET", url, &h));
+            v.as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x["title"].clone())
+                .collect()
+        };
+        assert_eq!(titles("/api/search?q=biele&limit=1"), [json!("Bielefeld")]);
+        assert_eq!(
+            titles("/api/search?q=biele&limit=2"),
+            [json!("Bielefeld"), json!("Bielefelder Straße")]
+        );
+        // Ungültige Kartenmitte wird ignoriert.
+        assert_eq!(a.handle("GET", "/api/orte?q=haupt&bei=x,y", &h).status, 200);
+        assert_eq!(
+            a.handle("GET", "/api/orte?q=haupt&bei=99,500", &h).status,
+            200
+        );
     }
 }

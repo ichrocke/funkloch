@@ -27,7 +27,7 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 #ganz:disabled{color:var(--muted)}
 .zurueck{margin-left:auto;font-size:var(--size-small)}
 
-/* Ortssuche: Feld in der Kopfleiste, Vorschläge schweben darunter über der Karte
+/* Orts- und Straßensuche: Feld in der Kopfleiste, Vorschläge schweben darunter über der Karte
    (nur Textzeilen, höchstens gut 8 Zeilen, darüber mit Scrollbalken). */
 .kopf{z-index:10}
 .suche{display:flex;flex:0 1 calc(var(--space) * 36);min-width:0;margin:0}
@@ -42,6 +42,9 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .vorschlaege .zusatz{color:var(--muted);margin-left:calc(var(--space) / 2)}
 .vorschlaege li[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 .vorschlaege li[aria-selected="true"] .zusatz{color:inherit}
+.vorschlaege li.trenner{border-top:var(--line-width) solid var(--muted)}
+.vorschlaege li.hinweiszeile{cursor:default;color:var(--muted);background:none}
+.vorschlaege .kurz{display:none}
 .suche .meldung{display:block;padding:calc(var(--space) * 0.75) var(--space);color:var(--muted)}
 #suchknopf{display:none;white-space:nowrap}
 
@@ -98,6 +101,8 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 }
 
 @media (max-width:480px){
+.vorschlaege .voll{display:none}
+.vorschlaege .kurz{display:inline}
 .kopf{padding-left:var(--space);padding-right:var(--space);gap:var(--space)}
 .marke{font-size:var(--size-small);flex:none}
 .logo{width:calc(var(--space) * 2.5);height:calc(var(--space) * 2.5)}

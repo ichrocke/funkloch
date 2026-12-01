@@ -39,16 +39,16 @@ impl Ctx<'_> {
         self.url(&format!("/liste/{}{zusatz}", kodieren(id)))
     }
 
-    fn tr(&self, k: &str) -> String {
+    pub(crate) fn tr(&self, k: &str) -> String {
         html(&self.t.tr(k))
     }
 
-    fn tr_args(&self, k: &str, args: &[(&str, Arg)]) -> String {
+    pub(crate) fn tr_args(&self, k: &str, args: &[(&str, Arg)]) -> String {
         html(&self.t.tr_args(k, args))
     }
 
     /// Verstecktes Feld mit dem Token.
-    fn token_feld(&self) -> String {
+    pub(crate) fn token_feld(&self) -> String {
         format!(
             "<input type=\"hidden\" name=\"token\" value=\"{}\">",
             html(self.token)
@@ -56,7 +56,7 @@ impl Ctx<'_> {
     }
 
     /// Zeile „Stand: TT.MM.JJJJ“ (wichtig auf Papier).
-    fn stand_zeile(&self) -> String {
+    pub(crate) fn stand_zeile(&self) -> String {
         self.tr_args("vorsorge-stand", &[("datum", Arg::from(self.heute.text()))])
     }
 }
@@ -90,7 +90,7 @@ const BEREICHE: &[(Bereich, &str, &str, &str, bool)] = &[
         "/vorrat",
         "vorrat",
         "M4 8l8-4 8 4v10l-8 4-8-4z M4 8l8 4 8-4 M12 12v10",
-        false,
+        true,
     ),
     (
         Bereich::Wasser,
@@ -190,7 +190,7 @@ pub fn fehler(c: &Ctx<'_>, text: &str) -> String {
 }
 
 /// Kasten mit einer Meldung (`warn` = Fehler/Warnung).
-fn meldung(text: &str, warn: bool) -> String {
+pub(crate) fn meldung(text: &str, warn: bool) -> String {
     format!(
         "<div class=\"hinweis{}\" role=\"status\"><p>{}</p></div>",
         if warn { " warn" } else { "" },
@@ -199,7 +199,7 @@ fn meldung(text: &str, warn: bool) -> String {
 }
 
 /// Knopf „Drucken“ (erscheint nur mit Skript) samt Hinweis für ohne.
-fn drucken(c: &Ctx<'_>) -> String {
+pub(crate) fn drucken(c: &Ctx<'_>) -> String {
     format!(
         "<button type=\"button\" data-drucken hidden>{}</button><span class=\"neben ohne-js\">{}</span>",
         c.tr("vorsorge-drucken"),

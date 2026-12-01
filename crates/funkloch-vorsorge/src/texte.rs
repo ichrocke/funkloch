@@ -139,7 +139,11 @@ mod tests {
         assert!(warn.is_none());
         assert_eq!(t.tr("vorsorge-name"), "Funkloch Vorsorge");
         // Jeder im Code benutzte Schlüssel existiert.
-        let sources = [include_str!("server.rs"), include_str!("seiten.rs")];
+        let sources = [
+            include_str!("server.rs"),
+            include_str!("seiten.rs"),
+            include_str!("seiten_vorrat.rs"),
+        ];
         let alle = keys(LANGUAGES[0].1);
         for src in sources {
             for part in src.split(['"', '\'', '{', '}', '`', '(', ')', ' ', '[', ']', ',']) {

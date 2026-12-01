@@ -21,8 +21,10 @@ use crate::datum::Datum;
 use crate::http::{favicon, gleich, neues_token, Antwort, Headers};
 use crate::listen::{saeubern, Checkliste};
 use crate::seiten::{self, Ctx};
+use crate::seiten_vorrat::{self, Ansicht, Werte, WOCHEN_MAX, WOCHEN_STANDARD};
 use crate::texte::{dekodieren, paare, Texts};
 use crate::vorlagen;
+use crate::vorrat::{self, Sortierung};
 
 /// Content-Security-Policy: nur eigene Dateien, Formulare nur an sich selbst.
 pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
@@ -312,6 +314,43 @@ impl App {
         Antwort::html(status, seiten::fehler(c, &text))
     }
 
+    /// Übersicht der Vorräte; ist die Datei nicht lesbar, steht dort der Grund.
+    fn vorrat_seite(
+        &self,
+        c: &Ctx<'_>,
+        abfrage: &[(String, String)],
+        hinweis: Option<(&str, bool)>,
+        neu: Option<&Werte>,
+        status: u16,
+    ) -> Antwort {
+        let sort = Sortierung::lesen(feld(abfrage, "sort").unwrap_or(""));
+        let wochen = feld(abfrage, "wochen")
+            .and_then(|w| w.trim().parse::<u32>().ok())
+            .unwrap_or(WOCHEN_STANDARD)
+            .min(WOCHEN_MAX);
+        match vorrat::laden(&self.ablage) {
+            Ok((v, _)) => Antwort::html(
+                status,
+                seiten_vorrat::uebersicht(
+                    c,
+                    &Ansicht {
+                        vorrat: &v,
+                        sort,
+                        wochen,
+                        hinweis,
+                        neu,
+                    },
+                ),
+            ),
+            Err(Fehler::Unlesbar(g)) => Antwort::html(200, seiten_vorrat::unlesbar(c, &g)),
+            Err(Fehler::KeinUtf8) => Antwort::html(
+                200,
+                seiten_vorrat::unlesbar(c, &c.t.tr("vorsorge-fehler-kein-utf8")),
+            ),
+            Err(e) => self.fehler_antwort(c, &e),
+        }
+    }
+
     fn lesen(&self, c: &Ctx<'_>, teile: &[&str], abfrage: &[(String, String)]) -> Antwort {
         let q = |name: &str| feld(abfrage, name);
         let gesperrt = || self.fehlerseite(c, 403, "vorsorge-fehler-nur-lesen");
@@ -338,6 +377,35 @@ impl App {
             },
             ["favicon.svg"] | ["favicon.ico"] => {
                 Antwort::neu(200, "image/svg+xml", self.favicon.as_bytes())
+            }
+            ["vorrat"] => {
+                let hinweis = if q("gespeichert").is_some() {
+                    Some(c.t.tr("vorsorge-gespeichert"))
+                } else if q("entfernt").is_some() {
+                    Some(c.t.tr("vorsorge-eintrag-geloescht"))
+                } else {
+                    None
+                };
+                let hinweis = hinweis.as_deref().map(|m| (m, false));
+                self.vorrat_seite(c, abfrage, hinweis, None, 200)
+            }
+            ["vorrat", nr] => {
+                if c.nur_lesen {
+                    return gesperrt();
+                }
+                let Ok(nr) = nr.parse::<usize>() else {
+                    return self.fehlerseite(c, 404, "vorsorge-fehler-seite");
+                };
+                match vorrat::laden(&self.ablage) {
+                    Ok((v, fassung)) => match v.eintraege.get(nr) {
+                        Some(e) => Antwort::html(
+                            200,
+                            seiten_vorrat::bearbeiten(c, nr, &Werte::aus(e), &v, &fassung, None),
+                        ),
+                        None => self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden"),
+                    },
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
             }
             ["checklisten"] => {
                 let hinweis = q("geloescht").map(|_| c.t.tr("vorsorge-geloescht"));
@@ -386,6 +454,74 @@ impl App {
     fn schreiben(&self, c: &Ctx<'_>, teile: &[&str], formular: &[(String, String)]) -> Antwort {
         let f = |name: &str| feld(formular, name);
         match teile {
+            ["vorrat", "neu"] => {
+                let wert = |n: &str| f(n).unwrap_or("").to_string();
+                let eintrag = match vorrat::aus_formular(wert) {
+                    Ok(e) => e,
+                    Err(feldname) => {
+                        let m = feldfehler(c, feldname);
+                        let werte = Werte::aus_formular(wert);
+                        return self.vorrat_seite(c, &[], Some((&m, true)), Some(&werte), 400);
+                    }
+                };
+                // Anhängen hängt nicht von der gesehenen Fassung ab.
+                let ergebnis = vorrat::aendern(&self.ablage, None, |v| {
+                    v.eintraege.push(eintrag);
+                    Ok(())
+                });
+                match ergebnis {
+                    Ok(()) => Antwort::weiter(c.url("/vorrat?gespeichert=1")),
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
+            ["vorrat", nr, aktion @ ("speichern" | "loeschen")] => {
+                let Ok(nr) = nr.parse::<usize>() else {
+                    return self.fehlerseite(c, 404, "vorsorge-fehler-seite");
+                };
+                let fassung = f("fassung").unwrap_or("");
+                let wert = |n: &str| f(n).unwrap_or("").to_string();
+                let neu = if *aktion == "speichern" {
+                    match vorrat::aus_formular(wert) {
+                        Ok(e) => Some(e),
+                        Err(feldname) => {
+                            let m = feldfehler(c, feldname);
+                            let v = vorrat::laden(&self.ablage)
+                                .map(|(v, _)| v)
+                                .unwrap_or_default();
+                            let werte = Werte::aus_formular(wert);
+                            return Antwort::html(
+                                400,
+                                seiten_vorrat::bearbeiten(c, nr, &werte, &v, fassung, Some(&m)),
+                            );
+                        }
+                    }
+                } else {
+                    None
+                };
+                let geloescht = neu.is_none();
+                let ergebnis = vorrat::aendern(&self.ablage, Some(fassung), |v| {
+                    if nr >= v.eintraege.len() {
+                        return Err(Fehler::NichtGefunden);
+                    }
+                    match neu {
+                        Some(e) => v.eintraege[nr] = e,
+                        None => {
+                            v.eintraege.remove(nr);
+                        }
+                    }
+                    Ok(())
+                });
+                match ergebnis {
+                    Ok(()) if geloescht => Antwort::weiter(c.url("/vorrat?entfernt=1")),
+                    Ok(()) => Antwort::weiter(c.url("/vorrat?gespeichert=1")),
+                    // Inzwischen geändert: aktuelle Übersicht zeigen, nichts schreiben.
+                    Err(Fehler::Konflikt) => {
+                        let m = c.t.tr("vorsorge-fehler-konflikt");
+                        self.vorrat_seite(c, &[], Some((&m, true)), None, 409)
+                    }
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
             ["checklisten", "neu"] => {
                 let vorlage = match f("vorlage").filter(|v| !v.is_empty()) {
                     Some(k) => match vorlagen::finden(k) {
@@ -451,6 +587,15 @@ impl App {
             _ => self.fehlerseite(c, 404, "vorsorge-fehler-seite"),
         }
     }
+}
+
+/// Meldung zu einem Formularfeld, das nicht passt.
+fn feldfehler(c: &Ctx<'_>, feldname: &str) -> String {
+    c.t.tr(match feldname {
+        "name" => "vorsorge-fehler-name",
+        "haltbar" => "vorsorge-fehler-haltbar",
+        _ => "vorsorge-fehler-zahl",
+    })
 }
 
 /// Wert eines Feldes aus Abfrage oder Formular.
@@ -799,6 +944,163 @@ mod tests {
         let ordner = a.ablage.ordner().display().to_string();
         assert!(!body(&get(&a, "/")).contains(&ordner));
         assert!(body(&get(&b, "/")).contains(&html_text(&b.ablage.ordner().display().to_string())));
+    }
+
+    fn vorrat_datei(a: &App) -> String {
+        std::fs::read_to_string(a.ablage.ordner().join(vorrat::DATEI)).unwrap()
+    }
+
+    fn vorrat_fassung(a: &App) -> String {
+        vorrat::laden(&a.ablage).unwrap().1
+    }
+
+    /// Vier Einträge; „heute“ ist in den Tests der 01.12.2026.
+    fn vorrat_fuellen(a: &App) {
+        for felder in [
+            "name=Wasser+still&menge=12&einheit=Liter&kategorie=Wasser&ort=Keller&haltbar=2027-06",
+            "name=Bohnen&menge=4&einheit=Dosen&kategorie=Lebensmittel&haltbar=11%2F2026",
+            "name=Zwieback&menge=2&einheit=Packungen&kategorie=Lebensmittel&haltbar=2026-12&notiz=oben+links",
+            "name=Kerzen&menge=10&einheit=St%C3%BCck",
+        ] {
+            let r = post(a, "/vorrat/neu", felder);
+            assert_eq!(r.status, 303, "{felder}");
+            assert_eq!(r.kopfzeile("Location"), Some("/vorrat?gespeichert=1"));
+        }
+    }
+
+    #[test]
+    fn vorrat_liste_zustand_sortierung_summen() {
+        let (_d, a) = app(false, "");
+        assert!(body(&get(&a, "/vorrat")).contains("Noch nichts eingetragen"));
+        vorrat_fuellen(&a);
+        let s = body(&get(&a, "/vorrat"));
+        assert!(s.contains("4 Einträge") && s.contains("Stand: 01.12.2026"));
+        // Zustand als Text (und Zeichen), nicht nur Farbe.
+        assert!(s.contains("Ein Eintrag ist abgelaufen."));
+        assert!(s.contains("Ein Eintrag läuft in den nächsten 8 Wochen ab."));
+        for text in [
+            "abgelaufen</span>",
+            "läuft bald ab</span>",
+            "haltbar</span>",
+            "ohne Angabe</span>",
+        ] {
+            assert!(s.contains(text), "{text}");
+        }
+        assert!(s.contains("11/2026") && s.contains("06/2027") && s.contains("oben links"));
+        // Standard: nach Haltbarkeit, ohne Angabe am Ende.
+        let reihenfolge = |s: &str, namen: &[&str]| {
+            let stellen: Vec<usize> = namen
+                .iter()
+                .map(|n| s.find(&format!("<td class=\"name\">{n}")).unwrap())
+                .collect();
+            assert!(stellen.windows(2).all(|w| w[0] < w[1]), "{namen:?}");
+        };
+        reihenfolge(&s, &["Bohnen", "Zwieback", "Wasser still", "Kerzen"]);
+        let nach_name = body(&get(&a, "/vorrat?sort=name&wochen=0"));
+        reihenfolge(
+            &nach_name,
+            &["Bohnen", "Kerzen", "Wasser still", "Zwieback"],
+        );
+        // Vorwarnzeit 0: Dezember gilt bis zum 31., also noch nicht „bald“.
+        assert!(!nach_name.contains("läuft bald ab</span>"));
+        assert!(body(&get(&a, "/vorrat?wochen=5")).contains("in den nächsten 5 Wochen ab."));
+        // Summen je Kategorie und Einheit.
+        assert!(s.contains("Summen je Kategorie"));
+        assert!(s.contains("4 Dosen · 2 Packungen") && s.contains("12 Liter"));
+        assert!(s.contains("ohne Kategorie"));
+        // Datei ist von Hand lesbar.
+        let datei = vorrat_datei(&a);
+        assert!(datei.contains("[[eintrag]]\nname = \"Bohnen\"\nmenge = 4\neinheit = \"Dosen\"\nkategorie = \"Lebensmittel\"\nhaltbar_bis = \"2026-11\"\n"));
+    }
+
+    #[test]
+    fn vorrat_aendern_loeschen_und_fehleingaben() {
+        let (_d, a) = app(false, "");
+        vorrat_fuellen(&a);
+        let s = body(&get(&a, "/vorrat/1"));
+        assert!(s.contains("value=\"Bohnen\"") && s.contains("value=\"2026-11\""));
+        assert_eq!(get(&a, "/vorrat/99").status, 404);
+        assert_eq!(get(&a, "/vorrat/x").status, 404);
+
+        let f = vorrat_fassung(&a);
+        let r = post(
+            &a,
+            "/vorrat/1/speichern",
+            &format!("fassung={f}&name=Bohnen+wei%C3%9F&menge=3%2C5&einheit=kg&haltbar="),
+        );
+        assert_eq!(r.status, 303);
+        let datei = vorrat_datei(&a);
+        assert!(datei.contains("name = \"Bohnen weiß\"\nmenge = 3.5\neinheit = \"kg\"\n\n"));
+        // Alte Fassung: nichts schreiben.
+        let r = post(&a, "/vorrat/1/speichern", &format!("fassung={f}&name=X"));
+        assert_eq!(r.status, 409);
+        assert!(body(&r).contains("inzwischen geändert"));
+        assert_eq!(vorrat_datei(&a), datei);
+        let r = post(&a, "/vorrat/0/loeschen", &format!("fassung={f}"));
+        assert_eq!(r.status, 409);
+        assert_eq!(vorrat_datei(&a), datei);
+
+        // Fehleingaben: Meldung, Eingaben bleiben stehen, nichts geschrieben.
+        let f = vorrat_fassung(&a);
+        for (felder, meldung) in [
+            ("name=&menge=1", "Bitte einen Namen"),
+            ("name=Reis&menge=viel", "keine Zahl"),
+            ("name=Reis&menge=-2", "keine Zahl"),
+            ("name=Reis&haltbar=13%2F2027", "Monat und Jahr"),
+        ] {
+            let r = post(&a, "/vorrat/neu", felder);
+            assert_eq!(r.status, 400, "{felder}");
+            assert!(body(&r).contains(meldung), "{felder}");
+            let r = post(&a, "/vorrat/1/speichern", &format!("fassung={f}&{felder}"));
+            assert_eq!(r.status, 400, "{felder}");
+            assert!(body(&r).contains(meldung), "{felder}");
+        }
+        assert!(body(&post(&a, "/vorrat/neu", "name=Reis&menge=viel")).contains("value=\"viel\""));
+        assert_eq!(vorrat_datei(&a), datei);
+
+        let r = post(&a, "/vorrat/1/loeschen", &format!("fassung={f}"));
+        assert_eq!(r.kopfzeile("Location"), Some("/vorrat?entfernt=1"));
+        assert!(!vorrat_datei(&a).contains("Bohnen"));
+        assert!(body(&get(&a, "/vorrat")).contains("3 Einträge"));
+        let f = vorrat_fassung(&a);
+        assert_eq!(
+            post(&a, "/vorrat/7/loeschen", &format!("fassung={f}")).status,
+            404
+        );
+    }
+
+    #[test]
+    fn vorrat_kaputte_datei_und_nur_lesen() {
+        let (_d, a) = app(false, "");
+        vorrat_fuellen(&a);
+        let t = a.texte();
+        // Nur lesen: Liste ja, Formulare und Ändern nein.
+        let kopf = [HOST, FORM, (NUR_LESEN_KOPF, "1")];
+        let s = body(&a.handle(&t, "GET", "/vorrat", &kopf, b""));
+        assert!(
+            s.contains("Bohnen") && !s.contains("method=\"post\"") && !s.contains("/vorrat/1\"")
+        );
+        assert_eq!(a.handle(&t, "GET", "/vorrat/1", &kopf, b"").status, 403);
+        let k = format!("token={}&name=X", a.token);
+        assert_eq!(
+            a.handle(&t, "POST", "/vorrat/neu", &kopf, k.as_bytes())
+                .status,
+            403
+        );
+
+        // Von Hand kaputt gemacht: Grund zeigen, nichts überschreiben.
+        let pfad = a.ablage.ordner().join(vorrat::DATEI);
+        let kaputt = "[[eintrag]]\nname = \"Reis\"\nmenge = \"zwei\"\n";
+        std::fs::write(&pfad, kaputt).unwrap();
+        let r = get(&a, "/vorrat");
+        assert_eq!(r.status, 200);
+        let s = body(&r);
+        assert!(s.contains("lässt sich nicht lesen") && s.contains("nichts überschrieben"));
+        assert!(s.contains("menge") && !s.contains("method=\"post\""));
+        assert_eq!(post(&a, "/vorrat/neu", "name=Neu").status, 409);
+        assert_eq!(post(&a, "/vorrat/0/loeschen", "fassung=x").status, 409);
+        assert_eq!(get(&a, "/vorrat/0").status, 409);
+        assert_eq!(std::fs::read_to_string(&pfad).unwrap(), kaputt);
     }
 
     fn html_text(s: &str) -> String {

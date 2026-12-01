@@ -16,10 +16,13 @@ mod datum;
 mod http;
 mod listen;
 mod seiten;
+mod seiten_vorrat;
 mod server;
 mod texte;
 mod vorlagen;
+mod vorrat;
 mod wache;
+mod zahl;
 
 use std::io::Write;
 use std::net::SocketAddr;

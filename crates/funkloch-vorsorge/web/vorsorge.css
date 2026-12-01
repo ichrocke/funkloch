@@ -264,6 +264,49 @@ a.karte:hover { border-color: var(--text); color: var(--text); }
 .punkt.erledigt span { color: var(--muted); text-decoration: line-through; }
 .anmerkung { color: var(--muted); margin: var(--space) 0; }
 
+/* Tabellen (Vorräte, Geräte) */
+.tabelle { width: 100%; border-collapse: collapse; margin: calc(var(--space) * 2) 0 0; }
+.tabelle th {
+  text-align: left;
+  font-family: var(--vorsorge-display);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: calc(var(--line-width) * 2) solid var(--line);
+  padding: calc(var(--space) * 0.5) calc(var(--space) * 1.5) calc(var(--space) * 0.5) 0;
+}
+.tabelle td {
+  vertical-align: baseline;
+  border-bottom: var(--line-width) solid var(--line);
+  padding: calc(var(--space) * 0.75) calc(var(--space) * 1.5) calc(var(--space) * 0.75) 0;
+  overflow-wrap: break-word;
+}
+.tabelle th:last-child, .tabelle td:last-child { padding-right: 0; }
+.tabelle .rechts { text-align: right; }
+.tabelle td.wert { white-space: nowrap; }
+.tabelle td.name { font-weight: 500; }
+.tabelle .notiz { display: block; font-weight: 400; }
+.tabelle .aktion { text-align: right; font-size: var(--size-small); white-space: nowrap; }
+/* Zustand: Zeichen mit eigener Form und Text dazu – nie nur Farbe. */
+.zustand { display: inline-flex; align-items: center; gap: calc(var(--space) * 0.75); white-space: nowrap; font-size: var(--size-small); }
+.zustand .icon { width: 1.4em; height: 1.4em; }
+.zustand.abgelaufen { color: var(--warn); font-weight: 600; }
+.zustand.bald { color: var(--accent); font-weight: 600; }
+.zustand.ohne { color: var(--muted); }
+.summen .name { flex: 1 1 0; min-width: 0; font-weight: 500; }
+.summen .name .neben { font-weight: 400; margin-left: var(--space); }
+.summen .wert { color: var(--text); white-space: normal; text-align: right; }
+pre.grund { font-family: var(--vorsorge-mono); font-size: var(--size-small); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--space); }
+
+/* Formulare mit mehreren Feldern */
+.formular { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--space) * 1.5) calc(var(--space) * 2); max-width: var(--content-max); }
+.formular .breit { grid-column: 1 / -1; }
+.feld > label .marke { font-size: calc(var(--size-small) * 0.85); vertical-align: 0.1em; }
+.feld .neben { display: block; margin-top: calc(var(--space) * 0.5); }
+.filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(var(--space) * 1.5) calc(var(--space) * 2); margin: calc(var(--space) * 2) 0 0; }
+.filter .feld { flex: 0 1 calc(var(--space) * 26); }
+
 .foot p { margin: 0 0 calc(var(--space) * 0.5); }
 .foot {
   max-width: calc(var(--content-max) + var(--space) * 4);
@@ -281,6 +324,16 @@ a.karte:hover { border-color: var(--text); color: var(--text); }
   .karten { grid-template-columns: 1fr; }
   .felder { flex-wrap: wrap; }
   .felder input { flex: 1 0 100%; }
+  .formular { grid-template-columns: 1fr; }
+  /* Tabelle wird zur Liste: je Eintrag ein Block, Spaltenname vor dem Wert. */
+  .tabelle thead { display: none; }
+  .tabelle, .tabelle tbody, .tabelle tr, .tabelle td { display: block; }
+  .tabelle tr { border-bottom: var(--line-width) solid var(--line); padding: var(--space) 0; }
+  .tabelle td { border: 0; padding: calc(var(--space) * 0.125) 0; text-align: left; }
+  .tabelle td:empty { display: none; }
+  .tabelle td[data-spalte]::before { content: attr(data-spalte) ": "; color: var(--muted); font-family: var(--vorsorge-sans); font-size: var(--size-small); }
+  .tabelle td.name { font-size: calc(var(--size-body) * 1.1); }
+  .tabelle .rechts, .tabelle .aktion { text-align: left; }
 }
 
 /* Papier: schwarz auf weiß, nur der Inhalt, Kästchen zum Ankreuzen. */

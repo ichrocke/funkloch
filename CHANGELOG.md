@@ -30,6 +30,12 @@ das ganze Projekt.
   Markdown-Datei im Datenordner (`listen/<Name>.md`); von Hand geänderte Dateien bleiben
   erhalten, nicht lesbare werden nie überschrieben. Nur-Lesen-Modus für die Freigabe im
   Heimnetz. Entwurf und Datenablage: `docs/vorsorge.md`.
+- **Funkloch Vorsorge: Vorräte.** Einträge mit Name, Menge und Einheit, Kategorie, Ort,
+  „haltbar bis“ (Monat/Jahr) und Notiz in `vorrat.toml`. Sortierbar nach Haltbarkeit, Name,
+  Kategorie oder Ort; Zustand je Eintrag als Zeichen und Text („abgelaufen“, „läuft bald ab“
+  mit einstellbarer Vorwarnzeit, „haltbar“, „ohne Angabe“); Summen je Kategorie und Einheit;
+  Druckansicht. Eine von Hand geänderte Datei, die sich nicht lesen lässt, wird mit Grund
+  gemeldet und nie überschrieben.
 
 ## [0.3.4] – 2026-12-01
 

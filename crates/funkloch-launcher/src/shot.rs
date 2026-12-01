@@ -1,8 +1,9 @@
 //! Nur mit Cargo-Feature `screenshot`: Oberfläche ohne Bildschirmfreigabe als PNG rendern.
 //!
-//! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen]
+//! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen|stick]
 //! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
-//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul|freigabe|freigabe-erklaerung|helfer|fat32]`
+//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul|freigabe|freigabe-erklaerung|helfer|fat32|
+//! stick-auswahl|stick-laeuft|stick-fertig|stick-gefunden]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,
 //! speichert es und beendet das Programm. Das PNG schreiben wir selbst

@@ -339,6 +339,17 @@ impl CatalogLocation {
         self.base.scheme() == "file"
     }
 
+    /// Ordner, in dem `catalog.json` liegt – nur bei lokalen Quellen.
+    pub fn local_folder(&self) -> Option<PathBuf> {
+        if !self.is_local() {
+            return None;
+        }
+        self.base
+            .to_file_path()
+            .ok()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+    }
+
     /// Löst eine (ggf. relative) Adresse aus dem Katalog auf.
     ///
     /// Ein Katalog aus dem Netz darf nicht auf lokale Dateien (`file:`) zeigen.

@@ -2,6 +2,7 @@
 
 mod helper;
 mod share;
+mod stick;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -14,6 +15,7 @@ use funkloch_core::catalog::{
 use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::install::Installer;
 use funkloch_core::instance::{Acquired, InstanceLock};
+use funkloch_core::mirror::{Mirror, MirrorIndex};
 use funkloch_core::names::compare_versions;
 use funkloch_core::paths::{
     available_space, dir_size, filesystem_holds_file, filesystem_name, resolve_data_dir, DataDir,
@@ -37,6 +39,8 @@ enum View {
     Catalog,
     Sources,
     Settings,
+    /// „Auf USB-Stick weitergeben“ (aus der Bibliothek erreichbar, kein eigener Reiter).
+    Stick,
 }
 
 /// Verbindungszustand – Ergebnis des letzten Katalogabrufs aus dem Netz.
@@ -80,6 +84,8 @@ struct SourceView {
     status: SourceStatus,
     /// Die eingebaute Standardquelle.
     builtin: bool,
+    /// Lokale Quelle mit Spiegel (USB-Stick): welche Dateien dort liegen.
+    mirror: Option<MirrorIndex>,
 }
 
 /// Eine Meldung für die Nutzerin/den Nutzer plus technische Einzelheiten.
@@ -233,6 +239,8 @@ pub struct FunklochApp {
     share: share::ShareState,
     /// Helfer-Module (`uses`) und womit laufende Module gekoppelt sind.
     helpers: helper::HelperState,
+    /// Auf USB-Stick weitergeben.
+    stick: stick::StickState,
     /// Sperre auf das Datenverzeichnis (nur ein Launcher gleichzeitig).
     instance_lock: Option<InstanceLock>,
     /// Offener Ordner-Dialog.
@@ -305,6 +313,7 @@ impl FunklochApp {
             runner: Runner::default(),
             share: share::ShareState::default(),
             helpers: helper::HelperState::default(),
+            stick: stick::StickState::default(),
             instance_lock: lock,
             picker: None,
             search: String::new(),
@@ -351,6 +360,7 @@ impl FunklochApp {
         }
         app.installer = Some(installer);
         app.setup_self_update();
+        app.detect_stick();
         app.reload_state();
         style::apply_choice(&cc.egui_ctx, app.state.settings.theme);
         // Beim Start im Hintergrund nachsehen – außer, das ist ausgeschaltet.
@@ -376,6 +386,7 @@ impl FunklochApp {
             Some("katalog") => View::Catalog,
             Some("quellen") => View::Sources,
             Some("einstellungen") => View::Settings,
+            Some("stick") => View::Stick,
             _ => self.view,
         };
         if let Some(q) = a.search {
@@ -393,6 +404,7 @@ impl FunklochApp {
         let Some(state) = self.shot_state.clone() else {
             return;
         };
+        self.shot_stick(&state);
         match state.as_str() {
             // Echt: Wiki und Karte starten, dann die Freigabe (ohne Rückfrage).
             "freigabe" => {
@@ -639,10 +651,17 @@ impl FunklochApp {
                     }
                 }
             };
+            let mirror = match (&source, &status) {
+                (Source::LocalFolder { .. }, SourceStatus::Ok(vc)) => {
+                    Mirror::for_location(&vc.location).map(|m| m.scan())
+                }
+                _ => None,
+            };
             views.push(SourceView {
                 source,
                 status,
                 builtin,
+                mirror,
             });
         }
         self.sources = views;
@@ -1168,7 +1187,9 @@ impl FunklochApp {
                     (View::Sources, "nav-sources"),
                     (View::Settings, "nav-settings"),
                 ] {
-                    if style::tab(ui, self.view == view, &self.loc.tr(key)).clicked() {
+                    let selected =
+                        self.view == view || (view == View::Library && self.view == View::Stick);
+                    if style::tab(ui, selected, &self.loc.tr(key)).clicked() {
                         self.view = view;
                     }
                 }
@@ -1328,9 +1349,19 @@ impl FunklochApp {
         let Some(installer) = &self.installer else {
             return;
         };
-        ui.heading(self.loc.tr("library-title"));
         let total: u64 = self.sizes.values().sum();
         let is_empty = self.state.modules.is_empty() && self.state.packs.is_empty();
+        let mut to_stick = false;
+        ui.horizontal(|ui| {
+            ui.heading(self.loc.tr("library-title"));
+            if !is_empty {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    to_stick = style::secondary(ui, true, &self.loc.tr("stick-open"))
+                        .on_hover_text(self.loc.tr("stick-open-hint"))
+                        .clicked();
+                });
+            }
+        });
         if !is_empty {
             let mut line = self.loc.tr_args(
                 "library-storage",
@@ -1409,6 +1440,9 @@ impl FunklochApp {
         }
         self.library_open = open_map;
         self.info_open = info;
+        if to_stick {
+            self.stick_open();
+        }
         if let Some(id) = acts.start {
             self.start_module(&id);
         }
@@ -1914,6 +1948,7 @@ impl FunklochApp {
                         &scope_m,
                         &mut info,
                         false,
+                        sv.mirror.as_ref(),
                     ) {
                         action = Some(c);
                     }
@@ -2015,6 +2050,7 @@ impl FunklochApp {
                             &scope_p,
                             &mut info,
                             module.is_none(),
+                            sv.mirror.as_ref(),
                         ) {
                             action = Some(c);
                         }
@@ -2096,6 +2132,7 @@ impl FunklochApp {
         scope: &str,
         info: &mut Option<(String, String)>,
         show_needs: bool,
+        stick: Option<&MirrorIndex>,
     ) -> Option<Confirm> {
         let lang = self.loc.lang();
         let (id, name, description, version) = match &offer {
@@ -2108,6 +2145,8 @@ impl FunklochApp {
             Offer::Pack(..) => self.state.packs.get(id).map(|p| p.version.as_str()),
         };
         let update = installed_version.is_some_and(|v| compare_versions(version, v).is_gt());
+        // Älterer Stand (z. B. vom Stick) als installiert: nie zurückstufen.
+        let older = installed_version.is_some_and(|v| compare_versions(version, v).is_lt());
         let label = display_name(name, id, lang);
         // Module, die es für dieses System nicht gibt: Fehlertext statt Schaltfläche.
         let unavailable = match (&offer, &self.installer) {
@@ -2119,14 +2158,36 @@ impl FunklochApp {
             Offer::Pack(p, _) => Some(p.total_size()),
         };
         let size_text = size.map_or(String::new(), |s| format::size(&self.loc, s));
-        let sub = if unavailable.is_some() {
+        // Stick-Quelle: Liegt alles, was die Installation braucht, auf dem Stick?
+        let on_stick = stick.map(|idx| match &offer {
+            Offer::Module(m, _) => {
+                funkloch_core::platform::select_build(&m.builds).is_some_and(|(_, f)| idx.has(f))
+            }
+            Offer::Pack(p, _) => idx.has_all(p.files.iter()),
+        });
+        let main = if unavailable.is_some() {
             Some((self.loc.tr("row-unavailable"), true))
         } else if update {
             Some((self.loc.tr("row-update"), false))
+        } else if older {
+            Some((self.loc.tr("row-newer-installed"), false))
         } else if is_module {
             Some((self.loc.tr("kind-module"), false))
         } else {
             None
+        };
+        let stick_text = on_stick.map(|on| {
+            self.loc.tr(if on {
+                "row-on-stick"
+            } else {
+                "row-not-on-stick"
+            })
+        });
+        let sub = match (main, stick_text) {
+            (Some((t, w)), Some(s)) => Some((format!("{t} · {s}"), w)),
+            (Some(m), None) => Some(m),
+            (None, Some(s)) => Some((s, false)),
+            (None, None) => None,
         };
         let (info_label, info_hint) = self.row_info_texts();
         self.force_info(info, scope, id);
@@ -2621,8 +2682,10 @@ impl FunklochApp {
         };
         self.picker = None;
         let for_share = std::mem::take(&mut self.share.picking_folder);
+        let for_stick = std::mem::take(&mut self.stick.picking);
         match result {
             crate::picker::Picked::Folder(path) if for_share => self.share_folder_picked(path),
+            crate::picker::Picked::Folder(path) if for_stick => self.stick_target_picked(path),
             crate::picker::Picked::Folder(path) => {
                 self.path_input = path.display().to_string();
                 self.add_source(path);
@@ -2675,6 +2738,7 @@ impl eframe::App for FunklochApp {
         self.poll_modules();
         self.sync_share();
         self.poll_picker();
+        self.poll_stick();
         #[cfg(feature = "screenshot")]
         self.shot_stage();
         if self.runner.any_active() {
@@ -2691,10 +2755,18 @@ impl eframe::App for FunklochApp {
                 .frame(style::panel_frame(ui))
                 .show(ui, |ui| self.bottom_bar(ui));
         }
+        if self.stick_selecting() {
+            egui::Panel::bottom("stick-bottom")
+                .frame(style::panel_frame(ui))
+                .show(ui, |ui| {
+                    style::bar_frame(ui).show(ui, |ui| self.stick_bottom(ui));
+                });
+        }
         egui::CentralPanel::default()
             .frame(style::central_frame(ui))
             .show(ui, |ui| {
                 self.update_banner(ui);
+                self.stick_found_banner(ui);
                 ui.add_space(style::space(1.0));
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
@@ -2703,6 +2775,7 @@ impl eframe::App for FunklochApp {
                         View::Catalog => self.catalog_view(ui),
                         View::Sources => self.sources_view(ui),
                         View::Settings => self.settings_view(ui),
+                        View::Stick => self.stick_view(ui),
                     });
             });
         self.confirm_dialog(&ctx);

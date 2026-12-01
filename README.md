@@ -29,6 +29,12 @@ Die Kartendaten stehen unter der ODbL 1.0 (© OpenStreetMap-Mitwirkende); die Na
 
 Oben gibt es ein Suchfeld: Es findet Artikel, deren Titel mit dem Eingegebenen beginnt (Groß- und Kleinschreibung egal). Eine Suche im ganzen Text gibt es noch nicht. Die Wikipedia-Inhalte stehen unter CC BY-SA 4.0 (Wikipedia-Autorinnen und -Autoren); der Hinweis steht unter jedem Artikel. Funkloch Wiki lädt beim Lesen nichts aus dem Internet.
 
+## Auf einem USB-Stick weitergeben
+
+In der **Bibliothek** auf **„Auf USB-Stick weitergeben …“** klicken, den Stick (oder einen Ordner darauf) wählen und ankreuzen, was mit soll – vorbelegt ist alles, was du installiert hast. Funkloch schreibt sich selbst für Windows, macOS und Linux, die Programme und die Inhalte auf den Stick. Programme lädt es dafür aus dem Internet; installierte Inhalte kopiert es. Bricht das Schreiben ab, geht es beim nächsten Mal weiter.
+
+Wer den Stick bekommt, öffnet den Ordner **„Funkloch installieren“**, entpackt das Archiv für sein System (steht in `LIESMICH.txt`), startet Funkloch und wählt unter **Quellen** den Stick. Im Katalog steht dann „Auf dem Stick“ – installieren geht ohne Internet. Alles wird wie sonst geprüft (Signatur und SHA-256). Für Fortgeschrittene: `funkloch-pack stick --help`; Technik: [docs/stick.md](docs/stick.md).
+
 Hinweis für USB-Sticks: Große Pakete (über 4 GB, z. B. „Alle Artikel“) passen nicht auf Sticks mit dem Dateisystem FAT32.
 
 Unter Linux öffnet „Ordner wählen …“ (bei den Quellen) das Auswahlfenster über das XDG-Desktop-Portal (bei GNOME und KDE vorhanden) oder `zenity`. Fehlt beides, gibst Du den Pfad einfach ein.

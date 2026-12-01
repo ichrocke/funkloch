@@ -15,6 +15,12 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Auf USB-Stick weitergeben: In der Bibliothek schreibt „Auf USB-Stick weitergeben …“
+  Funkloch für alle Systeme sowie ausgewählte Programme und Inhalte auf einen Stick.
+  Andere installieren davon ohne Internet; geprüft wird wie immer (Signatur, SHA-256).
+  Startet Funkloch vom Stick, schlägt es ihn als Quelle vor. `funkloch-pack stick`
+  erzeugt denselben Ordner auf der Kommandozeile.
+- Ein älterer Katalog (z. B. vom Stick) stuft installierte Programme nie zurück.
 - Launcher: Die KI schlägt in Wikipedia nach, wenn das Wiki beim Start läuft; in der
   Bibliothek steht, ob die Kopplung besteht. Module können über `uses` in `module.toml`
   andere Module als Helfer nutzen.

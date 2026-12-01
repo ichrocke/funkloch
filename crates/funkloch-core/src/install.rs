@@ -23,6 +23,7 @@ use sha2::{Digest, Sha256};
 use crate::catalog::{CatalogLocation, FileRef, ModuleEntry, PackEntry, Resolved};
 use crate::error::{Error, Result};
 use crate::manifest::{ModuleManifest, MANIFEST_FILE};
+use crate::mirror::Mirror;
 use crate::names::{compare_versions, validate_id, validate_version};
 use crate::net::{part_path, Net};
 use crate::paths::DataDir;
@@ -42,6 +43,11 @@ pub trait Progress {
     fn is_cancelled(&self) -> bool {
         false
     }
+    /// Beginn der Datei `index` (ab 0) von `count`, z. B. beim Schreiben eines
+    /// Sticks. `label` ist der Dateiname.
+    fn step(&mut self, index: usize, count: usize, label: &str) {
+        let _ = (index, count, label);
+    }
 }
 
 /// Fortschritt ohne Rückmeldung.
@@ -50,10 +56,10 @@ pub struct NoProgress;
 impl Progress for NoProgress {}
 
 /// Zählt den Gesamtfortschritt über mehrere Dateien.
-struct Tracker<'a> {
-    sink: &'a mut dyn Progress,
-    done: u64,
-    total: u64,
+pub(crate) struct Tracker<'a> {
+    pub(crate) sink: &'a mut dyn Progress,
+    pub(crate) done: u64,
+    pub(crate) total: u64,
 }
 
 /// Berechnet SHA-256 und Größe einer Datei (gestreamt).
@@ -75,7 +81,7 @@ pub fn hash_file(path: &Path) -> Result<(String, u64)> {
 
 /// Kopiert `src` nach `dst` und prüft dabei Größe und SHA-256.
 /// Bei jedem Fehler wird `dst` wieder gelöscht.
-fn copy_verified(
+pub(crate) fn copy_verified(
     src: &Path,
     dst: &Path,
     expected: &FileRef,
@@ -172,9 +178,9 @@ pub(crate) fn remove_path(p: &Path) {
 }
 
 /// Fortschritt einer einzelnen Datei in den Gesamtfortschritt umrechnen.
-struct Offset<'a, 'b> {
-    tracker: &'a mut Tracker<'b>,
-    base: u64,
+pub(crate) struct Offset<'a, 'b> {
+    pub(crate) tracker: &'a mut Tracker<'b>,
+    pub(crate) base: u64,
 }
 
 impl Progress for Offset<'_, '_> {
@@ -189,27 +195,65 @@ impl Progress for Offset<'_, '_> {
     }
 }
 
+/// Woher eine Datei aus dem Katalog kommt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Located {
+    /// Lokale Datei (Spiegel oder relative Adresse) oder Adresse im Netz.
+    pub(crate) source: Resolved,
+    /// Die Quelle hat einen Spiegel (Stick), in dem die Datei aber fehlt.
+    pub(crate) missing_on_stick: bool,
+}
+
+/// Sucht eine Datei: bei lokalen Quellen mit Spiegel zuerst dort (über die
+/// SHA-256 aus dem signierten Katalog), sonst über ihre Adresse.
+pub(crate) fn locate(location: &CatalogLocation, file: &FileRef) -> Result<Located> {
+    let mirror = Mirror::for_location(location);
+    if let Some(p) = mirror.as_ref().and_then(|m| m.find(file)) {
+        return Ok(Located {
+            source: Resolved::Local(p),
+            missing_on_stick: false,
+        });
+    }
+    Ok(Located {
+        source: location.resolve(&file.url)?,
+        missing_on_stick: mirror.is_some(),
+    })
+}
+
 /// Holt eine Datei aus dem Katalog nach `dst` – kopiert (lokal) oder lädt sie
 /// herunter (HTTPS, mit Fortsetzen) – und prüft Größe und SHA-256.
 fn fetch_verified(
     net: &Net,
     downloads: &Path,
-    source: &Resolved,
+    located: &Located,
     dst: &Path,
     expected: &FileRef,
     label: &str,
     tracker: &mut Tracker<'_>,
 ) -> Result<()> {
-    match source {
+    match &located.source {
         Resolved::Local(src) => copy_verified(src, dst, expected, label, tracker),
         Resolved::Remote(url) => {
             let part = part_path(downloads, expected);
             let base = tracker.done;
             let mut offset = Offset { tracker, base };
-            net.download(url, expected, label, &part, &mut offset)?;
+            net.download(url, expected, label, &part, &mut offset)
+                .map_err(|e| not_on_stick(e, located, label))?;
             tracker.done = base + expected.size;
             std::fs::rename(&part, dst).map_err(|e| Error::io(dst, e))
         }
+    }
+}
+
+/// Fehlt eine Datei auf dem Stick und gibt es kein Netz, sagt die Meldung das
+/// deutlich („Diese Datei ist nicht auf dem Stick“) statt nur „offline“.
+pub(crate) fn not_on_stick(e: Error, located: &Located, label: &str) -> Error {
+    match e {
+        Error::Offline { detail, .. } if located.missing_on_stick => Error::NotOnStick {
+            file: label.to_string(),
+            detail,
+        },
+        other => other,
     }
 }
 
@@ -222,7 +266,7 @@ pub(crate) fn fetch_file(
     dst: &Path,
     progress: &mut dyn Progress,
 ) -> Result<()> {
-    let source = location.resolve(&file.url)?;
+    let source = locate(location, file)?;
     let label = file.file_name().unwrap_or_else(|_| file.url.clone());
     let mut tracker = Tracker {
         sink: progress,
@@ -548,7 +592,17 @@ impl Installer {
                 platform: current_platform_label().to_string(),
             })?;
         let kind = archive_kind(&file.url)?;
-        let src = location.resolve(&file.url)?;
+        // Kein Zurückstufen: Ein älterer (z. B. vom Stick stammender) Katalog
+        // darf ein installiertes Programm nicht durch eine ältere Version ersetzen.
+        if let Some(installed) = State::load(&self.data)?.modules.get(&entry.id) {
+            if compare_versions(&entry.version, &installed.version).is_lt() {
+                return Err(Error::NotNewer {
+                    current: installed.version.clone(),
+                    offered: entry.version.clone(),
+                });
+            }
+        }
+        let src = locate(location, file)?;
 
         let downloads = self.data.downloads_dir();
         let job = format!("module-{}-{}", entry.id, entry.version);
@@ -647,7 +701,7 @@ impl Installer {
         // Erst alle Quellen auflösen, damit Fehler früh auffallen.
         let mut sources = Vec::with_capacity(entry.files.len());
         for f in &entry.files {
-            sources.push((f, f.file_name()?, location.resolve(&f.url)?));
+            sources.push((f, f.file_name()?, locate(location, f)?));
         }
 
         let downloads = self.data.downloads_dir();

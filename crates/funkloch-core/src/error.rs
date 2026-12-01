@@ -260,6 +260,41 @@ pub enum Error {
         /// Letzte Zeilen der Fehlerausgabe.
         log: String,
     },
+    /// Die Datei liegt nicht im Spiegel des USB-Sticks, und aus dem Netz ließ
+    /// sie sich nicht laden (keine Verbindung).
+    #[error("{file} is not on the stick and could not be downloaded: {detail}")]
+    NotOnStick {
+        /// Dateiname.
+        file: String,
+        /// Technische Einzelheiten (Netzfehler).
+        detail: String,
+    },
+    /// Auf dem Ziel ist nicht genug Platz frei.
+    #[error("not enough space: {needed} bytes needed, {free} bytes free")]
+    NotEnoughSpace {
+        /// Benötigte Bytes.
+        needed: u64,
+        /// Freie Bytes.
+        free: u64,
+    },
+    /// Die Datei ist zu groß für das Dateisystem des Ziels (FAT32: höchstens 4 GiB − 1 Byte).
+    #[error("{file} is too large for a FAT file system")]
+    TooLargeForFat {
+        /// Dateiname.
+        file: String,
+    },
+    /// Im Zielordner liegt eine `catalog.json`, die kein Funkloch-Katalog ist.
+    #[error("{path} contains a catalog.json that is not a Funkloch catalog")]
+    StickTargetForeign {
+        /// Zielordner.
+        path: PathBuf,
+    },
+    /// Ein Modul oder Paket steht nicht im Katalog.
+    #[error("{id} is not in the catalog")]
+    NotInCatalog {
+        /// ID.
+        id: String,
+    },
 }
 
 impl Error {
@@ -307,6 +342,11 @@ impl Error {
         "error-module-start-failed",
         "error-module-not-ready",
         "error-module-exited",
+        "error-not-on-stick",
+        "error-not-enough-space",
+        "error-too-large-for-fat",
+        "error-stick-target-foreign",
+        "error-not-in-catalog",
     ];
 
     /// Hilfsfunktion: I/O-Fehler mit Pfad versehen.
@@ -371,6 +411,11 @@ impl Error {
             Error::ModuleStartFailed { .. } => "error-module-start-failed",
             Error::ModuleNotReady { .. } => "error-module-not-ready",
             Error::ModuleExited { .. } => "error-module-exited",
+            Error::NotOnStick { .. } => "error-not-on-stick",
+            Error::NotEnoughSpace { .. } => "error-not-enough-space",
+            Error::TooLargeForFat { .. } => "error-too-large-for-fat",
+            Error::StickTargetForeign { .. } => "error-stick-target-foreign",
+            Error::NotInCatalog { .. } => "error-not-in-catalog",
         }
     }
 
@@ -402,9 +447,17 @@ impl Error {
                 ("expected", expected.to_string()),
                 ("actual", actual.to_string()),
             ],
-            Error::HashMismatch { file } | Error::ArchiveUnsupported { file } => {
+            Error::HashMismatch { file }
+            | Error::ArchiveUnsupported { file }
+            | Error::NotOnStick { file, .. }
+            | Error::TooLargeForFat { file } => {
                 vec![("file", file.clone())]
             }
+            Error::NotEnoughSpace { needed, free } => {
+                vec![("needed", needed.to_string()), ("free", free.to_string())]
+            }
+            Error::StickTargetForeign { path } => vec![("path", path.display().to_string())],
+            Error::NotInCatalog { id } => vec![("id", id.clone())],
             Error::ManifestMismatch {
                 field,
                 expected,

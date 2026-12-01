@@ -11,6 +11,8 @@
 //! - [`install`] – atomare Installation mit SHA-256-Prüfung
 //! - [`net`] – HTTPS: Katalog laden, Downloads mit Fortsetzen
 //! - [`selfupdate`] – Selbstaktualisierung des Launchers
+//! - [`mirror`] – Spiegel neben einem lokalen Katalog lesen (USB-Stick)
+//! - [`stick`] – Spiegel schreiben (Funkloch auf einen USB-Stick)
 //! - [`manifest`] – `module.toml`
 //! - [`share`] – Freigabe im Heimnetz (`funkloch-freigabe`)
 //! - [`i18n`] – Übersetzungen (Fluent)
@@ -29,6 +31,7 @@ pub mod install;
 pub mod instance;
 pub mod launch;
 pub mod manifest;
+pub mod mirror;
 pub mod names;
 pub mod net;
 pub mod paths;
@@ -37,6 +40,7 @@ pub mod selfupdate;
 pub mod share;
 pub mod signature;
 pub mod state;
+pub mod stick;
 pub mod theme;
 pub mod trusted_keys;
 

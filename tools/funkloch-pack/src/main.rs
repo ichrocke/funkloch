@@ -11,6 +11,9 @@
 //!   prüfen und als Moduleintrag in einen Katalog schreiben
 //! - `packs`: Paketeinträge aus einer Vorlage (z. B. `catalog/catalog.base.json`)
 //!   in einen Katalog übernehmen
+//! - `stick`: USB-Stick-Ordner schreiben (geprüfter Katalog, Programme für alle
+//!   Plattformen, Inhalte, Launcher-Archive; siehe `docs/stick.md`) – dieselbe
+//!   Funktion wie „Auf USB-Stick weitergeben …“ im Launcher
 //!
 //! Meldungen kommen aus `i18n/de.ftl`; die Hilfetexte von `--help` stehen
 //! (wie bei clap üblich) direkt im Code.
@@ -172,6 +175,42 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Schreibt einen USB-Stick-Ordner, von dem andere Funkloch ohne Internet
+    /// installieren: den geprüften Katalog unverändert samt Signatur, die
+    /// gewählten Programme (für alle Plattformen im Katalog) und Inhalte als
+    /// dateien/<sha256> und die Launcher-Archive nach „Funkloch installieren/“.
+    ///
+    /// Bricht es ab, setzt ein erneuter Aufruf fort; fertige Dateien werden
+    /// nur geprüft. Fremde Dateien im Zielordner bleiben unberührt.
+    Stick {
+        /// Katalog: Ordner mit catalog.json und catalog.json.sig, die
+        /// catalog.json selbst oder eine https-Adresse.
+        #[arg(long)]
+        katalog: String,
+        /// Zielordner (z. B. der USB-Stick).
+        #[arg(long)]
+        ziel: PathBuf,
+        /// Programme (Modul-IDs, durch Komma getrennt).
+        #[arg(long = "programme", value_delimiter = ',')]
+        programme: Vec<String>,
+        /// Inhalte (Paket-IDs, durch Komma getrennt).
+        #[arg(long, value_delimiter = ',')]
+        inhalte: Vec<String>,
+        /// Alle Programme des Katalogs.
+        #[arg(long)]
+        alle_programme: bool,
+        /// Ohne die Launcher-Archive.
+        #[arg(long)]
+        ohne_launcher: bool,
+        /// Datenverzeichnis, dessen installierte Inhalte statt eines Downloads
+        /// verwendet werden (erneut gegen die SHA-256 geprüft).
+        #[arg(long)]
+        daten: Option<PathBuf>,
+        /// Zusätzlicher öffentlicher Schlüssel (Datei oder Text), dem beim
+        /// Prüfen des Katalogs vertraut wird (Standard: nur eingebaute).
+        #[arg(long)]
+        public: Option<String>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -288,11 +327,7 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
             sig,
         } => {
             let keys = match public {
-                Some(p) => {
-                    let path = Path::new(&p);
-                    let text = if path.is_file() { read_text(path)? } else { p };
-                    vec![signature::decode_public_key(&text)?]
-                }
+                Some(p) => vec![read_public_key(&p)?],
                 None => trusted_keys::builtin_keys(),
             };
             let raw = std::fs::read(&catalog).map_err(|e| Error::io(&catalog, e))?;
@@ -419,6 +454,34 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
             );
             Ok(())
         }
+        Command::Stick {
+            katalog,
+            ziel,
+            programme,
+            inhalte,
+            alle_programme,
+            ohne_launcher,
+            daten,
+            public,
+        } => {
+            let mut keys = trusted_keys::builtin_keys();
+            if let Some(p) = public {
+                keys.push(read_public_key(&p)?);
+            }
+            stick_command(
+                loc,
+                &StickArgs {
+                    katalog,
+                    ziel,
+                    programme,
+                    inhalte,
+                    alle_programme,
+                    launcher: !ohne_launcher,
+                    daten,
+                },
+                &keys,
+            )
+        }
         Command::Hash { file } => {
             let (sha, size) = install::hash_file(&file)?;
             println!("sha256 {sha}");
@@ -426,6 +489,151 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
             println!("{{ \"sha256\": \"{sha}\", \"size\": {size} }}");
             Ok(())
         }
+    }
+}
+
+/// Öffentlicher Schlüssel als Datei oder als Text.
+fn read_public_key(p: &str) -> funkloch_core::Result<funkloch_core::VerifyingKey> {
+    let path = Path::new(p);
+    let text = if path.is_file() {
+        read_text(path)?
+    } else {
+        p.to_string()
+    };
+    signature::decode_public_key(&text)
+}
+
+/// Angaben für `stick`.
+struct StickArgs {
+    katalog: String,
+    ziel: PathBuf,
+    programme: Vec<String>,
+    inhalte: Vec<String>,
+    alle_programme: bool,
+    launcher: bool,
+    daten: Option<PathBuf>,
+}
+
+/// Fortschritt auf der Konsole: eine Zeile je Datei.
+struct ConsoleProgress;
+
+impl install::Progress for ConsoleProgress {
+    fn step(&mut self, index: usize, count: usize, label: &str) {
+        eprintln!("[{}/{count}] {label}", index + 1);
+    }
+}
+
+/// Ganze Megabyte (aufgerundet) für die Konsole.
+fn mb(bytes: u64) -> u64 {
+    bytes.div_ceil(1_000_000)
+}
+
+fn stick_command(
+    loc: &Localizer,
+    a: &StickArgs,
+    keys: &[funkloch_core::VerifyingKey],
+) -> funkloch_core::Result<()> {
+    use funkloch_core::catalog::{load_local_catalog, load_remote_catalog, CATALOG_FILE};
+    use funkloch_core::net::{Net, NetOptions};
+    use funkloch_core::stick;
+
+    // Debug-Builds (Tests, Entwicklung) dürfen einen lokalen Test-Server über http nutzen.
+    let net = Net::new(NetOptions {
+        allow_loopback_http: cfg!(debug_assertions),
+        ..Default::default()
+    });
+    let lower = a.katalog.to_ascii_lowercase();
+    let vc = if lower.starts_with("https://") || lower.starts_with("http://") {
+        load_remote_catalog(&net, &a.katalog, keys)?
+    } else {
+        let p = PathBuf::from(&a.katalog);
+        let dir = if p.file_name().is_some_and(|n| n == CATALOG_FILE) && p.is_file() {
+            p.parent().map(Path::to_path_buf).unwrap_or_default()
+        } else {
+            p
+        };
+        load_local_catalog(&dir, keys)?
+    };
+    let installed = match &a.daten {
+        Some(d) => {
+            if !d.is_dir() {
+                return Err(Error::io(d, std::io::ErrorKind::NotFound.into()));
+            }
+            let data = funkloch_core::paths::DataDir::open(d)?;
+            let state = funkloch_core::state::State::load(&data)?;
+            Some((data, state))
+        }
+        None => None,
+    };
+    let selection = stick::Selection {
+        modules: if a.alle_programme {
+            vc.catalog.modules.iter().map(|m| m.id.clone()).collect()
+        } else {
+            a.programme.clone()
+        },
+        packs: a.inhalte.clone(),
+        launcher: a.launcher,
+    };
+    let plan = stick::plan(
+        &vc.catalog,
+        &selection,
+        installed.as_ref().map(|(d, s)| (d, s)),
+    )?;
+    let check = stick::check_target(&plan, &a.ziel);
+    println!(
+        "{}",
+        loc.tr_args(
+            "pack-stick-plan",
+            &[
+                ("count", Arg::from(plan.items.len())),
+                ("needed", Arg::from(mb(check.needed))),
+                (
+                    "free",
+                    Arg::from(check.free.map_or("?".to_string(), |f| mb(f).to_string())),
+                ),
+            ]
+        )
+    );
+    for &i in &check.too_large {
+        println!(
+            "{}",
+            loc.error(&Error::TooLargeForFat {
+                file: plan.items[i].name.clone(),
+            })
+        );
+    }
+    let report = stick::write(&net, &vc, &plan, &a.ziel, &mut ConsoleProgress)?;
+    let ok = report.outcomes.iter().filter(|o| o.ok()).count();
+    println!(
+        "{}",
+        loc.tr_args(
+            "pack-stick-done",
+            &[
+                ("path", Arg::from(a.ziel.display().to_string())),
+                ("ok", Arg::from(ok)),
+                ("total", Arg::from(plan.items.len())),
+            ]
+        )
+    );
+    let mut first_error = None;
+    for (item, outcome) in plan.items.iter().zip(report.outcomes) {
+        if let stick::Outcome::Failed(e) = outcome {
+            println!(
+                "{}",
+                loc.tr_args(
+                    "pack-stick-missing",
+                    &[
+                        ("file", Arg::from(item.name.clone())),
+                        ("reason", Arg::from(loc.error(&e))),
+                    ]
+                )
+            );
+            first_error.get_or_insert(e);
+        }
+    }
+    match first_error {
+        Some(e) => Err(e),
+        None => Ok(()),
     }
 }
 
@@ -648,6 +856,9 @@ mod tests {
             "pack-launcher-done",
             "pack-module-done",
             "pack-packs-done",
+            "pack-stick-plan",
+            "pack-stick-done",
+            "pack-stick-missing",
         ] {
             assert!(loc.has(key), "{key} fehlt in i18n/de.ftl");
         }
@@ -944,6 +1155,124 @@ mod tests {
             url.starts_with("https://download.kiwix.org/")
                 || url.starts_with("https://funkloch.chaosinstitut.de/karten/")
         }));
+    }
+
+    #[test]
+    fn stick_from_local_catalog() {
+        let loc = Localizer::new("de", FTL_DE).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("quelle");
+        std::fs::create_dir_all(&src).unwrap();
+        module_tar(
+            &src.join("funkloch-wiki-linux-x86_64.tar.gz"),
+            "funkloch-wiki",
+            "0.2.0",
+            "funkloch-wiki",
+        );
+        module_tar(
+            &src.join("funkloch-wiki-linux-aarch64.tar.gz"),
+            "funkloch-wiki",
+            "0.2.0",
+            "funkloch-wiki",
+        );
+        std::fs::write(src.join("funkloch-linux-x86_64.tar.gz"), b"launcher").unwrap();
+        std::fs::write(src.join("wiki.zim"), b"ZIM-Inhalt").unwrap();
+        let cat_path = src.join("catalog.json");
+        run(
+            Command::Launcher {
+                dir: src.clone(),
+                version: "0.9.0".into(),
+                catalog: None,
+                name: "Test".into(),
+                base_url: None,
+                out: cat_path.clone(),
+            },
+            &loc,
+        )
+        .unwrap();
+        run(
+            Command::Module {
+                dir: src.clone(),
+                id: "funkloch-wiki".into(),
+                version: "0.2.0".into(),
+                name: "Funkloch Wiki".into(),
+                description: String::new(),
+                min_launcher: None,
+                catalog: Some(cat_path.clone()),
+                base_url: None,
+                out: cat_path.clone(),
+            },
+            &loc,
+        )
+        .unwrap();
+        let mut cat = Catalog::from_json(&std::fs::read(&cat_path).unwrap()).unwrap();
+        let (sha256, size) = install::hash_file(&src.join("wiki.zim")).unwrap();
+        cat.packs.push(funkloch_core::catalog::PackEntry {
+            id: "wiki-test".into(),
+            module: "funkloch-wiki".into(),
+            name: Default::default(),
+            description: Default::default(),
+            version: "1".into(),
+            language: None,
+            files: vec![FileRef {
+                url: "wiki.zim".into(),
+                sha256,
+                size,
+            }],
+            license: "CC0".into(),
+            source: None,
+            attribution: None,
+        });
+        write_catalog(&mut cat, &cat_path).unwrap();
+        let key = signature::generate_signing_key().unwrap();
+        let raw = std::fs::read(&cat_path).unwrap();
+        std::fs::write(src.join(SIGNATURE_FILE), signature::sign(&key, &raw)).unwrap();
+        let public = signature::encode_public_key(&key.verifying_key());
+
+        let ziel = tmp.path().join("STICK");
+        let stick = |public: Option<String>, inhalte: Vec<String>| {
+            run(
+                Command::Stick {
+                    katalog: cat_path.display().to_string(),
+                    ziel: ziel.clone(),
+                    programme: vec![],
+                    inhalte,
+                    alle_programme: true,
+                    ohne_launcher: false,
+                    daten: None,
+                    public,
+                },
+                &loc,
+            )
+        };
+        // Ohne passenden Schlüssel: abgelehnt, nichts geschrieben.
+        assert!(matches!(
+            stick(None, vec!["wiki-test".into()]),
+            Err(Error::SignatureInvalid)
+        ));
+        assert!(!ziel.exists());
+        // Unbekannte ID.
+        assert!(matches!(
+            stick(Some(public.clone()), vec!["gibtsnicht".into()]),
+            Err(Error::NotInCatalog { .. })
+        ));
+        stick(Some(public.clone()), vec!["wiki-test".into()]).unwrap();
+        assert_eq!(std::fs::read(ziel.join("catalog.json")).unwrap(), raw);
+        assert!(ziel
+            .join("Funkloch installieren/funkloch-linux-x86_64.tar.gz")
+            .is_file());
+        assert!(ziel.join("Funkloch installieren/LIESMICH.txt").is_file());
+        let pack = &Catalog::from_json(&raw).unwrap().packs[0];
+        assert_eq!(
+            std::fs::read(ziel.join("dateien").join(&pack.files[0].sha256)).unwrap(),
+            b"ZIM-Inhalt"
+        );
+        // Die beiden Programm-Archive sind hier byteweise gleich → nur einmal
+        // im Spiegel; dazu der Inhalt und die Übersicht.
+        assert_eq!(std::fs::read_dir(ziel.join("dateien")).unwrap().count(), 3);
+        // Der Stick ist selbst wieder eine gültige Quelle.
+        stick(Some(public), vec!["wiki-test".into()]).unwrap();
+        funkloch_core::catalog::load_local_catalog(&ziel, &[key.verifying_key()]).unwrap();
     }
 
     #[test]

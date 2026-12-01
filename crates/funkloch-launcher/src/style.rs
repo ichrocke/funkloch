@@ -645,6 +645,112 @@ pub fn list_row(ui: &mut egui::Ui, r: &ListRow<'_>, action: impl FnOnce(&mut egu
     clicked
 }
 
+/// Inhalt einer Auswahlzeile (Ankreuzfeld, Name, Größe).
+pub struct CheckRow<'a> {
+    /// Eindeutig unter den Zeilen (für Widget-Kennungen).
+    pub key: &'a str,
+    pub name: &'a str,
+    /// Programm (größer, mit Fläche) oder Inhalt (schlichte Zeile).
+    pub program: bool,
+    /// Zweite Zeile: Text und ob Warnfarbe.
+    pub sub: Option<(&'a str, bool)>,
+    pub size: &'a str,
+    pub enabled: bool,
+}
+
+/// Kompakte Zeile mit Ankreuzfeld: [x] Name (zweite Zeile) … Größe. Ein Klick
+/// auf die ganze Zeile schaltet um. Liefert `true`, wenn umgeschaltet wurde.
+pub fn check_row(ui: &mut egui::Ui, r: &CheckRow<'_>, checked: &mut bool) -> bool {
+    let p = pal(ui);
+    let height = if r.program { space(6.0) } else { row_height() };
+    let sense = if r.enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, row) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), sense);
+    let stroke = Stroke::new(line_width(), col(p.line));
+    if r.program {
+        ui.painter().rect(
+            rect,
+            radius(),
+            col(p.surface),
+            stroke,
+            egui::StrokeKind::Inside,
+        );
+    } else {
+        ui.painter()
+            .hline(rect.x_range(), rect.max.y - line_width() / 2.0, stroke);
+    }
+    let pad = if r.program { space(1.5) } else { 0.0 };
+    let inner = rect.shrink2(egui::vec2(pad, 0.0));
+    let size_w = space(10.0);
+    let size_r = egui::Rect::from_min_max(egui::pos2(inner.max.x - size_w, inner.min.y), inner.max);
+    let box_w = space(3.0);
+    let box_r = egui::Rect::from_min_size(inner.min, egui::vec2(box_w, inner.height()));
+    let name_r = egui::Rect::from_min_max(
+        egui::pos2(box_r.max.x + space(0.5), inner.min.y),
+        egui::pos2(size_r.min.x - space(1.0), inner.max.y),
+    );
+    let child = |ui: &mut egui::Ui, rect, layout, tag: &str| {
+        ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt((r.key, tag))
+                .max_rect(rect)
+                .layout(layout),
+        )
+    };
+    let mut changed = false;
+    {
+        let mut ui = child(ui, box_r, Layout::left_to_right(Align::Center), "box");
+        changed |= ui
+            .add_enabled(r.enabled, egui::Checkbox::without_text(checked))
+            .changed();
+    }
+    {
+        let mut ui = child(ui, name_r, Layout::top_down(Align::Min), "name");
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let mut h = if r.program {
+            theme::builtin().font.size_h2 as f32 * 1.25
+        } else {
+            TextStyle::Body.resolve(ui.style()).size * 1.25
+        };
+        if r.sub.is_some() {
+            h += theme::builtin().font.size_small as f32 * 1.25;
+        }
+        ui.add_space(((height - h) / 2.0).max(0.0));
+        let mut name = if r.program {
+            h2(r.name).strong()
+        } else {
+            RichText::new(r.name)
+        };
+        if !r.enabled {
+            name = name.weak();
+        }
+        ui.add(egui::Label::new(name).truncate().selectable(false))
+            .on_hover_text(r.name);
+        if let Some((text, warn_color)) = r.sub {
+            let t = RichText::new(text).small();
+            let t = if warn_color {
+                t.color(ui.visuals().error_fg_color)
+            } else {
+                t.weak()
+            };
+            ui.add(egui::Label::new(t).truncate().selectable(false))
+                .on_hover_text(text);
+        }
+    }
+    {
+        let mut ui = child(ui, size_r, Layout::right_to_left(Align::Center), "size");
+        ui.add(egui::Label::new(value(r.size)).truncate().selectable(false));
+    }
+    if r.enabled && row.clicked() && !changed {
+        *checked = !*checked;
+        changed = true;
+    }
+    changed
+}
+
 /// Fläche für den Detailbereich unter einer Zeile.
 pub fn detail(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()

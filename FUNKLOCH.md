@@ -143,6 +143,14 @@ oder kompatibel zu minisign). Der öffentliche Schlüssel ist im Launcher eingeb
 **URLs dürfen relativ sein.** Relativ zur Katalogdatei aufgelöst → derselbe Katalog
 funktioniert auf GitHub und auf einem USB-Stick.
 
+**USB-Stick (Spiegel), umgesetzt 2026-12-01:** Die veröffentlichten Kataloge nutzen
+absolute Adressen, und der Launcher kann nicht signieren. Ein Stick enthält deshalb den
+unveränderten, signierten Katalog und daneben `dateien/<sha256>` (plus die
+Launcher-Archive mit Originalnamen in `Funkloch installieren/`). Bei lokalen Quellen
+sucht der Launcher jede Datei zuerst dort und prüft sie wie jede andere (SHA-256);
+fehlt sie, gilt die Adresse im Katalog. Ein älterer Katalog stuft kein Programm zurück.
+Einzelheiten: `docs/stick.md`.
+
 ```json
 {
   "schema": 1,
@@ -326,6 +334,11 @@ Ansichten:
 4. **Quellen:** Katalog-URL(s) und lokale Ordner (USB-Stick) hinzufügen/entfernen.
 5. **Einstellungen:** Datenverzeichnis, Sprache, LAN-Freigabe an/aus.
 
+Weitergabe per USB-Stick: In der Bibliothek „Auf USB-Stick weitergeben …“ (eigene
+Ansicht ohne eigenen Reiter): Zielordner wählen, Auswahl (vorbelegt: alles Installierte)
+mit „Benötigt X von Y frei“, Fortschritt mit Abbrechen, Zusammenfassung. Startet
+Funkloch selbst von einem Stick, bietet es ihn als Quelle an (`docs/stick.md`).
+
 Einzelinstanz: Auf demselben Datenverzeichnis läuft nur ein Launcher (Dateisperre
 `funkloch.lock`; löst sich bei Absturz von selbst; zweiter Start: „Funkloch läuft schon.“).
 Vor dem Installieren eines Pakets mit einer Datei über 4 GiB prüft der Launcher das
@@ -345,6 +358,8 @@ Jeden Meilenstein vollständig abschließen (Build + Tests grün), dann kurz zus
 - **M4 – Online-Downloads:** Katalog von HTTPS-URL, Downloads mit Resume, Fortschritt, Speicherplatzprüfung.
 - **M5 – Releases:** GitHub-Actions-Releases für alle Plattformen, `funkloch-pack` erzeugt fertigen
   USB-Stick-Ordner (Launcher für alle Plattformen + Katalog + ausgewählte Pakete).
+  **Umgesetzt (2026-12-01):** `funkloch-pack stick` und im Launcher „Auf USB-Stick
+  weitergeben …“ (dieselbe Funktion `funkloch_core::stick::write`; `docs/stick.md`).
 - **M6 – LAN-Weitergabe:** Launcher kann seinen Katalog + Dateien im LAN anbieten,
   Erkennung per mDNS (Crate `mdns-sd` prüfen); andere Launcher können davon installieren.
 - **Danach:** KI-Modul, Notizen, übergreifende Suche, Notfallpaket, weitere Sprachen.

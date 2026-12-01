@@ -70,6 +70,9 @@ row-unavailable = Nicht für dein System
 row-update = Update verfügbar
 row-needs-pack = Braucht Inhalte
 row-module-missing = Programm fehlt
+row-newer-installed = Neuere Version installiert
+row-on-stick = Auf dem Stick
+row-not-on-stick = Nur mit Internet
 kind-pack = Inhalt
 
 ## Beschriftungen
@@ -173,6 +176,64 @@ settings-share-folder-hint = Nur lesen: Andere Geräte können die Dateien anseh
 settings-share-folder-pick = Ordner wählen …
 settings-share-folder-remove = Ordner nicht mehr freigeben
 settings-share-restart-note = Läuft die Freigabe, startet sie mit den neuen Einstellungen neu. Angemeldete Geräte müssen den Code dann neu eingeben.
+
+## Auf USB-Stick weitergeben
+
+stick-open = Auf USB-Stick weitergeben …
+stick-open-hint = Funkloch mit Programmen und Inhalten auf einen USB-Stick schreiben, damit andere es ohne Internet installieren können.
+stick-title = Auf USB-Stick weitergeben
+stick-intro = Schreib Funkloch mit Programmen und Inhalten auf einen USB-Stick. Andere installieren es davon ohne Internet – auf Windows, macOS und Linux.
+stick-back = Zurück zur Bibliothek
+stick-target-title = 1. Ordner auf dem Stick
+stick-target-none = Noch kein Ordner gewählt. Steck den Stick ein und wähle ihn (oder einen Ordner darauf).
+stick-target-pick = Ordner wählen …
+stick-target-pick-busy = Auswahl ist offen …
+stick-target-pick-title = Ordner auf dem USB-Stick wählen
+stick-select-title = 2. Was soll auf den Stick?
+stick-catalog = Aus dem Katalog „{ $name }“ · { $source }
+stick-no-catalog = Es ist noch kein Katalog da. Lade zuerst unter „Quellen“ einen Katalog.
+stick-list-and = { $list } und { $last }
+stick-launcher = Funkloch selbst
+stick-launcher-sub = Zum Installieren für { $systems }
+stick-module-sub = Programm für { $systems }
+stick-installed = installiert
+stick-large-sub = über 4 GB
+stick-too-large-sub = über 4 GB – passt nicht auf diesen Stick (FAT32)
+stick-packs-for = Inhalte für { $name } · { $chosen } von { $count } gewählt · { $size }
+stick-packs-other = Weitere Inhalte · { $chosen } von { $count } gewählt · { $size }
+stick-need = Benötigt { $needed } von { $free } frei
+stick-need-unknown-free = Benötigt { $needed } (freier Platz unbekannt)
+stick-need-no-target = Zusammen { $size }. Wähle oben einen Ordner, dann prüft Funkloch den Platz.
+stick-present = Schon auf dem Stick: { $present } (wird nur geprüft, nicht neu geschrieben)
+stick-not-enough = Auf dem Stick ist nicht genug Platz. Wähle weniger aus oder nimm einen größeren Stick.
+stick-hint-fat = Dieser Stick nutzt FAT32: Dateien über 4 GB passen nicht darauf. Solche Inhalte sind ausgegraut. Mit exFAT formatiert passen sie.
+stick-hint-internet = Programme und Funkloch selbst lädt Funkloch für alle Systeme aus dem Internet (bis zu { $size }). Installierte Inhalte kopiert es direkt von deinem Rechner.
+stick-hint-offline = Gerade bist du offline. Ohne Internet kommen nur deine installierten Inhalte auf den Stick.
+stick-hint-time = Das kann je nach Stick eine Weile dauern. Du kannst jederzeit abbrechen; beim nächsten Mal geht es dort weiter.
+stick-write = Auf den Stick schreiben
+stick-running-title = Funkloch schreibt auf den Stick …
+stick-running-file = Datei { $index } von { $count }: { $name }
+stick-cancel = Abbrechen
+stick-cancelling = Wird abgebrochen …
+stick-done-title = Fertig.
+stick-done-partial-title = Fast fertig – ein Teil fehlt noch.
+stick-done-on-stick = Auf dem Stick sind:
+stick-done-launcher = Funkloch für { $systems }
+stick-done-modules = Programme: { $names }
+stick-done-packs = Inhalte: { $names }
+stick-done-missing = Fehlt: { $name } – { $reason }
+stick-done-missing-hint = Schreib den Stick noch einmal, wenn du wieder Internet hast. Was schon da ist, bleibt und wird nicht neu geschrieben.
+stick-done-how = So installiert jemand anderes Funkloch davon:
+stick-done-step1 = Im Ordner „Funkloch installieren“ das Archiv für das eigene System entpacken und Funkloch starten. Welches Archiv passt, steht dort in „LIESMICH.txt“.
+stick-done-step2 = In Funkloch unter „Quellen“ auf „Ordner wählen …“ klicken und den Stick wählen (den Ordner mit „catalog.json“). Startet Funkloch direkt vom Stick, schlägt es ihn selbst vor.
+stick-done-step3 = Im Katalog steht bei allem vom Stick „Auf dem Stick“. Installieren geht dann ohne Internet.
+stick-done-again = Zurück zur Auswahl
+stick-cancelled = Abgebrochen. Was fertig ist, bleibt auf dem Stick. Beim nächsten Mal geht es dort weiter.
+stick-failed = Das Schreiben auf den Stick hat nicht geklappt.
+stick-found-title = Funkloch-Stick gefunden
+stick-found = Auf diesem USB-Stick liegen Programme und Inhalte für Funkloch.
+stick-found-add = Stick als Quelle hinzufügen
+stick-found-dismiss = Nicht jetzt
 
 ## Quellen
 
@@ -322,6 +383,11 @@ error-update-test-failed = Die neue Version ließ sich nicht starten. Deine bish
 error-module-start-failed = „{ $module }“ ließ sich nicht starten. Installiere das Programm im Katalog noch einmal.
 error-module-not-ready = „{ $module }“ hat sich nach { $seconds } Sekunden noch nicht gemeldet und wurde beendet.
 error-module-exited = „{ $module }“ hat sich gleich nach dem Start beendet.
+error-not-on-stick = Diese Datei ist nicht auf dem Stick: „{ $file }“. Ohne Internet kann Funkloch sie nicht laden.
+error-not-enough-space = Auf dem Ziel ist nicht genug Platz frei.
+error-too-large-for-fat = „{ $file }“ ist größer als 4 GB und passt nicht auf ein Laufwerk mit FAT32.
+error-stick-target-foreign = Im Ordner „{ $path }“ liegt schon eine andere „catalog.json“. Wähle einen leeren Ordner.
+error-not-in-catalog = „{ $id }“ steht nicht im Katalog.
 
 ## funkloch-pack (Werkzeug für Katalog-Pflegende)
 
@@ -332,4 +398,7 @@ pack-verify-ok = Die Signatur ist gültig und der Katalog ist in Ordnung.
 pack-launcher-done = Katalog geschrieben: { $path } – Launcher { $version } für { $platforms }
 pack-module-done = Katalog geschrieben: { $path } – { $module } { $version } für { $platforms }
 pack-packs-done = Katalog geschrieben: { $path } – { $count } Pakete aus der Vorlage übernommen
+pack-stick-plan = { $count } Dateien. Noch zu schreiben: { $needed } MB, frei: { $free } MB.
+pack-stick-done = Stick-Ordner geschrieben: { $path } – { $ok } von { $total } Dateien sind da.
+pack-stick-missing = Fehlt: { $file } – { $reason }
 pack-theme-invalid = Die Design-Datei „{ $path }“ ist fehlerhaft: { $detail }

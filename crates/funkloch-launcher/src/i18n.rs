@@ -45,6 +45,8 @@ mod tests {
             include_str!("main.rs"),
             include_str!("app.rs"),
             include_str!("app/share.rs"),
+            include_str!("app/stick.rs"),
+            include_str!("style.rs"),
             include_str!("format.rs"),
             include_str!("worker.rs"),
             include_str!("online.rs"),
@@ -81,6 +83,17 @@ mod tests {
             "update-checking",
             "update-now",
             "update-busy",
+            "row-on-stick",
+            "row-not-on-stick",
+            "stick-target-pick",
+            "stick-target-pick-busy",
+            "stick-cancel",
+            "stick-cancelling",
+            "stick-done-title",
+            "stick-done-partial-title",
+            "stick-done-step1",
+            "stick-done-step2",
+            "stick-done-step3",
         ] {
             assert!(loc.has(key), "{key}");
         }

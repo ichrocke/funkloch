@@ -4,6 +4,7 @@ members = [
     "crates/funkloch-core",
     "crates/funkloch-launcher",
     "crates/funkloch-wiki",
+    "crates/funkloch-xapian",
     "crates/funkloch-karte",
     "crates/funkloch-freigabe",
     "crates/funkloch-notizen",
@@ -44,6 +45,15 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
 lzma-rs = { version = "0.3", default-features = false }
 tiny_http = { version = "0.12", default-features = false }
+
+# Volltextsuche (funkloch-wiki, Feature "volltext"): Xapian über das eigene
+# Crate funkloch-xapian (GPL-2.0-or-later), zlib statisch aus Quellen,
+# Akzente entfernen wie libzim (NFD, Zeichen der Kategorie Mark weg).
+funkloch-xapian = { path = "crates/funkloch-xapian" }
+libz-sys = { version = "1.1", features = ["static"] }
+cc = "1.2"
+icu_normalizer = "2.4"
+icu_properties = "2.4"
 
 # HTTPS (blockierend, ohne tokio; TLS über rustls/ring, Wurzelzertifikate von webpki-roots)
 ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }

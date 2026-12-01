@@ -1,0 +1,20 @@
+[package]
+name = "funkloch-xapian"
+description = "Schmale Anbindung an Xapian (nur Lesen) für die Volltextsuche in Funkloch Wiki; baut xapian-core statisch aus mitgelieferten, geprüften Quellen"
+version = "0.1.0"
+edition.workspace = true
+# Bindet Xapian (GPL-2.0-or-later) ein und liefert dessen Quellen mit
+# (vendor/xapian-core-*.tar.xz). Siehe docs/volltext.md.
+license = "GPL-2.0-or-later"
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+links = "funkloch_xapian"
+
+[dependencies]
+# zlib (statisch aus Quellen, Zlib-Lizenz) – braucht Xapian für komprimierte Indexblöcke.
+libz-sys.workspace = true
+
+[build-dependencies]
+cc.workspace = true
+sha2.workspace = true

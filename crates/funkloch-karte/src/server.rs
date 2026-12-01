@@ -786,6 +786,8 @@ pub fn theme_css(t: &Theme) -> String {
             ("line", p.line),
             ("accent", p.accent),
             ("on-accent", p.on_accent),
+            ("accent-fill", p.fill()),
+            ("on-accent-fill", p.on_fill()),
             ("warn", p.warn),
         ] {
             css.push_str(&format!("--{name}:{c};\n"));

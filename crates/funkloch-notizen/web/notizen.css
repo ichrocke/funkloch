@@ -57,7 +57,7 @@ h1::after {
   width: calc(var(--space) * 9);
   height: calc(var(--line-width) * 2);
   margin-top: calc(var(--space) * 2);
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 p { margin: 0 0 var(--space); }
 .neben, .muted { color: var(--muted); font-size: var(--size-small); }
@@ -134,9 +134,9 @@ button, .button {
   line-height: 1.5;
 }
 button:hover, .button:hover { border-color: var(--text); }
-.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.primary, .button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent-fill); }
 .primary:hover { border-color: var(--text); }
-.button.primary:hover { color: var(--on-accent); }
+.button.primary:hover { color: var(--on-accent-fill); }
 .warn-knopf { color: var(--warn); border-color: var(--warn); }
 /* Knopf, der wie ein Link aussieht (Formulare mit nur einem Knopf). */
 form.inline { display: inline; margin: 0; }

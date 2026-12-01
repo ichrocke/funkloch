@@ -24,6 +24,13 @@ das ganze Projekt.
 
 ### Geändert
 
+- Webmodule (Wiki 0.3.1, Karte 0.2.2, KI 0.1.4, Notizen 0.1.2, Freigabe 0.1.4): Hauptknöpfe,
+  gewählte Vorschläge und die kurze Linie unter dem Seitentitel nutzen die neue Füllrolle
+  (`--accent-fill`/`--on-accent-fill`): im hellen Schema leuchtend orange mit dunkler Schrift
+  statt rostbraun mit weißer. Text, Symbole und Fokusrahmen bleiben in `--accent`. Karte und
+  KI geben die Füllrolle auch beim erzwungenen Schema (`data-schema`) aus.
+- Funkloch Karte 0.2.2: Trefferliste der Suche zeigt den Zusatz (Ortsteil/Ort) in einer
+  zweiten, kleineren Zeile, die umbricht statt abzuschneiden; Zeilen mindestens 44 px hoch.
 - Launcher: zweiter Durchgang Design „Topografie“. Die alten Maßstabsbalken unter den
   Überschriften sind weg; Abschnittstitel in Einstellungen, Quellen, Freigabe und beim Stick
   stehen in Festbreite und Großbuchstaben. Stick-Dialog: Zielordner in einer Fläche, Summe

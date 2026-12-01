@@ -1,8 +1,15 @@
-# Funkloch Vorsorge (Entwurf)
+# Funkloch Vorsorge
 
-Modul `funkloch-vorsorge`: vier nüchterne Werkzeuge für die private Vorsorge.
-Es läuft wie die Notizen als kleines lokales Web-Programm (FUNKLOCH.md §6),
-lädt nichts aus dem Internet und schreibt nur in seinen Datenordner.
+Modul `funkloch-vorsorge` (0.1.0): vier nüchterne Werkzeuge für die private
+Vorsorge. Es läuft wie die Notizen als kleines lokales Web-Programm
+(FUNKLOCH.md §6), lädt nichts aus dem Internet und schreibt nur in seinen
+Datenordner. **Stand:** fertig gebaut und getestet, aber noch nicht im Katalog
+und nicht in Launcher, Freigabe und Paketierung eingetragen; die Vorlagen der
+Checklisten sind ein Entwurf und fachlich noch nicht geprüft.
+
+Aufruf von Hand:
+`funkloch-vorsorge --bind 127.0.0.1 --port 0 --lang de --daten <ordner> [--base-path /vorsorge] [--nur-lesen]`
+– Seiten: `/` (Start), `/checklisten`, `/vorrat`, `/wasser`, `/energie`, dazu `/health`.
 
 ## Umfang
 
@@ -23,8 +30,16 @@ Oberfläche zeigt nur an.
 Richtwerte sind als solche gekennzeichnet und einstellbar: 2 Liter Wasser je
 Person und Tag zum Trinken und Kochen, 2 Liter für sparsame Hygiene, 10 Tage,
 20 % Abschlag für Verluste beim Akku, 3,7 Volt Zellspannung bei mAh-Angaben,
-8 Wochen Vorwarnzeit bei der Haltbarkeit. Texte amtlicher Stellen werden nicht
-übernommen; alle Formulierungen sind eigene.
+8 Wochen Vorwarnzeit bei der Haltbarkeit. Die Rechner-Richtwerte stehen als
+Konstanten in `crates/funkloch-vorsorge/src/rechnen.rs`, die Vorwarnzeit in
+`seiten_vorrat.rs`. Texte amtlicher Stellen werden nicht übernommen; alle
+Formulierungen sind eigene. Die Vorlagen liegen als Markdown unter
+`crates/funkloch-vorsorge/vorlagen/de/` und lassen sich dort direkt prüfen
+und ändern.
+
+Eingebettete Schriften (Barlow, Barlow Condensed, JetBrains Mono, SIL OFL 1.1):
+Lizenztexte unter `/static/schriften/OFL-*.txt` und gesammelt in
+`crates/funkloch-vorsorge/assets/THIRD-PARTY.txt`.
 
 ## Datenablage
 

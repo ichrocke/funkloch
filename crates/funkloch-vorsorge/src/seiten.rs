@@ -76,35 +76,31 @@ pub enum Bereich {
     Energie,
 }
 
-/// (Bereich, Pfad, Schlüssel-Stamm, Symbolpfad, schon vorhanden?)
-const BEREICHE: &[(Bereich, &str, &str, &str, bool)] = &[
+/// (Bereich, Pfad, Schlüssel-Stamm, Symbolpfad)
+const BEREICHE: &[(Bereich, &str, &str, &str)] = &[
     (
         Bereich::Checklisten,
         "/checklisten",
         "checklisten",
         "M5 4h14v17H5z M9 2.5h6v3H9z M8.5 12.5l2.5 2.5 4.5-5",
-        true,
     ),
     (
         Bereich::Vorrat,
         "/vorrat",
         "vorrat",
         "M4 8l8-4 8 4v10l-8 4-8-4z M4 8l8 4 8-4 M12 12v10",
-        true,
     ),
     (
         Bereich::Wasser,
         "/wasser",
         "wasser",
-        "M12 3c3.5 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.500 6-11z",
-        true,
+        "M12 3c3.5 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.5 6-11z",
     ),
     (
         Bereich::Energie,
         "/energie",
         "energie",
-        "M13 2L5 13.500h6l-1 8.500 8-11.500h-6z",
-        true,
+        "M13 2L5 13.5h6l-1 8.5 8-11.5h-6z",
     ),
 ];
 
@@ -114,7 +110,7 @@ fn symbol(pfad: &str, klasse: &str) -> String {
 
 /// Zeichen der Kopfleiste (Schild mit Haken).
 const BRAND_ICON: &str =
-    "M12 2.5l8 3v6c0 5-3.4 8.600-8 10-4.600-1.400-8-5-8-10v-6z M8.5 12l2.500 2.500 4.500-5";
+    "M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z M8.5 12l2.5 2.5 4.5-5";
 
 /// Rahmen jeder Seite.
 pub fn rahmen(c: &Ctx<'_>, titel: &str, aktiv: Bereich, haupt: &str) -> String {
@@ -124,10 +120,7 @@ pub fn rahmen(c: &Ctx<'_>, titel: &str, aktiv: Bereich, haupt: &str) -> String {
         c.t.tr_args("vorsorge-seitentitel", &[("titel", Arg::from(titel))])
     };
     let mut nav = String::new();
-    for (b, pfad, stamm, _, da) in BEREICHE {
-        if !da {
-            continue;
-        }
+    for (b, pfad, stamm, _) in BEREICHE {
         nav.push_str(&format!(
             "<a href=\"{}\"{}>{}</a>",
             html(&c.url(pfad)),
@@ -213,24 +206,17 @@ pub(crate) fn drucken(c: &Ctx<'_>) -> String {
 /// Startseite mit den vier Bereichen.
 pub fn start(c: &Ctx<'_>, ordner: Option<&str>) -> String {
     let mut karten = String::new();
-    for (_, pfad, stamm, icon, da) in BEREICHE {
+    for (_, pfad, stamm, icon) in BEREICHE {
         let kopf = format!(
             "{}<h2>{}</h2>",
             symbol(icon, "karten-icon"),
             c.tr(&format!("vorsorge-bereich-{stamm}"))
         );
         let text = c.tr(&format!("vorsorge-bereich-{stamm}-text"));
-        if *da {
-            karten.push_str(&format!(
-                "<li><a class=\"karte\" href=\"{}\">{kopf}<p>{text}</p></a></li>",
-                html(&c.url(pfad))
-            ));
-        } else {
-            karten.push_str(&format!(
-                "<li><div class=\"karte folgt\">{kopf}<p>{text}</p><p class=\"neben\">{}</p></div></li>",
-                c.tr("vorsorge-folgt")
-            ));
-        }
+        karten.push_str(&format!(
+            "<li><a class=\"karte\" href=\"{}\">{kopf}<p>{text}</p></a></li>",
+            html(&c.url(pfad))
+        ));
     }
     let ordner = ordner.map_or_else(String::new, |o| {
         format!(

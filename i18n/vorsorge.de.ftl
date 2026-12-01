@@ -30,7 +30,6 @@ vorsorge-ordner = Datenordner:
 vorsorge-start-titel = Vorsorge
 vorsorge-start-text = Vier einfache Werkzeuge, um in Ruhe vorzubereiten, was man im Ernstfall braucht. Papier hilft, wenn der Akku leer ist: Listen lassen sich drucken.
 vorsorge-start-daten = Deine Daten liegen als einfache Textdateien im Datenordner. Du kannst sie mit jedem Editor lesen, ändern und sichern.
-vorsorge-folgt = Kommt noch.
 vorsorge-bereich-checklisten = Checklisten
 vorsorge-bereich-checklisten-text = Listen zum Abhaken – aus Vorlagen oder ganz eigene.
 vorsorge-bereich-vorrat = Vorräte

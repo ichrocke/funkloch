@@ -43,6 +43,10 @@ das ganze Projekt.
   Jede Zahl steht mit ihrer Rechnung da („So wurde gerechnet“); Richtwerte sind als solche
   gekennzeichnet und einstellbar. Gerechnet wird im Rust-Code, das Skript tauscht nur das
   Ergebnis aus.
+- Funkloch Vorsorge: Crate im Workspace, Oberflächentexte in `i18n/vorsorge.de.ftl`,
+  Lizenzhinweis der eingebetteten Schriften in `crates/funkloch-vorsorge/assets/THIRD-PARTY.txt`,
+  Beschreibung in `docs/vorsorge.md`. Paketierung, Katalog, Launcher-Symbol und Freigabe-Symbol
+  folgen in einem eigenen Schritt.
 
 ## [0.3.4] – 2026-12-01
 

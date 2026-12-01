@@ -212,7 +212,6 @@ a.karte:hover { border-color: var(--text); color: var(--text); }
 .karte h2 { margin: var(--space) 0 calc(var(--space) * 0.5); }
 .karte p { margin: 0; color: var(--muted); }
 .karten-icon { width: calc(var(--space) * 4); height: calc(var(--space) * 4); color: var(--accent); display: block; }
-.karte.folgt { border-style: dashed; background: none; }
 
 /* Zeilenliste: ein Eintrag je Zeile, feine Linie dazwischen. */
 .zeilen { list-style: none; padding: 0; margin: var(--space) 0 0; border-top: var(--line-width) solid var(--line); }

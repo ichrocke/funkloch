@@ -68,8 +68,8 @@ mod tests {
         assert_eq!(text(100.0, 0), "100");
         assert_eq!(text(-0.001, 2), "0");
         assert_eq!(text(f64::INFINITY, 2), "–");
-        assert_eq!(kurz(3.14159), "3,14");
-        assert_eq!(kurz(31.4159), "31,4");
+        assert_eq!(kurz(3.24159), "3,24");
+        assert_eq!(kurz(32.4159), "32,4");
         assert_eq!(kurz(120.0), "120");
     }
 }

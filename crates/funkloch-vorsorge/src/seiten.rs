@@ -97,14 +97,14 @@ const BEREICHE: &[(Bereich, &str, &str, &str, bool)] = &[
         "/wasser",
         "wasser",
         "M12 3c3.5 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.500 6-11z",
-        false,
+        true,
     ),
     (
         Bereich::Energie,
         "/energie",
         "energie",
         "M13 2L5 13.500h6l-1 8.500 8-11.500h-6z",
-        false,
+        true,
     ),
 ];
 

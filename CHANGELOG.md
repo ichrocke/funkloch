@@ -36,6 +36,13 @@ das ganze Projekt.
   mit einstellbarer Vorwarnzeit, „haltbar“, „ohne Angabe“); Summen je Kategorie und Einheit;
   Druckansicht. Eine von Hand geänderte Datei, die sich nicht lesen lässt, wird mit Grund
   gemeldet und nie überschrieben.
+- **Funkloch Vorsorge: Wasser- und Energie-Rechner.** Wasser: Personen × Tage × Liter je
+  Person und Tag, getrennt Trinken/Kochen und Hygiene, mit Vergleich zum Vorrat der Kategorie
+  „Wasser“. Energie: Geräteliste (Watt × Stunden je Tag, `energie.toml`), Akku/Powerbank
+  (Wh oder mAh × Volt, mit Abschlag für Verluste) und Stromerzeuger (Tankinhalt ÷ Verbrauch).
+  Jede Zahl steht mit ihrer Rechnung da („So wurde gerechnet“); Richtwerte sind als solche
+  gekennzeichnet und einstellbar. Gerechnet wird im Rust-Code, das Skript tauscht nur das
+  Ergebnis aus.
 
 ## [0.3.4] – 2026-12-01
 

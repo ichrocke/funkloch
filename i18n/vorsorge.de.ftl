@@ -137,6 +137,85 @@ vorsorge-summen-hinweis = Verschiedene Einheiten werden nicht verrechnet. „Hal
 vorsorge-vorrat-unlesbar = Die Datei mit den Vorräten lässt sich nicht lesen:
 vorsorge-vorrat-unlesbar-text = An der Datei wird nichts überschrieben. Öffne sie mit einem Texteditor und behebe die genannte Stelle; danach die Seite neu laden.
 
+## Rechner (gemeinsam)
+
+vorsorge-rechnen = Rechnen
+vorsorge-rechnung = So wurde gerechnet
+vorsorge-rechner-unvollstaendig = Bitte alle Felder ausfüllen.
+vorsorge-tage = { $tage } Tage
+vorsorge-stunden = { $stunden } Stunden
+vorsorge-stunden-je-tag = { $stunden } Stunden je Tag
+vorsorge-wh-je-tag = { $wh } Wh je Tag
+
+## Wasser-Rechner
+
+vorsorge-wasser-text = Wie viel Wasser braucht dein Haushalt für einige Tage? Trinken und Kochen sind getrennt von der Hygiene gerechnet.
+vorsorge-rechner-personen = Personen
+vorsorge-rechner-tage = Tage
+vorsorge-rechner-trinken = Trinken und Kochen (Liter je Person und Tag)
+vorsorge-rechner-hygiene = Hygiene (Liter je Person und Tag)
+vorsorge-wasser-bedarf = Bedarf
+vorsorge-wasser-bedarf-text = für { $personen } Personen und { $tage } Tage
+vorsorge-wasser-zusammen = Zusammen
+vorsorge-wasser-rechnung-text = Gerechnet wird: Personen × Tage × Liter je Person und Tag.
+vorsorge-wasser-vergleich = Vergleich mit dem Vorrat
+vorsorge-wasser-kein-vorrat = In der Vorratsliste steht nichts in der Kategorie „Wasser“.
+vorsorge-zu-den-vorraeten = Zu den Vorräten
+vorsorge-wasser-vorrat-unlesbar = Die Datei mit den Vorräten lässt sich gerade nicht lesen. Deshalb gibt es keinen Vergleich.
+vorsorge-wasser-im-vorrat = { $anzahl ->
+        [one] Im Vorrat (Kategorie „Wasser“, ein Eintrag)
+       *[other] Im Vorrat (Kategorie „Wasser“, { $anzahl } Einträge)
+    }
+vorsorge-wasser-fehlt = fehlen noch
+vorsorge-wasser-reicht = mehr als der Bedarf – der Vorrat reicht
+vorsorge-wasser-fehlt-zeile = Es fehlen
+vorsorge-wasser-reicht-zeile = Es bleiben übrig
+vorsorge-wasser-reichweite = Der Vorrat reicht bei diesem Verbrauch für
+vorsorge-wasser-reichweite-trinken = Nur zum Trinken und Kochen reicht er für
+vorsorge-wasser-andere = Nicht mitgerechnet, weil die Einheit nicht Liter oder ml ist:
+vorsorge-wasser-richtwert-text = Die Liter je Person und Tag sind Richtwerte, keine amtliche Vorgabe und keine medizinische Empfehlung. Der Bedarf hängt von Wetter, Alter, Gesundheit und Tätigkeit ab. Stell die Werte so ein, wie es für deinen Haushalt passt.
+vorsorge-wasser-abkochen = Wasser, bei dem du nicht sicher bist, vor dem Trinken abkochen. Mehr dazu steht im Notfall-Paket (Funkloch Wiki).
+
+## Energie-Rechner
+
+vorsorge-energie-text = Wie viel Strom brauchen deine wichtigsten Geräte am Tag, und wie lange reichen Akku, Powerbank oder Stromerzeuger?
+vorsorge-energie-geraete = Geräte
+vorsorge-energie-geraete-leer = Noch kein Gerät eingetragen.
+vorsorge-energie-geraet = Gerät
+vorsorge-energie-watt = Watt
+vorsorge-energie-stunden = Stunden je Tag
+vorsorge-energie-wh = Wattstunden je Tag
+vorsorge-energie-geraet-neu = Gerät eintragen
+vorsorge-energie-watt-hilfe = Die Watt-Angabe steht auf dem Typenschild oder Netzteil des Geräts.
+vorsorge-energie-bedarf-text = brauchen alle Geräte zusammen je Tag (Watt × Stunden je Tag)
+vorsorge-energie-unlesbar = Die Datei mit den Geräten lässt sich nicht lesen:
+vorsorge-energie-eingabe-akku = Akku oder Powerbank
+vorsorge-energie-eingabe-erzeuger = Stromerzeuger
+vorsorge-rechner-wh = Kapazität in Wattstunden (Wh)
+vorsorge-rechner-mah = oder Kapazität in mAh
+vorsorge-rechner-volt = Spannung zur mAh-Angabe (Volt)
+vorsorge-rechner-abschlag = Abschlag für Verluste (%)
+vorsorge-rechner-tank = Tankinhalt (Liter)
+vorsorge-rechner-verbrauch = Verbrauch (Liter je Stunde)
+vorsorge-rechner-betrieb = Betrieb (Stunden je Tag)
+vorsorge-energie-mah-hilfe = Eine Angabe in Wh ist am genauesten. Bei Powerbanks bezieht sich die mAh-Angabe meist auf die Spannung der Zellen (oft 3,7 Volt), nicht auf die 5 Volt am USB-Ausgang – was gilt, steht auf dem Gerät.
+vorsorge-energie-akku = Akku oder Powerbank: Ergebnis
+vorsorge-energie-akku-leer = Trag oben die Kapazität ein (Wh, oder mAh und Volt).
+vorsorge-energie-kapazitaet = Kapazität
+vorsorge-energie-nutzbar = Nutzbar nach Abschlag
+vorsorge-energie-nutzbar-text = nutzbar nach Abschlag
+vorsorge-energie-reichweite = Reichweite
+vorsorge-energie-reicht = reicht der Akku für die eingetragenen Geräte
+vorsorge-energie-ohne-geraete = Trag Geräte ein, um zu sehen, wie viele Tage das reicht.
+vorsorge-energie-wh-vorrang = Es sind Wh und mAh eingetragen; gerechnet wurde mit den Wh.
+vorsorge-energie-erzeuger = Stromerzeuger: Ergebnis
+vorsorge-energie-erzeuger-leer = Trag oben Tankinhalt und Verbrauch ein.
+vorsorge-energie-laufzeit = Laufzeit mit einer Tankfüllung
+vorsorge-energie-laufzeit-text = läuft der Stromerzeuger mit einer Tankfüllung
+vorsorge-energie-erzeuger-tage = Das reicht für
+vorsorge-energie-verluste = Das ist eine Abschätzung. In der Praxis sind die Verluste oft höher als der Abschlag: beim Wandeln und Laden, bei Kälte und bei älteren Akkus. Plane lieber mit Reserve.
+vorsorge-energie-erzeuger-hinweis = Der Verbrauch eines Stromerzeugers hängt von der Last ab; die Angabe des Herstellers gilt für eine bestimmte Auslastung. Stromerzeuger mit Verbrennungsmotor nur im Freien betreiben.
+
 ## Fehler
 
 vorsorge-fehler-titel = Das hat nicht geklappt
@@ -150,6 +229,7 @@ vorsorge-fehler-kein-utf8 = Die Datei ist kein lesbarer Text (kein UTF-8).
 vorsorge-fehler-konflikt = Die Datei wurde inzwischen geändert (anderes Fenster oder Texteditor). Es wurde nichts gespeichert. Hier ist der aktuelle Stand.
 vorsorge-fehler-name = Bitte einen Namen eintragen.
 vorsorge-fehler-zahl = Das ist keine Zahl. Erlaubt sind Zahlen ab 0, zum Beispiel 12 oder 1,5.
-vorsorge-fehler-haltbar = „Haltbar bis“ bitte als Monat und Jahr angeben, zum Beispiel 03/2027.
+vorsorge-fehler-stunden = Stunden je Tag müssen zwischen 0 und 24 liegen.
+vorsorge-fehler-haltbar =„Haltbar bis“ bitte als Monat und Jahr angeben, zum Beispiel 03/2027.
 vorsorge-fehler-unlesbar =Die Datei lässt sich nicht lesen: { $grund }
 vorsorge-fehler-datei = Fehler beim Lesen oder Schreiben: { $grund }

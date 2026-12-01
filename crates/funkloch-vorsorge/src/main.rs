@@ -13,9 +13,12 @@
 mod ablage;
 mod args;
 mod datum;
+mod energie;
 mod http;
 mod listen;
+mod rechnen;
 mod seiten;
+mod seiten_rechner;
 mod seiten_vorrat;
 mod server;
 mod texte;

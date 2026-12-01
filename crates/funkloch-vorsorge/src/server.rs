@@ -18,9 +18,12 @@ use serde_json::json;
 
 use crate::ablage::{Ablage, Fehler, MAX_GROESSE};
 use crate::datum::Datum;
+use crate::energie;
 use crate::http::{favicon, gleich, neues_token, Antwort, Headers};
 use crate::listen::{saeubern, Checkliste};
+use crate::rechnen;
 use crate::seiten::{self, Ctx};
+use crate::seiten_rechner::{self, Eingabe, EnergieFelder, Geraete, WasserFelder, WasserVorrat};
 use crate::seiten_vorrat::{self, Ansicht, Werte, WOCHEN_MAX, WOCHEN_STANDARD};
 use crate::texte::{dekodieren, paare, Texts};
 use crate::vorlagen;
@@ -314,6 +317,28 @@ impl App {
         Antwort::html(status, seiten::fehler(c, &text))
     }
 
+    /// Energie-Rechner; ist die Geräteliste nicht lesbar, steht dort der Grund.
+    fn energie_seite(
+        &self,
+        c: &Ctx<'_>,
+        felder: &EnergieFelder,
+        hinweis: Option<(&str, bool)>,
+        status: u16,
+    ) -> Antwort {
+        let kein_utf8 = c.t.tr("vorsorge-fehler-kein-utf8");
+        let geladen = energie::laden(&self.ablage);
+        let geraete = match &geladen {
+            Ok((liste, fassung)) => Geraete::Liste(liste, fassung),
+            Err(Fehler::Unlesbar(g)) => Geraete::Unlesbar(g),
+            Err(Fehler::KeinUtf8) => Geraete::Unlesbar(&kein_utf8),
+            Err(e) => return self.fehler_antwort(c, e),
+        };
+        Antwort::html(
+            status,
+            seiten_rechner::energie(c, &geraete, felder, hinweis),
+        )
+    }
+
     /// Übersicht der Vorräte; ist die Datei nicht lesbar, steht dort der Grund.
     fn vorrat_seite(
         &self,
@@ -377,6 +402,49 @@ impl App {
             },
             ["favicon.svg"] | ["favicon.ico"] => {
                 Antwort::neu(200, "image/svg+xml", self.favicon.as_bytes())
+            }
+            ["wasser"] => {
+                let feld = |name: &str, standard: Option<f64>, max: f64| {
+                    Eingabe::lesen(q(name), standard, max)
+                };
+                let felder = WasserFelder {
+                    personen: feld("personen", Some(1.0), 10_000.0),
+                    tage: feld("tage", Some(rechnen::TAGE), 3650.0),
+                    trinken: feld("trinken", Some(rechnen::TRINKEN_LITER), 1000.0),
+                    hygiene: feld("hygiene", Some(rechnen::HYGIENE_LITER), 1000.0),
+                };
+                let geladen = vorrat::laden(&self.ablage);
+                let lage = match &geladen {
+                    Ok((v, _)) => {
+                        let kategorie = c.t.tr("vorsorge-kategorie-wasser").to_lowercase();
+                        let (mut liter, mut gezaehlt, mut andere) = (0.0, 0, Vec::new());
+                        for e in v
+                            .eintraege
+                            .iter()
+                            .filter(|e| e.kategorie.trim().to_lowercase() == kategorie)
+                        {
+                            match vorrat::liter(e) {
+                                Some(menge) => {
+                                    liter += menge;
+                                    gezaehlt += 1;
+                                }
+                                None => andere.push(e),
+                            }
+                        }
+                        WasserVorrat::Liste {
+                            liter,
+                            gezaehlt,
+                            andere,
+                        }
+                    }
+                    Err(_) => WasserVorrat::Unlesbar,
+                };
+                Antwort::html(200, seiten_rechner::wasser(c, &felder, &lage))
+            }
+            ["energie"] => {
+                let hinweis = q("gespeichert").map(|_| c.t.tr("vorsorge-gespeichert"));
+                let hinweis = hinweis.as_deref().map(|m| (m, false));
+                self.energie_seite(c, &energie_felder(abfrage), hinweis, 200)
             }
             ["vorrat"] => {
                 let hinweis = if q("gespeichert").is_some() {
@@ -454,6 +522,49 @@ impl App {
     fn schreiben(&self, c: &Ctx<'_>, teile: &[&str], formular: &[(String, String)]) -> Antwort {
         let f = |name: &str| feld(formular, name);
         match teile {
+            ["energie", "geraet"] | ["energie", "geraet", _, "loeschen"] => {
+                // Die Eingaben des Rechners reisen mit, damit sie nach dem
+                // Speichern wieder dastehen.
+                let felder = energie_felder(&paare(f("abfrage").unwrap_or("")));
+                let ergebnis = match teile {
+                    [_, _, nr, _] => {
+                        let Ok(nr) = nr.parse::<usize>() else {
+                            return self.fehlerseite(c, 404, "vorsorge-fehler-seite");
+                        };
+                        energie::aendern(&self.ablage, f("fassung"), |liste| {
+                            if nr >= liste.len() {
+                                return Err(Fehler::NichtGefunden);
+                            }
+                            liste.remove(nr);
+                            Ok(())
+                        })
+                    }
+                    _ => match energie::aus_formular(|n| f(n).unwrap_or("").to_string()) {
+                        Ok(g) => energie::aendern(&self.ablage, None, |liste| {
+                            liste.push(g);
+                            Ok(())
+                        }),
+                        Err(feldname) => {
+                            let m = c.t.tr(match feldname {
+                                "name" => "vorsorge-fehler-name",
+                                "stunden" => "vorsorge-fehler-stunden",
+                                _ => "vorsorge-fehler-zahl",
+                            });
+                            return self.energie_seite(c, &felder, Some((&m, true)), 400);
+                        }
+                    },
+                };
+                match ergebnis {
+                    Ok(()) => Antwort::weiter(
+                        c.url(&format!("/energie?gespeichert=1&{}", felder.abfrage())),
+                    ),
+                    Err(Fehler::Konflikt) => {
+                        let m = c.t.tr("vorsorge-fehler-konflikt");
+                        self.energie_seite(c, &felder, Some((&m, true)), 409)
+                    }
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
             ["vorrat", "neu"] => {
                 let wert = |n: &str| f(n).unwrap_or("").to_string();
                 let eintrag = match vorrat::aus_formular(wert) {
@@ -586,6 +697,23 @@ impl App {
             },
             _ => self.fehlerseite(c, 404, "vorsorge-fehler-seite"),
         }
+    }
+}
+
+/// Felder des Energie-Rechners aus der Abfrage; fehlt ein Feld ganz, gilt
+/// sein Richtwert (nur Abschlag und Zellspannung haben einen).
+fn energie_felder(abfrage: &[(String, String)]) -> EnergieFelder {
+    let e = |name: &str, standard: Option<f64>, max: f64| {
+        Eingabe::lesen(feld(abfrage, name), standard, max)
+    };
+    EnergieFelder {
+        wh: e("wh", None, 1.0e7),
+        mah: e("mah", None, 1.0e8),
+        volt: e("volt", Some(rechnen::ZELLSPANNUNG_VOLT), 1000.0),
+        abschlag: e("abschlag", Some(rechnen::ABSCHLAG_PROZENT), 100.0),
+        tank: e("tank", None, 1.0e5),
+        verbrauch: e("verbrauch", None, 1000.0),
+        betrieb: e("betrieb", None, 24.0),
     }
 }
 
@@ -1101,6 +1229,161 @@ mod tests {
         assert_eq!(post(&a, "/vorrat/0/loeschen", "fassung=x").status, 409);
         assert_eq!(get(&a, "/vorrat/0").status, 409);
         assert_eq!(std::fs::read_to_string(&pfad).unwrap(), kaputt);
+    }
+
+    #[test]
+    fn wasser_rechner_mit_vorrat() {
+        let (_d, a) = app(false, "");
+        // Erster Aufruf: Richtwerte stehen in den Feldern und sind gekennzeichnet.
+        let s = body(&get(&a, "/wasser"));
+        assert!(
+            s.contains("name=\"trinken\" value=\"2\"") && s.contains("name=\"tage\" value=\"10\"")
+        );
+        assert!(s.contains("Richtwert") && s.contains("keine amtliche Vorgabe"));
+        assert!(s.contains("abkochen") && !s.to_lowercase().contains("chlor"));
+        assert!(s.contains("1 × 10 × 2 l = 20 l") && s.contains("20 l + 20 l = 40 l"));
+        assert!(s.contains("nichts in der Kategorie „Wasser“"));
+
+        vorrat_fuellen(&a);
+        post(
+            &a,
+            "/vorrat/neu",
+            "name=Saft&menge=1500&einheit=ml&kategorie=wasser",
+        );
+        post(
+            &a,
+            "/vorrat/neu",
+            "name=Kiste&menge=2&einheit=Kisten&kategorie=Wasser",
+        );
+        let s = body(&get(
+            &a,
+            "/wasser?personen=3&tage=10&trinken=2&hygiene=1%2C5",
+        ));
+        assert!(s.contains("3 × 10 × 2 l = 60 l") && s.contains("3 × 10 × 1,5 l = 45 l"));
+        assert!(s.contains("60 l + 45 l = 105 l"));
+        // Vorrat: 12 l + 1,5 l; die Kiste zählt nicht mit, wird aber genannt.
+        assert!(s.contains("2 Einträge") && s.contains("105 l − 13,5 l = 91,5 l"));
+        assert!(s.contains("fehlen noch") && s.contains("Kiste (2 Kisten)"));
+        assert!(
+            s.contains("13,5 l ÷ 10,5 l = 1,29 Tage") && s.contains("13,5 l ÷ 6 l = 2,25 Tage")
+        );
+        let s = body(&get(&a, "/wasser?personen=1&tage=3&trinken=2&hygiene=0"));
+        assert!(s.contains("der Vorrat reicht") && s.contains("13,5 l − 6 l = 7,5 l"));
+
+        // Falsche oder fehlende Eingaben: Meldung statt Ergebnis, Eingabe bleibt stehen.
+        let s = body(&get(
+            &a,
+            "/wasser?personen=viele&tage=10&trinken=2&hygiene=2",
+        ));
+        assert!(
+            s.contains("keine Zahl") && s.contains("value=\"viele\"") && !s.contains("Bedarf</h2>")
+        );
+        let s = body(&get(&a, "/wasser?personen=&tage=10&trinken=2&hygiene=2"));
+        assert!(s.contains("alle Felder") && !s.contains("Bedarf</h2>"));
+        // Vorratsdatei kaputt: Rechner geht weiter, Vergleich entfällt mit Hinweis.
+        std::fs::write(a.ablage.ordner().join(vorrat::DATEI), "kaputt").unwrap();
+        let s = body(&get(&a, "/wasser"));
+        assert!(s.contains("= 40 l") && s.contains("keinen Vergleich"));
+    }
+
+    #[test]
+    fn energie_rechner_mit_geraeten() {
+        let (_d, a) = app(false, "");
+        let s = body(&get(&a, "/energie"));
+        assert!(s.contains("Noch kein Gerät") && s.contains("name=\"abschlag\" value=\"20\""));
+        assert!(s.contains("name=\"volt\" value=\"3,7\"") && s.contains("Verluste oft höher"));
+        // Ohne Geräte: nutzbare Energie, aber keine Tage.
+        let s = body(&get(
+            &a,
+            "/energie?wh=&mah=20000&volt=3%2C7&abschlag=20&tank=&verbrauch=&betrieb=",
+        ));
+        assert!(s.contains("20000 mAh × 3,7 V ÷ 1000 = 74 Wh"));
+        assert!(s.contains("74 Wh − 20 % = 59,2 Wh") && s.contains("Trag Geräte ein"));
+
+        let abfrage = "abfrage=mah%3D20000%26volt%3D3%252C7%26abschlag%3D20";
+        for geraet in [
+            "name=Radio&watt=3&stunden=4",
+            "name=Lampe&watt=5&stunden=5",
+            "name=Telefon+laden&watt=10&stunden=1%2C5",
+        ] {
+            let r = post(&a, "/energie/geraet", &format!("{geraet}&{abfrage}"));
+            assert_eq!(r.status, 303, "{geraet}");
+            let ziel = r.kopfzeile("Location").unwrap();
+            assert!(
+                ziel.starts_with("/energie?gespeichert=1&wh=&mah=20000&volt=3%2C7&abschlag=20"),
+                "{ziel}"
+            );
+        }
+        let datei = std::fs::read_to_string(a.ablage.ordner().join(energie::DATEI)).unwrap();
+        assert!(datei
+            .contains("[[geraet]]\nname = \"Telefon laden\"\nwatt = 10\nstunden_je_tag = 1.5\n"));
+        let s = body(&get(
+            &a,
+            "/energie?mah=20000&volt=3%2C7&abschlag=20&tank=4&verbrauch=0%2C5&betrieb=3",
+        ));
+        assert!(
+            s.contains("3 × 4 = 12 Wh") && s.contains("10 × 1,5 = 15 Wh") && s.contains("52 Wh")
+        );
+        assert!(s.contains("59,2 Wh ÷ 52 Wh je Tag = 1,14 Tage"));
+        assert!(s.contains("4 l ÷ 0,5 l je Stunde = 8 Stunden"));
+        assert!(s.contains("8 Stunden ÷ 3 Stunden je Tag = 2,67 Tage"));
+        assert!(s.contains("nur im Freien"));
+        // Wh hat Vorrang vor mAh.
+        let s = body(&get(&a, "/energie?wh=100&mah=20000&volt=3%2C7&abschlag=0"));
+        assert!(s.contains("100 Wh − 0 % = 100 Wh") && s.contains("gerechnet wurde mit den Wh"));
+
+        // Fehleingaben und Entfernen.
+        for (geraet, meldung) in [
+            ("name=&watt=1&stunden=1", "Bitte einen Namen"),
+            ("name=X&watt=viel&stunden=1", "keine Zahl"),
+            ("name=X&watt=1&stunden=25", "zwischen 0 und 24"),
+        ] {
+            let r = post(&a, "/energie/geraet", geraet);
+            assert_eq!(r.status, 400, "{geraet}");
+            assert!(body(&r).contains(meldung), "{geraet}");
+        }
+        let fassung = energie::laden(&a.ablage).unwrap().1;
+        assert_eq!(
+            post(&a, "/energie/geraet/0/loeschen", "fassung=alt").status,
+            409
+        );
+        let r = post(
+            &a,
+            "/energie/geraet/0/loeschen",
+            &format!("fassung={fassung}"),
+        );
+        assert_eq!(r.status, 303);
+        let s = body(&get(&a, "/energie"));
+        assert!(!s.contains("Radio") && s.contains("40 Wh"));
+
+        // Nur lesen: rechnen ja (GET), Geräte ändern nein.
+        let t = a.texte();
+        let kopf = [HOST, FORM, (NUR_LESEN_KOPF, "1")];
+        let r = a.handle(&t, "GET", "/energie?wh=100", &kopf, b"");
+        let s = body(&r);
+        assert!(s.contains("Lampe") && s.contains("100 Wh") && !s.contains("method=\"post\""));
+        assert!(s.contains("method=\"get\""));
+        let k = format!("token={}&name=X&watt=1&stunden=1", a.token);
+        assert_eq!(
+            a.handle(&t, "POST", "/energie/geraet", &kopf, k.as_bytes())
+                .status,
+            403
+        );
+        assert!(body(&a.handle(&t, "GET", "/wasser", &kopf, b"")).contains("= 40 l"));
+
+        // Kaputte Gerätedatei: Grund zeigen, nichts überschreiben, Akku-Rechnung geht weiter.
+        let pfad = a.ablage.ordner().join(energie::DATEI);
+        std::fs::write(&pfad, "[[geraet]]\nname = \"x\"\n").unwrap();
+        let s = body(&get(&a, "/energie?wh=100"));
+        assert!(s.contains("lässt sich nicht lesen") && s.contains("watt") && s.contains("100 Wh"));
+        assert_eq!(
+            post(&a, "/energie/geraet", "name=X&watt=1&stunden=1").status,
+            409
+        );
+        assert_eq!(
+            std::fs::read_to_string(&pfad).unwrap(),
+            "[[geraet]]\nname = \"x\"\n"
+        );
     }
 
     fn html_text(s: &str) -> String {

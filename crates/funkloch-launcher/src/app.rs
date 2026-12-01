@@ -1,5 +1,6 @@
 //! Hauptfenster: Bibliothek, Katalog, Quellen und Einstellungen.
 
+mod bereit;
 mod browse;
 mod helper;
 mod share;
@@ -42,6 +43,8 @@ enum View {
     Catalog,
     Sources,
     Settings,
+    /// Bereitschafts-Check: Käme man offline zurecht?
+    Bereit,
     /// „Auf USB-Stick weitergeben“ (aus der Bibliothek erreichbar, kein eigener Reiter).
     Stick,
 }
@@ -312,6 +315,8 @@ pub struct FunklochApp {
     browse: browse::BrowseState,
     /// Zeile, deren Detailbereich offen ist: (Bereich, Kennung). Es ist immer nur eine offen.
     info_open: Option<(String, String)>,
+    /// Bereitschafts-Check: zuletzt gemessene Werte.
+    bereit: bereit::BereitState,
     #[cfg(feature = "screenshot")]
     shot: Option<crate::shot::Shot>,
     #[cfg(feature = "screenshot")]
@@ -375,6 +380,7 @@ impl FunklochApp {
             search: String::new(),
             browse: browse::BrowseState::default(),
             info_open: None,
+            bereit: bereit::BereitState::default(),
             #[cfg(feature = "screenshot")]
             shot: None,
             #[cfg(feature = "screenshot")]
@@ -441,6 +447,7 @@ impl FunklochApp {
             Some("quellen") => View::Sources,
             Some("einstellungen") => View::Settings,
             Some("stick") => View::Stick,
+            Some("bereit") => View::Bereit,
             _ => self.view,
         };
         if let Some(q) = a.search {
@@ -1315,6 +1322,7 @@ impl FunklochApp {
         for (view, key, icon) in [
             (View::Library, "nav-library", icons::BIBLIOTHEK),
             (View::Catalog, "nav-catalog", icons::KATALOG),
+            (View::Bereit, "nav-bereit", icons::BEREIT),
             (View::Stick, "nav-stick", icons::STICK),
             (View::Sources, "nav-sources", icons::QUELLEN),
             (View::Settings, "nav-settings", icons::EINSTELLUNGEN),
@@ -2151,6 +2159,7 @@ impl eframe::App for FunklochApp {
                                 .show(ui, |ui| match self.view {
                                     View::Sources => self.sources_view(ui),
                                     View::Settings => self.settings_view(ui),
+                                    View::Bereit => self.bereit_view(ui),
                                     _ => self.stick_view(ui),
                                 });
                         }

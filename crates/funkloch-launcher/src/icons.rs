@@ -1,5 +1,5 @@
 //! Strich-Symbole des Designs „Topografie“ (Wiki, Karte, KI, Notizen, Freigabe,
-//! Bibliothek, Katalog, Stick, Einstellungen, Suche, Logo).
+//! Bibliothek, Katalog, Bereitschaft, Stick, Einstellungen, Suche, Logo).
 //!
 //! Die Symbole stehen als SVG-Pfade (wie in der Designvorlage) im Code. Ein
 //! kleiner Leser versteht genau die Befehle, die sie benutzen (M, L, H, V, A, Z,
@@ -36,6 +36,8 @@ pub const BIBLIOTHEK: Icon = icon("M4 4h5v16H4z M10 4h5v16h-5z M16.5 6l3.5-1 3 1
 pub const KATALOG: Icon = icon("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z");
 /// Quellen: Ordner (nicht in der Vorlage; im selben Strichstil ergänzt).
 pub const QUELLEN: Icon = icon("M3 6h6l2 2h10v11H3z M3 10h18");
+/// Bereitschaft: Haken im Schild (nicht in der Vorlage; im selben Strichstil ergänzt).
+pub const BEREIT: Icon = icon("M12 3 19 6v6l-2 4-5 5-5-5-2-4V6z M8.5 12l2.5 2.5 4.5-5");
 pub const STICK: Icon = icon("M9 9h6v12H9z M10 9V4h4v5 M11.5 6.5h1");
 pub const EINSTELLUNGEN: Icon = icon(
     "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M12 3v3 M12 18v3 M3 12h3 M18 12h3 \

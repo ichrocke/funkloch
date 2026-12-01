@@ -25,6 +25,7 @@ nav-catalog = Katalog
 nav-sources = Quellen
 nav-settings = Einstellungen
 nav-stick = USB-Stick
+nav-bereit = Bereitschaft
 nav-version = Launcher { $version }
 status-offline-local = Nur lokale Quellen
 status-offline-local-hint = Funkloch nutzt gerade nur Ordner auf deinem Gerät oder USB-Stick und geht nicht ins Internet.
@@ -267,6 +268,102 @@ stick-found-title = Funkloch-Stick gefunden
 stick-found = Auf diesem USB-Stick liegen Programme und Inhalte für Funkloch.
 stick-found-add = Stick als Quelle hinzufügen
 stick-found-dismiss = Nicht jetzt
+
+## Bereitschaft (Käme man offline zurecht?)
+
+bereit-title = Bereitschaft
+bereit-subtitle = Kämst du ohne Internet zurecht? Geprüft wird, was auf diesem Gerät liegt – ohne etwas aus dem Netz zu laden.
+bereit-gesamt-title = Auf einen Blick
+bereit-gesamt-kann = Du kannst offline { $liste }.
+bereit-gesamt-nichts = Ohne Internet steht noch nichts bereit.
+bereit-gesamt-fehlt = Es fehlt: { $liste }.
+bereit-gesamt-hinweise = Nichts Wichtiges fehlt; unten stehen ein paar Hinweise.
+bereit-gesamt-gut = Nichts fehlt.
+bereit-und = { $vorne } und { $letztes }
+bereit-kann-nachschlagen = nachschlagen
+bereit-kann-karten = Karten ansehen
+bereit-kann-notfall = im Notfall-Paket lesen
+bereit-kann-ki = die KI fragen
+bereit-kann-notizen = Notizen schreiben
+bereit-kann-weitergeben = Inhalte im Heimnetz teilen
+bereit-fehlt-nachschlagen = etwas zum Nachschlagen
+bereit-fehlt-karten = Karten
+bereit-fehlt-notfall = das Notfall-Paket
+bereit-fehlt-ohne-internet = vollständige Dateien
+bereit-gruppe-grund = Das Wichtigste
+bereit-gruppe-zusatz = Zusätzlich
+bereit-gruppe-geraet = Gerät und Stand
+bereit-zustand-ok = In Ordnung
+bereit-zustand-hinweis = Hinweis
+bereit-zustand-fehlt = Fehlt
+bereit-zustand-zusaetzlich = Zusätzlich
+bereit-punkt-nachschlagen = Nachschlagen
+bereit-punkt-karten = Karten
+bereit-punkt-notfall = Notfall-Wissen
+bereit-punkt-ki = KI
+bereit-punkt-notizen = Notizen
+bereit-punkt-weitergeben = Weitergeben
+bereit-punkt-speicher = Speicher
+bereit-punkt-aktualitaet = Aktualität
+bereit-punkt-ohne-internet = Ohne Internet startbar
+bereit-ziel-katalog = Im Katalog zeigen
+bereit-ziel-bibliothek = Zur Bibliothek
+bereit-ziel-einstellungen = Zu den Einstellungen
+bereit-wiki-fehlt = Funkloch Wiki ist nicht installiert. Installiere es und dazu ein Wikipedia-Paket.
+bereit-wiki-ohne-paket = Funkloch Wiki ist da, aber noch kein Inhalt zum Nachschlagen. Installiere ein Wikipedia-Paket.
+bereit-wiki-nur-probe = Nur die Probe „{ $name }“ ist da. Sie reicht zum Ausprobieren, nicht für den Ernstfall – installiere ein größeres Paket.
+bereit-wiki-ok = { $weitere ->
+    [0] Zum Nachschlagen ist „{ $name }“ da.
+    [one] Zum Nachschlagen ist „{ $name }“ da, dazu ein weiteres Paket.
+   *[other] Zum Nachschlagen ist „{ $name }“ da, dazu { $weitere } weitere Pakete.
+}
+bereit-wiki-stand = Stand: { $stand }.
+bereit-wiki-alt = Stand { $stand } – älter als ein Jahr ({ $monate } Monate). Schau im Katalog nach einer neueren Fassung.
+bereit-karte-fehlt = Funkloch Karte ist nicht installiert. Installiere es und die Karte deiner Gegend.
+bereit-karte-ohne-paket = Funkloch Karte ist da, aber noch keine Karte. Installiere die Karte deiner Gegend.
+bereit-karte-nur-welt = Nur die Weltübersicht ist da: Länder und große Städte, keine Straßen. Installiere die Karte deiner Gegend.
+bereit-karte-nur-probe = Da: { $gebiete }. Das sind nur Übersicht und Probe – installiere die Karte deiner Gegend.
+bereit-karte-ok = Karten: { $gebiete }.
+bereit-notfall-ok = „{ $name }“ ist da. Es ist ein Entwurf und fachlich noch nicht geprüft. Im Notfall: 112.
+bereit-notfall-ohne-wiki = Zum Lesen brauchst du Funkloch Wiki.
+bereit-notfall-fehlt = Das Notfall-Paket (Erste Hilfe, Vorsorge, Checklisten) ist nicht installiert. Es ist ein Entwurf und fachlich noch nicht geprüft.
+bereit-notfall-nicht-da = Das Notfall-Paket (Erste Hilfe, Vorsorge, Checklisten) steht noch nicht im Katalog; es ist ein Entwurf und fachlich noch nicht geprüft. Bis dahin findest du Erste Hilfe auch in der Wikipedia.
+bereit-ki-fehlt = Nicht installiert. Die KI ist eine Zugabe: Sie hilft beim Formulieren, macht aber Fehler.
+bereit-ki-ohne-modell = Funkloch KI ist da, aber kein Sprachmodell. Ohne Modell kann sie nicht antworten.
+bereit-ki-ok = Sprachmodell: „{ $name }“. Bei Gesundheit und Notfällen nicht darauf verlassen.
+bereit-notizen-ok = Funkloch Notizen ist da. Deine Notizen bleiben auf diesem Gerät.
+bereit-notizen-fehlt = Nicht installiert. Damit schreibst du Notizen und Listen ohne Internet.
+bereit-freigabe-fehlt = Funkloch Freigabe ist nicht installiert. Damit öffnen Handys im Heimnetz Wiki und Karte. Weitergeben geht auch ohne: per USB-Stick.
+bereit-freigabe-ohne-code = Funkloch Freigabe ist da, aber ohne Zugangscode: Jedes Gerät im Heimnetz kann mitlesen. In den Einstellungen kannst du einen Code setzen.
+bereit-freigabe-ok = Funkloch Freigabe ist da, mit Zugangscode.
+bereit-speicher-ok = Noch frei: { $frei }.
+bereit-speicher-wenig = Nur noch { $frei } frei. Für große Pakete reicht das nicht – entferne in der Bibliothek, was du nicht brauchst.
+bereit-speicher-unbekannt = Wie viel Platz frei ist, ließ sich nicht ermitteln.
+bereit-speicher-reste = Angefangene Downloads und Zwischendateien belegen { $groesse }. Ein neuer Versuch macht dort weiter; sonst räumt Funkloch sie nach einiger Zeit selbst weg.
+bereit-katalog-fehlt = Es ist kein Katalog geladen – ob es Neues gibt, ist unbekannt. Mit Internet: in den Einstellungen nach Updates suchen.
+bereit-katalog-da = Der Katalog ist geladen.
+bereit-katalog-stand = { $tage ->
+    [0] Katalog heute geladen.
+    [one] Katalog gestern geladen.
+   *[other] Katalog vor { $tage } Tagen geladen.
+}
+bereit-katalog-alt = Der Katalog wurde zuletzt vor { $tage } Tagen geladen. Mit Internet: in den Einstellungen nach Updates suchen.
+bereit-updates = { $anzahl ->
+    [one] Für ein installiertes Programm oder Paket gibt es eine neuere Version.
+   *[other] Für { $anzahl } installierte Programme und Pakete gibt es neuere Versionen.
+}
+bereit-updates-keine = Alles Installierte ist auf dem Stand des Katalogs.
+bereit-launcher-update = Launcher { $version } ist erschienen – oben kannst du aktualisieren.
+bereit-launcher-aktuell = Im Katalog ist keine neuere Version des Launchers.
+bereit-start-leer = Noch nichts installiert. Alles, was du installierst, läuft danach ohne Internet.
+bereit-start-ok = Alles Installierte läuft ohne Internet, die Dateien sind da ({ $programme ->
+    [one] ein Programm
+   *[other] { $programme } Programme
+}, { $inhalte ->
+    [one] ein Inhalt
+   *[other] { $inhalte } Inhalte
+}). Geprüft wird, ob die Dateien vorhanden sind, nicht ihr Inhalt.
+bereit-start-unvollstaendig = Hier fehlen Dateien: { $namen }. Entferne den Eintrag in der Bibliothek und installiere ihn neu.
 
 ## Quellen
 

@@ -328,7 +328,7 @@ fn nachschlagen(e: &Eingaben<'_>) -> Befund {
             Zustand::Ok,
             Zeile::neu("wiki-ok")
                 .text("name", paket)
-                .mit("anzahl", Wert::Zahl(packs.len() as u64)),
+                .mit("weitere", Wert::Zahl(packs.len() as u64 - 1)),
         )
     }
     .bereit();

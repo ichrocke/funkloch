@@ -1,6 +1,6 @@
 //! Nur mit Cargo-Feature `screenshot`: Oberfläche ohne Bildschirmfreigabe als PNG rendern.
 //!
-//! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen|stick]
+//! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen|stick|bereit]
 //! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
 //! [--groesse BxH] [--programm <modul-id>|alle|weitere] [--gruppe <name>] [--zustand bestaetigen|laden|meldung|fehler|fehler-mehrere|fehler-offen|laden-meldung|laden-fehler|update|modul|freigabe|freigabe-erklaerung|helfer|fat32|
 //! stick-auswahl|stick-laeuft|stick-fertig|stick-gefunden|ueberfluessig]`

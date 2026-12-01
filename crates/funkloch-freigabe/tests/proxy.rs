@@ -37,7 +37,7 @@ fn ready_line_and_health() {
     assert_eq!(r.status, 200);
     let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
     assert_eq!(v["status"], "ok");
-    assert_eq!(v["version"], "0.1.2");
+    assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
 }
 
 /// Im Heimnetz-Modus meldet sich die Freigabe per mDNS an. Ob das klappt, hängt
@@ -440,7 +440,7 @@ fn bad_arguments() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&out.stdout).trim(),
-        "funkloch-freigabe 0.1.2"
+        concat!("funkloch-freigabe ", env!("CARGO_PKG_VERSION"))
     );
 }
 

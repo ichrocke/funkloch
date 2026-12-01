@@ -15,7 +15,7 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
-- Funkloch KI: Vulkan-Pakete (Grafikkarte) als eigene Archive neben der CPU-Variante
+- Funkloch KI 0.1.3: Vulkan-Pakete (Grafikkarte) als eigene Archive neben der CPU-Variante
   (`funkloch-ki-linux-x86_64-vulkan`, `-linux-aarch64-vulkan`, `-windows-x86_64-vulkan`),
   gepackt aus den offiziellen llama.cpp-Vulkan-Dateien (b12774, SHA-256 geprüft). Noch nicht
   im Katalog und im Release-Ablauf eingetragen und nicht auf echter Hardware getestet.
@@ -26,6 +26,12 @@ das ganze Projekt.
   Variante; eine installierte Vulkan-Variante bleibt beim Update erhalten. Abschalten
   oder erzwingen mit `FUNKLOCH_GRAFIKKARTE=aus|an`. Launcher bis 0.3.x übergehen die
   neuen Kennungen und nehmen weiter die normale Variante. Noch keine Einträge im Katalog.
+
+### Behoben
+
+- Funkloch Freigabe 0.1.3: Nur die Tests geändert, das Programm verhält sich wie 0.1.2. Der
+  Testdienst schließt Verbindungen jetzt geordnet (der Test für Antworten ohne Länge schlug
+  unter Windows fehl), und die Tests lesen die Version aus dem Paket statt aus einer festen Zahl.
 
 ## [0.3.2] – 2026-12-01
 

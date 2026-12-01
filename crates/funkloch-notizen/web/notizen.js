@@ -90,6 +90,28 @@
   var form = document.getElementById('editor');
   if (!form || !window.fetch || !window.URLSearchParams) { return; }
   var status = document.getElementById('status');
+
+  // Knopf „Eintrag mit Zeitstempel anfügen“: neue Zeile mit Ortszeit des Geräts
+  // am Ende des Textes. Ohne Skript gibt es den Knopf nicht (nichts hängt daran).
+  var textfeld = document.getElementById('text');
+  var leiste = status && status.parentNode;
+  if (textfeld && leiste) {
+    var stempel = document.createElement('button');
+    stempel.type = 'button';
+    stempel.textContent = tr('js-zeitstempel');
+    stempel.addEventListener('click', function () {
+      var d = new Date();
+      var z = d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate()) +
+        ' ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes());
+      var v = textfeld.value;
+      textfeld.value = v + (v && v.charAt(v.length - 1) !== '\n' ? '\n' : '') + z + ' ';
+      textfeld.focus();
+      textfeld.setSelectionRange(textfeld.value.length, textfeld.value.length);
+      textfeld.scrollTop = textfeld.scrollHeight;
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    leiste.insertBefore(stempel, status);
+  }
   var fassung = form.querySelector('input[name=fassung]');
   var auto = form.getAttribute('data-autospeichern') === 'ja';
   var stand = 0;        // Zähler der Änderungen

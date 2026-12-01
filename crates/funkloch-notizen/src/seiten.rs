@@ -439,6 +439,56 @@ fn felder(c: &Ctx<'_>, titel: &str, text: &str, autofokus_text: bool) -> String 
     )
 }
 
+/// Auswahl der Vorlagen: einfache Links (`/neu?vorlage=…`), ohne Skript nutzbar.
+fn vorlagen_auswahl(c: &Ctx<'_>) -> String {
+    let mut h = format!(
+        "<section class=\"vorlagen\" aria-labelledby=\"vorlagen-titel\"><h2 id=\"vorlagen-titel\">{}</h2><ul>",
+        c.tr("notizen-vorlagen-titel")
+    );
+    h.push_str(&format!(
+        "<li><a href=\"{}\">{}</a><span class=\"neben\">{}</span></li>",
+        html(&c.url("/neu")),
+        c.tr("notizen-vorlage-leer-titel"),
+        c.tr("notizen-vorlage-leer-beschreibung")
+    ));
+    for v in crate::vorlagen::VORLAGEN {
+        h.push_str(&format!(
+            "<li><a href=\"{}\">{}</a><span class=\"neben\">{}</span></li>",
+            html(&c.url(&format!("/neu?vorlage={}", v.kennung))),
+            c.tr_args(
+                &format!("notizen-vorlage-{}-titel", v.kennung),
+                &[("datum", Arg::from(heute()))]
+            ),
+            c.tr(&format!("notizen-vorlage-{}-beschreibung", v.kennung))
+        ));
+    }
+    h.push_str("</ul></section>");
+    h
+}
+
+/// Heutiges Datum (UTC) als `JJJJ-MM-TT`.
+fn heute() -> String {
+    zeit(SystemTime::now()).0[..10].to_string()
+}
+
+/// Titel und Text einer Vorlage (leer bei unbekannter Kennung). Der Titel
+/// kann das heutige Datum (UTC, `JJJJ-MM-TT`) enthalten.
+pub fn vorlage_felder(t: &Texts, kennung: &str) -> (String, String) {
+    match crate::vorlagen::finden(kennung) {
+        Some(v) => {
+            let datum = heute();
+            (
+                t.tr_args(
+                    &format!("notizen-vorlage-{}-titel", v.kennung),
+                    &[("datum", Arg::from(datum))],
+                ),
+                v.text.to_string(),
+            )
+        }
+        None => (String::new(), String::new()),
+    }
+}
+
 /// Neue Notiz.
 pub fn neu(c: &Ctx<'_>, titel: &str, text: &str, fehler: Option<&str>) -> String {
     let mut h = format!(
@@ -452,6 +502,9 @@ pub fn neu(c: &Ctx<'_>, titel: &str, text: &str, fehler: Option<&str>) -> String
             "<p class=\"hinweis warn\" role=\"alert\">{}</p>",
             html(f)
         ));
+    }
+    if fehler.is_none() {
+        h.push_str(&vorlagen_auswahl(c));
     }
     h.push_str(&format!(
         "<form class=\"editor\" method=\"post\" action=\"{}\">{}{}\

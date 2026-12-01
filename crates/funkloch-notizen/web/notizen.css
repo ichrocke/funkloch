@@ -253,6 +253,12 @@ button.link {
 .link-ziel { color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
 .datei { margin-top: calc(var(--space) * 3); padding-top: var(--space); border-top: var(--line-width) solid var(--line); }
 
+/* Vorlagenauswahl auf „Neue Notiz“ */
+.vorlagen h2 { font-family: var(--notizen-display); font-weight: 600; font-size: var(--size-h2); letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 var(--space); }
+.vorlagen ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: var(--space); }
+.vorlagen li { display: flex; flex-direction: column; gap: calc(var(--space) * 0.25); background: var(--surface); border: var(--line-width) solid var(--line); border-radius: var(--radius); padding: var(--space) calc(var(--space) * 1.5); }
+.vorlagen li a { font-weight: 600; }
+
 /* Formulare */
 .editor label { display: block; font-family: var(--notizen-display); font-weight: 600; font-size: calc(var(--size-body) * 1.15); letter-spacing: 0.04em; text-transform: uppercase; margin: calc(var(--space) * 2) 0 calc(var(--space) * 0.5); }
 /* Textfeld füllt den Bildschirm, die Knöpfe bleiben unten sichtbar. */
@@ -290,4 +296,17 @@ button.link {
   h1 { font-size: var(--size-h1); }
   .editor textarea { height: max(12em, calc(100dvh - 380px)); }
   .aktionen .neben { flex: 1 0 100%; }
+}
+
+/* Druck: Kopfleiste, Knöpfe und Fuß weg, schwarzer Text auf Weiß. */
+@media print {
+  :root { --bg: #fff; --text: #000; --muted: #333; --line: #888; --link: #000; --surface: #fff; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .bar, .foot, .zurueck, .aktionen, .unten, .knoepfe, .vorlagen, .hinweis, .datei, .search { display: none !important; }
+  .content { max-width: none; padding: 0; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 8pt; color: #000; }
+  h1::after { background: #000; }
+  a { color: #000; text-decoration: none; }
+  .notiz-text h2, .notiz-text h3 { break-after: avoid; }
+  .notiz-text li, .notiz-text p { break-inside: avoid; }
 }

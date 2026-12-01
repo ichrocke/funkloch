@@ -14,6 +14,7 @@ das ganze Projekt.
 ## [Unveröffentlicht]
 
 - Katalog: neues Paket „Reparaturanleitungen (iFixit)“ (`ifixit-de`, deutsche Ausgabe von Kiwix, Stand 2026-03, rund 3,3 GB, mit Bildern und Videos) in der Gruppe „Reparatur“. **Lizenz CC BY-NC-SA 3.0 – nur für nicht kommerzielle Nutzung und Weitergabe.** Das ist das erste Paket mit „nicht kommerziell“-Lizenz; Funkloch ist nicht kommerziell. Lizenz, Namensnennung (mit Link zu ifixit.com) und Herkunft zeigt der Launcher vor dem Installieren an. Der Katalogtest lässt diese Ausnahme ausdrücklich zu. Erscheint erst mit dem nächsten Katalog-Release.
+- Funkloch Notizen 0.1.3: Vorlagen für neue Notizen (Notfallkontakte, Kommunikationsplan, Lagebuch, Gesundheit im Haushalt, Wichtige Dokumente) als Links auf „Neue Notiz“, auch ohne JavaScript; in der Bearbeiten-Ansicht neuer Knopf „Eintrag mit Zeitstempel anfügen“ (Ortszeit des Geräts, nur mit JavaScript); Druckansicht (Kopfleiste und Knöpfe ausgeblendet, schwarz auf weiß).
 
 ## [0.3.4] – 2026-12-01
 

@@ -514,7 +514,8 @@ impl App {
                 if nur_lesen {
                     return gesperrt();
                 }
-                Antwort::html(200, seiten::neu(&c, "", "", None))
+                let (titel, text) = seiten::vorlage_felder(t, q("vorlage").unwrap_or(""));
+                Antwort::html(200, seiten::neu(&c, &titel, &text, None))
             }
             ["notiz", id] => match self.ablage.lesen(id) {
                 Ok(n) => {
@@ -1021,6 +1022,50 @@ mod tests {
                 .status,
             200
         );
+    }
+
+    #[test]
+    fn vorlage_fuellt_formular() {
+        let (_d, a) = app(false, "");
+        let seite = body(&a.handle(&a.texte(), "GET", "/neu?vorlage=lagebuch", &[HOST], b""));
+        assert!(seite.contains("value=\"Lagebuch 20"));
+        assert!(seite.contains("Wofür: ein Protokoll"));
+        assert!(seite.contains("name=\"token\""));
+        assert!(!seite.contains("{$datum}"));
+        // Auswahl mit allen Vorlagen als einfache Links.
+        for v in crate::vorlagen::VORLAGEN {
+            assert!(seite.contains(&format!("/neu?vorlage={}\"", v.kennung)));
+        }
+        // Speichern legt eine ganz normale Notiz an; zweite mit gleichem Titel kollidiert nicht.
+        let tok = format!("titel=Lagebuch+x&text=Wof%C3%BCr%3A+y&token={}", a.token);
+        for _ in 0..2 {
+            let r = a.handle(&a.texte(), "POST", "/neu", &[HOST, FORM], tok.as_bytes());
+            assert_eq!(r.status, 303);
+        }
+        assert_eq!(a.ablage.liste().len(), 2);
+    }
+
+    #[test]
+    fn unbekannte_vorlage_gibt_leeres_formular() {
+        let (_d, a) = app(false, "");
+        for url in [
+            "/neu?vorlage=gibt-es-nicht",
+            "/neu?vorlage=",
+            "/neu?vorlage=%FF",
+        ] {
+            let r = a.handle(&a.texte(), "GET", url, &[HOST], b"");
+            assert_eq!(r.status, 200, "{url}");
+            let seite = body(&r);
+            assert!(seite.contains("name=\"titel\" type=\"text\" value=\"\""));
+            assert!(seite.contains("></textarea>"));
+        }
+    }
+
+    #[test]
+    fn vorlage_im_nur_lesen_modus_gesperrt() {
+        let (_d, a) = app(true, "");
+        let r = a.handle(&a.texte(), "GET", "/neu?vorlage=lagebuch", &[HOST], b"");
+        assert_eq!(r.status, 403);
     }
 
     #[test]

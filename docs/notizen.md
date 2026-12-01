@@ -17,6 +17,7 @@ in `[package.metadata.funkloch]` der `Cargo.toml`.
 | `src/suche.rs` | Suche über Titel und Inhalt (umlauttolerant) |
 | `src/server.rs` | Routen, Host-/Origin-/Token-Prüfung, CSP, `tiny_http`-Anbindung |
 | `src/seiten.rs` | HTML der Seiten (ohne Inline-CSS/-Skript) |
+| `src/vorlagen.rs`, `vorlagen/*.md` | eingebettete Vorlagen für neue Notizen (Titel/Beschreibung in der `.ftl`) |
 | `src/texte.rs` | Texte aus `i18n/notizen.de.ftl` (eingebettet) |
 | `src/wache.rs` | Beenden über stdin-Ende, SIGTERM/Strg+C, Elternprozess (wie Karte) |
 | `web/notizen.css`, `web/notizen.js` | Oberfläche; nur CSS-Variablen aus `design/theme.toml` |
@@ -26,7 +27,23 @@ Ohne JavaScript geht alles Wesentliche (Liste, Suche per Formular, Lesen, Anlege
 Bearbeiten, Umbenennen, Löschen, Papierkorb). Das Skript ergänzt nur: sofortiges
 Filtern beim Tippen, automatisches Zwischenspeichern (1,5 s nach der letzten Eingabe,
 Anzeige „Gespeichert/Nicht gespeichert“), Warnung beim Verlassen mit ungespeicherten
-Änderungen, Strg/Cmd+S, Zeiten in Ortszeit.
+Änderungen, Strg/Cmd+S, Zeiten in Ortszeit und in der Bearbeiten-Ansicht den Knopf
+„Eintrag mit Zeitstempel anfügen“ (hängt eine Zeile `2026-12-01 22:45` mit Ortszeit des
+Geräts an den Text; ohne Skript gibt es den Knopf nicht).
+
+## Vorlagen
+
+Auf „Neue Notiz“ stehen oben fünf Vorlagen als Links (`/neu?vorlage=<kennung>`, ohne
+Skript nutzbar): `notfallkontakte`, `kommunikationsplan`, `lagebuch`, `gesundheit`,
+`dokumente`. Eine Vorlage füllt nur Titel und Text des Formulars vor; gespeichert ist
+es danach eine gewöhnliche Notiz (Dateinamen-Regeln und Nummerierung bei gleichem Titel
+wie sonst). Das Lagebuch schlägt den Titel „Lagebuch JJJJ-MM-TT“ vor (Datum in UTC).
+Unbekannte Kennung: leeres Formular. Im Nur-Lesen-Modus ist die Seite gesperrt. Die
+Vorlagen sind nur Felder zum Selbstausfüllen: keine Rufnummern außer 112 und 110, keine
+medizinischen Hinweise (Tests prüfen das). Neue Vorlage: Datei in `vorlagen/`, Eintrag in
+`src/vorlagen.rs`, zwei Texte in `i18n/notizen.de.ftl`.
+
+Druck: `@media print` blendet Kopfleiste, Knöpfe und Fuß aus und druckt schwarz auf weiß.
 
 ## Aufruf
 

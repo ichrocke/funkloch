@@ -17,6 +17,7 @@ mod speicher;
 mod standard;
 mod suche;
 mod texte;
+mod vorlagen;
 mod wache;
 
 use std::io::Write;

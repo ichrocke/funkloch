@@ -20,6 +20,8 @@ das ganze Projekt.
 
 ### Behoben
 
+- Angefangene Downloads (`dl-*.part`) blieben bisher für immer im Datenordner liegen. Der Launcher löscht sie beim Start jetzt 30 Tage nach der letzten Änderung (Zwischendateien zum Aufteilen für den Stick weiterhin nach 7 Tagen); die Einstellungen zeigen unter „Speicherort“ ihre Größe: „Angefangene Downloads: … – werden nach 30 Tagen ohne Fortsetzen gelöscht.“ Ist das Alter einer Datei nicht lesbar, bleibt sie liegen.
+- Funkloch Wiki 0.3.1 (nur Test): Der Testproxy in `base_path.rs` schloss die Verbindung nach jeder Antwort, ohne `Connection: close` anzukündigen; der Testclient konnte sie wiederverwenden, was sporadisch „Peer disconnected“ auslöste.
 - Funkloch Karte 0.2.2: Der Punkt einer Straße in der Straßensuche hing davon ab, in welcher Reihenfolge die Kacheln beim Aufbau des Index eintrafen (die Arbeiter-Threads liefern sie in wechselnder Folge); er konnte so am Rand statt in der Mitte der Straße landen, und ein Test dazu schlug gelegentlich fehl. Die Punkte aller Stücke werden jetzt gesammelt und erst am Ende gewählt, unabhängig von der Reihenfolge. Das Indexformat trägt die Kennung `FUNKLOCH-STRASSEN-2`, damit bestehende Zwischenspeicher einmal neu gebaut werden.
 
 ### Geändert

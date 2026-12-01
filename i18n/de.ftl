@@ -339,6 +339,7 @@ settings-auto-check = Beim Start automatisch im Internet nach Updates und neuen 
 settings-privacy = Funkloch lädt dabei nur den Katalog. Es werden keine Daten über dich gesendet.
 settings-storage-title = Speicherort
 settings-storage-path = Deine Daten liegen hier: { $path }
+settings-storage-parts = Angefangene Downloads: { $size } – werden nach 30 Tagen ohne Fortsetzen gelöscht.
 settings-fonts-title = Schriften
 settings-fonts-hint = Funkloch nutzt die Schriften Barlow, Barlow Condensed und JetBrains Mono. Sie stehen unter der SIL Open Font License 1.1.
 settings-fonts-show = Lizenztexte der Schriften

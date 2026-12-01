@@ -165,7 +165,8 @@ dateien/<sha256>.002    der letzte Teil: der Rest
     `Installer::clean_downloads` (beim Start des Launchers) `stick-*.part` 7 Tage
     nach der letzten Änderung (`SPLIT_TEMP_MAX_AGE`); nach dem Schreiben zeigt der
     Stick-Dialog, wenn noch eine liegt, wie groß sie ist und dass sie so lange bleibt.
-    Angefangene Installations-Downloads (`dl-*.part`) behalten sich unverändert.
+    Angefangene Installations-Downloads (`dl-*.part`) löscht `clean_downloads`
+    nach 30 Tagen (`DOWNLOAD_PART_MAX_AGE`); die Einstellungen zeigen ihre Größe.
   - Wiederaufnahme: Ein vollständiger Satz Teile wird über alle Teile gegen die
     SHA-256 geprüft (`split::verify_parts`); ein veränderter Teil führt zu neuem
     Aufteilen.

@@ -152,7 +152,7 @@ Launchern alle Varianten mit.
 ├── catalog/                       # Zuletzt geladener, verifizierter Katalog
 ├── modules/<modul-id>/<version>/  # Binaries + module.toml
 ├── packs/<paket-id>/<version>/    # Inhaltsdateien
-└── downloads/                     # Temporär, mit .part-Dateien für Resume
+└── downloads/                     # Temporär, mit .part-Dateien für Resume (nach 30 Tagen gelöscht)
 ```
 
 Installation immer **atomar**: in `downloads/` laden → prüfen → per Rename an den Zielort verschieben.

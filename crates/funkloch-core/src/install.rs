@@ -38,6 +38,11 @@ const BUF_SIZE: usize = 256 * 1024;
 /// Änderung liegen bleibt, bevor [`Installer::clean_downloads`] sie löscht.
 pub const SPLIT_TEMP_MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+/// Wie lange ein angefangener Download (`dl-*.part`) nach seiner letzten
+/// Änderung zum Fortsetzen liegen bleibt, bevor [`Installer::clean_downloads`]
+/// ihn löscht.
+pub const DOWNLOAD_PART_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
 /// Rückmeldung über den Fortschritt und Möglichkeit zum Abbrechen.
 pub trait Progress {
     /// `done` von `total` Bytes sind verarbeitet.
@@ -619,24 +624,31 @@ impl Installer {
     /// Räumt Reste abgebrochener Installationen in `downloads/` auf.
     ///
     /// Nur aufrufen, wenn gerade keine Installation läuft. Angefangene
-    /// Downloads (`dl-*.part`) bleiben für das Fortsetzen erhalten. Zwischendateien
-    /// zum Aufteilen für einen Stick (`stick-*.part`) bleiben
-    /// [`SPLIT_TEMP_MAX_AGE`] seit der letzten Änderung liegen (ein baldiger neuer
-    /// Versuch lädt nicht neu) und werden danach gelöscht.
+    /// Downloads (`dl-*.part`) bleiben für das Fortsetzen
+    /// [`DOWNLOAD_PART_MAX_AGE`] seit der letzten Änderung erhalten und werden
+    /// danach gelöscht. Zwischendateien zum Aufteilen für einen Stick
+    /// (`stick-*.part`) bleiben [`SPLIT_TEMP_MAX_AGE`] liegen (ein baldiger neuer
+    /// Versuch lädt nicht neu). Ist das Alter einer Datei nicht lesbar, bleibt sie.
     pub fn clean_downloads(&self) {
-        self.clean_downloads_older_than(SPLIT_TEMP_MAX_AGE);
+        self.clean_downloads_older_than(DOWNLOAD_PART_MAX_AGE, SPLIT_TEMP_MAX_AGE);
     }
 
-    /// Wie [`Installer::clean_downloads`] mit frei wählbarer Frist.
-    pub fn clean_downloads_older_than(&self, max_age: Duration) {
+    /// Wie [`Installer::clean_downloads`] mit frei wählbaren Fristen für
+    /// angefangene Downloads und Zwischendateien zum Aufteilen.
+    pub fn clean_downloads_older_than(&self, download_max_age: Duration, split_max_age: Duration) {
         if let Ok(rd) = std::fs::read_dir(self.data.downloads_dir()) {
             for entry in rd.flatten() {
                 let name = entry.file_name();
                 let name = name.to_string_lossy();
-                if name.starts_with("dl-") && name.ends_with(".part") {
-                    continue;
-                }
-                if name.starts_with(crate::net::SPLIT_TEMP_PREFIX) && name.ends_with(".part") {
+                let max_age = if name.starts_with("dl-") && name.ends_with(".part") {
+                    Some(download_max_age)
+                } else if name.starts_with(crate::net::SPLIT_TEMP_PREFIX) && name.ends_with(".part")
+                {
+                    Some(split_max_age)
+                } else {
+                    None
+                };
+                if let Some(max_age) = max_age {
                     let age = entry
                         .metadata()
                         .and_then(|m| m.modified())
@@ -655,6 +667,16 @@ impl Installer {
     /// Gesamtgröße der liegengebliebenen Zwischendateien zum Aufteilen für einen
     /// Stick (`stick-*.part`) in Bytes; 0, wenn keine da ist.
     pub fn split_temp_size(&self) -> u64 {
+        self.part_size(|n| n.starts_with(crate::net::SPLIT_TEMP_PREFIX))
+    }
+
+    /// Gesamtgröße der angefangenen Downloads (`dl-*.part`) in Bytes; 0, wenn
+    /// keine da ist.
+    pub fn download_part_size(&self) -> u64 {
+        self.part_size(|n| n.starts_with("dl-"))
+    }
+
+    fn part_size(&self, wanted: impl Fn(&str) -> bool) -> u64 {
         let Ok(rd) = std::fs::read_dir(self.data.downloads_dir()) else {
             return 0;
         };
@@ -662,7 +684,7 @@ impl Installer {
             .filter(|e| {
                 let name = e.file_name();
                 let name = name.to_string_lossy();
-                name.starts_with(crate::net::SPLIT_TEMP_PREFIX) && name.ends_with(".part")
+                wanted(&name) && name.ends_with(".part")
             })
             .filter_map(|e| e.metadata().ok())
             .filter(|m| m.is_file())
@@ -965,7 +987,7 @@ mod tests {
     }
 
     #[test]
-    fn clean_downloads_keeps_downloads_and_ages_out_split_temp() {
+    fn clean_downloads_ages_out_downloads_and_split_temp() {
         let tmp = tempfile::tempdir().unwrap();
         let inst = Installer::new(DataDir::open(tmp.path()).unwrap(), "0.0.0");
         let dir = inst.data().downloads_dir();
@@ -973,31 +995,49 @@ mod tests {
         let old = dir.join("stick-old.part");
         let fresh = dir.join("stick-fresh.part");
         let dl = dir.join("dl-x.part");
+        let dl_old = dir.join("dl-alt.part");
+        let dl_mid = dir.join("dl-mitte.part");
         let junk = dir.join("rest.tmp");
-        for (p, n) in [(&old, 5), (&fresh, 3), (&dl, 1), (&junk, 1)] {
+        for (p, n) in [
+            (&old, 5),
+            (&fresh, 3),
+            (&dl, 1),
+            (&dl_old, 10),
+            (&dl_mid, 20),
+            (&junk, 1),
+        ] {
             std::fs::write(p, vec![0u8; n]).unwrap();
         }
-        let eight_days = std::time::SystemTime::now() - Duration::from_secs(8 * 24 * 3600);
-        std::fs::File::options()
-            .write(true)
-            .open(&old)
-            .unwrap()
-            .set_modified(eight_days)
-            .unwrap();
+        let ago = |days: u64| std::time::SystemTime::now() - Duration::from_secs(days * 24 * 3600);
+        for (p, days) in [(&old, 8), (&dl_old, 31), (&dl_mid, 29)] {
+            std::fs::File::options()
+                .write(true)
+                .open(p)
+                .unwrap()
+                .set_modified(ago(days))
+                .unwrap();
+        }
         assert_eq!(inst.split_temp_size(), 8);
+        assert_eq!(inst.download_part_size(), 31);
         inst.clean_downloads();
         assert!(!old.exists(), "alte Zwischendatei bleibt nicht liegen");
         assert!(
             fresh.exists(),
             "junge Zwischendatei bleibt für den nächsten Versuch"
         );
-        assert!(dl.exists(), "angefangene Downloads bleiben wie bisher");
+        assert!(dl.exists(), "frischer Download bleibt");
+        assert!(dl_mid.exists(), "Download von vor 29 Tagen bleibt");
+        assert!(!dl_old.exists(), "Download von vor 31 Tagen geht");
         assert!(!junk.exists());
         assert_eq!(inst.split_temp_size(), 3);
-        // Mit Frist 0 geht auch die junge.
-        inst.clean_downloads_older_than(Duration::ZERO);
+        assert_eq!(inst.download_part_size(), 21);
+        // Nur die Zwischendateien mit Frist 0: Downloads bleiben.
+        inst.clean_downloads_older_than(DOWNLOAD_PART_MAX_AGE, Duration::ZERO);
         assert!(!fresh.exists());
-        assert!(dl.exists());
+        assert!(dl.exists() && dl_mid.exists());
         assert_eq!(inst.split_temp_size(), 0);
+        // Mit Frist 0 auch für Downloads.
+        inst.clean_downloads_older_than(Duration::ZERO, Duration::ZERO);
+        assert!(!dl.exists() && !dl_mid.exists());
     }
 }

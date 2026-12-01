@@ -1818,6 +1818,16 @@ impl FunklochApp {
                     .wrap(),
                 );
                 ui.add(egui::Label::new(self.loc.tr("startup-error-hint")).wrap());
+                let parts = installer.download_part_size();
+                if parts > 0 {
+                    ui.add(
+                        egui::Label::new(style::note(self.loc.tr_args(
+                            "settings-storage-parts",
+                            &[("size", Arg::from(format::size(&self.loc, parts)))],
+                        )))
+                        .wrap(),
+                    );
+                }
             });
         }
         style::card(ui, |ui| {

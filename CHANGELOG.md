@@ -20,6 +20,16 @@ das ganze Projekt.
 - Funkloch Karte 0.2.3: Grundlage für eine Hausnummernsuche – Dateiformat `FUNKLOCH-ADRESSEN-1` für ein eigenes Adresspaket je Gebiet aus OpenStreetMap (`addr:*`, ODbL), beschrieben in `docs/karte.md`. Die Suche ist noch nicht angebunden; an der Karte ändert sich für Nutzer nichts.
 - Funkloch Karte 0.2.3: Grundlage für eine Hausnummernsuche – Dateiformat `FUNKLOCH-ADRESSEN-1` für ein eigenes Adresspaket je Gebiet aus OpenStreetMap (`addr:*`, ODbL), beschrieben in `docs/karte.md`; Schreiber und Leser (`src/adressen.rs`: Gruppen zu einem Straßennamen, Adressen einer Gruppe, Hausnummernsuche mit Rangfolge „12“ vor „12a“ vor Bereich „10-14“, sonst nächstliegende Nummer). Das Crate hat dafür einen Bibliotheksteil. Die Suche ist noch nicht an die Oberfläche angebunden; an der Karte ändert sich für Nutzer nichts.
 - Neues internes Werkzeug `tools/funkloch-adressen` (wird nicht ausgeliefert): baut aus einem OSM-Auszug (`.osm.pbf`) ein Adresspaket – Punkte und Gebäude, Straße aus `addr:street`, `addr:place` oder `associatedStreet`, Dubletten ausgedünnt, Bericht auf stderr, byte-gleiche Ausgabe bei gleicher Eingabe. Gemessen: Bremen 147 174 Adressen in 724 KB (0,4 s), Regierungsbezirk Detmold 583 747 Adressen in 3,1 MB (1,0 s). Neue Abhängigkeit nur dort: `osmpbf` (MIT OR Apache-2.0).
+### Neu
+
+- **Funkloch Vorsorge 0.1.0 (neues Modul, noch nicht im Katalog und nicht im Launcher
+  eingebunden):** Checklisten mit mitgelieferten Vorlagen (Notgepäck, Hausvorrat für einige
+  Tage, Auto, „Bevor der Strom ausfällt“, Dokumente griffbereit – alle als **Entwurf**
+  gekennzeichnet, fachlich noch nicht geprüft). Aus Vorlagen oder leer eigene Listen anlegen,
+  Punkte abhaken, ergänzen, entfernen, zurücksetzen, drucken. Jede Liste ist eine
+  Markdown-Datei im Datenordner (`listen/<Name>.md`); von Hand geänderte Dateien bleiben
+  erhalten, nicht lesbare werden nie überschrieben. Nur-Lesen-Modus für die Freigabe im
+  Heimnetz. Entwurf und Datenablage: `docs/vorsorge.md`.
 
 ## [0.3.4] – 2026-12-01
 

@@ -1,0 +1,308 @@
+/* Funkloch Vorsorge – Design „Topografie“.
+   Farben und Maße aus design/theme.toml (/static/theme.css). Eigene Variablen nur für
+   Linkfarbe und Kopfleiste (hell/dunkel über prefers-color-scheme wie theme.css). */
+
+/* Eingebettete Schriften (SIL OFL 1.1, Lizenztexte unter /static/schriften/OFL-*.txt).
+   Pfade relativ zu dieser Datei, damit --base-path mitgilt. */
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("schriften/barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-condensed-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url("schriften/barlow-condensed-700.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/jetbrains-mono-400.woff2") format("woff2"); }
+
+:root {
+  --vorsorge-sans: "Barlow", var(--font-sans);
+  --vorsorge-display: "Barlow Condensed", "Arial Narrow", var(--font-sans);
+  --vorsorge-mono: "JetBrains Mono", var(--font-mono);
+  /* Links im Text: Blaugrün statt Orange (Orange bleibt für Aktives). */
+  --link: #0F5C56;
+  --bar-bg: #DFE7E2;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --link: #9FD6CE; --bar-bg: #0B1D21; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--vorsorge-sans);
+  font-size: var(--size-body);
+  line-height: 1.6;
+}
+[hidden] { display: none !important; }
+.js .ohne-js { display: none; }
+a { color: var(--link); }
+a:hover { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: calc(var(--line-width) * 2) solid var(--accent);
+  outline-offset: var(--line-width);
+}
+h1 {
+  font-family: var(--vorsorge-display);
+  font-weight: 700;
+  font-size: calc(var(--size-h1) * 1.6);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  margin: calc(var(--space) * 4) 0 calc(var(--space) * 2);
+  overflow-wrap: anywhere;
+}
+/* Kurze orange Linie unter dem Seitentitel. */
+h1::after {
+  content: "";
+  display: block;
+  width: calc(var(--space) * 9);
+  height: calc(var(--line-width) * 2);
+  margin-top: calc(var(--space) * 2);
+  background: var(--accent-fill);
+}
+h2 {
+  font-family: var(--vorsorge-display);
+  font-weight: 600;
+  font-size: calc(var(--size-h2) * 1.2);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin: calc(var(--space) * 4) 0 var(--space);
+}
+p { margin: 0 0 var(--space); }
+.neben, .muted { color: var(--muted); font-size: var(--size-small); }
+.wert, code, time { font-family: var(--vorsorge-mono); }
+.wert { font-size: var(--size-small); overflow-wrap: anywhere; }
+.warn { color: var(--warn); }
+.einleitung { max-width: var(--content-max); }
+
+/* Kopfleiste: dunklere Leiste, Zeichen in Akzentfarbe, Bereiche als Reiter. */
+.bar { background: var(--bar-bg); border-bottom: var(--line-width) solid var(--line); }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.bar-inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space) calc(var(--space) * 3);
+  padding: var(--space) calc(var(--space) * 2);
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 1.25);
+  color: var(--text);
+  font-family: var(--vorsorge-display);
+  font-weight: 700;
+  font-size: calc(var(--size-body) * 1.5);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  margin-right: auto;
+}
+.brand-icon { width: calc(var(--space) * 3); height: calc(var(--space) * 3); color: var(--accent); }
+.brand:hover { color: var(--accent); }
+.nav { display: flex; flex-wrap: wrap; gap: calc(var(--space) * 0.5) calc(var(--space) * 2.5); }
+.nav a {
+  color: var(--text);
+  font-family: var(--vorsorge-display);
+  font-weight: 600;
+  font-size: calc(var(--size-body) * 1.1);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: calc(var(--space) * 0.25) 0;
+  border-bottom: calc(var(--line-width) * 2) solid transparent;
+}
+.nav a:hover { color: var(--accent); }
+.nav a[aria-current] { border-bottom-color: var(--accent-fill); }
+
+input[type=text], input[type=number], input[type=month], select, textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) var(--space);
+}
+input:focus, select:focus, textarea:focus { border-color: var(--text); }
+
+button, .button {
+  display: inline-block;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 0.75) calc(var(--space) * 2);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+button:hover, .button:hover { border-color: var(--text); color: var(--text); }
+.primary, .button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent-fill); }
+.primary:hover, .button.primary:hover { border-color: var(--text); color: var(--on-accent-fill); }
+.warn-knopf, .warn-knopf:hover { color: var(--warn); border-color: var(--warn); }
+form.inline { display: inline; margin: 0; }
+/* Knopf, der wie ein Link aussieht. */
+button.link {
+  border: 0; background: none; padding: 0; color: var(--link);
+  text-decoration: underline; font-size: var(--size-small);
+}
+button.link:hover { color: var(--accent); }
+
+/* Inhalt: eine Spalte, linksbündig. */
+.content {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: 0 calc(var(--space) * 2) calc(var(--space) * 4);
+}
+.zurueck { margin: calc(var(--space) * 2) 0 0; font-size: var(--size-small); }
+.zurueck + h1 { margin-top: calc(var(--space) * 2); }
+.stand { color: var(--muted); font-size: var(--size-small); }
+.stand .wert { color: var(--text); }
+
+.hinweis {
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-left: calc(var(--space) * 0.5) solid var(--text);
+  border-radius: var(--radius);
+  padding: var(--space) calc(var(--space) * 2);
+  margin: calc(var(--space) * 2) 0;
+}
+.hinweis.warn { border-left-color: var(--warn); color: var(--text); }
+.hinweis.warn > p:first-child { color: var(--warn); }
+.hinweis p:last-child { margin-bottom: 0; }
+
+/* Marke „Entwurf“/„Richtwert“: Text im Rahmen, nicht nur Farbe. */
+.marke {
+  display: inline-block;
+  font-family: var(--vorsorge-mono);
+  font-size: var(--size-small);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  padding: 0 calc(var(--space) * 0.75);
+  border: var(--line-width) dashed var(--text);
+  border-radius: var(--radius);
+  vertical-align: 0.15em;
+}
+
+/* Startseite: vier Karten. */
+.karten { list-style: none; padding: 0; margin: calc(var(--space) * 3) 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--space) * 2); }
+.karte {
+  display: block;
+  height: 100%;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 2);
+}
+a.karte:hover { border-color: var(--text); color: var(--text); }
+.karte h2 { margin: var(--space) 0 calc(var(--space) * 0.5); }
+.karte p { margin: 0; color: var(--muted); }
+.karten-icon { width: calc(var(--space) * 4); height: calc(var(--space) * 4); color: var(--accent); display: block; }
+.karte.folgt { border-style: dashed; background: none; }
+
+/* Zeilenliste: ein Eintrag je Zeile, feine Linie dazwischen. */
+.zeilen { list-style: none; padding: 0; margin: var(--space) 0 0; border-top: var(--line-width) solid var(--line); }
+.zeilen li {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--space) * 2);
+  padding: calc(var(--space) * 0.75) 0;
+  border-bottom: var(--line-width) solid var(--line);
+}
+.zeilen a { flex: 1 1 0; min-width: 0; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.zeilen a:hover { text-decoration: underline; }
+.zeilen .wert { flex: none; color: var(--muted); }
+.zeilen .wert.warn { color: var(--warn); }
+.nichts { color: var(--muted); padding: var(--space) 0; }
+.unten {
+  margin-top: calc(var(--space) * 4);
+  padding-top: calc(var(--space) * 2);
+  border-top: var(--line-width) solid var(--line);
+}
+.knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space) calc(var(--space) * 2); margin: calc(var(--space) * 2) 0; }
+
+/* Formular in einer Zeile: Beschriftung, Feld, Knopf. */
+.zeile-formular { margin: calc(var(--space) * 3) 0 0; max-width: var(--content-max); }
+.zeile-formular label, .feld > label, .feld > span.name {
+  display: block;
+  font-family: var(--vorsorge-display);
+  font-weight: 600;
+  font-size: calc(var(--size-body) * 1.1);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: calc(var(--space) * 0.5);
+}
+.felder { display: flex; gap: var(--space); }
+.felder input { flex: 1; }
+
+/* Checkliste */
+.punkte { list-style: none; padding: 0; margin: var(--space) 0 0; border-top: var(--line-width) solid var(--line); }
+.punkt {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--space) * 2);
+  padding: calc(var(--space) * 0.75) 0;
+  border-bottom: var(--line-width) solid var(--line);
+}
+.punkt label { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: calc(var(--space) * 1.5); cursor: pointer; overflow-wrap: anywhere; }
+.punkt input { flex: none; width: 1.15em; height: 1.15em; margin: 0; accent-color: var(--accent-fill); transform: translateY(0.15em); }
+.punkt input:disabled + span { cursor: default; }
+.punkt.erledigt span { color: var(--muted); text-decoration: line-through; }
+.anmerkung { color: var(--muted); margin: var(--space) 0; }
+
+.foot p { margin: 0 0 calc(var(--space) * 0.5); }
+.foot {
+  max-width: calc(var(--content-max) + var(--space) * 4);
+  margin: 0 auto;
+  padding: calc(var(--space) * 2);
+  border-top: var(--line-width) solid var(--line);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+/* Schmal (Handy) */
+@media (max-width: 600px) {
+  .brand { font-size: var(--size-h2); }
+  h1 { font-size: var(--size-h1); }
+  .karten { grid-template-columns: 1fr; }
+  .felder { flex-wrap: wrap; }
+  .felder input { flex: 1 0 100%; }
+}
+
+/* Papier: schwarz auf weiß, nur der Inhalt, Kästchen zum Ankreuzen. */
+@media print {
+  :root { --bg: #fff; --surface: #fff; --text: #000; --muted: #333; --line: #777; --link: #000; --warn: #000; --accent: #000; --accent-fill: #000; }
+  html { color-scheme: light; }
+  body { font-size: 11pt; line-height: 1.4; }
+  .bar, .kein-druck, .ohne-js, button, .button, form.zeile-formular { display: none !important; }
+  .content { max-width: none; padding: 0; }
+  h1 { font-size: 22pt; margin-top: 0; }
+  h2 { font-size: 13pt; margin-top: 14pt; break-after: avoid; }
+  a { text-decoration: none; }
+  .hinweis { border: 0.75pt solid #000; border-left-width: 3pt; }
+  .punkt, .zeilen li, tr { break-inside: avoid; }
+  .punkt { padding: 3pt 0; }
+  .punkt.erledigt span { color: #000; text-decoration: none; }
+  .punkt input {
+    -webkit-appearance: none; appearance: none;
+    width: 11pt; height: 11pt; border: 1pt solid #000; border-radius: 0; background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .punkt input:checked { background: linear-gradient(45deg, transparent 44%, #000 44%, #000 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #000 44%, #000 56%, transparent 56%); }
+  .foot { border-top: 0.75pt solid #000; padding: 6pt 0 0; margin-top: 14pt; max-width: none; }
+  @page { margin: 18mm 16mm; }
+}

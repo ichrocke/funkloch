@@ -1,0 +1,16 @@
+# Modulbeschreibung (FUNKLOCH.md §6). Beim Release erzeugt
+# packaging/module/make-module.sh diese Datei aus der Modulliste und den
+# Crate-Metadaten ([package.metadata.funkloch…] in Cargo.toml); sie steht hier als
+# Vorlage und wird in den Tests gegen funkloch_core::manifest, die Crate-Version
+# und die Metadaten geprüft.
+id = "funkloch-vorsorge"
+version = "0.1.0"
+executable = "funkloch-vorsorge"
+accepts_packs = []
+needs_packs = false
+data_dir = true
+
+[freigabe]
+pfad = "vorsorge"
+name = "Funkloch Vorsorge"
+schreibt = true

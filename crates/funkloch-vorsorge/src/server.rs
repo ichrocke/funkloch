@@ -1,0 +1,816 @@
+//! Die Wege des Moduls: Anfragen beantworten (ohne Netzwerkcode, gut testbar).
+//!
+//! Schutz (wie in `funkloch-notizen`):
+//! - `Host` nur 127.0.0.1/localhost/[::1] mit eigenem Port (DNS-Rebinding).
+//! - Schreibende Anfragen nur per `POST` mit Formular-Kodierung, passendem
+//!   `Origin` (bzw. `Sec-Fetch-Site`) **und** dem Sitzungs-Token aus dem
+//!   Formular (CSRF). Fremde Seiten können das Token nicht lesen.
+//! - Strenge Content-Security-Policy, keine externen Ressourcen.
+//! - `--nur-lesen` oder der Kopf `X-Funkloch-Nur-Lesen: 1` der Freigabe:
+//!   Alle schreibenden Wege sind serverseitig gesperrt. Die Rechner bleiben
+//!   nutzbar, weil sie nur lesen (`GET`).
+
+use std::net::IpAddr;
+
+use funkloch_core::i18n::Arg;
+use funkloch_core::theme;
+use serde_json::json;
+
+use crate::ablage::{Ablage, Fehler, MAX_GROESSE};
+use crate::datum::Datum;
+use crate::http::{favicon, gleich, neues_token, Antwort, Headers};
+use crate::listen::{saeubern, Checkliste};
+use crate::seiten::{self, Ctx};
+use crate::texte::{dekodieren, paare, Texts};
+use crate::vorlagen;
+
+/// Content-Security-Policy: nur eigene Dateien, Formulare nur an sich selbst.
+pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
+font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; \
+frame-ancestors 'none'";
+
+/// Größter angenommener Anfrage-Inhalt.
+pub const MAX_KOERPER: usize = MAX_GROESSE + 64 * 1024;
+
+/// Kopf, mit dem die Freigabe meldet: Diese Anfrage kommt von einem anderen Gerät,
+/// und das Modul ist ohne Zugangscode nur lesend freigegeben.
+pub const NUR_LESEN_KOPF: &str = "X-Funkloch-Nur-Lesen";
+
+const CSS: &str = include_str!("../web/vorsorge.css");
+const JS: &str = include_str!("../web/vorsorge.js");
+/// Eingebettete Schriften (SIL OFL 1.1) und ihre Lizenztexte: (Dateiname, Typ, Inhalt).
+const FONTS: &[(&str, &str, &[u8])] = &[
+    (
+        "barlow-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-400-normal.woff2"),
+    ),
+    (
+        "barlow-500.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-500-normal.woff2"),
+    ),
+    (
+        "barlow-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-700.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-700-normal.woff2"),
+    ),
+    (
+        "jetbrains-mono-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/jetbrains-mono-latin-400-normal.woff2"),
+    ),
+    (
+        "OFL-Barlow.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-Barlow.txt"),
+    ),
+    (
+        "OFL-JetBrainsMono.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-JetBrainsMono.txt"),
+    ),
+];
+
+/// Alles, was zum Beantworten nötig ist.
+pub struct App {
+    ablage: Ablage,
+    /// Sprache; jeder Arbeits-Thread lädt seine eigenen Texte (Fluent ist nicht `Sync`).
+    lang: String,
+    port: u16,
+    basis: String,
+    nur_lesen: bool,
+    token: String,
+    ordner_anzeigen: bool,
+    theme_css: String,
+    favicon: String,
+    /// Festes „heute“ (nur Tests); sonst die Systemuhr.
+    heute: Option<Datum>,
+}
+
+impl App {
+    /// Baut die App. `basis` ist das normalisierte Präfix (`http::normalize_base`).
+    pub fn new(ablage: Ablage, lang: &str, port: u16, basis: &str, nur_lesen: bool) -> Self {
+        let th = theme::builtin();
+        App {
+            // Hinter einem Proxy (Präfix) könnte die Seite im Heimnetz zu sehen
+            // sein: Der Pfad verrät Benutzernamen, also dann nicht zeigen.
+            ordner_anzeigen: basis.is_empty(),
+            ablage,
+            lang: lang.to_string(),
+            port,
+            basis: basis.to_string(),
+            nur_lesen,
+            token: neues_token(),
+            theme_css: theme::css(th),
+            favicon: favicon(&th.light, &th.dark),
+            heute: None,
+        }
+    }
+
+    /// Lädt die Texte der eingestellten Sprache.
+    pub fn texte(&self) -> Texts {
+        Texts::load(&self.lang).0
+    }
+
+    /// Die Ablage (zum Sperren beim Beenden).
+    pub fn ablage(&self) -> &Ablage {
+        &self.ablage
+    }
+
+    fn ctx<'a>(&'a self, t: &'a Texts, nur_lesen: bool) -> Ctx<'a> {
+        Ctx {
+            t,
+            basis: &self.basis,
+            token: &self.token,
+            nur_lesen,
+            heute: self.heute.unwrap_or_else(Datum::heute),
+        }
+    }
+
+    /// Ist der Host-Kopf erlaubt? Schutz vor DNS-Rebinding: Webseiten aus dem
+    /// Internet können sonst über einen eigenen Namen auf 127.0.0.1 zugreifen.
+    pub fn host_allowed(&self, host: Option<&str>) -> bool {
+        let Some(host) = host.map(str::trim) else {
+            return false;
+        };
+        let (name, port) = if let Some(rest) = host.strip_prefix('[') {
+            let Some((addr, after)) = rest.split_once(']') else {
+                return false;
+            };
+            (addr, after.strip_prefix(':'))
+        } else {
+            match host.rsplit_once(':') {
+                Some((n, p)) => (n, Some(p)),
+                None => (host, None),
+            }
+        };
+        let port_ok = match port {
+            Some(p) => p.parse::<u16>() == Ok(self.port),
+            None => self.port == 80,
+        };
+        port_ok
+            && (name.eq_ignore_ascii_case("localhost")
+                || name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))
+    }
+
+    /// Kommt eine schreibende Anfrage von dieser Seite? Geprüft wird `Origin`
+    /// gegen `Host` (bzw. den vom Freigabe-Modul gesetzten `X-Forwarded-Host`);
+    /// ohne `Origin` muss `Sec-Fetch-Site` (falls vorhanden) „same-origin“ sein.
+    /// Das Token wird zusätzlich immer geprüft.
+    fn herkunft_ok(&self, kopf: &dyn Headers) -> bool {
+        if let Some(origin) = kopf.get("Origin") {
+            let origin = origin.trim();
+            let passt = |h: &str| {
+                let h = h.trim();
+                !h.is_empty()
+                    && (origin.eq_ignore_ascii_case(&format!("http://{h}"))
+                        || origin.eq_ignore_ascii_case(&format!("https://{h}")))
+            };
+            let host = kopf.get("Host");
+            let weiter = kopf
+                .get("X-Forwarded-Host")
+                .map(|v| v.split(',').next().unwrap_or("").to_string());
+            return host.as_deref().is_some_and(passt) || weiter.as_deref().is_some_and(passt);
+        }
+        match kopf.get("Sec-Fetch-Site") {
+            Some(s) => matches!(s.trim(), "same-origin" | "none"),
+            None => true,
+        }
+    }
+
+    /// Beantwortet eine Anfrage.
+    pub fn handle(
+        &self,
+        t: &Texts,
+        methode: &str,
+        url: &str,
+        kopf: &dyn Headers,
+        koerper: &[u8],
+    ) -> Antwort {
+        let mut a = self.route(t, methode, url, kopf, koerper);
+        for (k, v) in [
+            ("Content-Security-Policy", CSP),
+            ("X-Content-Type-Options", "nosniff"),
+            // Nicht „no-referrer“: Dann schicken Browser bei Formularen `Origin: null`
+            // und die Herkunftsprüfung lehnt jedes Speichern ab.
+            ("Referrer-Policy", "same-origin"),
+            ("X-Frame-Options", "DENY"),
+            ("Cross-Origin-Resource-Policy", "same-origin"),
+            ("Cross-Origin-Opener-Policy", "same-origin"),
+        ] {
+            a.kopf.push((k, v.to_string()));
+        }
+        if a.kopfzeile("Cache-Control").is_none() {
+            a.kopf.push(("Cache-Control", "no-cache".into()));
+        }
+        a
+    }
+
+    fn route(
+        &self,
+        t: &Texts,
+        methode: &str,
+        url: &str,
+        kopf: &dyn Headers,
+        koerper: &[u8],
+    ) -> Antwort {
+        if !self.host_allowed(kopf.get("Host").as_deref()) {
+            return Antwort::text(403, "Host nicht erlaubt / host not allowed\n");
+        }
+        // Nur lesen: per Befehlszeile für alle, oder für diese Anfrage, wenn die
+        // Freigabe es meldet (schreibendes Modul ohne Zugangscode, andere Geräte).
+        // Die Freigabe verwirft den Kopf vom Browser und setzt ihn selbst; auf
+        // Loopback kann ihn jeder setzen, hier sperrt er nur (kein Sicherheitsrisiko).
+        let nur_lesen = self.nur_lesen || kopf.get(NUR_LESEN_KOPF).is_some_and(|v| v.trim() == "1");
+        let c = self.ctx(t, nur_lesen);
+        let (pfad, abfrage) = url.split_once('?').unwrap_or((url, ""));
+        let pfad = pfad.split('#').next().unwrap_or("");
+        let mut teile = Vec::new();
+        for roh in pfad.split('/').skip(1) {
+            match dekodieren(roh, false) {
+                Some(s) if !s.chars().any(char::is_control) => teile.push(s),
+                _ => return self.fehlerseite(&c, 400, "vorsorge-fehler-anfrage"),
+            }
+        }
+        while teile.len() > 1 && teile.last().is_some_and(String::is_empty) {
+            teile.pop();
+        }
+        // Mit Pfadpräfix: Der Proxy entfernt es normalerweise; kommt es trotzdem
+        // mit, wird es hier entfernt.
+        if !self.basis.is_empty() {
+            let praefix: Vec<&str> = self.basis.split('/').skip(1).collect();
+            if teile.len() >= praefix.len() && teile.iter().zip(&praefix).all(|(a, b)| a == b) {
+                teile.drain(..praefix.len());
+            }
+        }
+        let teile: Vec<&str> = teile.iter().map(String::as_str).collect();
+        let abfrage = paare(abfrage);
+        match methode {
+            "GET" | "HEAD" => self.lesen(&c, &teile, &abfrage),
+            "POST" => {
+                if nur_lesen {
+                    return self.fehlerseite(&c, 403, "vorsorge-fehler-nur-lesen");
+                }
+                let typ = kopf.get("Content-Type").unwrap_or_default();
+                if !typ
+                    .trim()
+                    .to_ascii_lowercase()
+                    .starts_with("application/x-www-form-urlencoded")
+                {
+                    return self.fehlerseite(&c, 415, "vorsorge-fehler-anfrage");
+                }
+                let Some(formular) = std::str::from_utf8(koerper).ok().map(paare) else {
+                    return self.fehlerseite(&c, 400, "vorsorge-fehler-anfrage");
+                };
+                let token_ok = feld(&formular, "token").is_some_and(|tk| gleich(tk, &self.token));
+                if !self.herkunft_ok(kopf) || !token_ok {
+                    return self.fehlerseite(&c, 403, "vorsorge-fehler-sicherheit");
+                }
+                self.schreiben(&c, &teile, &formular)
+            }
+            _ => Antwort::text(405, "Nur GET, HEAD und POST\n").mit("Allow", "GET, HEAD, POST"),
+        }
+    }
+
+    fn fehlerseite(&self, c: &Ctx<'_>, status: u16, schluessel: &str) -> Antwort {
+        Antwort::html(status, seiten::fehler(c, &c.t.tr(schluessel)))
+    }
+
+    /// Fehler beim Lesen oder Schreiben als Seite.
+    fn fehler_antwort(&self, c: &Ctx<'_>, e: &Fehler) -> Antwort {
+        let (status, text) = match e {
+            Fehler::NichtGefunden => (404, c.t.tr("vorsorge-fehler-nicht-gefunden")),
+            Fehler::ZuGross => (413, c.t.tr("vorsorge-fehler-zu-gross")),
+            Fehler::KeinUtf8 => (409, c.t.tr("vorsorge-fehler-kein-utf8")),
+            Fehler::Konflikt => (409, c.t.tr("vorsorge-fehler-konflikt")),
+            Fehler::Unlesbar(g) => (
+                409,
+                c.t.tr_args("vorsorge-fehler-unlesbar", &[("grund", Arg::from(g))]),
+            ),
+            Fehler::Io(io) => {
+                eprintln!("funkloch-vorsorge: Dateifehler: {io}");
+                (
+                    500,
+                    c.t.tr_args(
+                        "vorsorge-fehler-datei",
+                        &[("grund", Arg::from(io.to_string()))],
+                    ),
+                )
+            }
+        };
+        Antwort::html(status, seiten::fehler(c, &text))
+    }
+
+    fn lesen(&self, c: &Ctx<'_>, teile: &[&str], abfrage: &[(String, String)]) -> Antwort {
+        let q = |name: &str| feld(abfrage, name);
+        let gesperrt = || self.fehlerseite(c, 403, "vorsorge-fehler-nur-lesen");
+        match teile {
+            [] | [""] => {
+                let ordner = self.ablage.ordner().display().to_string();
+                Antwort::html(
+                    200,
+                    seiten::start(c, self.ordner_anzeigen.then_some(ordner.as_str())),
+                )
+            }
+            ["health"] => Antwort::json(
+                200,
+                &json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }),
+            ),
+            ["static", "theme.css"] => {
+                Antwort::neu(200, "text/css; charset=utf-8", self.theme_css.as_bytes())
+            }
+            ["static", "vorsorge.css"] => Antwort::neu(200, "text/css; charset=utf-8", CSS),
+            ["static", "vorsorge.js"] => Antwort::neu(200, "text/javascript; charset=utf-8", JS),
+            ["static", "schriften", name] => match FONTS.iter().find(|(n, _, _)| n == name) {
+                Some((_, typ, daten)) => Antwort::neu(200, typ, daten.to_vec()),
+                None => self.fehlerseite(c, 404, "vorsorge-fehler-seite"),
+            },
+            ["favicon.svg"] | ["favicon.ico"] => {
+                Antwort::neu(200, "image/svg+xml", self.favicon.as_bytes())
+            }
+            ["checklisten"] => {
+                let hinweis = q("geloescht").map(|_| c.t.tr("vorsorge-geloescht"));
+                Antwort::html(
+                    200,
+                    seiten::checklisten(
+                        c,
+                        &self.ablage.listen(),
+                        &vorlagen::alle(),
+                        hinweis.as_deref(),
+                    ),
+                )
+            }
+            ["vorlage", kennung] => match vorlagen::finden(kennung) {
+                Some(v) => Antwort::html(200, seiten::vorlage(c, &v)),
+                None => self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden"),
+            },
+            ["liste", id] => match self.ablage.liste_lesen(id) {
+                Ok(l) => Antwort::html(200, seiten::liste(c, &l, None)),
+                Err(e @ (Fehler::KeinUtf8 | Fehler::ZuGross)) => {
+                    let grund = match e {
+                        Fehler::KeinUtf8 => c.t.tr("vorsorge-fehler-kein-utf8"),
+                        _ => c.t.tr("vorsorge-fehler-zu-gross"),
+                    };
+                    Antwort::html(200, seiten::liste_unlesbar(c, id, &grund))
+                }
+                Err(e) => self.fehler_antwort(c, &e),
+            },
+            ["liste", id, "loeschen"] => {
+                if c.nur_lesen {
+                    return gesperrt();
+                }
+                match self.ablage.liste_lesen(id) {
+                    Ok(l) => Antwort::html(200, seiten::liste_loeschen_frage(c, id, &l.titel)),
+                    Err(Fehler::KeinUtf8 | Fehler::ZuGross) => Antwort::html(
+                        200,
+                        seiten::liste_loeschen_frage(c, id, crate::ablage::stamm(id)),
+                    ),
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
+            _ => self.fehlerseite(c, 404, "vorsorge-fehler-seite"),
+        }
+    }
+
+    fn schreiben(&self, c: &Ctx<'_>, teile: &[&str], formular: &[(String, String)]) -> Antwort {
+        let f = |name: &str| feld(formular, name);
+        match teile {
+            ["checklisten", "neu"] => {
+                let vorlage = match f("vorlage").filter(|v| !v.is_empty()) {
+                    Some(k) => match vorlagen::finden(k) {
+                        Some(v) => Some(v),
+                        None => return self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden"),
+                    },
+                    None => None,
+                };
+                let mut titel = saeubern(f("titel").unwrap_or(""));
+                if titel.is_empty() {
+                    titel = vorlage
+                        .as_ref()
+                        .map_or_else(|| c.t.tr("vorsorge-neue-liste"), |v| v.titel.clone());
+                }
+                let punkte = vorlage
+                    .as_ref()
+                    .map(|v| v.liste.punkte())
+                    .unwrap_or_default();
+                let liste = Checkliste::neu(&titel, punkte.iter().map(|p| p.text));
+                match self.ablage.liste_anlegen(&titel, &liste) {
+                    Ok(id) => Antwort::weiter(c.liste_url(&id, "")),
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
+            ["liste", id, aktion @ ("speichern" | "ergaenzen" | "zuruecksetzen")] => {
+                let fassung = f("fassung").unwrap_or("");
+                let ergebnis = self.ablage.liste_aendern(id, fassung, |l| match *aktion {
+                    "speichern" => {
+                        let haken: Vec<usize> = formular
+                            .iter()
+                            .filter(|(k, _)| k == "p")
+                            .filter_map(|(_, v)| v.parse().ok())
+                            .collect();
+                        l.haken_setzen(&haken);
+                        if let Some(nr) = f("entfernen").and_then(|v| v.parse().ok()) {
+                            l.entfernen(nr);
+                        }
+                        true
+                    }
+                    "ergaenzen" => l.ergaenzen(f("text").unwrap_or("")),
+                    _ => {
+                        l.zuruecksetzen();
+                        true
+                    }
+                });
+                match ergebnis {
+                    Ok(()) => Antwort::weiter(c.liste_url(id, "")),
+                    // Inzwischen geändert: aktuelle Liste zeigen, nichts schreiben.
+                    Err(Fehler::Konflikt) => match self.ablage.liste_lesen(id) {
+                        Ok(l) => {
+                            let m = c.t.tr("vorsorge-fehler-konflikt");
+                            Antwort::html(409, seiten::liste(c, &l, Some((&m, true))))
+                        }
+                        Err(e) => self.fehler_antwort(c, &e),
+                    },
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
+            ["liste", id, "loeschen"] => match self.ablage.liste_loeschen(id) {
+                Ok(()) => Antwort::weiter(c.url("/checklisten?geloescht=1")),
+                Err(e) => self.fehler_antwort(c, &e),
+            },
+            _ => self.fehlerseite(c, 404, "vorsorge-fehler-seite"),
+        }
+    }
+}
+
+/// Wert eines Feldes aus Abfrage oder Formular.
+fn feld<'a>(paare: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    paare
+        .iter()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::texte::kodieren;
+
+    const HOST: (&str, &str) = ("Host", "127.0.0.1:8123");
+    const FORM: (&str, &str) = ("Content-Type", "application/x-www-form-urlencoded");
+
+    fn app(nur_lesen: bool, basis: &str) -> (tempfile::TempDir, App) {
+        let d = tempfile::tempdir().unwrap();
+        let ab = Ablage::oeffnen(d.path().join("v")).unwrap();
+        let mut a = App::new(ab, "de", 8123, basis, nur_lesen);
+        a.heute = Some(Datum {
+            jahr: 2026,
+            monat: 12,
+            tag: 1,
+        });
+        (d, a)
+    }
+
+    fn body(a: &Antwort) -> String {
+        String::from_utf8(a.inhalt.clone()).unwrap()
+    }
+
+    fn get(a: &App, url: &str) -> Antwort {
+        a.handle(&a.texte(), "GET", url, &[HOST], b"")
+    }
+
+    /// POST mit Token; `felder` schon kodiert (`a=1&b=2`).
+    fn post(a: &App, url: &str, felder: &str) -> Antwort {
+        let k = format!("token={}&{felder}", a.token);
+        a.handle(&a.texte(), "POST", url, &[HOST, FORM], k.as_bytes())
+    }
+
+    fn fassung(a: &App, id: &str) -> String {
+        a.ablage.liste_lesen(id).unwrap().fassung
+    }
+
+    fn datei(a: &App, id: &str) -> String {
+        std::fs::read_to_string(a.ablage.ordner().join("listen").join(id)).unwrap()
+    }
+
+    #[test]
+    fn host_check() {
+        let (_d, a) = app(false, "");
+        for ok in ["127.0.0.1:8123", "localhost:8123", "[::1]:8123"] {
+            assert!(a.host_allowed(Some(ok)), "{ok}");
+        }
+        for bad in [
+            "evil.example:8123",
+            "127.0.0.1:9999",
+            "127.0.0.1",
+            "192.168.1.5:8123",
+            "localhost.evil.example:8123",
+            "",
+        ] {
+            assert!(!a.host_allowed(Some(bad)), "{bad}");
+        }
+        assert!(!a.host_allowed(None));
+        let r = a.handle(&a.texte(), "GET", "/", &[("Host", "evil.example")], b"");
+        assert_eq!(r.status, 403);
+    }
+
+    #[test]
+    fn grundseiten_und_koepfe() {
+        let (_d, a) = app(false, "");
+        let r = get(&a, "/");
+        assert_eq!(r.status, 200);
+        assert_eq!(r.kopfzeile("Content-Security-Policy"), Some(CSP));
+        assert_eq!(r.kopfzeile("X-Content-Type-Options"), Some("nosniff"));
+        let s = body(&r);
+        for teil in ["Checklisten", "Vorräte", "Wasser", "Energie"] {
+            assert!(s.contains(teil), "{teil}");
+        }
+        assert!(!s.contains("style=") && !s.contains("onclick"));
+        let h = get(&a, "/health");
+        let v: serde_json::Value = serde_json::from_slice(&h.inhalt).unwrap();
+        assert_eq!(v["status"], "ok");
+        assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
+        for (pfad, typ) in [
+            ("/static/theme.css", "text/css"),
+            ("/static/vorsorge.css", "text/css"),
+            ("/static/vorsorge.js", "text/javascript"),
+            ("/static/schriften/barlow-400.woff2", "font/woff2"),
+            ("/static/schriften/OFL-Barlow.txt", "text/plain"),
+            ("/favicon.svg", "image/svg+xml"),
+        ] {
+            let r = get(&a, pfad);
+            assert_eq!(r.status, 200, "{pfad}");
+            assert!(r.kopfzeile("Content-Type").unwrap().starts_with(typ));
+        }
+        assert_eq!(get(&a, "/gibtsnicht").status, 404);
+        assert_eq!(get(&a, "/static/schriften/x.woff2").status, 404);
+        assert_eq!(get(&a, "/liste/..%2Fx.md").status, 404);
+        assert_eq!(get(&a, "/%ff").status, 400);
+        let r = a.handle(&a.texte(), "DELETE", "/", &[HOST], b"");
+        assert_eq!(r.status, 405);
+    }
+
+    #[test]
+    fn vorlagen_sind_als_entwurf_gekennzeichnet() {
+        let (_d, a) = app(false, "");
+        let s = body(&get(&a, "/checklisten"));
+        assert!(s.contains("Entwurf"));
+        for v in vorlagen::alle() {
+            assert!(s.contains(&format!("/vorlage/{}", v.kennung)));
+            let seite = body(&get(&a, &format!("/vorlage/{}", v.kennung)));
+            assert!(seite.contains("Entwurf"), "{}", v.kennung);
+            assert!(seite.contains("Stand: 01.12.2026"));
+            assert!(
+                seite.contains("disabled"),
+                "Vorlage lässt sich nicht abhaken"
+            );
+        }
+        assert_eq!(get(&a, "/vorlage/nix").status, 404);
+    }
+
+    #[test]
+    fn liste_anlegen_abhaken_ergaenzen_zuruecksetzen_loeschen() {
+        let (_d, a) = app(false, "");
+        let r = post(&a, "/checklisten/neu", "vorlage=auto&titel=Unser+Auto");
+        assert_eq!(r.status, 303);
+        assert_eq!(r.kopfzeile("Location"), Some("/liste/Unser%20Auto.md"));
+        let id = "Unser Auto.md";
+        assert!(datei(&a, id).starts_with("# Unser Auto\n\n- [ ] Warndreieck"));
+        let s = body(&get(&a, "/liste/Unser%20Auto.md"));
+        assert!(s.contains("0 von 12 erledigt"), "{s}");
+        assert!(s.contains("name=\"p\" value=\"11\""));
+
+        // Abhaken: genau die geschickten Punkte sind danach erledigt.
+        let f = fassung(&a, id);
+        let r = post(
+            &a,
+            "/liste/Unser%20Auto.md/speichern",
+            &format!("fassung={f}&p=0&p=2"),
+        );
+        assert_eq!(r.status, 303);
+        let text = datei(&a, id);
+        assert_eq!(text.matches("- [x]").count(), 2);
+        assert!(text.contains("- [x] Warndreieck"));
+        assert!(body(&get(&a, "/liste/Unser%20Auto.md")).contains("2 von 12 erledigt"));
+
+        // Alte Fassung (zweites Fenster): nichts schreiben, 409 mit Hinweis.
+        let r = post(
+            &a,
+            "/liste/Unser%20Auto.md/speichern",
+            &format!("fassung={f}"),
+        );
+        assert_eq!(r.status, 409);
+        assert!(body(&r).contains("inzwischen geändert"));
+        assert_eq!(datei(&a, id), text);
+
+        // Eigenen Punkt ergänzen, einen entfernen.
+        let f = fassung(&a, id);
+        let r = post(
+            &a,
+            "/liste/Unser%20Auto.md/ergaenzen",
+            &format!("fassung={f}&text=Kindersitz+%3Cb%3E"),
+        );
+        assert_eq!(r.status, 303);
+        assert!(datei(&a, id).contains("- [ ] Kindersitz <b>\n"));
+        let s = body(&get(&a, "/liste/Unser%20Auto.md"));
+        assert!(s.contains("Kindersitz &lt;b&gt;") && !s.contains("Kindersitz <b>"));
+        let f = fassung(&a, id);
+        post(
+            &a,
+            "/liste/Unser%20Auto.md/speichern",
+            &format!("fassung={f}&p=0&p=2&entfernen=12"),
+        );
+        let text = datei(&a, id);
+        assert!(!text.contains("Kindersitz"));
+        assert_eq!(
+            text.matches("- [x]").count(),
+            2,
+            "Haken bleiben beim Entfernen"
+        );
+
+        // Zurücksetzen.
+        let f = fassung(&a, id);
+        let r = post(
+            &a,
+            "/liste/Unser%20Auto.md/zuruecksetzen",
+            &format!("fassung={f}"),
+        );
+        assert_eq!(r.status, 303);
+        assert_eq!(datei(&a, id).matches("- [x]").count(), 0);
+
+        // Löschen: erst Rückfrage, dann Papierkorb.
+        assert!(body(&get(&a, "/liste/Unser%20Auto.md/loeschen")).contains("papierkorb"));
+        let r = post(&a, "/liste/Unser%20Auto.md/loeschen", "");
+        assert_eq!(r.kopfzeile("Location"), Some("/checklisten?geloescht=1"));
+        assert!(a.ablage.ordner().join("papierkorb").join(id).exists());
+        assert_eq!(get(&a, "/liste/Unser%20Auto.md").status, 404);
+
+        // Leere Liste ohne Titel.
+        let r = post(&a, "/checklisten/neu", "titel=");
+        assert_eq!(r.kopfzeile("Location"), Some("/liste/Neue%20Liste.md"));
+        assert_eq!(post(&a, "/checklisten/neu", "vorlage=nix").status, 404);
+    }
+
+    #[test]
+    fn von_hand_geaenderte_und_kaputte_dateien() {
+        let (_d, a) = app(false, "");
+        let ordner = a.ablage.ordner().join("listen");
+        std::fs::write(
+            ordner.join("Hand.md"),
+            "Notiz ohne Titel\n\n## Teil A\n* [X] eins\n\nfreier Text\n",
+        )
+        .unwrap();
+        let s = body(&get(&a, "/liste/Hand.md"));
+        assert!(s.contains("<h1>Hand</h1>"));
+        assert!(s.contains("<h2>Teil A</h2>") && s.contains("freier Text"));
+        let f = fassung(&a, "Hand.md");
+        post(
+            &a,
+            "/liste/Hand.md/ergaenzen",
+            &format!("fassung={f}&text=zwei"),
+        );
+        assert_eq!(
+            datei(&a, "Hand.md"),
+            "Notiz ohne Titel\n\n## Teil A\n* [x] eins\n* [ ] zwei\n\nfreier Text\n"
+        );
+
+        std::fs::write(ordner.join("Kaputt.md"), b"\xff\xfe").unwrap();
+        let r = get(&a, "/liste/Kaputt.md");
+        assert_eq!(r.status, 200);
+        assert!(body(&r).contains("wird nichts überschrieben"));
+        assert!(body(&get(&a, "/checklisten")).contains("nicht lesbar"));
+        let r = post(&a, "/liste/Kaputt.md/ergaenzen", "fassung=x&text=a");
+        assert_eq!(r.status, 409);
+        assert_eq!(
+            std::fs::read(ordner.join("Kaputt.md")).unwrap(),
+            b"\xff\xfe"
+        );
+    }
+
+    #[test]
+    fn schreiben_nur_mit_token_und_herkunft() {
+        let (_d, a) = app(false, "");
+        let t = a.texte();
+        let k = format!("token={}&titel=X", a.token);
+        // Ohne Token.
+        let r = a.handle(&t, "POST", "/checklisten/neu", &[HOST, FORM], b"titel=X");
+        assert_eq!(r.status, 403);
+        // Fremde Herkunft trotz Token.
+        for fremd in [
+            ("Origin", "http://evil.example"),
+            ("Origin", "null"),
+            ("Sec-Fetch-Site", "cross-site"),
+        ] {
+            let r = a.handle(
+                &t,
+                "POST",
+                "/checklisten/neu",
+                &[HOST, FORM, fremd],
+                k.as_bytes(),
+            );
+            assert_eq!(r.status, 403, "{fremd:?}");
+        }
+        // Falscher Inhaltstyp.
+        let r = a.handle(
+            &t,
+            "POST",
+            "/checklisten/neu",
+            &[HOST, ("Content-Type", "text/plain")],
+            k.as_bytes(),
+        );
+        assert_eq!(r.status, 415);
+        assert!(a.ablage.listen().is_empty());
+        // Eigene Herkunft, auch über die Freigabe (X-Forwarded-Host).
+        let r = a.handle(
+            &t,
+            "POST",
+            "/checklisten/neu",
+            &[HOST, FORM, ("Origin", "http://127.0.0.1:8123")],
+            k.as_bytes(),
+        );
+        assert_eq!(r.status, 303);
+        let r = a.handle(
+            &t,
+            "POST",
+            "/checklisten/neu",
+            &[
+                HOST,
+                FORM,
+                ("Origin", "http://funkloch.local:8080"),
+                ("X-Forwarded-Host", "funkloch.local:8080"),
+            ],
+            k.as_bytes(),
+        );
+        assert_eq!(r.status, 303);
+        assert_eq!(a.ablage.listen().len(), 2);
+    }
+
+    #[test]
+    fn nur_lesen_per_schalter_und_per_kopf() {
+        let (_d, a) = app(false, "/vorsorge");
+        post(&a, "/checklisten/neu", "vorlage=auto&titel=A");
+        let t = a.texte();
+        let kopf = [HOST, FORM, (NUR_LESEN_KOPF, "1")];
+        // Mit dem Kopf der Freigabe: ansehen ja, ändern nein, keine Formulare.
+        let r = a.handle(&t, "GET", "/vorsorge/liste/A.md", &kopf, b"");
+        assert_eq!(r.status, 200);
+        let s = body(&r);
+        assert!(s.contains("Warndreieck") && s.contains("nur ansehen"));
+        assert!(!s.contains("<form") && !s.contains("name=\"token\""));
+        assert!(s.contains("href=\"/vorsorge/checklisten\""));
+        assert!(!body(&a.handle(&t, "GET", "/checklisten", &kopf, b"")).contains("<form"));
+        assert!(!body(&a.handle(&t, "GET", "/vorlage/auto", &kopf, b"")).contains("<form"));
+        assert_eq!(
+            a.handle(&t, "GET", "/liste/A.md/loeschen", &kopf, b"")
+                .status,
+            403
+        );
+        let k = format!("token={}&fassung={}&p=0", a.token, fassung(&a, "A.md"));
+        let r = a.handle(&t, "POST", "/liste/A.md/speichern", &kopf, k.as_bytes());
+        assert_eq!(r.status, 403);
+        assert_eq!(datei(&a, "A.md").matches("[x]").count(), 0);
+        // Ohne den Kopf geht es.
+        let r = a.handle(
+            &t,
+            "POST",
+            "/liste/A.md/speichern",
+            &[HOST, FORM],
+            k.as_bytes(),
+        );
+        assert_eq!(r.status, 303);
+        assert_eq!(r.kopfzeile("Location"), Some("/vorsorge/liste/A.md"));
+
+        // Schalter --nur-lesen: für alle gesperrt; der Ordner wird hinter einem
+        // Präfix nicht gezeigt.
+        let (_d2, b) = app(true, "");
+        assert_eq!(post(&b, "/checklisten/neu", "titel=X").status, 403);
+        assert!(b.ablage.listen().is_empty());
+        assert!(!body(&get(&b, "/checklisten")).contains("<form"));
+        let ordner = a.ablage.ordner().display().to_string();
+        assert!(!body(&get(&a, "/")).contains(&ordner));
+        assert!(body(&get(&b, "/")).contains(&html_text(&b.ablage.ordner().display().to_string())));
+    }
+
+    fn html_text(s: &str) -> String {
+        crate::texte::html(s)
+    }
+
+    #[test]
+    fn kodieren_in_adressen() {
+        let (_d, a) = app(false, "");
+        let r = post(&a, "/checklisten/neu", "titel=%C3%84rger+%26+Co");
+        let ziel = r.kopfzeile("Location").unwrap().to_string();
+        assert_eq!(ziel, format!("/liste/{}", kodieren("Ärger & Co.md")));
+        assert_eq!(get(&a, &ziel).status, 200);
+    }
+}

@@ -10,6 +10,7 @@ members = [
     "crates/funkloch-notizen",
     "crates/funkloch-brett",
     "crates/funkloch-vorsorge",
+    "crates/funkloch-tresor",
     "crates/funkloch-ki",
     "crates/funkloch-zim",
     "tools/funkloch-pack",
@@ -41,6 +42,13 @@ ed25519-dalek = { version = "3.0", default-features = false, features = ["fast",
 sha2 = { version = "0.11", default-features = false }
 getrandom = { version = "0.4", default-features = false, features = ["std"] }
 hex = { version = "0.4.3", default-features = false, features = ["std"] }
+
+# Dokumententresor (funkloch-tresor, docs/tresor.md): Dateiformat age
+# (scrypt + ChaCha20-Poly1305, X25519), Prüfsumme des Verzeichnisses
+# (HMAC-SHA-256), Schlüssel im Speicher nullen. Alles reines Rust.
+age = { version = "0.13", default-features = false, features = ["legacy"] }
+hmac = { version = "0.13", default-features = false }
+zeroize = { version = "1.8", default-features = false, features = ["alloc"] }
 
 # Archive (reines Rust, keine C-Abhängigkeiten)
 tar = { version = "0.4.44", default-features = false }

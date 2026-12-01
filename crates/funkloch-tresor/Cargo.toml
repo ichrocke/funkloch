@@ -1,0 +1,28 @@
+[package]
+name = "funkloch-tresor"
+description = "Funkloch Tresor: verschlüsselter Dokumententresor (bisher nur der Kern als Bibliothek, noch ohne Oberfläche)"
+# Module haben eigene Versionsstände (nicht version.workspace).
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+# Bewusst KEIN [package.metadata.funkloch.freigabe]: Der Tresor darf nie über
+# die Freigabe im Heimnetz erreichbar sein (docs/tresor.md, Abschnitt 6).
+
+[dependencies]
+# Dateiformat und Verschlüsselung: age (https://age-encryption.org/v1).
+# "legacy" = klassische X25519-Schlüssel (docs/tresor.md, Abschnitt 2).
+age.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+zeroize.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

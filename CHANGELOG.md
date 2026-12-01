@@ -26,6 +26,15 @@ das ganze Projekt.
 - Neues internes Werkzeug `tools/funkloch-adressen` (wird nicht ausgeliefert): baut aus einem OSM-Auszug (`.osm.pbf`) ein Adresspaket – Punkte und Gebäude, Straße aus `addr:street`, `addr:place` oder `associatedStreet`, Dubletten ausgedünnt, Bericht auf stderr, byte-gleiche Ausgabe bei gleicher Eingabe. Gemessen: Bremen 147 174 Adressen in 724 KB (0,4 s), Regierungsbezirk Detmold 583 747 Adressen in 3,1 MB (1,0 s). Neue Abhängigkeit nur dort: `osmpbf` (MIT OR Apache-2.0).
 ### Neu
 
+- **Funkloch Tresor (in Arbeit, für Nutzer noch nicht benutzbar):** Entwurf eines
+  verschlüsselten Dokumententresors (`docs/tresor.md`: Bedrohungsbild mit den Grenzen,
+  Verfahren, Aufbau auf der Platte, Passwort, Ausschluss von der Freigabe, offene Fragen)
+  und der Kern als Bibliothek mit Tests (`crates/funkloch-tresor`): Tresor anlegen,
+  entsperren, Dokumente strömend hinzufügen und lesen, auflisten, umbenennen, entfernen,
+  Passwort ändern, sperren, prüfen. **Kein Server, keine Oberfläche**, nicht im Katalog,
+  nicht im Launcher. Alle Dateien haben das offene Format age und lassen sich auch ohne
+  Funkloch entschlüsseln. Neue Abhängigkeiten nur dort: `age` 0.13, `hmac`, `zeroize`
+  (alle MIT OR Apache-2.0; zusammen 75 neue Einträge in `Cargo.lock`).
 - **Funkloch Vorsorge 0.1.0 (neues Modul, noch nicht im Katalog und nicht im Launcher
   eingebunden):** Checklisten mit mitgelieferten Vorlagen (Notgepäck, Hausvorrat für einige
   Tage, Auto, „Bevor der Strom ausfällt“, Dokumente griffbereit – alle als **Entwurf**

@@ -15,6 +15,11 @@ das ganze Projekt.
 
 ### Geändert
 
+- Design „Topografie“ für Launcher und Module: `design/theme.toml` trägt die neuen Farben
+  (dunkles Petrol bzw. helles Kartenpapier, Signalorange als Akzent; im hellen Schema ein
+  dunkleres Orange, damit Text darauf lesbar bleibt), Rundung 4 px, Name „Topografie“. Die
+  Programme behalten vorerst ihren alten Aufbau und bekommen nur die neuen Farben; der Umbau
+  des Launchers läuft. Warnfarbe ist jetzt ein Rot, das sich vom Orange abhebt.
 - Webseite im neuen Design „Topografie“: dunkles Petrol bzw. helles Kartenpapier,
   Höhenlinien im Kopfbereich, Signalorange als einzige Akzentfarbe, Überschriften in
   Barlow Condensed, Werte und Dateinamen in JetBrains Mono, ein Symbol je Modul. Die

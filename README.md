@@ -81,7 +81,7 @@ Das Aussehen von Launcher und Webseite steht nur in `design/theme.toml`
 **Übergang zum Design „Topografie“:** Die Webseite hat schon das neue Design. Ihre
 Farben, Schriften und Maße stehen vorerst als CSS-Variablen oben in `site/style.css`;
 `site/theme.css` wird erzeugt und geprüft, aber von der Webseite nicht mehr
-eingebunden. Launcher und Module nutzen weiter `design/theme.toml` („Kartenblatt“).
+eingebunden. Launcher und Module nutzen `design/theme.toml` (seit Dezember 2026 mit den Farben von „Topografie“).
 Beim Umbau von Launcher und Modulen kommen die neuen Werte nach `design/theme.toml`:
 Dafür braucht die Datei neue Schlüssel (getrennte Akzentrollen: Fläche `#FF8A3D`,
 Text/Symbol hell `#A84300`, Linie hell `#D9641A`; Hauptknopf; zweite Nebentextfarbe;

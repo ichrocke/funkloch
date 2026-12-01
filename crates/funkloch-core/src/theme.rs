@@ -1,4 +1,4 @@
-//! Design („Kartenblatt“): Farben, Schriftgrößen und Maße aus `design/theme.toml`.
+//! Design („Topografie“): Farben, Schriftgrößen und Maße aus `design/theme.toml`.
 //!
 //! `design/theme.toml` ist die **einzige** Quelle für das Aussehen. Sie wird
 //! beim Bauen eingebettet ([`builtin`]); die Webseite bekommt daraus
@@ -202,9 +202,9 @@ mod tests {
     #[test]
     fn embedded_theme_parses() {
         let t = Theme::parse(THEME_TOML).expect("theme.toml muss gültig sein");
-        assert_eq!(t.name, "Kartenblatt");
-        assert_eq!(t.light.accent.to_string(), "#0A5A8C");
-        assert_eq!(t.dark.bg.to_string(), "#10181B");
+        assert_eq!(t.name, "Topografie");
+        assert_eq!(t.light.accent.to_string(), "#A84300");
+        assert_eq!(t.dark.bg.to_string(), "#10262B");
         assert!(t.shape.space > 0 && t.shape.line_width > 0);
         assert!(t.font.size_small < t.font.size_body);
         assert!(t.font.size_body < t.font.size_h2 && t.font.size_h2 < t.font.size_h1);
@@ -212,11 +212,11 @@ mod tests {
 
     #[test]
     fn bad_hex_is_an_error() {
-        let bad = THEME_TOML.replacen("#EEF1EE", "EEF1EE", 1);
+        let bad = THEME_TOML.replacen("#EDF1EC", "EDF1EC", 1);
         assert!(Theme::parse(&bad).is_err());
-        let bad = THEME_TOML.replacen("#EEF1EE", "#EEF1E", 1);
+        let bad = THEME_TOML.replacen("#EDF1EC", "#EDF1E", 1);
         assert!(Theme::parse(&bad).is_err());
-        let bad = THEME_TOML.replacen("#EEF1EE", "#GGGGGG", 1);
+        let bad = THEME_TOML.replacen("#EDF1EC", "#GGGGGG", 1);
         assert!(Theme::parse(&bad).is_err());
     }
 

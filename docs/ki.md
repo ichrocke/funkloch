@@ -141,6 +141,11 @@ Umstellen bei geladenem Modell startet llama-server mit der neuen Einstellung ne
   Auf allen Plattformen, auch macOS. Von Hand geprüft (macOS arm64, b12774, Ministral 3 8B):
   lädt und antwortet, `--list-devices` zeigt sonst `MTL0`; nur langsamer, keine weitere
   Nebenwirkung gefunden.
+- **Launcher-Einstellung „Grafikkarte für die KI: Aus (nur Prozessor)“** (Windows/Linux,
+  `settings.gpu` in `state.json`): Der Launcher startet funkloch-ki dann mit
+  `FUNKLOCH_GRAFIKKARTE=aus` (siehe unten), die Auswahl im Modul ist gesperrt. Gilt ab dem
+  nächsten Start der KI. Die schon geladene Vulkan-Variante bleibt bis zum nächsten Update
+  des Moduls liegen (kein erzwungenes Neuladen); dann wird die normale Variante geladen.
 - **`FUNKLOCH_GRAFIKKARTE=aus`** (dieselbe Variable und derselbe Parser wie beim Launcher,
   `funkloch_core::platform::GpuChoice`) schlägt die Einstellung: immer `--device none`,
   die Auswahl ist dann gesperrt. `an` erzwingt nichts zusätzlich (wie „Automatisch“).

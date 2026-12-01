@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::LocalizedText;
 use crate::error::{Error, Result};
 use crate::paths::DataDir;
+use crate::platform::GpuChoice;
 
 /// Aktuelle Formatversion von `state.json`.
 pub const STATE_FORMAT: u32 = 1;
@@ -67,6 +68,11 @@ pub struct Settings {
     /// Freigabe im Heimnetz (Modul `funkloch-freigabe`).
     #[serde(default)]
     pub freigabe: ShareSettings,
+    /// Grafikkarte für die KI (Windows/Linux): `auto` nimmt die Vulkan-Variante
+    /// von Funkloch KI, wenn der Rechner Vulkan hat, `off` nur den Prozessor.
+    /// Die Umgebungsvariable `FUNKLOCH_GRAFIKKARTE` geht vor.
+    #[serde(default)]
+    pub gpu: GpuChoice,
 }
 
 /// Einstellungen der Freigabe im Heimnetz.
@@ -149,6 +155,7 @@ impl Default for Settings {
             default_source: true,
             theme: ThemeChoice::System,
             freigabe: ShareSettings::default(),
+            gpu: GpuChoice::Auto,
         }
     }
 }
@@ -326,6 +333,19 @@ mod tests {
             serde_json::from_str(r#"{"format":1,"settings":{"auto_update_check":false}}"#).unwrap();
         assert!(!s.settings.auto_update_check);
         assert!(s.settings.default_source);
+    }
+
+    #[test]
+    fn gpu_setting_default_load_and_save() {
+        // Alte state.json ohne das Feld: Standard „auto“.
+        let s: State = serde_json::from_str(r#"{"format":1,"settings":{"theme":"dark"}}"#).unwrap();
+        assert_eq!(s.settings.gpu, GpuChoice::Auto);
+        let s: State = serde_json::from_str(r#"{"format":1,"settings":{"gpu":"off"}}"#).unwrap();
+        assert_eq!(s.settings.gpu, GpuChoice::Off);
+        let tmp = tempfile::tempdir().unwrap();
+        let data = DataDir::open(tmp.path()).unwrap();
+        State::update(&data, |s| s.settings.gpu = GpuChoice::Off).unwrap();
+        assert_eq!(State::load(&data).unwrap().settings.gpu, GpuChoice::Off);
     }
 
     #[test]

@@ -21,6 +21,7 @@ use funkloch_core::paths::{
     available_space, dir_size, filesystem_holds_file, filesystem_name, resolve_data_dir, DataDir,
     FAT_MAX_FILE,
 };
+use funkloch_core::platform::GpuChoice;
 use funkloch_core::selfupdate::{self, Target, UpdateOffer};
 use funkloch_core::state::{Source, State, ThemeChoice};
 use funkloch_core::{cache, Error, VerifyingKey};
@@ -692,7 +693,10 @@ impl FunklochApp {
             return;
         };
         match State::load(installer.data()) {
-            Ok(s) => self.state = s,
+            Ok(s) => {
+                funkloch_core::platform::set_gpu_setting(s.settings.gpu);
+                self.state = s;
+            }
             Err(e) => {
                 let msg = Message::from_error(&self.loc, &e);
                 self.notices.push(Notice::Error(msg));
@@ -897,7 +901,10 @@ impl FunklochApp {
             return;
         };
         match State::update(installer.data(), |s| change(&mut s.settings)) {
-            Ok(s) => self.state = s,
+            Ok(s) => {
+                funkloch_core::platform::set_gpu_setting(s.settings.gpu);
+                self.state = s;
+            }
             Err(e) => self
                 .notices
                 .push(Notice::Error(Message::from_error(&self.loc, &e))),
@@ -1198,6 +1205,13 @@ impl FunklochApp {
             self.share.with_base.insert(id.to_string());
         } else {
             self.share.with_base.remove(id);
+        }
+        // „Grafikkarte: Aus“ gilt auch beim Rechnen: Funkloch KI wertet die
+        // Variable aus und rechnet dann nur auf dem Prozessor.
+        if let (Ok(p), "funkloch-ki") = (plan.as_mut(), id) {
+            if GpuChoice::effective(self.state.settings.gpu) == GpuChoice::Off {
+                p.env.set(funkloch_core::platform::GPU_ENV, "aus");
+            }
         }
         Some(plan.map(|p| self.couple_helpers(id, p)))
     }
@@ -1763,6 +1777,7 @@ impl FunklochApp {
                 style::apply_choice(ui.ctx(), choice);
             }
         });
+        self.gpu_settings(ui);
         self.share_settings(ui);
         if let Some(installer) = &self.installer {
             style::card(ui, |ui| {
@@ -1780,6 +1795,36 @@ impl FunklochApp {
                 ui.add(egui::Label::new(self.loc.tr("startup-error-hint")).wrap());
             });
         }
+    }
+
+    /// Abschnitt „Grafikkarte für die KI“ (nur Windows und Linux; unter macOS
+    /// gibt es keine Vulkan-Variante).
+    fn gpu_settings(&mut self, ui: &mut egui::Ui) {
+        if cfg!(target_os = "macos") {
+            return;
+        }
+        let forced = GpuChoice::env_override();
+        style::card(ui, |ui| {
+            ui.label(style::h2(self.loc.tr("settings-gpu-title")).strong());
+            let mut choice = forced.unwrap_or(self.state.settings.gpu);
+            ui.add_enabled_ui(forced.is_none(), |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = style::space(3.0);
+                    for (c, key) in [
+                        (GpuChoice::Auto, "settings-gpu-auto"),
+                        (GpuChoice::Off, "settings-gpu-off"),
+                    ] {
+                        ui.radio_value(&mut choice, c, self.loc.tr(key));
+                    }
+                });
+            });
+            ui.add(egui::Label::new(style::note(self.loc.tr("settings-gpu-hint"))).wrap());
+            if forced.is_some() {
+                ui.add(egui::Label::new(style::note(self.loc.tr("settings-gpu-env"))).wrap());
+            } else if choice != self.state.settings.gpu {
+                self.set_settings(|s| s.gpu = choice);
+            }
+        });
     }
 
     fn confirm_dialog(&mut self, ctx: &egui::Context) {

@@ -329,6 +329,11 @@ settings-privacy = Funkloch lädt dabei nur den Katalog. Es werden keine Daten �
 settings-storage-title = Speicherort
 settings-storage-path = Deine Daten liegen hier: { $path }
 
+settings-gpu-title = Grafikkarte für die KI
+settings-gpu-auto = Automatisch
+settings-gpu-off = Aus (nur Prozessor)
+settings-gpu-hint = Bei „Automatisch“ lädt Funkloch die Variante von Funkloch KI für Grafikkarten, wenn dein Rechner Vulkan hat. „Aus“ hilft, wenn die KI damit nicht startet oder langsamer ist: Sie rechnet dann gleich wieder nur mit dem Prozessor (nach dem nächsten Start der KI). Eine schon geladene Grafikkarten-Variante bleibt bis zum nächsten Update der KI liegen; erst dann wird die kleinere Variante geladen.
+settings-gpu-env = Festgelegt durch die Umgebungsvariable FUNKLOCH_GRAFIKKARTE; sie geht der Einstellung vor.
 settings-look-title = Aussehen
 settings-look-system = Wie das System
 settings-look-light = Hell

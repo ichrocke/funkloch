@@ -15,6 +15,13 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Einstellung „Grafikkarte für die KI“ im Launcher (Windows und Linux): „Automatisch“
+  (Standard) oder „Aus (nur Prozessor)“, gespeichert in `state.json` (`settings.gpu`; fehlt
+  das Feld, gilt „Automatisch“). Sie fließt in die Wahl der Vulkan-Variante ein; die
+  Umgebungsvariable `FUNKLOCH_GRAFIKKARTE` geht vor (dann ist die Einstellung ausgegraut). Bei
+  „Aus“ startet der Launcher Funkloch KI mit `FUNKLOCH_GRAFIKKARTE=aus`, sie rechnet dann
+  sofort nur auf dem Prozessor; eine geladene Vulkan-Variante bleibt bis zum nächsten Update
+  liegen.
 - Kern für große Dateien auf FAT32-Sticks (`funkloch_core::split`): Dateien in Teile
   `dateien/<sha256>.000`, `.001`, … zu je 4 GiB − 1 MiB aufteilen (gestreamt, erst nach
   geprüfter SHA-256 umbenannt) und wieder zusammensetzen (fehlende, zu kurze und

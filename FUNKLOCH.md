@@ -131,6 +131,12 @@ Vulkan-Variante, bleibt es beim Update dabei (sie enthält alle Prozessor-Teile 
 auch ohne Loader) – ein Stick pendelt so nicht zwischen den Varianten. Zwischen zwei
 Versionen wird nie wegen der Variante neu geladen. Umgebungsvariable
 `FUNKLOCH_GRAFIKKARTE`: `aus` (nie Vulkan), `an` (immer, wenn angeboten), sonst `auto`.
+Daneben gibt es im Launcher unter Einstellungen „Grafikkarte für die KI“ (nur Windows und
+Linux; `settings.gpu` in `state.json`: `auto` (Standard) oder `off`). Rangfolge: Umgebungsvariable
+(`an`/`aus`) vor der Einstellung vor `auto`; ist die Variable gesetzt, ist die Einstellung
+ausgegraut. Bei `off` startet der Launcher Funkloch KI zusätzlich mit `FUNKLOCH_GRAFIKKARTE=aus`,
+das Modul rechnet dann sofort auf dem Prozessor. Ein Wechsel lädt nichts neu: Eine installierte
+Vulkan-Variante bleibt bis zum nächsten Versions-Update liegen.
 Warum ein Zusatz an der Kennung statt eines eigenen Feldes: Der Parser lehnt unbekannte
 Kennungen und Felder nicht ab (seit 0.1.0), und Stick-Spiegel kopieren damit auch bei alten
 Launchern alle Varianten mit.

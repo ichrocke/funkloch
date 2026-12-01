@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
 
 use crate::catalog::FileRef;
@@ -72,7 +73,8 @@ pub const VULKAN_SUFFIX: &str = "-vulkan";
 pub const GPU_ENV: &str = "FUNKLOCH_GRAFIKKARTE";
 
 /// Soll ein Modul in der Vulkan-Variante (Grafikkarte) installiert werden?
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum GpuChoice {
     /// Vulkan-Variante, wenn ein Vulkan-Loader gefunden wurde (Standard).
     #[default]
@@ -94,6 +96,17 @@ impl GpuChoice {
         }
     }
 
+    /// Eindeutiger Wert (`an`/`aus`) aus [`GPU_ENV`]; `None`, wenn die Variable
+    /// fehlt, `auto` oder unbekannt ist – dann entscheidet die Einstellung.
+    pub fn env_override() -> Option<Self> {
+        Some(Self::from_env()).filter(|c| *c != GpuChoice::Auto)
+    }
+
+    /// Wirksame Wahl: Umgebungsvariable (wenn eindeutig) vor der Einstellung `setting`.
+    pub fn effective(setting: GpuChoice) -> Self {
+        Self::env_override().unwrap_or(setting)
+    }
+
     /// Wert aus [`GPU_ENV`] (einmal gelesen, danach zwischengespeichert).
     pub fn from_env() -> Self {
         static CHOICE: OnceLock<GpuChoice> = OnceLock::new();
@@ -102,6 +115,30 @@ impl GpuChoice {
                 .map(|v| GpuChoice::parse(&v))
                 .unwrap_or_default()
         })
+    }
+}
+
+/// Einstellung „Grafikkarte für die KI“ des Launchers (aus `state.json`), vom
+/// Launcher beim Start und bei jeder Änderung gesetzt: 0 = auto, 1 = aus, 2 = an.
+static GPU_SETTING: AtomicU8 = AtomicU8::new(0);
+
+/// Merkt sich die Einstellung des Launchers für die Paketauswahl
+/// ([`select_module_build`]).
+pub fn set_gpu_setting(choice: GpuChoice) {
+    let v = match choice {
+        GpuChoice::Auto => 0,
+        GpuChoice::Off => 1,
+        GpuChoice::On => 2,
+    };
+    GPU_SETTING.store(v, Ordering::Relaxed);
+}
+
+/// Die zuletzt mit [`set_gpu_setting`] gemerkte Einstellung.
+fn gpu_setting() -> GpuChoice {
+    match GPU_SETTING.load(Ordering::Relaxed) {
+        1 => GpuChoice::Off,
+        2 => GpuChoice::On,
+        _ => GpuChoice::Auto,
     }
 }
 
@@ -161,7 +198,9 @@ fn file_in_any(dirs: &[PathBuf], name: &str) -> bool {
 }
 
 /// Wählt das Programm eines Moduls für diesen Rechner – mit Vulkan-Variante,
-/// wenn angeboten und sinnvoll (Regel siehe [`choose_build`]).
+/// wenn angeboten und sinnvoll (Regel siehe [`choose_build`]). Rangfolge der
+/// Wahl: Umgebungsvariable [`GPU_ENV`] (`an`/`aus`), dann die Einstellung des
+/// Launchers ([`set_gpu_setting`]), sonst `auto`.
 ///
 /// `installed_platform` ist die Kennung einer schon installierten Version
 /// (aus `state.json`), falls bekannt.
@@ -172,7 +211,7 @@ pub fn select_module_build<'a>(
     choose_build(
         builds,
         platform_candidates(),
-        GpuChoice::from_env(),
+        GpuChoice::effective(gpu_setting()),
         has_vulkan_loader(),
         installed_platform,
     )
@@ -381,6 +420,28 @@ mod tests {
         assert_eq!(GpuChoice::parse("auto"), GpuChoice::Auto);
         assert_eq!(GpuChoice::parse("quatsch"), GpuChoice::Auto);
         assert_eq!(GpuChoice::parse(""), GpuChoice::Auto);
+    }
+
+    #[test]
+    fn einstellung_wird_gemerkt_und_waehlt_normale_variante() {
+        // Die Umgebungsvariable ist zwischengespeichert; geprüft wird hier die
+        // Einstellung selbst und ihre Wirkung auf die Auswahl.
+        set_gpu_setting(GpuChoice::Off);
+        assert_eq!(gpu_setting(), GpuChoice::Off);
+        set_gpu_setting(GpuChoice::Auto);
+        assert_eq!(gpu_setting(), GpuChoice::Auto);
+        let b = builds(&["linux-x86_64", "linux-x86_64-vulkan"]);
+        let aus = pick(&b, LINUX, GpuChoice::Off, true, None);
+        assert_eq!(aus.as_deref(), Some("linux-x86_64"));
+        let auto = pick(&b, LINUX, GpuChoice::Auto, true, None);
+        assert_eq!(auto.as_deref(), Some("linux-x86_64-vulkan"));
+        // Ohne gesetzte Umgebungsvariable gilt die Einstellung.
+        if std::env::var_os(GPU_ENV).is_none() {
+            assert_eq!(GpuChoice::effective(GpuChoice::Off), GpuChoice::Off);
+            assert_eq!(GpuChoice::effective(GpuChoice::Auto), GpuChoice::Auto);
+            assert_eq!(GpuChoice::env_override(), None);
+        }
+        assert_eq!(serde_json::to_string(&GpuChoice::Off).unwrap(), "\"off\"");
     }
 
     #[test]

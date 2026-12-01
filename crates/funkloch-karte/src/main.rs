@@ -8,7 +8,7 @@
 //! `ready`-Zeile auf stdout → Anfragen beantworten, bis ein Wächter
 //! ([`wache`]) das Ende meldet. Alle Meldungen gehen nach stderr.
 
-use funkloch_karte::{args, packs, server, strassen, texte, wache};
+use funkloch_karte::{args, hausnummern, packs, server, strassen, texte, wache};
 
 use std::io::Write;
 use std::net::SocketAddr;
@@ -48,7 +48,9 @@ fn main() {
     if let Some(w) = warn {
         eprintln!("funkloch-karte: {w}");
     }
-    let (packs, warnings) = packs::load(&args.packs);
+    // `.adressen`-Dateien sind keine Karten, sondern Adresspakete.
+    let (karten, adresspakete) = hausnummern::trennen(&args.packs);
+    let (packs, warnings) = packs::load(&karten);
     for w in &warnings {
         eprintln!("funkloch-karte: Kartenpaket übersprungen: {w}");
     }
@@ -108,6 +110,21 @@ fn main() {
             if let Some(orte) = app.orte.get() {
                 app.strassen.build(&[], orte, None, &mut |_| {});
             }
+        }
+    }
+
+    // Adresspakete im Hintergrund öffnen (die Prüfsumme liest jede Datei ganz);
+    // bis dahin sucht die Suche ohne Hausnummern.
+    if !adresspakete.is_empty() {
+        let bg = Arc::clone(&app);
+        let started = std::thread::Builder::new()
+            .name("adresspakete".into())
+            .spawn(move || {
+                bg.adressen
+                    .laden(&adresspakete, &mut |m| eprintln!("funkloch-karte: {m}"));
+            });
+        if let Err(e) = started {
+            eprintln!("funkloch-karte: Adresspakete nicht geöffnet: {e}");
         }
     }
 

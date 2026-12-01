@@ -24,7 +24,7 @@
 #      "je-architektur" (zwei Archive macos-aarch64 und macos-x86_64 ohne lipo;
 #      der Launcher sucht erst die eigene Architektur, dann universal)
 funkloch-wiki|wiki|Funkloch Wiki|Liest Wikipedia und andere ZIM-Archive offline im Browser, mit Suche im ganzen Text. Freie Software unter der GPL (wegen der Suchbibliothek Xapian).|zim|crates/funkloch-xapian/THIRD-PARTY.txt|-|universal
-funkloch-karte|karte|Funkloch Karte|Zeigt Offline-Karten (PMTiles) im Browser.|pmtiles|crates/funkloch-karte/assets/THIRD-PARTY.txt|-|universal
+funkloch-karte|karte|Funkloch Karte|Zeigt Offline-Karten (PMTiles) im Browser.|pmtiles,adressen|crates/funkloch-karte/assets/THIRD-PARTY.txt|-|universal
 funkloch-freigabe|freigabe|Funkloch Freigabe|Wiki, Karte und mehr auf Handy und Tablet im Heimnetz.|-|-|-|universal
 funkloch-ki|ki|Funkloch KI|KI-Chat, der vollständig auf deinem Rechner läuft – ohne Internet.|gguf|-|packaging/ki/make-ki-module.sh|je-architektur
 funkloch-notizen|notizen|Funkloch Notizen|Einfache Notizen, lokal gespeichert, im Browser bedient.|-|-|-|universal

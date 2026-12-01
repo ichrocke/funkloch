@@ -10,6 +10,7 @@ use funkloch_core::theme::{self, Palette, Theme};
 use serde_json::json;
 
 use crate::assets::{self, Asset};
+use crate::hausnummern::Adressbestand;
 use crate::orte::{self, Kind, Orte};
 use crate::packs::{Pack, RangeReader};
 use crate::range::{self, Range};
@@ -56,6 +57,8 @@ pub struct App {
     pub orte: Orte,
     /// Straßenverzeichnis (danach im Hintergrund aufgebaut).
     pub strassen: Strassen,
+    /// Adresspakete für die Hausnummernsuche (im Hintergrund geöffnet).
+    pub adressen: Adressbestand,
     /// Bezeichnungen der Ortsarten (Reihenfolge wie [`Kind::ALL`]).
     kind_labels: Vec<String>,
     /// Vorlagen „{$art} bei {$ort}“ und „{$art} von {$ort}“.
@@ -193,6 +196,7 @@ impl App {
         App {
             orte: Orte::default(),
             strassen: Strassen::default(),
+            adressen: Adressbestand::default(),
             kind_labels,
             near_template: texts.tr("karte-ort-bei"),
             part_template: texts.tr("karte-ort-von"),

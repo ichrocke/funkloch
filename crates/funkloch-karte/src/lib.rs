@@ -10,6 +10,7 @@
 pub mod adressen;
 pub mod args;
 pub mod assets;
+pub mod hausnummern;
 pub mod mvt;
 pub mod orte;
 pub mod packs;

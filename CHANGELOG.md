@@ -13,6 +13,8 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.2.0] – 2026-12-01
+
 ### Hinzugefügt
 
 - Funkloch Karte: Ortssuche – Suchfeld „Ort suchen“ mit Vorschlägen (Stadt, Dorf,
@@ -88,36 +90,6 @@ das ganze Projekt.
   Namensnennung.
 - Entwicklung: `--debug-screenshot` kennt `--suche`, `--aufklappen`,
   `--zuklappen` und `--info <kennung>`.
-
-### Geändert
-
-- Funkloch Wiki, Funkloch Karte: Feinschliff im Stil des Launchers – schlichtere
-  Kopfleisten und Hinweise, kleinere Maßstabsbalken, zurückhaltende Bedienelemente
-  auf der Karte, einzeilige Kopfleiste auf dem Handy, lesbare Lizenzzeile im Wiki.
-- Funkloch Wiki: Mit `--base-path` funktionieren die eigenen Links auch beim
-  direkten Aufruf ohne vorgeschaltete Freigabe.
-- Launcher: Listen sind dichter (bis zu 40 % mehr Einträge pro Bildschirm), „Installieren“
-  ist schlicht umrandet statt blau gefüllt, „Info“ und Statusanzeige sind ruhiger, Sätze
-  stehen nicht mehr in Festbreitenschrift, der Scrollbalken überdeckt keine Schaltflächen
-  mehr, der Fortschrittstext ist lesbar.
-- **Eigene Versionen je Programm:** Launcher, Funkloch Wiki und Funkloch Karte
-  tragen ihre Version jeweils in ihrem eigenen `Cargo.toml` (alle starten bei
-  0.2.0). Der Tag `vX.Y.Z` bezeichnet die Launcher-Version. Jedes Modul trägt
-  seine eigene Version und seinen eigenen `min_launcher` (`[package.metadata.funkloch]`)
-  in den Katalog ein; ein unverändertes Modul wird nicht erneut als Update
-  angeboten. Testbuilds hängen die laufende Nummer je Programm an dessen
-  eigene Version an. `funkloch-core` und `funkloch-pack` sind intern (Version 0.0.0).
-- Funkloch Wiki und Funkloch Karte melden bei `--version` und `/health` bei
-  Testbuilds dieselbe Version wie im Katalog (`FUNKLOCH_WIKI_VERSION_OVERRIDE`,
-  `FUNKLOCH_KARTE_VERSION_OVERRIDE`; die Karte ignoriert das nicht mehr).
-- Funkloch Wiki: Die Vorschlagsliste unter dem Suchfeld schließt sich jetzt zuverlässig
-  (Esc, Klick daneben, Absenden, Zurück) und scrollt ab etwa 8 Einträgen. Trefferliste
-  und Archivliste sind kompakte Textzeilen statt Kästen.
-
-## [0.2.0] – 2026-11-30
-
-### Hinzugefügt
-
 - Webseite: Anleitung „Erster Start“ (Warnungen von macOS und Windows umgehen),
   Download-Bereich.
 - `scripts/statistik.sh` zeigt die Abrufzahlen der Release-Dateien bei GitHub
@@ -152,6 +124,28 @@ das ganze Projekt.
 
 ### Geändert
 
+- Funkloch Wiki, Funkloch Karte: Feinschliff im Stil des Launchers – schlichtere
+  Kopfleisten und Hinweise, kleinere Maßstabsbalken, zurückhaltende Bedienelemente
+  auf der Karte, einzeilige Kopfleiste auf dem Handy, lesbare Lizenzzeile im Wiki.
+- Funkloch Wiki: Mit `--base-path` funktionieren die eigenen Links auch beim
+  direkten Aufruf ohne vorgeschaltete Freigabe.
+- Launcher: Listen sind dichter (bis zu 40 % mehr Einträge pro Bildschirm), „Installieren“
+  ist schlicht umrandet statt blau gefüllt, „Info“ und Statusanzeige sind ruhiger, Sätze
+  stehen nicht mehr in Festbreitenschrift, der Scrollbalken überdeckt keine Schaltflächen
+  mehr, der Fortschrittstext ist lesbar.
+- **Eigene Versionen je Programm:** Launcher, Funkloch Wiki und Funkloch Karte
+  tragen ihre Version jeweils in ihrem eigenen `Cargo.toml` (alle starten bei
+  0.2.0). Der Tag `vX.Y.Z` bezeichnet die Launcher-Version. Jedes Modul trägt
+  seine eigene Version und seinen eigenen `min_launcher` (`[package.metadata.funkloch]`)
+  in den Katalog ein; ein unverändertes Modul wird nicht erneut als Update
+  angeboten. Testbuilds hängen die laufende Nummer je Programm an dessen
+  eigene Version an. `funkloch-core` und `funkloch-pack` sind intern (Version 0.0.0).
+- Funkloch Wiki und Funkloch Karte melden bei `--version` und `/health` bei
+  Testbuilds dieselbe Version wie im Katalog (`FUNKLOCH_WIKI_VERSION_OVERRIDE`,
+  `FUNKLOCH_KARTE_VERSION_OVERRIDE`; die Karte ignoriert das nicht mehr).
+- Funkloch Wiki: Die Vorschlagsliste unter dem Suchfeld schließt sich jetzt zuverlässig
+  (Esc, Klick daneben, Absenden, Zurück) und scrollt ab etwa 8 Einträgen. Trefferliste
+  und Archivliste sind kompakte Textzeilen statt Kästen.
 - Die CI läuft nur noch für den Hauptzweig und Pull Requests, nicht mehr
   zusätzlich für jeden Tag.
 - Der Release baut und veröffentlicht zusätzlich das Modul `funkloch-wiki`

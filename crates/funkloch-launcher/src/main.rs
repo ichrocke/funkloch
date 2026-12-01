@@ -8,6 +8,9 @@
 //! - `--version`: Version ausgeben und beenden (wird auch beim Probestart
 //!   einer neuen Version während der Selbstaktualisierung benutzt).
 //! - `--data-dir <ordner>`: anderes Datenverzeichnis.
+//!
+//! Auf demselben Datenverzeichnis läuft immer nur ein Launcher
+//! (`funkloch.lock`, siehe `funkloch_core::instance`).
 //! - nur mit Feature `screenshot`: `--debug-screenshot <datei.png> [--theme hell|dunkel] [--suche <text>]
 //!   [--aufklappen|--zuklappen]
 //!   [--ansicht bibliothek|katalog|quellen|einstellungen]` rendert die Oberfläche in ein PNG.
@@ -35,6 +38,9 @@ mod worker;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use funkloch_core::instance::{Acquired, InstanceLock};
+use funkloch_core::paths::resolve_data_dir;
+
 /// Liest `--data-dir <pfad>` bzw. `--data-dir=<pfad>` von der Befehlszeile.
 fn data_dir_arg(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<PathBuf> {
     let mut it = args.into_iter();
@@ -47,6 +53,36 @@ fn data_dir_arg(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<Pa
         }
     }
     None
+}
+
+/// Einzelinstanz: Sperre auf das Datenverzeichnis nehmen. Läuft schon ein
+/// anderer Launcher darauf, kommt eine Meldung und `Err` (sauber beenden).
+/// Ist das Verzeichnis nicht erreichbar, wird nicht blockiert: Die Oberfläche
+/// zeigt dann ihren eigenen Startfehler. Der Screenshot-Modus sperrt nicht.
+fn single_instance(
+    data_dir: &Option<PathBuf>,
+    loc: &funkloch_core::i18n::Localizer,
+    args: &[std::ffi::OsString],
+) -> Result<Option<InstanceLock>, ExitCode> {
+    if args.iter().any(|a| a == "--debug-screenshot") {
+        return Ok(None);
+    }
+    let Ok(root) = resolve_data_dir(data_dir.clone()) else {
+        return Ok(None);
+    };
+    match InstanceLock::acquire(&root) {
+        Ok(Acquired::Locked(lock)) => Ok(Some(lock)),
+        Ok(Acquired::Busy) => {
+            let text = loc.tr("fatal-already-running");
+            eprintln!("{text}");
+            rfd::MessageDialog::new()
+                .set_title(loc.tr("app-title"))
+                .set_description(text)
+                .show();
+            Err(ExitCode::SUCCESS)
+        }
+        Err(_) => Ok(None),
+    }
 }
 
 /// Fenster-Symbol: rohes RGBA (64×64), erzeugt mit `packaging/icon/make-rgba.py`.
@@ -71,6 +107,10 @@ fn main() -> ExitCode {
         return debug_self_update(&loc, data_dir);
     }
     install_panic_hook(loc.tr("fatal-crash"));
+    let lock = match single_instance(&data_dir, &loc, &args) {
+        Ok(lock) => lock,
+        Err(code) => return code,
+    };
     let failed_text = loc.tr("fatal-start-failed");
     #[cfg(feature = "screenshot")]
     let shot_size = shot::parse(&args)
@@ -92,7 +132,7 @@ fn main() -> ExitCode {
         options,
         Box::new(move |cc| {
             #[allow(unused_mut)]
-            let mut app = app::FunklochApp::new(cc, loc, data_dir);
+            let mut app = app::FunklochApp::new(cc, loc, data_dir, lock);
             #[cfg(feature = "screenshot")]
             if let Some(a) = shot::parse(&args) {
                 app.debug_screenshot(&cc.egui_ctx, a);

@@ -206,6 +206,7 @@ executable = "funkloch-wiki"          # unter Windows automatisch .exe
 accepts_packs = ["zim"]            # Dateitypen, die das Modul verarbeitet
 needs_packs = true                 # optional, Standard true; false = startet ohne Inhaltspaket
 data_dir = false                   # optional, Standard false; true = bekommt --daten <ordner>
+uses = [{ module = "funkloch-wiki", arg = "--wiki-url" }]   # optional: Helfer-Modul (s. u.)
 
 [freigabe]                         # optional: im Heimnetz freigebbar (docs/freigabe.md)
 pfad = "wiki"                      # Pfadsegment unter der Freigabe: a–z, 0–9, -; nicht
@@ -223,6 +224,14 @@ schreibt = false                   # optional, Standard false; true = ändert Da
 - `[freigabe]`: Fehlt der Abschnitt, gelten eingebaute Vorgaben für schon ausgelieferte
   Module: `funkloch-karte` ab 0.2.0 → `karte`/„Funkloch Karte“, `funkloch-wiki` ab 0.2.1 →
   `wiki`/„Funkloch Wiki“ (Wiki-Testbuilds 0.2.0 nahmen nur Pfade ohne Präfix an).
+
+- `uses`: Das Modul kann andere Module als Helfer nutzen. Läuft der Helfer beim Start des
+  Moduls, hängt der Launcher `<arg> <ready-Adresse des Helfers>` an (Adresse ohne
+  `--base-path`-Präfix; Pfade mit und ohne Präfix gehen). `arg` beginnt mit `--` (a–z, 0–9, `-`),
+  nicht `--bind/--port/--pack/--lang/--daten/--base-path`. Eingebaute Vorgabe ohne das Feld:
+  `funkloch-ki` → `funkloch-wiki` mit `--wiki-url`. Startet oder stoppt der Helfer später, läuft
+  das Modul unverändert weiter; die Bibliothekszeile sagt, ob es nachschlägt, und der
+  Info-Bereich bietet „Neu starten, um Wikipedia zu nutzen“ an.
 
 **Start durch den Launcher:**
 
@@ -262,7 +271,8 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   **Umgesetzt (Launcher):** Ist `funkloch-freigabe` installiert, zeigt die Bibliothek
   „Im Heimnetz freigeben“ (beim ersten Mal mit Erklärung) und startet
   `funkloch-freigabe --bind 0.0.0.0 --port <port> --lang de --dienst <pfad>=<name>=<url>…
-  [--ordner <pfad>] [--code <text>]` für alle laufenden freigebbaren Module. Ändert sich
+  [--ordner <pfad>]` (Zugangscode: Umgebungsvariable `FUNKLOCH_FREIGABE_CODE`; nur eine
+  installierte Freigabe vor 0.1.1 bekommt noch `--code <text>`) für alle laufenden freigebbaren Module. Ändert sich
   die Liste (Modul gestartet/beendet) oder eine Einstellung, startet der Launcher die
   Freigabe neu (alte erst beenden, dann gleicher Port). Module mit `schreibt = true`
   erscheinen nur mit Zugangscode. Einstellungen in `state.json` unter
@@ -315,6 +325,12 @@ Ansichten:
 3. **Downloads:** Fortschritt, Pausieren/Fortsetzen (HTTP-Range-Resume), Fehler verständlich auf Deutsch.
 4. **Quellen:** Katalog-URL(s) und lokale Ordner (USB-Stick) hinzufügen/entfernen.
 5. **Einstellungen:** Datenverzeichnis, Sprache, LAN-Freigabe an/aus.
+
+Einzelinstanz: Auf demselben Datenverzeichnis läuft nur ein Launcher (Dateisperre
+`funkloch.lock`; löst sich bei Absturz von selbst; zweiter Start: „Funkloch läuft schon.“).
+Vor dem Installieren eines Pakets mit einer Datei über 4 GiB prüft der Launcher das
+Dateisystem des Datenverzeichnisses; bei FAT/FAT32 warnt der Bestätigungsdialog und sperrt
+„Ja, installieren“ (Erkennung schlägt fehl → keine Sperre).
 
 ## 9. Meilensteine
 

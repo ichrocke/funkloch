@@ -125,6 +125,11 @@ impl PackEntry {
     pub fn total_size(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
     }
+
+    /// Größe der größten einzelnen Datei in Bytes (0 ohne Dateien).
+    pub fn largest_file(&self) -> u64 {
+        self.files.iter().map(|f| f.size).max().unwrap_or(0)
+    }
 }
 
 /// Verweis auf eine herunterladbare Datei.

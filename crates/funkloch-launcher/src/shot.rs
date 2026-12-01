@@ -2,7 +2,7 @@
 //!
 //! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen]
 //! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
-//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul|freigabe|freigabe-erklaerung]`
+//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul|freigabe|freigabe-erklaerung|helfer|fat32]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,
 //! speichert es und beendet das Programm. Das PNG schreiben wir selbst

@@ -9,13 +9,14 @@
 //! 2. [`select`] wählt aus den laufenden Modulen die freizugebenden aus
 //!    (schreibende nur mit Zugangscode, jeder Pfad nur einmal).
 //! 3. [`plan`] baut die Befehlszeile der Freigabe (`--dienst …`, `--port`,
-//!    `--ordner`, `--code`). Ändert sich die Liste, startet der Launcher die
+//!    `--ordner`; der Zugangscode geht ab Freigabe 0.1.1 über die Umgebungsvariable
+//!    [`CODE_ENV`], davor über `--code`). Ändert sich die Liste, startet der Launcher die
 //!    Freigabe mit derselben Befehlszeile bis auf die Dienste neu.
 
 use std::ffi::OsString;
 
 use crate::error::{Error, Result};
-use crate::launch::LaunchPlan;
+use crate::launch::{EnvVars, LaunchPlan};
 use crate::manifest::{ModuleManifest, ShareSpec};
 use crate::names::compare_versions;
 use crate::paths::DataDir;
@@ -24,6 +25,14 @@ use crate::state::{InstalledModule, ShareSettings};
 
 /// Modul-ID der Freigabe.
 pub const SHARE_MODULE: &str = "funkloch-freigabe";
+
+/// Umgebungsvariable, über die die Freigabe den Zugangscode bekommt (ab 0.1.1).
+/// So steht der Code nicht in der Befehlszeile, die andere Benutzer des
+/// Rechners in der Prozessliste sehen könnten.
+pub const CODE_ENV: &str = "FUNKLOCH_FREIGABE_CODE";
+
+/// Erste Version der Freigabe, die [`CODE_ENV`] liest. Ältere kennen nur `--code`.
+const CODE_ENV_SINCE: &str = "0.1.1";
 
 /// Standard-Port der Freigabe.
 pub const DEFAULT_PORT: u16 = 8080;
@@ -174,9 +183,12 @@ pub fn select(running: Vec<Service>, code_set: bool) -> (Vec<Service>, Vec<Held>
 
 /// Befehlszeile der Freigabe:
 /// `funkloch-freigabe --bind 0.0.0.0 --port <port> --lang <sprache>
-/// [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]`.
+/// [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>]`. Der Zugangscode
+/// steht in der Umgebung des Prozesses ([`CODE_ENV`]); nur eine installierte
+/// Freigabe vor 0.1.1 bekommt ihn noch als `--code <text>`.
 ///
-/// Achtung: Die Befehlszeile enthält den Zugangscode – nicht ausgeben.
+/// Achtung: Der Zugangscode darf nirgends ausgegeben oder protokolliert werden
+/// (`EnvVars` zeigt in `Debug` nur Namen; bei `--code` enthält `args` ihn).
 pub fn plan(
     data: &DataDir,
     module: &InstalledModule,
@@ -186,16 +198,28 @@ pub fn plan(
 ) -> Result<LaunchPlan> {
     let dir = data.module_dir(&module.id, &module.version)?;
     let program = dir.join(executable_file_name(&module.executable));
+    let via_env = compare_versions(&module.version, CODE_ENV_SINCE).is_ge();
+    let mut env = EnvVars::default();
+    if let Some(code) = settings.code().filter(|_| via_env) {
+        env.set(CODE_ENV, code);
+    }
     Ok(LaunchPlan {
         module: module.id.clone(),
         program,
-        args: args(settings, services, lang),
+        args: args(settings, services, lang, !via_env),
         working_dir: dir,
+        env,
     })
 }
 
-/// Nur die Argumente von [`plan`].
-pub fn args(settings: &ShareSettings, services: &[Service], lang: &str) -> Vec<OsString> {
+/// Nur die Argumente von [`plan`]. `code_arg`: den Zugangscode als `--code`
+/// anhängen (nur für Freigaben vor 0.1.1).
+pub fn args(
+    settings: &ShareSettings,
+    services: &[Service],
+    lang: &str,
+    code_arg: bool,
+) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec![
         "--bind".into(),
         "0.0.0.0".into(),
@@ -212,7 +236,7 @@ pub fn args(settings: &ShareSettings, services: &[Service], lang: &str) -> Vec<O
         args.push("--ordner".into());
         args.push(dir.clone().into_os_string());
     }
-    if let Some(code) = settings.code() {
+    if let Some(code) = settings.code().filter(|_| code_arg) {
         args.push("--code".into());
         args.push(code.into());
     }
@@ -253,6 +277,7 @@ mod tests {
             needs_packs: true,
             data_dir: false,
             freigabe,
+            uses: Vec::new(),
         }
     }
 
@@ -354,7 +379,7 @@ mod tests {
             },
         ];
         let mut settings = ShareSettings::default();
-        let a: Vec<String> = args(&settings, &services, "de")
+        let a: Vec<String> = args(&settings, &services, "de", false)
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
@@ -376,7 +401,7 @@ mod tests {
         settings.port = 9000;
         settings.code = Some("  geheim  ".into());
         settings.ordner = Some("/srv/dateien".into());
-        let a: Vec<String> = args(&settings, &[], "de")
+        let a: Vec<String> = args(&settings, &[], "de", true)
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
@@ -397,7 +422,53 @@ mod tests {
         );
         // Leerer Code = offen.
         settings.code = Some("   ".into());
-        assert!(!args(&settings, &[], "de").iter().any(|a| a == "--code"));
+        assert!(!args(&settings, &[], "de", true)
+            .iter()
+            .any(|a| a == "--code"));
+    }
+
+    #[test]
+    fn code_goes_through_env_from_0_1_1() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = DataDir::open(tmp.path()).unwrap();
+        let module = |version: &str| InstalledModule {
+            id: SHARE_MODULE.into(),
+            version: version.into(),
+            name: Default::default(),
+            platform: "p".into(),
+            executable: SHARE_MODULE.into(),
+            accepts_packs: Vec::new(),
+            needs_packs: false,
+            data_dir: false,
+            installed_at: 0,
+        };
+        let mut settings = ShareSettings {
+            code: Some(" geheim ".into()),
+            ..Default::default()
+        };
+        let has_code_arg = |p: &LaunchPlan| p.args.iter().any(|a| a == "--code" || a == "geheim");
+        for v in ["0.1.1", "0.1.1.3", "0.2.0"] {
+            let p = plan(&data, &module(v), &settings, &[], "de").unwrap();
+            assert!(!has_code_arg(&p), "{v}");
+            let env: Vec<_> = p.env.iter().collect();
+            assert_eq!(env.len(), 1);
+            assert_eq!(env[0].0, CODE_ENV);
+            assert_eq!(env[0].1, "geheim");
+            assert!(!format!("{p:?}").contains("geheim"));
+        }
+        // Ältere Freigabe: weiter --code, keine Umgebungsvariable.
+        let p = plan(&data, &module("0.1.0"), &settings, &[], "de").unwrap();
+        assert!(has_code_arg(&p) && p.env.is_empty());
+        // Eine Code-Änderung ist am Plan erkennbar (Befehlszeile + Umgebung) …
+        let before = plan(&data, &module("0.1.1"), &settings, &[], "de").unwrap();
+        settings.code = Some("anders".into());
+        let after = plan(&data, &module("0.1.1"), &settings, &[], "de").unwrap();
+        assert_eq!(before.args, after.args);
+        assert_ne!(before.env, after.env);
+        // … und ohne Code gibt es keine Variable.
+        settings.code = None;
+        let none = plan(&data, &module("0.1.1"), &settings, &[], "de").unwrap();
+        assert!(none.env.is_empty());
     }
 
     #[test]

@@ -28,6 +28,10 @@ unic-langid.workspace = true
 fs4.workspace = true
 ureq.workspace = true
 
+# Dateisystemtyp (statfs) ohne unsafe; schon über fs4 im Abhängigkeitsbaum.
+[target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))'.dependencies]
+rustix = { version = "1.1", default-features = false, features = ["fs", "std"] }
+
 [dev-dependencies]
 tempfile.workspace = true
 jsonschema.workspace = true

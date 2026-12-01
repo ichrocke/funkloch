@@ -142,6 +142,115 @@ pub fn available_space(path: &Path) -> Option<u64> {
     None
 }
 
+/// Größte Datei, die FAT/FAT32 aufnimmt: 4 GiB − 1 Byte.
+pub const FAT_MAX_FILE: u64 = u32::MAX as u64;
+
+/// Kann ein Dateisystem mit diesem Namen (Groß-/Kleinschreibung egal, wie
+/// [`filesystem_name`] ihn liefert) eine Datei dieser Größe speichern?
+/// Nur FAT-Varianten sind bekannt begrenzt ([`FAT_MAX_FILE`]); ein
+/// unbekanntes oder nicht ermitteltes Dateisystem gilt als geeignet –
+/// die Prüfung soll nie grundlos blockieren.
+pub fn filesystem_holds_file(name: Option<&str>, size: u64) -> bool {
+    let fat = name.is_some_and(|n| {
+        ["fat", "fat12", "fat16", "fat32", "vfat", "msdos", "umsdos"]
+            .iter()
+            .any(|f| n.eq_ignore_ascii_case(f))
+    });
+    !fat || size <= FAT_MAX_FILE
+}
+
+/// Name des Dateisystems, auf dem `path` liegt (z. B. `apfs`, `msdos`, `vfat`,
+/// `FAT32`, `NTFS`), oder `None`, wenn er sich nicht ermitteln lässt oder die
+/// Plattform nicht unterstützt wird. Nicht vorhandene Pfade: nächster
+/// vorhandener Elternordner.
+pub fn filesystem_name(path: &Path) -> Option<String> {
+    let mut p = Some(path);
+    while let Some(cur) = p {
+        if cur.exists() {
+            return filesystem_name_of(cur);
+        }
+        p = cur.parent();
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn filesystem_name_of(path: &Path) -> Option<String> {
+    let st = rustix::fs::statfs(path).ok()?;
+    let bytes: Vec<u8> = st
+        .f_fstypename
+        .iter()
+        .map(|c| c.cast_unsigned())
+        .take_while(|b| *b != 0)
+        .collect();
+    String::from_utf8(bytes).ok()
+}
+
+/// Linux liefert nur die Kennzahl des Dateisystems; wir erkennen FAT.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn filesystem_name_of(path: &Path) -> Option<String> {
+    let st = rustix::fs::statfs(path).ok()?;
+    // MSDOS_SUPER_MAGIC (FAT12/16/32, vfat); der Literal passt sich dem Feldtyp an.
+    (st.f_type == 0x4d44).then(|| "vfat".to_string())
+}
+
+#[cfg(windows)]
+fn filesystem_name_of(path: &Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetVolumePathNameW(file: *const u16, buffer: *mut u16, len: u32) -> i32;
+        fn GetVolumeInformationW(
+            root: *const u16,
+            volume_name: *mut u16,
+            volume_name_len: u32,
+            serial: *mut u32,
+            max_component: *mut u32,
+            flags: *mut u32,
+            fs_name: *mut u16,
+            fs_name_len: u32,
+        ) -> i32;
+    }
+
+    const ROOT_LEN: u32 = 1024;
+    const FS_LEN: u32 = 64;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut root = vec![0u16; ROOT_LEN as usize];
+    let mut fs = vec![0u16; FS_LEN as usize];
+    // SAFETY: Alle Zeiger zeigen auf lebende, ausreichend große Puffer
+    // (Längen wie angegeben); der Pfad ist nullterminiert. Nicht benötigte
+    // Ausgaben sind null.
+    let ok = unsafe {
+        GetVolumePathNameW(wide.as_ptr(), root.as_mut_ptr(), ROOT_LEN) != 0
+            && GetVolumeInformationW(
+                root.as_ptr(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                fs.as_mut_ptr(),
+                FS_LEN,
+            ) != 0
+    };
+    if !ok {
+        return None;
+    }
+    let len = fs.iter().position(|c| *c == 0).unwrap_or(fs.len());
+    Some(String::from_utf16_lossy(&fs[..len]))
+}
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    windows
+)))]
+fn filesystem_name_of(_path: &Path) -> Option<String> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +274,30 @@ mod tests {
         std::fs::write(d.packs_dir().join("f"), b"12345").unwrap();
         assert_eq!(dir_size(&d.packs_dir()), 5);
         assert!(available_space(&d.root().join("nicht-da")).is_some());
+    }
+
+    #[test]
+    fn fat_cannot_hold_files_over_4_gib() {
+        const GIB: u64 = 1 << 30;
+        for fat in ["FAT32", "fat32", "FAT", "vfat", "msdos", "MSDOS"] {
+            assert!(filesystem_holds_file(Some(fat), 4 * GIB - 1), "{fat}");
+            assert!(!filesystem_holds_file(Some(fat), 4 * GIB), "{fat}");
+            assert!(filesystem_holds_file(Some(fat), 0), "{fat}");
+        }
+        for ok in ["NTFS", "exFAT", "apfs", "ext4", "btrfs", "hfs", ""] {
+            assert!(filesystem_holds_file(Some(ok), 40 * GIB), "{ok}");
+        }
+        // Nicht ermittelt: nie blockieren.
+        assert!(filesystem_holds_file(None, 40 * GIB));
+    }
+
+    #[test]
+    fn filesystem_name_of_a_real_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let name = filesystem_name(&tmp.path().join("noch/nicht/da"));
+        // Plattformabhängig; wo es unterstützt wird, ist der Name nicht leer.
+        if cfg!(any(target_os = "macos", windows)) {
+            assert!(name.is_some_and(|n| !n.is_empty()));
+        }
     }
 }

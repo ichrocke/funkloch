@@ -26,6 +26,7 @@ pub mod catalog;
 pub mod error;
 pub mod i18n;
 pub mod install;
+pub mod instance;
 pub mod launch;
 pub mod manifest;
 pub mod names;

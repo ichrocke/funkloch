@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result};
+use crate::manifest::{Helper, ModuleManifest};
 use crate::paths::DataDir;
 use crate::platform::executable_file_name;
 use crate::state::{InstalledModule, InstalledPack};
@@ -52,6 +53,38 @@ impl Bind {
     }
 }
 
+/// Umgebungsvariablen, die ein Modul zusätzlich bekommt (z. B. ein Zugangscode,
+/// der nicht in der Befehlszeile stehen soll). `Debug` nennt nur die Namen.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub struct EnvVars(Vec<(OsString, OsString)>);
+
+impl EnvVars {
+    /// Setzt eine Variable (ersetzt eine gleichnamige).
+    pub fn set(&mut self, name: impl Into<OsString>, value: impl Into<OsString>) {
+        let name = name.into();
+        self.0.retain(|(n, _)| *n != name);
+        self.0.push((name, value.into()));
+    }
+
+    /// Alle Variablen mit Wert.
+    pub fn iter(&self) -> impl Iterator<Item = (&OsString, &OsString)> {
+        self.0.iter().map(|(n, v)| (n, v))
+    }
+
+    /// Keine Variablen?
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Debug for EnvVars {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list()
+            .entries(self.0.iter().map(|(n, _)| n))
+            .finish()
+    }
+}
+
 /// Fertige Befehlszeile zum Start eines Moduls.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchPlan {
@@ -63,9 +96,19 @@ pub struct LaunchPlan {
     pub args: Vec<OsString>,
     /// Arbeitsordner (Modulordner).
     pub working_dir: PathBuf,
+    /// Zusätzliche Umgebungsvariablen (Werte erscheinen nie in `Debug`).
+    pub env: EnvVars,
 }
 
 impl LaunchPlan {
+    /// Hängt `<option> <adresse>` an: Adresse eines laufenden Helfer-Moduls
+    /// (`uses` in `module.toml`, siehe [`helpers`]).
+    pub fn with_helper(mut self, arg: &str, url: &str) -> Self {
+        self.args.push(arg.into());
+        self.args.push(url.into());
+        self
+    }
+
     /// Ergänzt `--base-path <pfad>` (Modul hinter einem Reverse-Proxy unter
     /// einem Pfadpräfix, z. B. `/wiki`; siehe FUNKLOCH.md §6). Der Launcher
     /// startet Module mit Freigabe-Angabe immer so ([`crate::share`]).
@@ -74,6 +117,40 @@ impl LaunchPlan {
         self.args.push(base_path.into());
         self
     }
+}
+
+/// Eingebaute Vorgaben für ausgelieferte Module ohne `uses` in `module.toml`:
+/// (Modul-ID, Helfer-Modul, Option). `funkloch-ki` kann in `funkloch-wiki`
+/// nachschlagen (`--wiki-url`).
+const BUILTIN_HELPERS: &[(&str, &str, &str)] = &[("funkloch-ki", "funkloch-wiki", "--wiki-url")];
+
+fn builtin_helpers(id: &str) -> Vec<Helper> {
+    BUILTIN_HELPERS
+        .iter()
+        .filter(|(m, ..)| *m == id)
+        .map(|(_, module, arg)| Helper {
+            module: (*module).to_string(),
+            arg: (*arg).to_string(),
+        })
+        .collect()
+}
+
+/// Helfer-Module, die das Modul nutzen kann: `uses` aus `module.toml`, sonst
+/// die eingebaute Vorgabe ([`BUILTIN_HELPERS`]).
+pub fn helpers(manifest: &ModuleManifest) -> Vec<Helper> {
+    if manifest.uses.is_empty() {
+        builtin_helpers(&manifest.id)
+    } else {
+        manifest.uses.clone()
+    }
+}
+
+/// Wie [`helpers`], für ein installiertes Modul: liest dessen `module.toml`.
+/// Ist sie nicht lesbar, gilt die eingebaute Vorgabe.
+pub fn installed_helpers(data: &DataDir, module: &InstalledModule) -> Vec<Helper> {
+    data.module_dir(&module.id, &module.version)
+        .and_then(|dir| ModuleManifest::load(&dir))
+        .map_or_else(|_| builtin_helpers(&module.id), |m| helpers(&m))
 }
 
 /// Hat die Datei eine der Endungen (ohne Punkt, Groß/Klein egal)?
@@ -162,6 +239,7 @@ pub fn plan(
         program,
         args,
         working_dir: dir,
+        env: EnvVars::default(),
     })
 }
 
@@ -283,6 +361,7 @@ pub struct ModuleProcess {
 pub fn start(plan: &LaunchPlan, timeout: Duration) -> Result<ModuleProcess> {
     let mut cmd = Command::new(&plan.program);
     cmd.args(&plan.args)
+        .envs(plan.env.iter())
         .current_dir(&plan.working_dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -494,6 +573,52 @@ mod tests {
         let n = with.args.len();
         assert_eq!(with.args[n - 2], "--base-path");
         assert_eq!(with.args[n - 1], "/wiki");
+    }
+
+    #[test]
+    fn helpers_from_manifest_or_builtin() {
+        let manifest = |id: &str, extra: &str| {
+            ModuleManifest::parse(&format!(
+                "id = \"{id}\"\nversion = \"1\"\nexecutable = \"x\"\n{extra}"
+            ))
+            .unwrap()
+        };
+        // Eingebaute Vorgabe für die KI, auch ohne das Feld.
+        let h = helpers(&manifest("funkloch-ki", ""));
+        assert_eq!(h.len(), 1);
+        assert_eq!(
+            (h[0].module.as_str(), h[0].arg.as_str()),
+            ("funkloch-wiki", "--wiki-url")
+        );
+        // Das Feld gewinnt.
+        let h = helpers(&manifest(
+            "funkloch-ki",
+            "uses = [{ module = \"funkloch-karte\", arg = \"--karte-url\" }]\n",
+        ));
+        assert_eq!(h[0].module, "funkloch-karte");
+        // Andere Module ohne Feld: keine Helfer.
+        assert!(helpers(&manifest("funkloch-wiki", "")).is_empty());
+        // Option samt Adresse anhängen.
+        let plan = LaunchPlan {
+            module: "funkloch-ki".into(),
+            program: "x".into(),
+            args: vec!["--lang".into(), "de".into()],
+            working_dir: ".".into(),
+            env: EnvVars::default(),
+        }
+        .with_helper("--wiki-url", "http://127.0.0.1:5/");
+        assert_eq!(plan.args[2], "--wiki-url");
+        assert_eq!(plan.args[3], "http://127.0.0.1:5/");
+    }
+
+    #[test]
+    fn env_values_stay_out_of_debug() {
+        let mut env = EnvVars::default();
+        env.set("GEHEIM", "hunter2");
+        env.set("GEHEIM", "hunter3");
+        assert_eq!(env.iter().count(), 1);
+        let shown = format!("{env:?}");
+        assert!(shown.contains("GEHEIM") && !shown.contains("hunter"));
     }
 
     #[test]

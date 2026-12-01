@@ -13,6 +13,8 @@
 //! pfad = "wiki"                  # Pfadsegment unter der Freigabe (a–z, 0–9, -)
 //! name = "Funkloch Wiki"         # Anzeigename
 //! schreibt = false               # true: Modul ändert Daten (nur mit Zugangscode)
+//!
+//! uses = [{ module = "funkloch-wiki", arg = "--wiki-url" }]   # optional: Helfer-Modul
 //! ```
 
 use std::path::Path;
@@ -50,6 +52,54 @@ pub struct ModuleManifest {
     /// ([`crate::share::share_spec`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub freigabe: Option<ShareSpec>,
+    /// Andere Module, die dieses Modul als Helfer nutzen kann (`uses`). Läuft
+    /// der Helfer beim Start, hängt der Launcher `<arg> <ready-Adresse>` an.
+    /// Fehlt das Feld, gilt ggf. eine eingebaute Vorgabe
+    /// ([`crate::launch::helpers`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uses: Vec<Helper>,
+}
+
+/// Eintrag in `uses`: Ein anderes Modul, das dieses als Helfer nutzen kann.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Helper {
+    /// ID des Helfer-Moduls, z. B. `funkloch-wiki`.
+    pub module: String,
+    /// Befehlszeilen-Option, der der Launcher die Adresse des laufenden
+    /// Helfers übergibt, z. B. `--wiki-url`.
+    pub arg: String,
+}
+
+/// Optionen, die der Launcher selbst setzt und die `uses` nicht belegen darf.
+const RESERVED_ARGS: &[&str] = &[
+    "--bind",
+    "--port",
+    "--pack",
+    "--lang",
+    "--daten",
+    "--base-path",
+];
+
+impl Helper {
+    /// Prüft Modul-ID und Option (`--` und a–z, 0–9, `-`; keine vom Launcher belegte).
+    pub fn validate(&self) -> Result<()> {
+        validate_id(&self.module)?;
+        let ok = self.arg.len() <= 40
+            && self.arg.strip_prefix("--").is_some_and(|name| {
+                !name.is_empty()
+                    && name
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            })
+            && !RESERVED_ARGS.contains(&self.arg.as_str());
+        if ok {
+            Ok(())
+        } else {
+            Err(Error::InvalidName {
+                value: self.arg.clone(),
+            })
+        }
+    }
 }
 
 fn yes() -> bool {
@@ -91,6 +141,9 @@ impl ModuleManifest {
         if let Some(f) = &m.freigabe {
             validate_share_path(&f.pfad).map_err(|_| invalid("freigabe.pfad"))?;
             validate_share_name(&f.name).map_err(|_| invalid("freigabe.name"))?;
+        }
+        for h in &m.uses {
+            h.validate().map_err(|_| invalid("uses"))?;
         }
         Ok(m)
     }
@@ -205,6 +258,44 @@ schreibt = true
             "id = \"a\"\nversion = \"1\"\nexecutable = \"a\"\n[freigabe]\nname = \"W\"\n",
         );
         assert!(matches!(r, Err(Error::ManifestInvalid { .. })));
+    }
+
+    #[test]
+    fn parses_uses() {
+        let m = ModuleManifest::parse(
+            "id = \"funkloch-ki\"\nversion = \"0.1.0\"\nexecutable = \"funkloch-ki\"\nuses = [{ module = \"funkloch-wiki\", arg = \"--wiki-url\" }]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            m.uses,
+            vec![Helper {
+                module: "funkloch-wiki".into(),
+                arg: "--wiki-url".into()
+            }]
+        );
+        // Fehlt das Feld: leer.
+        let m = ModuleManifest::parse("id = \"a\"\nversion = \"1\"\nexecutable = \"a\"\n").unwrap();
+        assert!(m.uses.is_empty());
+        for (module, arg) in [
+            ("funkloch-wiki", "wiki-url"),
+            ("funkloch-wiki", "--"),
+            ("funkloch-wiki", "--Wiki"),
+            ("funkloch-wiki", "--port"),
+            ("funkloch-wiki", "--base-path"),
+            ("Wiki", "--wiki-url"),
+            ("", "--wiki-url"),
+        ] {
+            let text = format!(
+                "id = \"a\"\nversion = \"1\"\nexecutable = \"a\"\nuses = [{{ module = {module:?}, arg = {arg:?} }}]\n"
+            );
+            assert!(
+                matches!(
+                    ModuleManifest::parse(&text),
+                    Err(Error::ManifestInvalid { .. })
+                ),
+                "{module:?} {arg:?}"
+            );
+        }
     }
 
     #[test]

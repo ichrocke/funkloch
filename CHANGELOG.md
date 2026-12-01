@@ -15,6 +15,13 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Launcher: Die KI schlägt in Wikipedia nach, wenn das Wiki beim Start läuft; in der
+  Bibliothek steht, ob die Kopplung besteht. Module können über `uses` in `module.toml`
+  andere Module als Helfer nutzen.
+- Launcher: Funkloch läuft pro Datenverzeichnis nur einmal („Funkloch läuft schon.“).
+- Launcher: Warnt vor dem Installieren von Inhalten mit Dateien über 4 GB auf
+  FAT32-Laufwerken und sperrt die Installation dort.
+- Launcher: Der Zugangscode der Freigabe steht nicht mehr in der Befehlszeile.
 - Funkloch Notizen 0.1.0 wird ausgeliefert: einfache Markdown-Notizen, lokal gespeichert,
   im Browser bedient. Startet ohne Inhaltspaket; die Daten liegen unter
   `moduldaten/funkloch-notizen`. Im Heimnetz nur mit Zugangscode freigebbar.

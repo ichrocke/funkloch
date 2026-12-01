@@ -1,5 +1,6 @@
 //! Hauptfenster: Bibliothek, Katalog, Quellen und Einstellungen.
 
+mod helper;
 mod share;
 
 use std::collections::{HashMap, VecDeque};
@@ -12,8 +13,12 @@ use funkloch_core::catalog::{
 };
 use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::install::Installer;
+use funkloch_core::instance::{Acquired, InstanceLock};
 use funkloch_core::names::compare_versions;
-use funkloch_core::paths::{available_space, dir_size, resolve_data_dir, DataDir};
+use funkloch_core::paths::{
+    available_space, dir_size, filesystem_holds_file, filesystem_name, resolve_data_dir, DataDir,
+    FAT_MAX_FILE,
+};
 use funkloch_core::selfupdate::{self, Target, UpdateOffer};
 use funkloch_core::state::{Source, State, ThemeChoice};
 use funkloch_core::{cache, Error, VerifyingKey};
@@ -124,6 +129,8 @@ enum Confirm {
     Install {
         label: String,
         size: u64,
+        /// Größte einzelne Datei (für die FAT32-Prüfung).
+        largest: u64,
         task: Task,
     },
     Remove {
@@ -139,6 +146,7 @@ enum Confirm {
 struct LibraryActions {
     remove: Option<Confirm>,
     start: Option<String>,
+    restart: Option<String>,
     stop: Option<String>,
     open: Option<String>,
     to_catalog: bool,
@@ -223,6 +231,10 @@ pub struct FunklochApp {
     runner: Runner,
     /// Freigabe im Heimnetz.
     share: share::ShareState,
+    /// Helfer-Module (`uses`) und womit laufende Module gekoppelt sind.
+    helpers: helper::HelperState,
+    /// Sperre auf das Datenverzeichnis (nur ein Launcher gleichzeitig).
+    instance_lock: Option<InstanceLock>,
     /// Offener Ordner-Dialog.
     picker: Option<crate::picker::Picker>,
     /// Suchtext im Katalog.
@@ -256,6 +268,7 @@ impl FunklochApp {
         cc: &eframe::CreationContext<'_>,
         loc: Localizer,
         data_dir: Option<PathBuf>,
+        lock: Option<InstanceLock>,
     ) -> Self {
         style::install(&cc.egui_ctx);
         let net_cfg = NetConfig::from_env();
@@ -291,6 +304,8 @@ impl FunklochApp {
             ctx: Some(cc.egui_ctx.clone()),
             runner: Runner::default(),
             share: share::ShareState::default(),
+            helpers: helper::HelperState::default(),
+            instance_lock: lock,
             picker: None,
             search: String::new(),
             search_seen: String::new(),
@@ -400,12 +415,45 @@ impl FunklochApp {
                         .share
                         .args
                         .as_ref()
-                        .is_some_and(|a| a.iter().filter(|x| *x == "--dienst").count() == 2);
+                        .is_some_and(|a| a.0.iter().filter(|x| *x == "--dienst").count() == 2);
                 if !ready {
                     if let Some(s) = &mut self.shot {
                         s.hold();
                     }
                 }
+            }
+            // Echt: Wiki starten, danach die KI (mit `--wiki-url`).
+            "helfer" => {
+                for id in ["funkloch-wiki", "funkloch-ki"] {
+                    let wiki_up = matches!(
+                        self.runner.state("funkloch-wiki"),
+                        Some(ModState::Running(_))
+                    );
+                    if (id == "funkloch-wiki" || wiki_up)
+                        && self.runner.state(id).is_none()
+                        && !self.shot_started.contains(id)
+                    {
+                        self.shot_started.insert(id.to_string());
+                        self.start_module(id);
+                    }
+                }
+                let ready = ["funkloch-wiki", "funkloch-ki"]
+                    .iter()
+                    .all(|id| matches!(self.runner.state(id), Some(ModState::Running(_))));
+                if !ready {
+                    if let Some(s) = &mut self.shot {
+                        s.hold();
+                    }
+                }
+            }
+            // Bestätigung mit einer Datei über 4 GB auf einem FAT32-Laufwerk.
+            "fat32" if self.confirm.is_none() => {
+                self.confirm = Some(Confirm::Install {
+                    label: "Wikipedia".to_string(),
+                    size: 6 << 30,
+                    largest: 5 << 30,
+                    task: Task::RemovePack(String::new()),
+                });
             }
             "freigabe-erklaerung" if self.confirm.is_none() => {
                 self.confirm = Some(Confirm::Share);
@@ -430,6 +478,7 @@ impl FunklochApp {
                 self.confirm = Some(Confirm::Install {
                     label,
                     size: pack.total_size(),
+                    largest: pack.largest_file(),
                     task: Task::InstallPack(location, Box::new(pack)),
                 });
             }
@@ -539,6 +588,7 @@ impl FunklochApp {
             }
         }
         self.refresh_share_specs();
+        self.refresh_helpers();
     }
 
     /// Alle Quellen: zuerst die eingebaute Standardquelle (falls an), dann die eigenen.
@@ -741,12 +791,20 @@ impl FunklochApp {
         let Some(target) = &self.target else {
             return;
         };
+        // Die neue Version braucht die Sperre auf dem Datenverzeichnis.
+        self.instance_lock = None;
         match crate::restart::restart(target) {
             Ok(()) => {
                 self.restarting = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             Err(e) => {
+                // Weiterlaufen: Sperre wieder nehmen.
+                if let Some(i) = &self.installer {
+                    if let Ok(Acquired::Locked(l)) = InstanceLock::acquire(i.data().root()) {
+                        self.instance_lock = Some(l);
+                    }
+                }
                 let err = Error::io(target.program(), e);
                 self.notices.push(Notice::Error(Message {
                     text: self.loc.tr("update-restart-manually"),
@@ -976,9 +1034,15 @@ impl FunklochApp {
         funkloch_core::launch::matching_packs(m, self.state.packs.values())
     }
 
-    fn start_module(&mut self, id: &str) {
-        let (Some(installer), Some(m)) = (&self.installer, self.state.modules.get(id)) else {
-            return;
+    /// Befehlszeile, mit der das Modul jetzt starten würde (inkl. Pfadpräfix
+    /// für die Freigabe und Adressen laufender Helfer-Module).
+    fn module_plan(
+        &mut self,
+        id: &str,
+    ) -> Option<Result<funkloch_core::launch::LaunchPlan, Error>> {
+        let (installer, m) = (&self.installer, self.state.modules.get(id));
+        let (Some(installer), Some(m)) = (installer, m) else {
+            return None;
         };
         let packs = self.packs_for(m);
         let mut plan = funkloch_core::launch::plan(
@@ -999,12 +1063,16 @@ impl FunklochApp {
         } else {
             self.share.with_base.remove(id);
         }
-        match (plan, self.ctx.clone()) {
-            (Ok(plan), Some(ctx)) => self.runner.start(plan, ctx),
-            (Err(e), _) => self
+        Some(plan.map(|p| self.couple_helpers(id, p)))
+    }
+
+    fn start_module(&mut self, id: &str) {
+        match (self.module_plan(id), self.ctx.clone()) {
+            (Some(Ok(plan)), Some(ctx)) => self.runner.start(plan, ctx),
+            (Some(Err(e)), _) => self
                 .notices
                 .push(Notice::Error(Message::from_error(&self.loc, &e))),
-            (Ok(_), None) => {}
+            _ => {}
         }
     }
 
@@ -1344,6 +1412,9 @@ impl FunklochApp {
         if let Some(id) = acts.start {
             self.start_module(&id);
         }
+        if let Some(id) = acts.restart {
+            self.restart_module(&id);
+        }
         if let Some(id) = acts.stop {
             self.runner.stop(&id);
             let name = self.module_label(&id);
@@ -1411,11 +1482,18 @@ impl FunklochApp {
         let busy = self.is_busy_with(&m.id);
         let sub = match &run_state {
             _ if is_share => Some((self.share_row_sub(), false)),
-            Some(ModState::Running(p)) => Some((
-                self.loc
-                    .tr_args("module-running", &[("url", Arg::from(p.url()))]),
-                false,
-            )),
+            Some(ModState::Running(p)) => {
+                let running = self
+                    .loc
+                    .tr_args("module-running", &[("url", Arg::from(p.url()))]);
+                Some((
+                    match self.helper_hint(&m.id) {
+                        Some(hint) => format!("{running} · {hint}"),
+                        None => running,
+                    },
+                    false,
+                ))
+            }
             Some(ModState::Starting) => Some((self.loc.tr("action-starting"), false)),
             None if !has_packs => Some((self.loc.tr("row-needs-pack"), false)),
             None => Some((self.loc.tr("kind-module"), false)),
@@ -1541,6 +1619,9 @@ impl FunklochApp {
                 if ui.link(self.loc.tr("library-go-catalog")).clicked() {
                     acts.to_catalog = true;
                 }
+            }
+            if matches!(run_state, Some(ModState::Running(_))) {
+                self.helper_restart_buttons(ui, m, acts);
             }
             ui.horizontal(|ui| match &run_state {
                 Some(_) if is_share => {}
@@ -2002,6 +2083,7 @@ impl FunklochApp {
         Confirm::Install {
             label: label.to_string(),
             size: Installer::module_download_size(m).unwrap_or(0),
+            largest: 0,
             task: Task::InstallModule(location.clone(), Box::new(m.clone())),
         }
     }
@@ -2099,6 +2181,7 @@ impl FunklochApp {
                         Offer::Pack(p, loc) => Confirm::Install {
                             label: label.clone(),
                             size: p.total_size(),
+                            largest: p.largest_file(),
                             task: Task::InstallPack((*loc).clone(), Box::new((*p).clone())),
                         },
                     });
@@ -2376,7 +2459,12 @@ impl FunklochApp {
         egui::Modal::new(egui::Id::unique("funkloch-confirm")).show(ctx, |ui| {
             ui.set_max_width(style::space(65.0));
             let (yes_key, enough) = match confirm {
-                Confirm::Install { label, size, .. } => {
+                Confirm::Install {
+                    label,
+                    size,
+                    largest,
+                    ..
+                } => {
                     ui.label(
                         style::h2(
                             self.loc
@@ -2424,7 +2512,23 @@ impl FunklochApp {
                             .wrap(),
                         );
                     }
-                    ("confirm-install-yes", enough)
+                    // FAT32 nimmt keine Dateien über 4 GB auf (nur prüfen, wenn nötig).
+                    let fits = *largest <= FAT_MAX_FILE
+                        || self.installer.as_ref().is_none_or(|i| {
+                            #[cfg(feature = "screenshot")]
+                            if self.shot_state.as_deref() == Some("fat32") {
+                                return false;
+                            }
+                            let fs = filesystem_name(i.data().root());
+                            filesystem_holds_file(fs.as_deref(), *largest)
+                        });
+                    if !fits {
+                        ui.add(
+                            egui::Label::new(style::warn(ui, self.loc.tr("confirm-fat-limit")))
+                                .wrap(),
+                        );
+                    }
+                    ("confirm-install-yes", enough && fits)
                 }
                 Confirm::Remove { label, .. } => {
                     ui.label(

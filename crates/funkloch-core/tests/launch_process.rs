@@ -29,6 +29,7 @@ fn plan(mode: &str) -> LaunchPlan {
         program: fake_module(),
         args: vec!["--port".into(), "0".into()],
         working_dir: std::env::temp_dir(),
+        env: Default::default(),
     }
 }
 
@@ -96,6 +97,7 @@ fn share_restart_on_same_port() {
             program: fake_module(),
             args,
             working_dir: std::env::temp_dir(),
+            env: Default::default(),
         }
     };
     // Modul mit Pfadpräfix starten.
@@ -119,7 +121,7 @@ fn share_restart_on_same_port() {
         spec,
         url: wiki.url().to_string(),
     }];
-    let first = with_mode(share::args(&settings, &services, "de"));
+    let first = with_mode(share::args(&settings, &services, "de", true));
     let mut freigabe = start(&first, Duration::from_secs(10)).unwrap();
     let port = settings.port;
     assert_eq!(freigabe.url(), format!("http://127.0.0.1:{port}/"));
@@ -141,7 +143,7 @@ fn share_restart_on_same_port() {
 
     // Dienstliste ändert sich (Modul beendet) → beenden, neu starten, gleicher Port.
     wiki.stop();
-    let second = with_mode(share::args(&settings, &[], "de"));
+    let second = with_mode(share::args(&settings, &[], "de", true));
     assert_ne!(first.args, second.args);
     freigabe.stop();
     let mut freigabe = start(&second, Duration::from_secs(10)).unwrap();

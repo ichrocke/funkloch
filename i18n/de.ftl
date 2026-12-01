@@ -115,6 +115,14 @@ module-stopped = „{ $name }“ wurde beendet.
 module-exited = „{ $name }“ hat sich beendet.
 module-browser-failed = Der Browser ließ sich nicht öffnen. Öffne diese Adresse selbst: { $url }
 module-failed = { $reason } Letzte Meldung: { $log }
+helper-using = nutzt { $helper }
+helper-missing = Starte { $helper }, damit { $name } es nutzen kann
+helper-restart = Neu starten, um { $helper } zu nutzen
+helper-restart-note = { $helper } läuft jetzt. { $name } nutzt es erst nach einem Neustart.
+helper-wiki-using = schlägt in Wikipedia nach
+helper-wiki-missing = Starte Funkloch Wiki, damit die KI nachschlagen kann
+helper-wiki-restart = Neu starten, um Wikipedia zu nutzen
+helper-wiki-restart-note = Funkloch Wiki läuft jetzt. Die KI schlägt erst nach einem Neustart in Wikipedia nach; das Sprachmodell wird dabei neu geladen.
 pack-in-use = Beende zuerst das Programm, das diesen Inhalt anzeigt.
 
 ## Freigabe im Heimnetz (Modul funkloch-freigabe)
@@ -205,6 +213,7 @@ confirm-size = Größe: { $size }
 confirm-free = Freier Speicher: { $free }
 confirm-free-unknown = Der freie Speicher ist nicht bekannt.
 confirm-not-enough-space = Es ist nicht genug Platz frei. Lösche zuerst etwas oder wähle einen anderen Speicherort.
+confirm-fat-limit = Dieses Laufwerk kann keine Dateien über 4 GB speichern (FAT32). Wähle ein anderes Laufwerk: Starte Funkloch mit „--data-dir <Ordner>“ auf einem Laufwerk mit exFAT oder NTFS.
 confirm-install-yes = Ja, installieren
 confirm-remove-title = „{ $name }“ entfernen?
 confirm-remove-text = Die Dateien werden von diesem Gerät gelöscht. Du kannst sie später wieder installieren.
@@ -261,6 +270,7 @@ update-debug-done = Funkloch wurde auf Version { $version } aktualisiert.
 ## Schwere Fehler
 
 fatal-crash = Funkloch ist abgestürzt. Das tut uns leid! Deine installierten Programme und Inhalte sind sicher.
+fatal-already-running = Funkloch läuft schon.
 fatal-start-failed = Funkloch konnte nicht starten. Vielleicht fehlt eine Grafik-Unterstützung (OpenGL).
 
 ## Start-Fehler

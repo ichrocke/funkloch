@@ -12,6 +12,7 @@ use std::ffi::OsString;
 
 use eframe::egui;
 use funkloch_core::i18n::Arg;
+use funkloch_core::launch::EnvVars;
 use funkloch_core::manifest::ShareSpec;
 use funkloch_core::share::{self, Held, Service, SHARE_MODULE};
 use funkloch_core::state::InstalledModule;
@@ -27,8 +28,10 @@ use crate::style;
 pub(super) struct ShareState {
     /// Freigabe ist eingeschaltet (gewünscht).
     pub on: bool,
-    /// Befehlszeile, mit der die Freigabe gerade läuft oder startet.
-    pub args: Option<Vec<OsString>>,
+    /// Befehlszeile und Umgebung, mit der die Freigabe gerade läuft oder startet.
+    /// Der Zugangscode steckt (ab Freigabe 0.1.1) in der Umgebung – deshalb
+    /// vergleicht der Neustart beides; `EnvVars` gibt keine Werte aus.
+    pub args: Option<(Vec<OsString>, EnvVars)>,
     /// Adressen im Heimnetz aus der ready-Zeile (Hauptadresse zuerst).
     pub addresses: Vec<String>,
     /// Adresse auf diesem Rechner (zum Öffnen hier).
@@ -153,7 +156,7 @@ impl FunklochApp {
             return;
         };
         self.share.on = true;
-        self.share.args = Some(plan.args.clone());
+        self.share.args = Some((plan.args.clone(), plan.env.clone()));
         self.runner.start(plan, ctx);
     }
 
@@ -196,11 +199,16 @@ impl FunklochApp {
         let Some(plan) = self.share_plan() else {
             return;
         };
-        if self.share.args.as_ref() == Some(&plan.args) {
+        if self
+            .share
+            .args
+            .as_ref()
+            .is_some_and(|(args, env)| *args == plan.args && *env == plan.env)
+        {
             return;
         }
         if let Some(ctx) = self.ctx.clone() {
-            self.share.args = Some(plan.args.clone());
+            self.share.args = Some((plan.args.clone(), plan.env.clone()));
             self.runner.restart(plan, ctx);
         }
     }

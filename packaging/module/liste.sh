@@ -15,7 +15,8 @@
 #                       Paketierskript des Moduls (Spalte 7). Version aus
 #                       ${KÜRZEL}_VERSION, oder ${KÜRZEL}_TESTVERSION bei
 #                       MODUL_VERSION_ART=TESTVERSION. Ist MODUL_META gesetzt,
-#                       liegt dort <crate>.freigabe.toml (modul-info.py --freigabe-dir).
+#                       liegt dort <crate>.freigabe.toml und <crate>.felder.toml
+#                       (modul-info.py --freigabe-dir).
 
 MODUL_LISTE="packaging/module.list"
 
@@ -65,7 +66,8 @@ modul_packen() {
   _skript="$(modul_feld "$_crate" 7)"
   if [ -n "${MODUL_META:-}" ]; then
     FREIGABE_DATEI="$MODUL_META/$_crate.freigabe.toml"
-    export FREIGABE_DATEI
+    FELDER_DATEI="$MODUL_META/$_crate.felder.toml"
+    export FREIGABE_DATEI FELDER_DATEI
   fi
   if [ "$_skript" = "-" ]; then
     # shellcheck disable=SC2046

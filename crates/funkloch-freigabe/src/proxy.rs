@@ -125,6 +125,9 @@ pub struct Anfrage<'a> {
     pub koerper: &'a [u8],
     /// Name des eigenen Sitzungs-Cookies (wird nicht ans Modul gegeben).
     pub cookie: &'a str,
+    /// `Host`-Kopf des Browsers (Adresse samt Port, wie im Adressfeld); geht als
+    /// `X-Forwarded-Host` ans Modul. Wurde schon gegen DNS-Rebinding geprüft.
+    pub host: &'a str,
 }
 
 /// Schickt die Anfrage an das Modul und liest den Antwort-Kopf.
@@ -143,6 +146,13 @@ pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
     for (k, v) in anfrage_kopfzeilen(a.kopfzeilen, a.cookie) {
         kopf.push_str(&format!("{k}: {v}\r\n"));
     }
+    // Ursprünglicher Host und Protokoll: Das Modul prüft damit `Origin`
+    // (schreibende Anfragen). Eigene Werte; die des Browsers wurden verworfen.
+    let host = a.host.trim();
+    if !host.is_empty() && !host.chars().any(|c| c.is_control() || c == ',') {
+        kopf.push_str(&format!("X-Forwarded-Host: {host}\r\n"));
+    }
+    kopf.push_str("X-Forwarded-Proto: http\r\n");
     let mit_koerper = !a.koerper.is_empty() || !matches!(a.methode, "GET" | "HEAD" | "OPTIONS");
     if mit_koerper {
         kopf.push_str(&format!("Content-Length: {}\r\n", a.koerper.len()));
@@ -183,7 +193,8 @@ pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
 }
 
 /// Kopfzeilen des Browsers, die ans Modul gehen (ohne Hop-by-hop, `Host`,
-/// Längenangaben und ohne das Sitzungs-Cookie der Freigabe).
+/// Längenangaben, `Forwarded`/`X-Forwarded-*` – die setzt die Freigabe selbst –
+/// und ohne das Sitzungs-Cookie der Freigabe). `Origin` bleibt unverändert.
 pub fn anfrage_kopfzeilen(felder: &[(String, String)], cookie: &str) -> Vec<(String, String)> {
     let extra = verbindungs_felder(felder.iter().map(|(k, v)| (k.as_str(), v.as_bytes())));
     let mut out = Vec::new();
@@ -191,7 +202,11 @@ pub fn anfrage_kopfzeilen(felder: &[(String, String)], cookie: &str) -> Vec<(Str
         let l = k.to_ascii_lowercase();
         if HOP_BY_HOP.contains(&l.as_str())
             || extra.contains(&l)
-            || matches!(l.as_str(), "host" | "content-length" | "expect")
+            || matches!(
+                l.as_str(),
+                "host" | "content-length" | "expect" | "forwarded"
+            )
+            || l.starts_with("x-forwarded-")
             || v.contains(['\r', '\n'])
         {
             continue;
@@ -575,14 +590,26 @@ mod tests {
             ("Content-Length", "5"),
             ("Expect", "100-continue"),
             ("Cookie", "funkloch_freigabe=geheim; andere=1"),
+            ("X-Forwarded-Host", "evil.example"),
+            ("x-forwarded-proto", "https"),
+            ("X-Forwarded-For", "1.2.3.4"),
+            ("Forwarded", "host=evil.example"),
+            ("Origin", "http://192.168.1.2:8080"),
         ]);
         let aus = anfrage_kopfzeilen(&ein, "funkloch_freigabe");
         let namen: Vec<&str> = aus.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(
             namen,
-            ["Range", "If-None-Match", "Accept-Encoding", "Cookie"]
+            [
+                "Range",
+                "If-None-Match",
+                "Accept-Encoding",
+                "Cookie",
+                "Origin"
+            ]
         );
         assert_eq!(aus[3].1, "andere=1");
+        assert_eq!(aus[4].1, "http://192.168.1.2:8080");
         let nur = f(&[("Cookie", "funkloch_freigabe=x")]);
         assert!(anfrage_kopfzeilen(&nur, "funkloch_freigabe").is_empty());
     }

@@ -748,6 +748,12 @@ pub fn serve(server: &tiny_http::Server, app: &App) {
         let methode = req.method().as_str().to_ascii_uppercase();
         let laenge = req.body_length().unwrap_or(0);
         let antwort = if laenge > MAX_KOERPER {
+            // Begrenzt verwerfen: Wird die Verbindung mit ungelesenem Körper
+            // geschlossen, sieht der Browser unter Windows einen Abbruch (RST).
+            let _ = std::io::copy(
+                &mut req.as_reader().take(MAX_KOERPER as u64 * 2),
+                &mut std::io::sink(),
+            );
             Antwort::text(413, "Anfrage zu groß\n")
         } else {
             let mut koerper = Vec::new();

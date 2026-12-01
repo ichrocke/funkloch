@@ -15,6 +15,13 @@ das ganze Projekt.
 
 ### Hinzugefügt
 
+- Funkloch Notizen 0.1.0 wird ausgeliefert: einfache Markdown-Notizen, lokal gespeichert,
+  im Browser bedient. Startet ohne Inhaltspaket; die Daten liegen unter
+  `moduldaten/funkloch-notizen`. Im Heimnetz nur mit Zugangscode freigebbar.
+- Funkloch Freigabe 0.1.1: Speichern über die Freigabe funktioniert (Herkunftsangaben
+  werden korrekt weitergereicht); der Zugangscode kann über eine Umgebungsvariable statt
+  über die Befehlszeile kommen; vom eigenen Rechner ist kein Zugangscode nötig;
+  abgelehnte Anfragen führen unter Windows nicht mehr zu Verbindungsabbrüchen.
 - Launcher: Freigabe im Heimnetz – ist „Funkloch Freigabe“ installiert, macht „Im Heimnetz
   freigeben“ die laufenden Programme auf Handy und Tablet erreichbar. Die Adresse steht
   groß in der Bibliothek, mit „Adresse kopieren“ und QR-Code. Beim ersten Mal erklärt der

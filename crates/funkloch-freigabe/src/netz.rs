@@ -20,6 +20,31 @@ pub fn quelle_im_heimnetz(ip: IpAddr) -> bool {
     }
 }
 
+/// Ist die Adresse Loopback (auch als IPv4-in-IPv6)?
+pub fn ist_loopback(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => v4.is_loopback(),
+        IpAddr::V6(v6) => v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v| v.is_loopback()),
+    }
+}
+
+/// Ist der `Host`-Kopf eine Loopback-Adresse (`127.x`, `[::1]`, `localhost`)?
+pub fn host_ist_loopback(host: Option<&str>) -> bool {
+    let Some(host) = host.map(str::trim).filter(|h| !h.is_empty()) else {
+        return false;
+    };
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((addr, _)) => addr,
+            None => return false,
+        }
+    } else {
+        host.rsplit_once(':').map_or(host, |(n, _)| n)
+    };
+    let name = name.to_ascii_lowercase();
+    name == "localhost" || name.parse::<IpAddr>().is_ok_and(ist_loopback)
+}
+
 fn v4_heimnetz(v4: Ipv4Addr) -> bool {
     v4.is_loopback() || v4.is_private() || v4.is_link_local()
 }

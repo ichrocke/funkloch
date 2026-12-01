@@ -42,6 +42,8 @@ pub struct App {
     pub ordner: Option<Ordner>,
     /// Zugangscode (ohne: offen).
     pub zugang: Option<Zugang>,
+    /// Zugangscode auch von diesem Rechner (Loopback) verlangen.
+    pub code_auch_lokal: bool,
     sprache: String,
     css: String,
 }
@@ -149,6 +151,7 @@ impl App {
             rechner: None,
             ordner: None,
             zugang: None,
+            code_auch_lokal: false,
             sprache: sprache.to_string(),
             css,
         }
@@ -170,6 +173,22 @@ impl App {
             &self.texte().tr("fehler-nicht-gefunden-titel"),
             &self.texte().tr("fehler-nicht-gefunden"),
         )
+    }
+
+    /// Gilt für diese Anfrage kein Zugangscode? Ja, wenn sie vom eigenen Rechner
+    /// kommt (Quelladresse Loopback, `Host` Loopback, kein Weiterleitungskopf):
+    /// Lokal ist ohnehin alles direkt erreichbar, und „Hier öffnen“ im Launcher
+    /// soll nicht nach dem Code fragen. Ein Proxy oder Tunnel auf diesem Rechner
+    /// (dann kämen Fremde als Loopback an) setzt meist `X-Forwarded-For`/
+    /// `Forwarded` oder einen anderen `Host` und fällt damit nicht darunter.
+    /// Mit `--code-auch-lokal` abschaltbar.
+    fn lokal_ohne_code(&self, a: &Info<'_>) -> bool {
+        !self.code_auch_lokal
+            && a.quelle.is_some_and(netz::ist_loopback)
+            && netz::host_ist_loopback(a.host)
+            && ["Forwarded", "X-Forwarded-For", "X-Real-IP"]
+                .iter()
+                .all(|k| a.wert(k).is_none())
     }
 
     /// Entscheidet, was mit der Anfrage passiert.
@@ -255,7 +274,7 @@ impl App {
                 Ergebnis::Fertig(self.methode_falsch())
             };
         }
-        if let Some(z) = &self.zugang {
+        if let Some(z) = self.zugang.as_ref().filter(|_| !self.lokal_ohne_code(a)) {
             if !z.angemeldet(a.wert("Cookie")) {
                 let t = self.texte();
                 let html = seiten::anmelden(&t, &zugang::weiter_ziel(a.url), None);
@@ -274,7 +293,7 @@ impl App {
                     dateien: self.ordner.is_some(),
                     rechner: self.rechner.as_deref(),
                     adressen: &self.adressen,
-                    abmelden: self.zugang.is_some(),
+                    abmelden: self.zugang.is_some() && !self.lokal_ohne_code(a),
                 },
             );
             return Ergebnis::Fertig(Antwort::seite(200, html));
@@ -516,6 +535,16 @@ fn anmelden(app: &App, mut req: tiny_http::Request, quelle: Option<IpAddr>) {
     senden(req, antwort);
 }
 
+/// Liest einen noch ungelesenen Anfragekörper begrenzt und verwirft ihn. Wird
+/// eine Anfrage beantwortet (403, 401, 405 …) und danach die Verbindung mit
+/// ungelesenen Bytes geschlossen, quittiert Windows das mit einem RST: Der
+/// Browser sieht dann einen Verbindungsabbruch statt der Antwort.
+fn koerper_verwerfen(req: &mut tiny_http::Request) {
+    if req.body_length() != Some(0) {
+        let _ = std::io::copy(&mut req.as_reader().take(1024 * 1024), &mut std::io::sink());
+    }
+}
+
 /// Beantwortet eine Anfrage vollständig.
 pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
     let methode = req.method().as_str().to_ascii_uppercase();
@@ -546,11 +575,13 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
                     host
                 );
             }
+            koerper_verwerfen(&mut req);
             senden(req, a)
         }
         Ergebnis::Datei(d) => datei_senden(req, d),
         Ergebnis::Anmelden => anmelden(app, req, quelle),
         Ergebnis::Abmelden => {
+            koerper_verwerfen(&mut req);
             let cookie = info.wert("Cookie").map(str::to_string);
             let mut a = Antwort::weiter(303, "/");
             if let Some(z) = &app.zugang {
@@ -563,6 +594,7 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
             let d = &app.dienste[i];
             if req.body_length().is_some_and(|l| l > MAX_KOERPER) {
                 let t = app.texte();
+                koerper_verwerfen(&mut req);
                 return senden(
                     req,
                     app.fehlerseite(413, &t.tr("fehler-zu-gross"), &t.tr("fehler-zu-gross")),
@@ -591,6 +623,7 @@ pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
                 kopfzeilen: &kopfzeilen,
                 koerper: &koerper,
                 cookie: COOKIE,
+                host: host.as_deref().unwrap_or(""),
             };
             match proxy::anfragen(d, &anfrage) {
                 Err(f) => {

@@ -17,9 +17,14 @@ Version von Hand eingetragen wird.
       der Abschnitt `[freigabe]` für module.toml aus
       `[package.metadata.funkloch.freigabe]` (pfad, name, schreibt); leer,
       wenn das Modul sich nicht freigeben lässt
+  packaging/modul-info.py <crate> felder
+      zusätzliche Schlüssel für module.toml aus `[package.metadata.funkloch]`:
+      `needs_packs = false` (Standard true) und `data_dir = true` (Standard
+      false); Standardwerte werden weggelassen
   packaging/modul-info.py --freigabe-dir <ordner>
-      schreibt <ordner>/<crate>.freigabe.toml für jedes Modul (leere Datei,
-      wenn keine Freigabe) – für Plattformen ohne Python (Windows-Runner)
+      schreibt <ordner>/<crate>.freigabe.toml und <ordner>/<crate>.felder.toml
+      für jedes Modul (leere Datei, wenn nichts zu schreiben ist) – für
+      Plattformen ohne Python (Windows-Runner)
   packaging/modul-info.py --bei <git-stand> <crate>
       die Version des Crates an einem Git-Stand (Tag); leer + Exit 3, wenn
       es das Crate dort nicht gab
@@ -144,6 +149,22 @@ def freigabe_abschnitt(paket, name):
     )
 
 
+def felder_abschnitt(paket, name):
+    """Zusätzliche Schlüssel für module.toml (needs_packs, data_dir) oder ""."""
+    meta = (paket.get("metadata") or {}).get("funkloch") or {}
+    out = ""
+    for schluessel, standard in (("needs_packs", True), ("data_dir", False)):
+        wert = meta.get(schluessel, standard)
+        if not isinstance(wert, bool):
+            fehler(
+                "%s: [package.metadata.funkloch] %s muss true oder false sein"
+                % (name, schluessel)
+            )
+        if wert != standard:
+            out += "%s = %s\n" % (schluessel, "true" if wert else "false")
+    return out
+
+
 def version_bei(rev, crate):
     def git_show(pfad):
         r = subprocess.run(
@@ -189,11 +210,18 @@ def main(argv):
                 fehler("Crate %s fehlt im Workspace" % name)
             with open(os.path.join(argv[1], name + ".freigabe.toml"), "w", encoding="utf-8") as d:
                 d.write(freigabe_abschnitt(pakete[name], name))
+            with open(os.path.join(argv[1], name + ".felder.toml"), "w", encoding="utf-8") as d:
+                d.write(felder_abschnitt(pakete[name], name))
     elif len(argv) == 2 and argv[1] == "freigabe":
         pakete = cargo_metadata()
         if argv[0] not in MODULE or argv[0] not in pakete:
             fehler("unbekanntes Modul: %s" % argv[0])
         sys.stdout.write(freigabe_abschnitt(pakete[argv[0]], argv[0]))
+    elif len(argv) == 2 and argv[1] == "felder":
+        pakete = cargo_metadata()
+        if argv[0] not in MODULE or argv[0] not in pakete:
+            fehler("unbekanntes Modul: %s" % argv[0])
+        sys.stdout.write(felder_abschnitt(pakete[argv[0]], argv[0]))
     elif len(argv) == 3 and argv[0] == "--bei":
         if argv[2] not in PFADE:
             fehler("unbekanntes Crate: %s" % argv[2])

@@ -17,6 +17,10 @@
 # `modul-info.py --freigabe-dir`), sonst fragt das Skript packaging/modul-info.py
 # (braucht Python 3 und cargo).
 #
+# Ebenso kommen `needs_packs = false` und `data_dir = true` (nur wenn vom
+# Standard abweichend) aus `[package.metadata.funkloch]`; FELDER_DATEI zeigt auf
+# die Datei dafür (`modul-info.py --freigabe-dir` schreibt <crate>.felder.toml).
+#
 # Ergebnis (fester Name ohne Version): <zielordner>/<id>-<plattform>.tar.gz,
 # unter Windows .zip. Inhalt: module.toml, Programm, LICENSE-MIT,
 # LICENSE-APACHE, THIRD-PARTY-LICENSES.txt.
@@ -46,6 +50,12 @@ else
   freigabe="$("$root/packaging/modul-info.py" "$id" freigabe)"
 fi
 
+if [ -n "${FELDER_DATEI:-}" ]; then
+  felder="$(cat "$FELDER_DATEI")"
+else
+  felder="$("$root/packaging/modul-info.py" "$id" felder)"
+fi
+
 cp "$bin" "$work/$exe"
 chmod 755 "$work/$exe"
 cat > "$work/module.toml" <<TOML
@@ -54,6 +64,9 @@ version = "$version"
 executable = "$id"
 accepts_packs = [$accepts]
 TOML
+if [ -n "$felder" ]; then
+  printf '%s\n' "$felder" >> "$work/module.toml"
+fi
 if [ -n "$freigabe" ]; then
   printf '\n%s\n' "$freigabe" >> "$work/module.toml"
 fi

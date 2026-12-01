@@ -9,8 +9,18 @@ authors.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+# needs_packs/data_dir/freigabe landen in module.toml (packaging/module/make-module.sh);
+# der Launcher übergibt bei data_dir `--daten <datenverzeichnis>/moduldaten/funkloch-notizen`.
 [package.metadata.funkloch]
 min_launcher = "0.2.0"
+needs_packs = false
+data_dir = true
+
+# Schreibendes Modul: der Launcher gibt es nur mit Zugangscode im Heimnetz frei.
+[package.metadata.funkloch.freigabe]
+pfad = "notizen"
+name = "Funkloch Notizen"
+schreibt = true
 
 [dependencies]
 funkloch-core.workspace = true

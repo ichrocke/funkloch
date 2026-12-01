@@ -29,7 +29,10 @@ use std::sync::Arc;
 const MAX_GLEICHZEITIG: usize = 256;
 
 fn main() {
-    let cmd = match args::parse(std::env::args_os().skip(1)) {
+    let cmd = match args::parse_mit_umgebung(
+        std::env::args_os().skip(1),
+        std::env::var_os(args::CODE_UMGEBUNG),
+    ) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("funkloch-freigabe: {e}\n\n{}", args::HELP);
@@ -124,7 +127,15 @@ fn main() {
     }
     if let Some(code) = &args.code {
         app.zugang = Some(zugang::Zugang::neu(code, server::COOKIE));
-        eprintln!("funkloch-freigabe: Zugangscode ist gesetzt");
+        app.code_auch_lokal = args.code_auch_lokal;
+        eprintln!(
+            "funkloch-freigabe: Zugangscode ist gesetzt{}",
+            if args.code_auch_lokal {
+                ""
+            } else {
+                " (gilt nicht für Anfragen von diesem Rechner)"
+            }
+        );
     }
     let app = Arc::new(app);
 

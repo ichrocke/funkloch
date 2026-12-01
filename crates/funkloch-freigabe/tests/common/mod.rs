@@ -27,9 +27,16 @@ impl Freigabe {
     }
 
     pub fn start_mit(basis: &[&str], args: &[&str]) -> Self {
+        Self::start_env(basis, args, &[])
+    }
+
+    /// Wie `start_mit`, mit zusätzlichen Umgebungsvariablen.
+    pub fn start_env(basis: &[&str], args: &[&str], env: &[(&str, &str)]) -> Self {
         let mut child = Command::new(EXE)
             .args(basis)
             .args(args)
+            .env_remove("FUNKLOCH_FREIGABE_CODE")
+            .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(if std::env::var_os("FREIGABE_LOG").is_some() {

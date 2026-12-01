@@ -5,7 +5,7 @@ Tablet öffnen `http://<adresse-des-rechners>:8080/` im Browser und sehen eine
 Übersicht „Funkloch im Netz“ mit Wiki, Karte usw. Es ist das einzige Modul, das
 absichtlich im lokalen Netz lauscht; alle anderen bleiben auf `127.0.0.1`.
 
-Stand: Stufe 1 (Modul selbst, eigene Version `0.1.0`). Release, Testkanal und
+Stand: Stufe 1 (Modul selbst, eigene Version `0.1.1`). Release, Testkanal und
 Katalog sind eingebunden; die Einbindung in den Launcher folgt.
 
 ## Aufbau
@@ -28,6 +28,16 @@ Handy ──HTTP──▶ funkloch-freigabe (0.0.0.0:8080)
   liefert den Inhalt nicht Block für Block an den Aufrufer weiter. Für reines
   `http://` auf Loopback braucht es davon nichts; ~400 Zeilen eigener Code geben
   volle Kontrolle über Status, Kopfzeilen und Pufferung.
+  - Ans Modul gehen `X-Forwarded-Host` (ursprünglicher `Host` samt Port, wie im Browser)
+    und `X-Forwarded-Proto: http`; eingehende `X-Forwarded-*` und `Forwarded` des
+    Browsers werden verworfen, `Origin` bleibt unverändert. Damit besteht ein Modul wie
+    Notizen seine Herkunftsprüfung (`Origin` gegen `X-Forwarded-Host`), ohne dass die
+    CSRF-Prüfung aufgeweicht wird: Das Modul darf dem Kopf nur trauen, weil es selbst
+    nur auf Loopback lauscht und der Browser ihn durch die Freigabe nicht setzen kann.
+  - Anfragekörper, die mit einer Fehlerseite (401/403/405/413) beantwortet werden,
+    liest die Freigabe begrenzt (1 MiB) und verwirft sie vor dem Antworten: Schließt
+    man eine Verbindung mit ungelesenen Bytes, meldet Windows dem Browser einen
+    Verbindungsabbruch (RST) statt der Antwort.
   - Präfix wird entfernt (`/wiki/suche?q=x` → `/suche?q=x`), `/wiki` → 308 auf `/wiki/`.
   - `Host` wird auf die interne Adresse gesetzt (`127.0.0.1:<port>`), damit die
     strenge Host-Prüfung der Module greift. Beide Module funktionieren so: das
@@ -61,8 +71,14 @@ Handy ──HTTP──▶ funkloch-freigabe (0.0.0.0:8080)
 ```
 funkloch-freigabe [--bind 0.0.0.0] [--port 8080] [--lang de]
                   [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]
-                  [--alle-quellen]
+                  [--code-auch-lokal] [--alle-quellen]
 ```
+
+Der Zugangscode kommt bevorzugt aus der Umgebungsvariable `FUNKLOCH_FREIGABE_CODE`
+(Befehlszeilen sind für andere lokale Benutzer in der Prozessliste sichtbar, die
+Umgebung eines fremden Prozesses ist es nicht). `--code` gibt es weiter (Kompatibilität),
+ist **unsicherer** und hat Vorrang, wenn beides gesetzt ist. Eine leere Variable gilt als
+nicht gesetzt.
 
 - `--dienst wiki="Funkloch Wiki"=http://127.0.0.1:53412/`: Pfadsegment
   (`a–z`, `0–9`, `-`; nicht `dateien`, `health`), Anzeigename, interne Adresse.
@@ -73,7 +89,7 @@ funkloch-freigabe [--bind 0.0.0.0] [--port 8080] [--lang de]
   `{"event":"ready","url":"http://192.168.178.20:8080/","urls":["http://192.168.178.20:8080/",…,"http://127.0.0.1:8080/"]}`.
   `url` ist die erste Heimnetz-Adresse (ohne Netz: `127.0.0.1`); die
   Loopback-Adresse steht immer zuletzt in `urls`.
-- `GET /health` → `{"status":"ok","version":"0.1.0"}` (auch ohne Anmeldung).
+- `GET /health` → `{"status":"ok","version":"0.1.1"}` (auch ohne Anmeldung).
 - Beenden wie bei der Karte: SIGTERM/SIGINT, Ende der stdin-Pipe, Ende des
   Elternprozesses (Unix). Es gibt nichts zu speichern.
 - Version: eigene Crate-Version (`crates/funkloch-freigabe/Cargo.toml`,
@@ -91,14 +107,20 @@ Gedacht für das **eigene Heimnetz**, nicht für öffentliche WLANs oder das Int
 2. **Host-Kopf** (DNS-Rebinding): IP-Adressen, `localhost`, `*.local`; jeder andere
    Name → 403. So kann eine Webseite aus dem Internet den Browser im Heimnetz
    nicht als Brücke benutzen.
-3. **Zugangscode** (`--code`, optional): Ohne gültige Sitzung zeigt jede Seite
+3. **Zugangscode** (`FUNKLOCH_FREIGABE_CODE` oder `--code`, optional): Ohne gültige Sitzung zeigt jede Seite
    (auch vor den Modulen) die Anmeldeseite (401). Vergleich in konstanter Zeit
    (SHA-256 + Vergleich ohne frühes Abbrechen). Sitzung = 256 Bit Zufall im Cookie
    (`HttpOnly; SameSite=Strict; Path=/`, 30 Tage), im Speicher nur der Hash; nach
    einem Neustart sind alle abgemeldet. Jeder Fehlversuch kostet 1 s, ab dem 5.
    wird die Quelladresse gesperrt (30 s, doppelt je weiterem Fehlversuch, bis
    16 min). Das Sitzungs-Cookie wird nicht an die Module weitergegeben.
-   Ohne `--code` ist alles offen für jedes Gerät im Heimnetz.
+   Ohne Code ist alles offen für jedes Gerät im Heimnetz.
+   **Vom eigenen Rechner (Loopback) ist kein Code nötig** („Hier öffnen“ im Launcher):
+   Lokal ist ohnehin alles direkt auf den Modulen erreichbar, der Code schützt nur vor
+   anderen Geräten. Die Ausnahme gilt nur, wenn Quelladresse **und** `Host` Loopback
+   sind und weder `X-Forwarded-For`, `Forwarded` noch `X-Real-IP` mitkommen (ein Proxy
+   oder Tunnel auf diesem Rechner würde Fremde sonst als Loopback durchwinken).
+   `--code-auch-lokal` hebt die Ausnahme auf (auch für Tests).
 4. **Dateiordner** (`--ordner`): nur GET/HEAD (sonst 405); Pfade werden Teil für
    Teil geprüft (kein `..`, keine kodierten `/` oder `\`, keine Laufwerksangaben,
    keine Steuerzeichen), dann über `canonicalize` aufgelöst: Symbolische Links, die
@@ -144,7 +166,8 @@ Grenzen (ehrlich):
    das Wiki wie die Karte Pfade mit Präfix annehmen lassen (kleine Änderung im Wiki).
 2. Aus den `ready`-Zeilen der laufenden Module `--dienst`-Argumente bilden:
    `--dienst <pfad>=<name>=<url aus ready>`.
-3. `funkloch-freigabe --port 8080 --dienst … [--ordner …] [--code …]` starten
+3. `funkloch-freigabe --port 8080 --dienst … [--ordner …]` starten, den Code über die
+   Umgebungsvariable `FUNKLOCH_FREIGABE_CODE` übergeben (nicht mehr `--code`)
    (stdin als Pipe offen halten wie bei den anderen Modulen). Startet oder stoppt
    ein Modul, die Freigabe neu starten (Stufe 1 kennt kein Nachladen; Neustart
    dauert Millisekunden, angemeldete Geräte müssen den Code dann neu eingeben).
@@ -192,7 +215,7 @@ derselbe Pfad doppelt vor, gewinnt das zuerst installierte Modul (Meldung).
   `name`, `schreibt`, Standard `false`). Eingetragen für Wiki (`wiki`) und Karte
   (`karte`); `make-module.sh` schreibt ihn in `module.toml`,
   `packaging/modul-info.py` prüft die Werte (Pfadsegment a–z, 0–9, `-`).
-- Katalogeintrag mit **eigener Version** (`0.1.0`) und `min_launcher` aus
+- Katalogeintrag mit **eigener Version** (`0.1.1`) und `min_launcher` aus
   `[package.metadata.funkloch]` in `crates/funkloch-freigabe/Cargo.toml`.
 - Lizenzhinweise: neue Abhängigkeit `if-addrs` (MIT OR BSD-3-Clause), `libc`
   direkt (MIT OR Apache-2.0, war schon im Baum); beides erfasst `cargo about`.
@@ -212,8 +235,9 @@ derselbe Pfad doppelt vor, gewinnt das zuerst installierte Modul (Meldung).
   nötig. Inhalt: `url` aus der `ready`-Zeile; mit Zugangscode wahlweise ein
   einmaliger Anmelde-Link (`/_freigabe/anmelden?einmal=…`), damit niemand den
   Code abtippen muss.
-- **Schreibzugriffe für spätere Module (Notizen)**: Der Proxy reicht POST/PUT/
-  DELETE schon durch. Dann gilt:
+- **Schreibzugriffe (Notizen)**: Notizen sind das erste Modul mit `schreibt = true`; der
+  Proxy reicht POST/PUT/DELETE durch, `Origin` und `X-Forwarded-Host` passen (siehe oben),
+  Speichern über die Freigabe mit Zugangscode ist Ende-zu-Ende geprüft. Weiter offen:
   - Ohne Zugangscode könnte jedes Gerät im Heimnetz Notizen ändern oder löschen.
     Vorschlag: Module mit `schreibt = true` nur freigeben, wenn ein Code gesetzt ist
     (oder sie nur lesend freigeben, z. B. per Kopf `X-Funkloch-Nur-Lesen: 1`, den

@@ -14,6 +14,7 @@ mod markdown;
 mod seiten;
 mod server;
 mod speicher;
+mod standard;
 mod suche;
 mod texte;
 mod wache;
@@ -66,7 +67,14 @@ fn main() {
     let ordner: PathBuf = match args.daten.clone() {
         Some(d) => d,
         None => match funkloch_core::paths::resolve_data_dir(None) {
-            Ok(d) => d.join("notizen"),
+            Ok(d) => {
+                let mut meldungen = Vec::new();
+                let o = standard::standardordner(&d, &mut meldungen);
+                for m in meldungen {
+                    eprintln!("funkloch-notizen: {m}");
+                }
+                o
+            }
             Err(e) => {
                 eprintln!("funkloch-notizen: Datenverzeichnis nicht gefunden ({e}); nutze --daten <ordner>");
                 std::process::exit(1);

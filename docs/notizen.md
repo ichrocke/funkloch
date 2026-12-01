@@ -40,9 +40,16 @@ funkloch-notizen --bind 127.0.0.1 --port 0 --lang de [--daten <ordner>] [--base-
 - `GET /api/search?q=…[&limit=…]` → `[{"title","snippet","url"}]` (für die spätere übergreifende Suche).
 - `--pack` wird (auch mehrfach) angenommen und ignoriert.
 - `--bind` erlaubt nur Loopback (127.0.0.1, ::1). Fürs Heimnetz ist das Freigabe-Modul da.
-- `--daten`: Ordner der Notizen. Standard: `<Funkloch-Datenverzeichnis>/notizen`
+- `--daten`: Ordner der Notizen. Der Launcher übergibt
+  `<datenverzeichnis>/moduldaten/funkloch-notizen` (`data_dir = true` in `module.toml`).
+  Ohne `--daten` nimmt das Modul **denselben Ort** im Funkloch-Datenverzeichnis
   (über `funkloch_core::paths::resolve_data_dir`, also auch `FUNKLOCH_DATA_DIR`).
   Der Ordner und `papierkorb/` darin werden bei Bedarf angelegt.
+  **Einmalige Übernahme:** Frühere Fassungen nutzten ohne `--daten` den Ordner
+  `<datenverzeichnis>/notizen`. Existiert der (echter Ordner, kein Symlink) und ist der
+  neue Ordner nicht vorhanden oder leer (höchstens ein leerer `papierkorb/`), wird der alte
+  einmal umbenannt (`src/standard.rs`). Enthält der neue Ordner schon Daten, bleibt der alte
+  unberührt (Hinweis auf stderr); es wird nie kopiert, zusammengeführt oder überschrieben.
 - Beenden wie bei der Karte: stdin-Pipe schließen, SIGTERM/SIGINT (Windows: Strg+C),
   Elternprozess weg (Unix). Vor dem Ende wartet das Modul, bis ein laufendes Speichern
   fertig ist (gemeinsame Sperre), dann Code 0.
@@ -106,63 +113,65 @@ Wie Wiki und Karte: Der Proxy entfernt das Präfix und setzt `Host: 127.0.0.1:<p
 alle erzeugten Adressen, Formulare und Weiterleitungen (`Location`) beginnen mit dem
 Präfix (auch mit Präfix aufgerufene Adressen werden verstanden). `ready`-Zeile und
 `/health` bleiben gleich. Hinter einem Präfix wird der Ordnerpfad (enthält den
-Benutzernamen) nicht angezeigt. **Für das Freigabe-Modul:** Es muss `X-Forwarded-Host`
-(eigene Adresse, wie im Browser) setzen und `Origin` unverändert weiterreichen, sonst
-schlägt jedes Speichern mit 403 fehl. Getestet über einen Test-Proxy (`tests/modul.rs`).
+Benutzernamen) nicht angezeigt. **Für das Freigabe-Modul:** Es setzt `X-Forwarded-Host`
+(ursprünglicher `Host` samt Port, wie im Browser) und `X-Forwarded-Proto` und reicht
+`Origin` unverändert weiter (ab `funkloch-freigabe` 0.1.1; eingehende `X-Forwarded-*`
+verwirft es). Notizen vergleichen `Origin` mit `Host` oder `X-Forwarded-Host` (Schema
+`http` oder `https`, `X-Forwarded-Proto` wird nicht gebraucht). Das ist vertretbar, weil
+das Modul nur auf Loopback lauscht: Wer `X-Forwarded-Host` setzen kann, ist lokal oder
+der Proxy; ein Browser kann den Kopf bei fremden Seiten nicht setzen, und ohne passendes
+`Origin` und das Sitzungs-Token (steht nur in den Seiten) wird nichts gespeichert.
+Getestet über einen Test-Proxy (`tests/modul.rs`) und mit dem echten Freigabe-Modul.
 
 Notizen sind das erste Modul mit Schreibzugriff. Wer die Seite im Heimnetz erreicht,
-bekommt das Token mit der Seite und kann damit alles ändern und löschen. Empfehlung:
+bekommt das Token mit der Seite und kann damit alles ändern und löschen.
 
-1. **Standard: nur lesend freigeben.** Das Freigabe-Modul startet eine zweite Instanz mit
-   `--nur-lesen` (oder startet das Modul für die Freigabe nur so). `--nur-lesen` sperrt
-   alle schreibenden Wege serverseitig (POST und die Formularseiten → 403) und blendet
-   „Neue Notiz“, Bearbeiten, Umbenennen, Löschen, Zurückholen und Leeren aus.
-2. Schreiben im Heimnetz nur nach ausdrücklicher Zustimmung im Launcher **und** mit
-   Zugangscode, den das Freigabe-Modul prüft (Sitzungscookie, `HttpOnly`,
-   `SameSite=Strict`), am besten nur für eine begrenzte Zeit.
-3. Der Papierkorb bleibt als Schutz vor Versehen; „Papierkorb leeren“ ist im Heimnetz
-   besser ganz gesperrt (zweite Instanz mit `--nur-lesen` erfüllt das).
+**Stand:** `[freigabe]` steht mit `schreibt = true` in `module.toml`. Der Launcher gibt
+solche Module nur frei, wenn ein Zugangscode gesetzt ist; sie sind dann **schreibbar**
+(Anlegen, Ändern, Umbenennen, Löschen, Papierkorb). Das Freigabe-Modul prüft den Code
+(Sitzungscookie, `HttpOnly`, `SameSite=Strict`), bevor eine Anfrage das Modul erreicht.
+Ende-zu-Ende geprüft (echte Programme, Freigabe mit Code und `--base-path /notizen`):
+Anmelden, Notiz anlegen, Notiz ändern über die Freigabe-Adresse klappen; ein fremder
+`Origin` wird mit 403 abgelehnt. Ohne Code gibt der Launcher Notizen nicht frei.
+
+`--nur-lesen` bleibt für eine spätere Variante „nur lesend freigeben“ (der Launcher
+startet dafür derzeit keine zweite Instanz): sperrt alle schreibenden Wege serverseitig
+(POST und die Formularseiten → 403) und blendet „Neue Notiz“, Bearbeiten, Umbenennen,
+Löschen, Zurückholen und Leeren aus. Der Papierkorb bleibt als Schutz vor Versehen.
 
 ## Was Launcher, Release und Katalog brauchen
 
-**module.toml** (so erzeugt `packaging/module/make-module.sh` sie, wenn man keinen
-Dateityp angibt):
+**module.toml** (so erzeugt `packaging/module/make-module.sh` sie aus den Crate-Metadaten
+`[package.metadata.funkloch]` in `Cargo.toml`: `needs_packs`, `data_dir` und
+`[package.metadata.funkloch.freigabe]`; Standardwerte werden weggelassen; die Vorlage
+`crates/funkloch-notizen/module.toml` wird in `tests/modul.rs` dagegen geprüft):
 
 ```toml
 id = "funkloch-notizen"
 version = "0.1.0"
 executable = "funkloch-notizen"
 accepts_packs = []
+needs_packs = false
+data_dir = true
+
+[freigabe]
+pfad = "notizen"
+name = "Funkloch Notizen"
+schreibt = true
 ```
 
-**Release:** Archive `funkloch-notizen-<plattform>.tar.gz` (Windows `.zip`) wie bei Wiki
-und Karte, z. B.
-`packaging/module/make-module.sh funkloch-notizen 0.1.0 linux-x86_64 target/release/funkloch-notizen <third-party> dist`
-(ohne Dateityp-Argument). Achtung: `release.yml` setzt heute für alle Module die
-Workspace-Version `$VERSION` ein; für dieses Modul muss die Version aus der Crate kommen
-(`cargo metadata` bzw. `crates/funkloch-notizen/Cargo.toml`), ebenso `--min-launcher` aus
-`[package.metadata.funkloch]`. Katalogeintrag mit `funkloch-pack module --id
-funkloch-notizen --version 0.1.0 --name "Funkloch Notizen" --description "Einfache
-Notizen, lokal gespeichert, im Browser bedient." --min-launcher 0.2.0 …`.
+**Release:** Das Modul steht in `packaging/module.list` (ohne Pakettyp, macOS
+universell). Release-Workflow, Testkanal und Versionsprüfung nehmen es damit mit; Archive
+`funkloch-notizen-<plattform>.tar.gz` (macOS `-macos-universal`, Windows `.zip`) mit
+`module.toml`, Programm, Lizenzen. Version und `min_launcher` kommen aus der Crate.
+`funkloch-pack module` nimmt das Archiv an (leere `accepts_packs`).
 Lizenzbericht: keine neuen Abhängigkeiten außer denen, die der Workspace schon hat.
 
-**Launcher – Modul ohne Pakete starten:** Heute geht das nicht. `launch::pack_files`
-nimmt bei leerem `accepts_packs` alle Pakete, die im Katalog dem Modul zugeordnet sind;
-für Notizen gibt es keine, also ist `has_packs` falsch, die Zeile zeigt „Braucht Inhalte“
-und „Starten“ ist gesperrt (`crates/funkloch-launcher/src/app.rs`, `library_module_row`).
-Nötig ist eine Kennzeichnung „braucht keine Pakete“, z. B. ein neues Feld in
-`module.toml` (`needs_packs = false`, Standard `true`; `ModuleManifest` und
-`InstalledModule` übernehmen es), und der Launcher erlaubt dann den Start ohne Pakete.
-Ältere Launcher ignorieren das unbekannte Feld (kein `deny_unknown_fields`); deshalb
-`min_launcher` auf die Launcher-Version setzen, die das Feld kennt.
-
-**Launcher – Datenordner übergeben:** Der Launcher kennt das tatsächlich benutzte
-Datenverzeichnis (auch ein per `--data-dir` gewähltes); das Modul nur
-`FUNKLOCH_DATA_DIR` bzw. den Standard. Deshalb soll der Launcher beim Start
-`--daten <datenverzeichnis>/notizen` anhängen (analog `LaunchPlan::with_base_path`,
-z. B. `with_arg("--daten", data.root().join("notizen"))`). Der Ordner gehört zu den
-Nutzerdaten: Beim Deinstallieren oder Aktualisieren des Moduls darf er nicht gelöscht
-werden (er liegt bewusst nicht unter `modules/`).
+**Launcher** (umgesetzt im Launcher/Kern, nicht in diesem Modul): `needs_packs = false`
+erlaubt „Starten“ ohne Paket; bei `data_dir = true` hängt der Launcher
+`--daten <datenverzeichnis>/moduldaten/funkloch-notizen` an. Der Ordner gehört zu den
+Nutzerdaten und liegt bewusst nicht unter `modules/`: Deinstallieren und Aktualisieren
+des Moduls lassen ihn stehen.
 
 ## Offene Punkte
 
@@ -174,4 +183,5 @@ werden (er liegt bewusst nicht unter `modules/`).
 - Suche liest bei jeder Anfrage alle Dateien (für hunderte Notizen schnell genug; für
   sehr viele ggf. Zwischenspeicher nach Änderungszeit).
 - Keine Englisch-Texte (`notizen.en.ftl`) bisher.
-- Launcher: Start ohne Pakete und `--daten` (siehe oben), Freigabe-Modul: `X-Forwarded-Host`.
+- Launcher: `--daten`/`needs_packs` und Freigabe von Modulen mit `schreibt = true` hängen
+  vom Launcher-Stand ab (siehe oben).

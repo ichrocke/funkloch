@@ -16,7 +16,7 @@ pub struct Args {
     pub lang: String,
     /// Pfadpräfix, unter dem ein Reverse-Proxy das Modul anbietet (z. B. `/notizen`).
     pub base_path: String,
-    /// Ordner der Notizen; `None` = `<Funkloch-Datenverzeichnis>/notizen`.
+    /// Ordner der Notizen; `None` = `<Funkloch-Datenverzeichnis>/moduldaten/funkloch-notizen`.
     pub daten: Option<PathBuf>,
     /// Alle schreibenden Wege sperren.
     pub nur_lesen: bool,
@@ -60,8 +60,9 @@ Aufruf:
                     gibt es das Freigabe-Modul)
   --port <port>     Port (Standard 0 = freien Port suchen)
   --lang <sprache>  Sprache der Oberfläche (Standard de)
-  --daten <ordner>  Ordner der Notizen (Standard: Unterordner „notizen“ im
-                    Funkloch-Datenverzeichnis)
+  --daten <ordner>  Ordner der Notizen (Standard: moduldaten/funkloch-notizen im
+                    Funkloch-Datenverzeichnis; ein früherer Ordner „notizen“
+                    wird einmalig dorthin verschoben)
   --nur-lesen       Notizen nur anzeigen; Anlegen, Ändern und Löschen sind gesperrt
   --base-path <pfad>
                     Pfadpräfix hinter einem Reverse-Proxy (Standard /, z. B. /notizen)

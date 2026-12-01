@@ -102,6 +102,29 @@ impl Resp {
     }
 }
 
+/// Liest bis zum Ende der Verbindung. Ein `ConnectionReset` (Windows meldet so
+/// ein Schließen mit ungelesenen Bytes) gilt nur dann als normales Ende, wenn
+/// Kopf und Körper laut `Content-Length` schon vollständig da sind; jeder andere
+/// Fehler lässt den Test fehlschlagen.
+fn lesen_bis_ende(s: &mut TcpStream, raw: &mut Vec<u8>) {
+    match s.read_to_end(raw) {
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset && antwort_vollstaendig(raw) => {}
+        Err(e) => panic!("Lesen fehlgeschlagen: {e} (nach {} Bytes)", raw.len()),
+    }
+}
+
+fn antwort_vollstaendig(raw: &[u8]) -> bool {
+    let Some(end) = raw.windows(4).position(|w| w == b"\r\n\r\n") else {
+        return false;
+    };
+    let head = String::from_utf8_lossy(&raw[..end]).to_ascii_lowercase();
+    head.lines()
+        .find_map(|l| l.strip_prefix("content-length:"))
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .is_some_and(|n| raw.len() - (end + 4) >= n)
+}
+
 fn http(
     port: u16,
     method: &str,
@@ -123,7 +146,7 @@ fn http(
     s.write_all(req.as_bytes()).unwrap();
     s.write_all(body).unwrap();
     let mut raw = Vec::new();
-    s.read_to_end(&mut raw).unwrap();
+    lesen_bis_ende(&mut s, &mut raw);
     let end = raw.windows(4).position(|w| w == b"\r\n\r\n").expect("Kopf");
     let head = std::str::from_utf8(&raw[..end]).unwrap();
     let mut lines = head.split("\r\n");
@@ -582,7 +605,7 @@ fn weiterleiten(mut client: TcpStream, backend: u16, eigen: u16) {
     let rest = if rest.is_empty() { "/" } else { rest };
     let mut up = TcpStream::connect(("127.0.0.1", backend)).unwrap();
     let mut req = format!(
-        "{method} {rest} HTTP/1.1\r\nHost: 127.0.0.1:{backend}\r\nX-Forwarded-Host: 127.0.0.1:{eigen}\r\nConnection: close\r\n"
+        "{method} {rest} HTTP/1.1\r\nHost: 127.0.0.1:{backend}\r\nX-Forwarded-Host: 127.0.0.1:{eigen}\r\nX-Forwarded-Proto: http\r\nConnection: close\r\n"
     );
     for h in &head[1..] {
         let l = h.to_ascii_lowercase();
@@ -596,6 +619,13 @@ fn weiterleiten(mut client: TcpStream, backend: u16, eigen: u16) {
     let mut resp = Vec::new();
     let _ = up.read_to_end(&mut resp);
     let _ = client.write_all(&resp);
+    // Sauber beenden: Senderichtung schließen und Reste der Anfrage lesen, damit
+    // das Schließen unter Windows kein RST (Abbruch beim Client) auslöst.
+    let _ = client.flush();
+    let _ = client.shutdown(std::net::Shutdown::Write);
+    let _ = client.set_read_timeout(Some(Duration::from_millis(500)));
+    let mut rest = [0u8; 1024];
+    while matches!(reader.read(&mut rest), Ok(n) if n > 0) {}
 }
 
 /// Alle Adressen in `href`, `src` und `action`.
@@ -779,6 +809,19 @@ fn module_toml_passt() {
     assert_eq!(m.version, env!("CARGO_PKG_VERSION"));
     assert_eq!(m.executable, "funkloch-notizen");
     assert!(m.accepts_packs.is_empty());
+    assert!(!m.needs_packs && m.data_dir);
+    let f = m.freigabe.expect("[freigabe]");
+    assert_eq!(
+        (f.pfad.as_str(), f.name.as_str(), f.schreibt),
+        ("notizen", "Funkloch Notizen", true)
+    );
+    // Vorlage und Crate-Metadaten (daraus erzeugt make-module.sh die module.toml)
+    // müssen übereinstimmen.
     let cargo = include_str!("../Cargo.toml");
-    assert!(cargo.contains("[package.metadata.funkloch]\nmin_launcher = \"0.2.0\""));
+    assert!(cargo.contains(
+        "[package.metadata.funkloch]\nmin_launcher = \"0.2.0\"\nneeds_packs = false\ndata_dir = true"
+    ));
+    assert!(cargo.contains(
+        "[package.metadata.funkloch.freigabe]\npfad = \"notizen\"\nname = \"Funkloch Notizen\"\nschreibt = true"
+    ));
 }

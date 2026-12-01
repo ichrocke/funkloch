@@ -18,7 +18,14 @@ fn cookie(r: &Resp) -> String {
 #[test]
 fn login_flow() {
     let d = TestDienst::start();
-    let f = Freigabe::start(&["--dienst", &d.arg("t"), "--code", "Sonne 42"]);
+    // Die Tests laufen auf Loopback: der Code muss dort ausdrücklich verlangt werden.
+    let f = Freigabe::start(&[
+        "--dienst",
+        &d.arg("t"),
+        "--code",
+        "Sonne 42",
+        "--code-auch-lokal",
+    ]);
 
     // Ohne Cookie: Anmeldeseite statt Inhalt – auch vor den Modulen.
     for p in ["/", "/t/geheim", "/t/range"] {
@@ -88,7 +95,7 @@ fn login_flow() {
 
 #[test]
 fn lockout_after_wrong_codes() {
-    let f = Freigabe::start(&["--code", "richtig"]);
+    let f = Freigabe::start(&["--code", "richtig", "--code-auch-lokal"]);
     let form = [("Content-Type", "application/x-www-form-urlencoded")];
     for _ in 0..5 {
         let r = f.anfrage("POST", "/_freigabe/anmelden", &form, b"code=falsch");
@@ -107,4 +114,53 @@ fn without_code_everything_is_open() {
     assert!(!f.get("/").text().contains("Abmelden"));
     let r = f.get("/_freigabe/anmelden");
     assert_eq!((r.status, r.header("Location")), (303, Some("/")));
+}
+
+#[test]
+fn code_from_environment_variable() {
+    let args = ["--code-auch-lokal"];
+    let f = Freigabe::start_env(
+        &["--bind", "127.0.0.1", "--port", "0"],
+        &args,
+        &[("FUNKLOCH_FREIGABE_CODE", "Umgebung 7")],
+    );
+    assert_eq!(f.get("/").status, 401);
+    let form = [("Content-Type", "application/x-www-form-urlencoded")];
+    let r = f.anfrage("POST", "/_freigabe/anmelden", &form, b"code=Umgebung+7");
+    assert_eq!(r.status, 303);
+    let c = cookie(&r);
+    assert_eq!(
+        f.anfrage("GET", "/", &[("Cookie", c.as_str())], b"").status,
+        200
+    );
+
+    // --code hat Vorrang vor der Umgebungsvariable.
+    let f = Freigabe::start_env(
+        &["--bind", "127.0.0.1", "--port", "0"],
+        &["--code", "Vorrang", "--code-auch-lokal"],
+        &[("FUNKLOCH_FREIGABE_CODE", "Umgebung 7")],
+    );
+    let r = f.anfrage("POST", "/_freigabe/anmelden", &form, b"code=Vorrang");
+    assert_eq!(r.status, 303);
+}
+
+#[test]
+fn loopback_needs_no_code_by_default() {
+    let d = TestDienst::start();
+    let f = Freigabe::start(&["--dienst", &d.arg("t"), "--code", "Sonne 42"]);
+    // Vom eigenen Rechner (Quelle und Host Loopback): ohne Code.
+    let r = f.get("/");
+    assert_eq!(r.status, 200);
+    assert!(!r.text().contains("Abmelden"));
+    assert_eq!(f.get("/t/x").status, 200);
+    // Über einen Proxy auf diesem Rechner (Weiterleitungskopf): Code nötig.
+    for k in ["X-Forwarded-For", "Forwarded", "X-Real-IP"] {
+        let r = f.anfrage("GET", "/", &[(k, "192.168.1.50")], b"");
+        assert_eq!(r.status, 401, "{k}");
+    }
+    // Host ist nicht Loopback (z. B. LAN-Adresse über Portweiterleitung): Code nötig.
+    let r = f.anfrage("GET", "/", &[("Host", "192.168.1.20:8080")], b"");
+    assert_eq!(r.status, 401);
+    let r = f.anfrage("GET", "/t/x", &[("Host", "funkloch.local:8080")], b"");
+    assert_eq!(r.status, 401);
 }

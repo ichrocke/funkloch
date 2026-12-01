@@ -37,6 +37,8 @@ pub struct Args {
     pub code: Option<String>,
     /// Auch Anfragen von Adressen außerhalb des Heimnetzes annehmen.
     pub alle_quellen: bool,
+    /// Den Zugangscode auch von diesem Rechner (Loopback) verlangen.
+    pub code_auch_lokal: bool,
 }
 
 impl Default for Args {
@@ -49,6 +51,7 @@ impl Default for Args {
             ordner: None,
             code: None,
             alle_quellen: false,
+            code_auch_lokal: false,
         }
     }
 }
@@ -74,6 +77,10 @@ Funkloch Freigabe – Funkloch im Heimnetz auf Handy und Tablet
 Aufruf:
   funkloch-freigabe [--bind <adresse>] [--port <port>]
                     [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]
+                    [--code-auch-lokal] [--alle-quellen]
+
+Zugangscode: bevorzugt über die Umgebungsvariable FUNKLOCH_FREIGABE_CODE
+(--code steht in der Prozessliste und ist für andere Benutzer sichtbar).
 
   --bind <adresse>  Netzwerkadresse (Standard 0.0.0.0 = im lokalen Netz sichtbar)
   --port <port>     Port (Standard 8080; 0 = freien Port suchen)
@@ -85,10 +92,48 @@ Aufruf:
                     Mehrfach möglich.
   --ordner <pfad>   Ordner nur zum Lesen unter /dateien/ anbieten
   --code <text>     Zugangscode: Wer die Seiten öffnet, muss ihn erst eingeben
+                    (unsicherer als die Umgebungsvariable; hat Vorrang vor ihr)
+  --code-auch-lokal Den Code auch auf diesem Rechner (127.0.0.1) verlangen
+                    (Standard: von diesem Rechner aus ohne Code)
   --alle-quellen    Auch Geräte außerhalb des Heimnetzes zulassen (nicht empfohlen)
   --lang <sprache>  Sprache der Oberfläche (Standard de)
   --version         Version anzeigen
 ";
+
+/// Name der Umgebungsvariable für den Zugangscode.
+pub const CODE_UMGEBUNG: &str = "FUNKLOCH_FREIGABE_CODE";
+
+/// Prüft einen Zugangscode (nicht leer, höchstens 200 Zeichen).
+fn code_pruefen(c: &str, woher: &str) -> Result<String, String> {
+    if c.trim().is_empty() {
+        return Err(format!("{woher} darf nicht leer sein"));
+    }
+    if c.len() > 200 {
+        return Err(format!("{woher} ist zu lang (höchstens 200 Zeichen)"));
+    }
+    Ok(c.to_string())
+}
+
+/// Wie [`parse`], liest aber zusätzlich den Zugangscode aus `umgebung`
+/// (Wert von `FUNKLOCH_FREIGABE_CODE`), falls `--code` fehlt. `--code` hat
+/// Vorrang; eine leere Umgebungsvariable gilt als nicht gesetzt.
+pub fn parse_mit_umgebung<I: IntoIterator<Item = OsString>>(
+    args: I,
+    umgebung: Option<OsString>,
+) -> Result<Command, String> {
+    let mut cmd = parse(args)?;
+    if let Command::Run(a) = &mut cmd {
+        if a.code.is_none() {
+            if let Some(v) = umgebung {
+                let v = v.to_string_lossy();
+                if !v.trim().is_empty() {
+                    a.code = Some(code_pruefen(&v, CODE_UMGEBUNG)?);
+                }
+            }
+        }
+    }
+    Ok(cmd)
+}
 
 /// Liest die Argumente (ohne Programmnamen).
 pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, String> {
@@ -136,15 +181,10 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
             "--ordner" => out.ordner = Some(PathBuf::from(value("--ordner")?)),
             "--code" => {
                 let c = value("--code")?.to_string_lossy().into_owned();
-                if c.trim().is_empty() {
-                    return Err("--code darf nicht leer sein".into());
-                }
-                if c.len() > 200 {
-                    return Err("--code ist zu lang (höchstens 200 Zeichen)".into());
-                }
-                out.code = Some(c);
+                out.code = Some(code_pruefen(&c, "--code")?);
             }
             "--alle-quellen" => out.alle_quellen = true,
+            "--code-auch-lokal" => out.code_auch_lokal = true,
             other => return Err(format!("unbekanntes Argument: {other}")),
         }
     }
@@ -291,6 +331,43 @@ mod tests {
         assert_eq!(a.ordner, Some(PathBuf::from("/tmp/x")));
         assert_eq!(a.code.as_deref(), Some("geheim 1"));
         assert!(a.alle_quellen);
+    }
+
+    #[test]
+    fn code_from_environment() {
+        let env = |v: &str| Some(OsString::from(v));
+        let code = |args: &[&str], e: Option<OsString>| match parse_mit_umgebung(
+            args.iter().map(OsString::from),
+            e,
+        )
+        .unwrap()
+        {
+            Command::Run(a) => a.code,
+            _ => panic!(),
+        };
+        assert_eq!(code(&[], env("Sonne 42")).as_deref(), Some("Sonne 42"));
+        assert_eq!(code(&[], None), None);
+        assert_eq!(code(&[], env("")), None, "leer = nicht gesetzt");
+        assert_eq!(code(&[], env("  ")), None);
+        // --code hat Vorrang.
+        assert_eq!(code(&["--code", "A"], env("B")).as_deref(), Some("A"));
+        assert!(
+            parse_mit_umgebung(std::iter::empty(), env(&"x".repeat(201))).is_err(),
+            "zu lang"
+        );
+        // Ohne Lauf (Hilfe) wird die Umgebung nicht geprüft.
+        assert_eq!(
+            parse_mit_umgebung([OsString::from("-h")], env(&"x".repeat(201))).unwrap(),
+            Command::Help
+        );
+    }
+
+    #[test]
+    fn code_auch_lokal_flag() {
+        let Command::Run(a) = run(&["--code-auch-lokal"]).unwrap() else {
+            panic!()
+        };
+        assert!(a.code_auch_lokal);
     }
 
     #[test]

@@ -33,7 +33,7 @@ fn ready_line_and_health() {
     assert_eq!(r.status, 200);
     let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
     assert_eq!(v["status"], "ok");
-    assert_eq!(v["version"], "0.1.0");
+    assert_eq!(v["version"], "0.1.1");
 }
 
 #[test]
@@ -404,7 +404,7 @@ fn bad_arguments() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&out.stdout).trim(),
-        "funkloch-freigabe 0.1.0"
+        "funkloch-freigabe 0.1.1"
     );
 }
 
@@ -438,4 +438,42 @@ fn stops_on_sigterm() {
     assert!(ok.success());
     assert!(beendet_bald(&mut f));
     assert_eq!(f.child.wait().unwrap().code(), Some(0));
+}
+
+#[test]
+fn forwarded_headers_set_and_origin_passed() {
+    let d = TestDienst::start();
+    let f = Freigabe::start(&["--dienst", &d.arg("t")]);
+    let v = echo(&f.anfrage(
+        "POST",
+        "/t/formular",
+        &[
+            ("Host", "192.168.178.20:8080"),
+            ("Origin", "http://192.168.178.20:8080"),
+            ("Content-Type", "application/x-www-form-urlencoded"),
+            // Von Clients mitgeschickte Werte werden verworfen.
+            ("X-Forwarded-Host", "evil.example"),
+            ("X-Forwarded-Proto", "https"),
+            ("x-forwarded-for", "6.6.6.6"),
+            ("Forwarded", "host=evil.example"),
+        ],
+        b"a=1",
+    ));
+    assert_eq!(kopf(&v, "x-forwarded-host"), Some("192.168.178.20:8080"));
+    assert_eq!(kopf(&v, "x-forwarded-proto"), Some("http"));
+    assert_eq!(kopf(&v, "origin"), Some("http://192.168.178.20:8080"));
+    assert_eq!(
+        kopf(&v, "host"),
+        Some(format!("127.0.0.1:{}", d.port).as_str())
+    );
+    assert_eq!(kopf(&v, "x-forwarded-for"), None);
+    assert_eq!(kopf(&v, "forwarded"), None);
+    let alle: Vec<&str> = v["kopf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p[0].as_str().unwrap())
+        .filter(|k| k.to_ascii_lowercase().starts_with("x-forwarded-"))
+        .collect();
+    assert_eq!(alle.len(), 2, "genau Host und Proto: {alle:?}");
 }

@@ -18,7 +18,8 @@
 #      llama-server samt Bibliotheken); "-" = packaging/module/make-module.sh.
 #      Aufruf: <skript> <version> <plattform> <programm> <lizenzen.txt> <zielordner>
 #      Es muss <crate>-<plattform>.tar.gz|zip in den Zielordner legen und sich
-#      Pakettypen und [freigabe] selbst merken (FREIGABE_DATEI wird gesetzt).
+#      Pakettypen, [freigabe] und needs_packs/data_dir selbst merken
+#      (FREIGABE_DATEI und FELDER_DATEI werden gesetzt).
 #   8  macOS-Archive: "universal" (ein Archiv macos-universal mit lipo) oder
 #      "je-architektur" (zwei Archive macos-aarch64 und macos-x86_64 ohne lipo;
 #      der Launcher sucht erst die eigene Architektur, dann universal)
@@ -26,3 +27,4 @@ funkloch-wiki|wiki|Funkloch Wiki|Liest Wikipedia und andere ZIM-Archive offline 
 funkloch-karte|karte|Funkloch Karte|Zeigt Offline-Karten (PMTiles) im Browser.|pmtiles|crates/funkloch-karte/assets/THIRD-PARTY.txt|-|universal
 funkloch-freigabe|freigabe|Funkloch Freigabe|Wiki, Karte und mehr auf Handy und Tablet im Heimnetz.|-|-|-|universal
 funkloch-ki|ki|Funkloch KI|KI-Chat, der vollständig auf deinem Rechner läuft – ohne Internet.|gguf|-|packaging/ki/make-ki-module.sh|je-architektur
+funkloch-notizen|notizen|Funkloch Notizen|Einfache Notizen, lokal gespeichert, im Browser bedient.|-|-|-|universal

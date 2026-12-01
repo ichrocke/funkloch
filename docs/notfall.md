@@ -78,6 +78,12 @@ inhalte-ausgabe/notfall-de-2026-12.zim [--druck datei.html]`.
   'unsafe-inline'`, `script-src 'none'`). Kein JavaScript, keine Schriften
   oder Bilder von außen. Relative Links funktionieren im Rahmen und mit
   `--base-path`.
+- Ab Funkloch Wiki 0.3.2 legt das Wiki ein eigenes Stylesheet darüber
+  (Grund, Text, Links, Schriften im Design „Topografie“; siehe `docs/zim.md`).
+  Weil die Seiten ein dunkles Schema anmelden
+  (`<meta name="color-scheme" content="light dark">`),
+  wird die Seite im dunklen Modus petrolfarben; die farbigen Kästen
+  („Sofort tun“, „Nicht tun“, Entwurf) behalten ihre eigenen Farben.
 - Lizenzzeile unter dem Artikel: kommt aus `M/License` und `M/Creator`
   („Quelle: Funkloch / Chaosinstitut · Lizenz: CC BY 4.0“).
 - Titelsuche: Präfixsuche über die Titel aus `paket.toml` plus

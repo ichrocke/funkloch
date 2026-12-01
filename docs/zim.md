@@ -40,6 +40,44 @@ Abhängigkeiten in reinem Rust:
   indem einige Schreibweisen gesucht werden (wie eingegeben, erster Buchstabe
   groß, alles klein, jedes Wort groß, alles groß).
 
+## Darstellung der Artikel und Sicherheit
+
+Artikel erscheinen in einem Rahmen (`iframe` mit `sandbox` ohne
+`allow-scripts`) unter `/inhalt/<archiv>/<pfad>`. Alles aus dem Archiv bekommt
+diese Content-Security-Policy (`CSP_CONTENT` in `server.rs`):
+
+```
+default-src 'none'; img-src 'self' data:; media-src 'self';
+style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'none';
+connect-src 'none'; frame-src 'self'; form-action 'none'; base-uri 'self';
+frame-ancestors 'self'
+```
+
+**Angleichung an das Design (seit Funkloch Wiki 0.3.2):** In HTML-Seiten aus
+dem Archiv hängt der Server vor `</head>` (ohne `</head>` vor `<body`, sonst am
+Ende) genau ein Element ein:
+`<link rel="stylesheet" href="<base-path>/_/artikel.css" data-funkloch="angleichung">`.
+Das Stylesheet (`assets/artikel.css`, Farben aus `design/theme.toml`) setzt nur
+Seitengrund, Textfarbe, Linkfarbe und Schriftfamilie (Barlow, Überschriften
+Barlow Condensed, Code JetBrains Mono); bei Wikimedia-Archiven zusätzlich deren
+Codex-Farbvariablen, damit Infoboxen, Tabellen und Linien mitgehen. Keine
+Layout-Eigenschaften (ein Test prüft das). Dunkel nur, wenn das Archiv selbst
+ein dunkles Schema hat (Wikimedia: Klasse `skin-theme-clientpref-os`, sonst
+`<meta name="color-scheme" content="… dark">`) – Archive ohne dunkles Schema
+färben Kästen oft fest hell und bleiben deshalb hell.
+
+Die CSP musste dafür **nicht** geändert werden: Stylesheet und Schriften kommen
+vom eigenen Server (`style-src 'self'`, `font-src 'self'`), Skripte bleiben aus.
+Weitere Inhalte schreibt der Server nicht in Archivseiten. Größere Seiten als
+32 MB werden unverändert ausgeliefert. Jede Fassung hat ihr eigenes ETag.
+
+**Abschalten:** Link „Original-Darstellung“ rechts in der Lizenzzeile unter dem
+Artikel. Er führt über `/_/darstellung?original=1&zurueck=…`, setzt das Cookie
+`funkloch_wiki_original=1` (Pfad = `--base-path`, ein Jahr, `SameSite=Strict`,
+`HttpOnly`) und kehrt zum Artikel zurück; „Funkloch-Darstellung“ löscht es
+wieder. `zurueck` muss mit `<base-path>/lesen/` beginnen, sonst geht es zur
+Startseite (keine offene Weiterleitung). Funktioniert auch ohne Skript.
+
 ## Nicht enthalten
 
 - ~~Volltextsuche~~ – seit Funkloch Wiki 0.3.0 vorhanden: Xapian liest den

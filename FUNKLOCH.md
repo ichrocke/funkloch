@@ -341,6 +341,8 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   `iframe` unter einer schmalen Kopfleiste (CSS von Archiv und Oberfläche bleiben getrennt).
   Skripte der Archive sind aus (CSP `script-src 'none'` + `sandbox`); Wikipedia-Artikel bleiben
   ohne sie lesbar. Inhalte bekommen eine CSP, die jeden Abruf außerhalb des Moduls verbietet.
+  Seit 0.3.2 hängt der Server ein eigenes kleines Stylesheet in die Artikel (nur Farben und
+  Schriften, abschaltbar über „Original-Darstellung“), siehe `docs/zim.md`.
 - Inhaltspakete stehen in `catalog/catalog.base.json` und zeigen direkt auf
   download.kiwix.org; Inhalte liegen weder im Repository noch in unseren Releases.
 

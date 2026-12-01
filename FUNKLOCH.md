@@ -385,7 +385,7 @@ Bibliothek beim Programm „Freigabe“.
 5. **Einstellungen:** Datenverzeichnis, Sprache, LAN-Freigabe an/aus.
 
 Aufbau (Design „Topografie“): Seitenleiste links mit Logo, den Bereichen Bibliothek,
-Katalog, USB-Stick, Quellen und Einstellungen (Strich-Symbole, `icons.rs`) und unten dem
+Katalog, Bereitschaft, USB-Stick, Quellen und Einstellungen (Strich-Symbole, `icons.rs`) und unten dem
 Verbindungszustand und der Launcher-Version; bei schmalem Fenster nur Symbole. Schriften
 Barlow, Barlow Condensed und JetBrains Mono sind eingebettet (SIL OFL 1.1,
 `crates/funkloch-launcher/assets/schriften/`, Lizenztexte unter Einstellungen → Schriften).
@@ -394,6 +394,15 @@ Höhenlinien leitet `style/topo.rs` daraus ab. Das Theme kennt zwei Akzentrollen
 `accent` für Text, Symbole und den aktiven Bereich, die optionalen `accent_fill` und
 `on_accent_fill` für Hauptknöpfe und Balken (fehlen sie, gilt `accent`/`on_accent`).
 Abschnittstitel stehen überall in Festbreite und Großbuchstaben (`style::section_label`).
+
+Bereitschaft: Seite „Käme ich offline zurecht?“ – ein Satz als Gesamtaussage, darunter
+Nachschlagen, Karten, Notfall-Paket, KI und Notizen (zusätzlich), Weitergeben, Speicher,
+Aktualität und „Ohne Internet startbar“, jeweils mit Zustand (in Ordnung / Hinweis / fehlt /
+zusätzlich als Zeichen und Wort) und Knopf zur passenden Stelle. Berechnet von
+`funkloch_core::bereitschaft::pruefen` aus `state.json`, dem geladenen Katalog (darf
+fehlen) und Messwerten; Wiki-, Karten- und KI-Pakete erkennt sie am Feld `module`, das
+Notfall-Paket an der Kennung `notfall…`, die Weltübersicht ohne Straßen an `karte-welt`.
+Kein Netzabruf, keine Prüfsummenläufe (nur: sind die Dateien da?).
 
 Weitergabe per USB-Stick: In der Bibliothek „Auf USB-Stick weitergeben …“ oder über
 „USB-Stick“ in der Seitenleiste: Zielordner wählen, Auswahl (vorbelegt: alles Installierte)

@@ -30,6 +30,21 @@ Fehler in der Straßensuche der Karte.
 - Funkloch Freigabe 0.1.4: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `/_freigabe/schriften/`, wie das Stylesheet ohne Zugangscode, Lizenzhinweis auf der Startseite), Kopfleiste mit Funksymbol, Dienste als große Karten mit Modulsymbol, großes Code-Eingabefeld in JetBrains Mono, Links in Blaugrün.
 - Katalog: acht neue Wiki-Pakete aus Kiwix (Prüfsumme und Größe aus den `.sha256`-Dateien und Content-Length): Wikipedia-Themenauswahlen Geschichte, Geografie, Mathematik, Physik und Chemie (je ohne Bilder, CC BY-SA 4.0; in „Alle Artikel“ enthalten), Klexikon (ohne Bilder, CC BY-SA 4.0), Wikisource und Wikiversity (je ohne Bilder). Sie erscheinen erst mit dem nächsten Katalog-Release.
 
+### Hinzugefügt
+
+- Launcher: neuer Bereich „Bereitschaft“ in der Seitenleiste (Haken im Schild). Er sagt
+  auf einen Blick, ob man offline zurechtkäme – oben ein Satz („Du kannst offline
+  nachschlagen und Karten ansehen. Es fehlt: das Notfall-Paket.“), darunter neun Punkte:
+  Nachschlagen (größtes Wiki-Paket, nur Probe, Stand älter als 12 Monate), Karten (Gebiete,
+  nur Weltübersicht/Probe), Notfall-Paket (ehrlich als Entwurf gekennzeichnet), KI mit
+  Sprachmodell und Notizen (zusätzlich, kein Mangel), Weitergeben (Freigabe, Zugangscode),
+  Speicher (unter 2 GB frei, angefangene Downloads), Aktualität (Katalog zuletzt geladen,
+  Updates, Launcher) und „Ohne Internet startbar“ (Programmdatei und Paketdateien
+  vorhanden; keine Prüfsummen). Zustand jeweils als Zeichen, Wort und Farbe, dazu ein Knopf
+  zur passenden Stelle. Lädt nichts aus dem Netz und funktioniert ohne Katalog. Die Logik
+  steckt als reine, getestete Funktion in `funkloch_core::bereitschaft`.
+  Bildschirmfoto-Modus: `--ansicht bereit`.
+
 ### Behoben
 
 - Angefangene Downloads (`dl-*.part`) blieben bisher für immer im Datenordner liegen. Der Launcher löscht sie beim Start jetzt 30 Tage nach der letzten Änderung (Zwischendateien zum Aufteilen für den Stick weiterhin nach 7 Tagen); die Einstellungen zeigen unter „Speicherort“ ihre Größe: „Angefangene Downloads: … – werden nach 30 Tagen ohne Fortsetzen gelöscht.“ Ist das Alter einer Datei nicht lesbar, bleibt sie liegen.

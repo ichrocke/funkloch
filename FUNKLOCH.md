@@ -310,7 +310,10 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
 - Für Tests eine kleine ZIM-Datei verwenden (z. B. eine der kleinen Test-ZIMs von Kiwix),
   nicht die komplette Wikipedia.
 - **Entschieden (M2, siehe `docs/zim.md`):** eigener ZIM-Leser in reinem Rust (libzim/Xapian
-  sind GPL), Titelsuche über den Titelindex, keine Volltextsuche. Artikel erscheinen in einem
+  sind GPL), Titelsuche über den Titelindex. **Seit 0.3.0 (Entscheidung 2026-12-01, siehe
+  `docs/volltext.md`):** zusätzlich Volltextsuche über den Xapian-Index der Archive (nur
+  xapian-core, statisch; das Modul steht dadurch unter GPL-3.0-or-later, Launcher und andere
+  Module nicht). Artikel erscheinen in einem
   `iframe` unter einer schmalen Kopfleiste (CSS von Archiv und Oberfläche bleiben getrennt).
   Skripte der Archive sind aus (CSP `script-src 'none'` + `sandbox`); Wikipedia-Artikel bleiben
   ohne sie lesbar. Inhalte bekommen eine CSP, die jeden Abruf außerhalb des Moduls verbietet.

@@ -3,11 +3,15 @@
 //!
 //! Ablauf: Aus der Frage werden Suchbegriffe gewonnen (Namen aus mehreren
 //! großgeschriebenen Wörtern zuerst, dann lange Wörter ohne Füllwörter).
-//! Das Wiki sucht per `GET /api/search?q=…` in den Titeln (FUNKLOCH.md §6).
-//! Von bis zu drei passenden Artikeln holt `funkloch-ki` den Inhalt
-//! (`/inhalt/…` statt `/lesen/…`), nimmt die ersten Absätze als Auszug und
-//! gibt sie dem Sprachmodell mit. Die Artikel erscheinen als Quellen unter
-//! der Antwort.
+//! Das Wiki sucht per `GET /api/search?q=…` (FUNKLOCH.md §6) in den Titeln
+//! und – ab Funkloch Wiki 0.3.0 – im ganzen Text. Zuerst zählen Artikel, deren
+//! Titel genau einem Suchbegriff entspricht. Sind das weniger als drei, sucht
+//! `funkloch-ki` einmal mit den Wörtern der Frage zusammen im Volltext und nimmt
+//! höchstens [`MAX_TEXT_ARTICLES`] weitere Treffer dazu (keine Titel, die nur mit
+//! einem Begriff anfangen). Von den Artikeln holt es den Inhalt
+//! (`/inhalt/…` statt `/lesen/…`), nimmt die ersten Absätze als Auszug (bei
+//! Volltext-Treffern zuerst die Fundstelle) und gibt sie dem Sprachmodell mit.
+//! Die Artikel erscheinen als Quellen unter der Antwort.
 
 use std::io::Read;
 use std::time::Duration;
@@ -16,8 +20,14 @@ use std::time::Duration;
 const MAX_ARTICLES: usize = 3;
 /// Höchstlänge eines Auszugs (Zeichen) – der Kontext ist knapp.
 const MAX_EXCERPT: usize = 1500;
-/// Höchstzahl Suchanfragen je Frage.
+/// Höchstzahl Suchanfragen je Frage (Titel; dazu eine Volltextsuche).
 const MAX_SEARCHES: usize = 4;
+/// Höchstzahl Artikel aus der Volltextsuche (genau passende Titel gehen vor).
+pub const MAX_TEXT_ARTICLES: usize = 2;
+/// Höchstzahl Wörter in der Volltextsuche.
+const MAX_TEXT_WORDS: usize = 6;
+/// Höchstlänge der Fundstelle (Zeichen), die vor den Auszug kommt.
+const MAX_SNIPPET: usize = 400;
 
 /// Ein gefundener Artikel.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,36 +57,82 @@ impl Wiki {
 
     /// Sucht passende Artikel. Fehler (Wiki nicht erreichbar) ergeben eine leere Liste.
     pub fn lookup(&self, question: &str) -> Vec<Article> {
-        let mut found: Vec<(String, String)> = Vec::new();
-        for term in terms(question).into_iter().take(MAX_SEARCHES) {
+        // (Titel, Pfad, Fundstelle bei Volltext-Treffern)
+        let mut found: Vec<(String, String, Option<String>)> = Vec::new();
+        let terms = terms(question);
+        let unreachable = || {
+            eprintln!(
+                "funkloch-ki: Funkloch Wiki unter {} antwortet nicht",
+                self.base
+            );
+            Vec::new()
+        };
+        for term in terms.iter().take(MAX_SEARCHES) {
             if found.len() >= MAX_ARTICLES {
                 break;
             }
-            let Ok(hits) = self.search(&term) else {
-                eprintln!(
-                    "funkloch-ki: Funkloch Wiki unter {} antwortet nicht",
-                    self.base
-                );
-                return Vec::new();
+            let Ok(hits) = self.search(term) else {
+                return unreachable();
             };
-            let wanted = fold(&term);
-            for (title, path) in hits {
+            let wanted = fold(term);
+            for h in hits {
                 if found.len() >= MAX_ARTICLES {
                     break;
                 }
-                let t = fold(&title);
                 // Nur der Artikel mit genau diesem Titel (ggf. mit Klammerzusatz),
                 // nicht alles, was mit dem Begriff anfängt.
+                let t = fold(&h.title);
                 let fits = t == wanted || t.starts_with(&format!("{wanted} ("));
-                if fits && !found.iter().any(|(_, p)| *p == path) {
-                    found.push((title, path));
+                if fits && !found.iter().any(|(_, p, _)| *p == h.url) {
+                    found.push((h.title, h.url, None));
+                }
+            }
+        }
+        // Zu wenig genau passende Titel: einmal im ganzen Text suchen.
+        if found.len() < MAX_ARTICLES {
+            let query = text_query(&terms);
+            if !query.is_empty() {
+                let Ok(hits) = self.search(&query) else {
+                    return unreachable();
+                };
+                let folded: Vec<String> = terms.iter().map(|t| fold(t)).collect();
+                let mut added = 0;
+                for h in hits {
+                    if found.len() >= MAX_ARTICLES || added >= MAX_TEXT_ARTICLES {
+                        break;
+                    }
+                    if found.iter().any(|(_, p, _)| *p == h.url) {
+                        continue;
+                    }
+                    // Titel, die nur mit einem Begriff anfangen („Zugspitzbahn“
+                    // zu „Zugspitze“), sind Titeltreffer, keine Fundstellen.
+                    let t = fold(&h.title);
+                    if folded.iter().any(|w| t.starts_with(w.as_str())) {
+                        continue;
+                    }
+                    let snippet = (!h.snippet.is_empty()).then_some(h.snippet);
+                    found.push((h.title, h.url, snippet));
+                    added += 1;
                 }
             }
         }
         found
             .into_iter()
-            .filter_map(|(title, path)| {
-                let text = self.excerpt(&path)?;
+            .filter_map(|(title, path, snippet)| {
+                let text = match snippet {
+                    // Fundstelle zuerst, dann der Anfang des Artikels.
+                    Some(s) => {
+                        let s: String = s.chars().take(MAX_SNIPPET).collect();
+                        let rest = MAX_EXCERPT.saturating_sub(s.chars().count() + 1);
+                        let start = self.excerpt(&path, rest).unwrap_or_default();
+                        if start.is_empty() {
+                            s
+                        } else {
+                            format!("{s}\n{start}")
+                        }
+                    }
+                    None => self.excerpt(&path, MAX_EXCERPT)?,
+                };
                 Some(Article {
                     title,
                     url: format!("{}{path}", self.base),
@@ -86,8 +142,8 @@ impl Wiki {
             .collect()
     }
 
-    fn search(&self, term: &str) -> Result<Vec<(String, String)>, String> {
-        let url = format!("{}/api/search?limit=5&q={}", self.base, encode(term));
+    fn search(&self, query: &str) -> Result<Vec<Hit>, String> {
+        let url = format!("{}/api/search?limit=5&q={}", self.base, encode(query));
         let resp = self.agent.get(&url).call().map_err(|e| e.to_string())?;
         if resp.status().as_u16() != 200 {
             return Err(format!("Status {}", resp.status()));
@@ -103,9 +159,14 @@ impl Wiki {
             .map(|a| {
                 a.iter()
                     .filter_map(|h| {
-                        let t = h["title"].as_str()?;
-                        let u = h["url"].as_str()?;
-                        u.starts_with('/').then(|| (t.to_string(), u.to_string()))
+                        let title = h["title"].as_str()?.to_string();
+                        let url = h["url"].as_str()?.to_string();
+                        let snippet = h["snippet"].as_str().unwrap_or("").trim().to_string();
+                        url.starts_with('/').then_some(Hit {
+                            title,
+                            url,
+                            snippet,
+                        })
                     })
                     .collect()
             })
@@ -113,7 +174,7 @@ impl Wiki {
     }
 
     /// Erste Absätze eines Artikels als Klartext.
-    fn excerpt(&self, read_path: &str) -> Option<String> {
+    fn excerpt(&self, read_path: &str, max: usize) -> Option<String> {
         // /lesen/<archiv>/<pfad> zeigt Kopfleiste + Rahmen; den Inhalt gibt es
         // unter /inhalt/<archiv>/<pfad> (gilt auch mit Pfadpräfix davor).
         let content = read_path.replacen("/lesen/", "/inhalt/", 1);
@@ -131,9 +192,32 @@ impl Wiki {
             .take(4 * 1024 * 1024)
             .read_to_string(&mut html)
             .ok()?;
-        let text = paragraphs(&html, MAX_EXCERPT);
+        let text = paragraphs(&html, max);
         (!text.is_empty()).then_some(text)
     }
+}
+
+/// Ein Treffer aus `/api/search`.
+struct Hit {
+    title: String,
+    url: String,
+    snippet: String,
+}
+
+/// Volltextsuche aus den Begriffen der Frage: einzelne Wörter (Namen aus
+/// mehreren Wörtern sind schon in ihren Einzelwörtern), höchstens
+/// [`MAX_TEXT_WORDS`].
+fn text_query(terms: &[String]) -> String {
+    let mut words: Vec<&str> = Vec::new();
+    for t in terms {
+        for w in t.split_whitespace() {
+            if !words.iter().any(|x| x.eq_ignore_ascii_case(w)) {
+                words.push(w);
+            }
+        }
+    }
+    words.truncate(MAX_TEXT_WORDS);
+    words.join(" ")
 }
 
 /// Zusatz für den Systemprompt.
@@ -486,6 +570,131 @@ mod tests {
     fn encodes_query() {
         assert_eq!(encode("Konrad Adenauer"), "Konrad%20Adenauer");
         assert_eq!(encode("Wärme&x"), "W%C3%A4rme%26x");
+    }
+
+    /// Schein-Wiki mit festen Antworten je Suchanfrage (`q=` kodiert) bzw. Pfad.
+    fn fake_wiki(routes: Vec<(&'static str, String)>) -> u16 {
+        let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Write};
+            for mut c in l.incoming().flatten() {
+                let mut first = String::new();
+                let mut r = BufReader::new(c.try_clone().unwrap());
+                r.read_line(&mut first).unwrap();
+                loop {
+                    let mut x = String::new();
+                    r.read_line(&mut x).unwrap();
+                    if x == "\r\n" || x.is_empty() {
+                        break;
+                    }
+                }
+                let path = first.split(' ').nth(1).unwrap().to_string();
+                let key = match path.split_once("q=") {
+                    Some((_, q)) if path.starts_with("/api/search") => q.to_string(),
+                    _ => path.clone(),
+                };
+                let body = routes
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, b)| b.clone())
+                    .unwrap_or_else(|| {
+                        if path.starts_with("/api/search") {
+                            "[]".into()
+                        } else {
+                            String::new()
+                        }
+                    });
+                let status = if body.is_empty() {
+                    "404 Not Found"
+                } else {
+                    "200 OK"
+                };
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        port
+    }
+
+    /// Kein genau passender Titel für alles: Volltext-Treffer ergänzen, aber
+    /// genau passende Titel zuerst, höchstens zwei aus dem Volltext, keine
+    /// Titel, die nur mit einem Begriff anfangen; Fundstelle vor dem Auszug.
+    #[test]
+    fn uses_full_text_hits_when_titles_do_not_fit() {
+        let hit = |t: &str, s: &str, u: &str| {
+            format!("{{\"title\":\"{t}\",\"snippet\":\"{s}\",\"url\":\"{u}\"}}")
+        };
+        let text_hits = format!(
+            "[{},{},{},{},{}]",
+            hit("Photosynthese", "x", "/lesen/wp/Photosynthese"),
+            hit(
+                "Chlorophyllmangel",
+                "… Chlorophyll …",
+                "/lesen/wp/Chlorophyllmangel"
+            ),
+            hit(
+                "Blatt (Pflanze)",
+                "… im Blatt wird das Chlorophyll für die Photosynthese gebraucht …",
+                "/lesen/wp/Blatt"
+            ),
+            hit(
+                "Rotalgen",
+                "… Rotalgen enthalten Chlorophyll a …",
+                "/lesen/wp/Rotalgen"
+            ),
+            hit(
+                "Moose",
+                "… Moose betreiben Photosynthese …",
+                "/lesen/wp/Moose"
+            ),
+        );
+        let port = fake_wiki(vec![
+            (
+                "Photosynthese",
+                format!(
+                    "[{}]",
+                    hit("Photosynthese", "Wikipedia", "/lesen/wp/Photosynthese")
+                ),
+            ),
+            (
+                "Photosynthese%20Chlorophyll%20Pflanzen%20betreiben",
+                text_hits,
+            ),
+            (
+                "/inhalt/wp/Photosynthese",
+                "<p>Photosynthese ist die Erzeugung von Biomasse mit Licht.</p>".into(),
+            ),
+            (
+                "/inhalt/wp/Blatt",
+                "<p>Das Blatt ist ein Organ der Pflanzen, meist flach und grün gefärbt.</p>".into(),
+            ),
+            (
+                "/inhalt/wp/Rotalgen",
+                "<p>Rotalgen sind eine große Gruppe von Algen, meist im Meer lebend.</p>".into(),
+            ),
+        ]);
+        let w = Wiki::new(&format!("http://127.0.0.1:{port}")).unwrap();
+        let a = w.lookup("Welche Pflanzen betreiben Photosynthese mit Chlorophyll?");
+        let titles: Vec<&str> = a.iter().map(|x| x.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Photosynthese", "Blatt (Pflanze)", "Rotalgen"],
+            "{a:?}"
+        );
+        assert!(a[0].text.starts_with("Photosynthese ist"));
+        assert!(a[1].text.starts_with("… im Blatt wird das Chlorophyll"));
+        assert!(a[1].text.contains("Das Blatt ist ein Organ der Pflanzen"));
+        for x in &a {
+            assert!(x.text.chars().count() <= MAX_EXCERPT + 1, "{}", x.title);
+        }
+        assert_eq!(
+            text_query(&terms("Wer war Konrad Adenauer?")),
+            "Konrad Adenauer"
+        );
     }
 
     /// Kleines Schein-Wiki: Suche und Inhalt.

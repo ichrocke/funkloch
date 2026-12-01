@@ -9,8 +9,10 @@
 # derselben Modulversion in Umlauf kommen, vergleicht dieses Skript mit dem
 # letzten Release-Tag (Standard: der jüngste Tag v*, der nicht auf HEAD zeigt):
 #
-#   FEHLER  Dateien des Moduls geändert (crates/<modul>/, i18n/<kurz>.*.ftl und
-#           der Ordner seines eigenen Paketierskripts, z. B. packaging/ki/),
+#   FEHLER  Dateien des Moduls geändert (crates/<modul>/, i18n/<kurz>.*.ftl,
+#           der Ordner seines eigenen Paketierskripts, z. B. packaging/ki/, und
+#           die „weiteren Ordner“ aus [package.metadata.funkloch] weitere_ordner,
+#           z. B. crates/funkloch-xapian bei Funkloch Wiki),
 #           Modulversion aber gleich geblieben.
 #   WARNUNG funkloch-core oder design/theme.toml geändert (stecken in jedem
 #           Programm). Das erzwingt keine Erhöhung, weil sonst fast jede
@@ -82,6 +84,8 @@ while IFS='|' read -r modul kurz name _ _ _ skript _; do
   # gehört zum Inhalt des Moduls.
   extra=""
   [ "$skript" = "-" ] || extra="$(dirname "$skript")"
+  # Weitere Ordner, die ins Programm eingehen (z. B. crates/funkloch-xapian).
+  extra="$extra $("$info" "$modul" weitere_ordner)"
   # shellcheck disable=SC2086
   geaendert="$(git diff --name-only "$tag" -- "crates/$modul" "i18n/$kurz.*.ftl" $extra | sort -u)"
   if [ -z "$geaendert" ]; then

@@ -19,8 +19,8 @@ size-tb = { $value } TB
 
 ## Kopfleiste
 
-search-label = Titel suchen
-search-placeholder = Titel suchen
+search-label = Im Wiki suchen
+search-placeholder = Suchen
 search-button = Suchen
 search-suggestions = Vorschläge
 nav-overview = Übersicht
@@ -29,7 +29,7 @@ nav-overview-hint = Zurück zur Übersicht
 ## Startseite
 
 home-title = Deine Archive
-home-intro = Wähle ein Archiv oder suche oben nach einem Titel. Alles kommt von diesem Gerät, auch ohne Internet.
+home-intro = Wähle ein Archiv oder suche oben nach einem Begriff. Alles kommt von diesem Gerät, auch ohne Internet.
 home-empty = Es ist noch kein Inhalt geladen.
 home-empty-hint = Installiere im Funkloch-Launcher unter „Katalog“ ein Inhaltspaket, zum Beispiel Wikipedia. Starte Funkloch Wiki danach neu.
 book-open = Hauptseite
@@ -40,6 +40,8 @@ book-license = Lizenz: { $license }
 book-license-unknown = Lizenz: siehe Angaben im Archiv
 book-attribution-wikimedia = Inhalte: { $project }-Autorinnen und -Autoren
 book-source = Quelle: { $source }
+book-fulltext = Suche im ganzen Text
+book-fulltext-broken = Suchindex nicht lesbar
 book-failed-title = Nicht lesbar
 book-failed = „{ $file }“: { $reason }
 
@@ -53,7 +55,21 @@ search-count = { $count ->
     }
 search-count-many = Viele Titel beginnen mit „{ $query }“. Hier sind die ersten { $count }.
 search-more = Gib mehr Buchstaben ein, dann wird die Liste kürzer.
-search-hint = Gesucht wird in den Anfängen der Artikeltitel. Eine Suche im ganzen Text gibt es noch nicht.
+search-hint = Gesucht wird in den Anfängen der Artikeltitel. Für die Suche im ganzen Text fehlt diesem Archiv der Suchindex.
+search-hint-titles-only = Gesucht wird in den Anfängen der Artikeltitel.
+search-hint-not-built-in = Gesucht wird in den Anfängen der Artikeltitel. Die Suche im ganzen Text ist in dieser Ausgabe von Funkloch Wiki nicht enthalten.
+search-hint-index-broken = Gesucht wird in den Anfängen der Artikeltitel. Der Suchindex des Archivs lässt sich nicht lesen. Lade das Archiv im Katalog neu.
+search-hint-fulltext = Groß- und Kleinschreibung ist egal. Gefunden werden auch andere Formen eines Wortes, zum Beispiel „Haus“ und „Häuser“.
+search-section-titles = Artikel mit diesem Titel
+search-all-titles = Alle Titel, die so beginnen
+search-section-text = Im Text gefunden
+search-text-count = Etwa { $count } Artikel passen.
+search-text-none = Kein Artikel enthält „{ $query }“.
+search-text-partial = Kein Artikel enthält alle Wörter. Hier sind Artikel mit einigen davon.
+search-text-failed = In einem Archiv ging die Suche im Text schief. Treffer daraus fehlen.
+search-previous = Vorige Treffer
+search-next = Weitere Treffer
+search-pages = Seiten
 search-empty-query = Gib oben einen Titel ein.
 search-redirect = weiter zu „{ $target }“
 search-redirect-short = → { $target }
@@ -79,6 +95,18 @@ back-home = Zur Übersicht
 ## Fuß
 
 footer-local = Funkloch Wiki { $version } · läuft auf diesem Gerät, ohne Internet
+footer-license = Lizenz: GPL
+
+## Lizenzseite
+
+license-title = Lizenz
+license-lead = Funkloch Wiki ist freie Software unter der GNU General Public License, Version 3 oder neuer (GPL-3.0-or-later).
+license-why = Warum GPL? Für die Suche im ganzen Text liest Funkloch Wiki den Suchindex der Kiwix-Archive. Den kann nur die Bibliothek Xapian lesen (hier Version { $xapian }), und Xapian steht unter der GPL. Ein Programm mit Xapian darf deshalb nur unter der GPL weitergegeben werden.
+license-own-code = Der eigene Quellcode von Funkloch Wiki steht zusätzlich unter MIT oder Apache-2.0. Der Launcher und die anderen Funkloch-Module enthalten kein Xapian und bleiben unter MIT oder Apache-2.0.
+license-source = Den vollständigen Quellcode gibt es kostenlos unter github.com/ichrocke/funkloch (Funkloch Wiki { $version }, Stand { $commit }), die Quellen von Xapian liegen dort in crates/funkloch-xapian/vendor. Die Datei QUELLCODE.txt neben dem Programm nennt dasselbe.
+license-others = Die Lizenztexte aller eingebauten Bibliotheken stehen in THIRD-PARTY-LICENSES.txt neben dem Programm. Die Inhalte der Archive haben eigene Lizenzen (siehe Übersicht).
+license-gpl-text = Text der GPL lesen
+license-lead-no-xapian = Diese Ausgabe von Funkloch Wiki enthält Xapian nicht (keine Suche im ganzen Text) und steht unter MIT oder Apache-2.0.
 
 ## Fehler beim Lesen eines Archivs
 

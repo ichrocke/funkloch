@@ -84,7 +84,7 @@
       if (q.length < 2) { close(); return; }
       var mine = ++ticket;
       timer = setTimeout(function () {
-        fetch(base + '/api/search?limit=20&q=' + encodeURIComponent(q))
+        fetch(base + '/api/search?nur=titel&limit=20&q=' + encodeURIComponent(q))
           .then(function (r) { return r.ok ? r.json() : []; })
           .then(function (hits) {
             // Nur anzeigen, wenn das Feld noch aktiv ist und der Text noch stimmt.

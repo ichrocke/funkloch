@@ -27,7 +27,7 @@ Die Kartendaten stehen unter der ODbL 1.0 (© OpenStreetMap-Mitwirkende); die Na
 2. Dazu ein Inhaltspaket installieren, zum Beispiel **„Wikipedia Deutsch – Probe“** (136 MB, zum Ausprobieren) oder **„Wikipedia Deutsch – Wichtigste Artikel (ohne Bilder)“** (1,3 GB, empfohlen). Die Pakete kommen direkt von Kiwix (download.kiwix.org).
 3. In der **Bibliothek** bei Funkloch Wiki auf **Starten** klicken. Die Seite öffnet sich in deinem Browser.
 
-Oben gibt es ein Suchfeld: Es findet Artikel, deren Titel mit dem Eingegebenen beginnt (Groß- und Kleinschreibung egal). Eine Suche im ganzen Text gibt es noch nicht. Die Wikipedia-Inhalte stehen unter CC BY-SA 4.0 (Wikipedia-Autorinnen und -Autoren); der Hinweis steht unter jedem Artikel. Funkloch Wiki lädt beim Lesen nichts aus dem Internet.
+Oben gibt es ein Suchfeld: Beim Tippen schlägt es Artikel vor, deren Titel mit dem Eingegebenen beginnt. Nach „Suchen“ zeigt es die passenden Titel und darunter Artikel, in deren Text die Wörter vorkommen, mit einem kurzen Auszug (Groß- und Kleinschreibung egal, auch andere Wortformen wie „Haus“ und „Häuser“). Die Suche im ganzen Text nutzt den Suchindex, den die Kiwix-Archive mitbringen; Archive ohne Index (z. B. das Notfall-Paket) werden nach Titeln durchsucht. Die Wikipedia-Inhalte stehen unter CC BY-SA 4.0 (Wikipedia-Autorinnen und -Autoren); der Hinweis steht unter jedem Artikel. Funkloch Wiki lädt beim Lesen nichts aus dem Internet.
 
 ## Notfall-Paket (Entwurf)
 
@@ -173,6 +173,8 @@ Es muss ein Release-Build sein (der Entwicklungsschlüssel ist dort nicht vertra
 ## Lizenz
 
 Der Code steht unter **MIT OR Apache-2.0**. Du kannst Dir eine der beiden Lizenzen aussuchen, siehe [LICENSE-MIT](LICENSE-MIT) und [LICENSE-APACHE](LICENSE-APACHE).
+
+**Ausnahme: Funkloch Wiki steht unter der GPL** (GPL-3.0-or-later, siehe [LICENSE-GPL](LICENSE-GPL)). Für die Suche im ganzen Text liest es den Suchindex der Kiwix-Archive, und den kann nur die Bibliothek [Xapian](https://xapian.org) lesen, die unter der GPL steht. Ein Programm mit Xapian darf nur unter der GPL weitergegeben werden; weil darin auch Bibliotheken unter Apache-2.0 stecken, ist es Version 3. Der eigene Quellcode von Funkloch Wiki (`crates/funkloch-wiki`) steht zusätzlich unter MIT OR Apache-2.0 und lässt sich ohne Xapian weiterverwenden (`--no-default-features`); `crates/funkloch-xapian` (die Anbindung samt Xapian-Quellen) steht unter GPL-2.0-or-later. Der Launcher startet Funkloch Wiki als eigenes Programm und spricht nur über HTTP mit ihm; Launcher und alle anderen Module bleiben deshalb unter MIT OR Apache-2.0. Wo es den Quellcode zu einem Release gibt, steht in `QUELLCODE.txt` im Archiv von Funkloch Wiki. Einzelheiten: [docs/volltext.md](docs/volltext.md).
 
 Die Texte des Notfall-Pakets in `inhalte/notfall/` stehen unter CC BY 4.0 (siehe [inhalte/notfall/LIZENZ.md](inhalte/notfall/LIZENZ.md)). Andere Inhalte, die über Funkloch geladen werden, haben eigene Lizenzen und sind nicht Teil dieses Repositories, zum Beispiel Wikipedia (CC BY-SA 4.0) und OpenStreetMap (ODbL). Die nötige Namensnennung zeigt Funkloch bei den jeweiligen Paketen an. Die Lizenztexte der Bibliotheken, die in den Programmen stecken, liegen jedem Download als `THIRD-PARTY-LICENSES.txt` bei.
 

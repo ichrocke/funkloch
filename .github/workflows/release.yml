@@ -39,6 +39,11 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Funkloch Wiki nie ohne Volltextsuche ausliefern (crates/funkloch-xapian/build.rs).
+  FUNKLOCH_XAPIAN_PFLICHT: "1"
+  # macOS: Mindestversion wie in packaging/macos/Info.plist (LSMinimumSystemVersion),
+  # für Rust und für C/C++ (Xapian, über das cc-Crate). arm64 beginnt ohnehin bei 11.0.
+  MACOSX_DEPLOYMENT_TARGET: "10.13"
 
 jobs:
   version:
@@ -161,6 +166,37 @@ jobs:
 
       # Bewusst ohne Build-Cache: Release-Builds sollen nichts aus anderen Läufen übernehmen.
 
+      # Volltextsuche (Funkloch Wiki): Xapian unter Windows vorab mit MSVC
+      # bauen (configure über MSYS2, wie von Xapian dokumentiert), siehe
+      # packaging/xapian/windows-bauen.sh und docs/volltext.md. Schlägt das
+      # fehl, steht die Ursache im Schritt „Xapian bauen (Windows)“.
+      - name: MSVC-Umgebung (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # Im Release ohne Cache: Xapian wird jedes Mal aus den Quellen gebaut.
+      - name: MSYS2 (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: false
+          install: make diffutils
+          path-type: inherit
+
+      - name: Xapian bauen (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: packaging/xapian/windows-bauen.sh xapian-msvc
+
+      - name: Xapian einbinden (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "FUNKLOCH_XAPIAN_DIR=$GITHUB_WORKSPACE/xapian-msvc" >> "$GITHUB_ENV"
+
       - uses: actions/download-artifact@v4
         with:
           name: licenses
@@ -175,8 +211,21 @@ jobs:
         shell: bash
         run: |
           . packaging/module/liste.sh
-          # shellcheck disable=SC2086
-          cargo build --release --locked -p funkloch-launcher $MODUL_P --target ${{ matrix.target }}
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            # Funkloch Wiki enthält Xapian (C++, mit -MT gebaut) und braucht
+            # deshalb die statische C-Laufzeit; Launcher und übrige Module
+            # bleiben wie bisher. Eigener Zielordner, damit nichts vermischt wird.
+            P="$(echo " $MODUL_P " | sed 's/ -p funkloch-wiki / /')"
+            # shellcheck disable=SC2086
+            cargo build --release --locked -p funkloch-launcher $P --target ${{ matrix.target }}
+            CARGO_TARGET_DIR=target/wiki-crt-static RUSTFLAGS="-C target-feature=+crt-static" \
+              cargo build --release --locked -p funkloch-wiki --target ${{ matrix.target }}
+            cp target/wiki-crt-static/${{ matrix.target }}/release/funkloch-wiki.exe \
+              target/${{ matrix.target }}/release/
+          else
+            # shellcheck disable=SC2086
+            cargo build --release --locked -p funkloch-launcher $MODUL_P --target ${{ matrix.target }}
+          fi
 
       - name: Zweites Ziel bauen (macOS Intel)
         if: matrix.platform == 'macos-universal'
@@ -223,6 +272,14 @@ jobs:
           for b in $bins; do
             echo "$b: $(objdump -T "$b" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
           done
+          # Funkloch Wiki: Xapian und libstdc++ statisch → keine libstdc++.so nötig.
+          wiki="target/${{ matrix.target }}/release/funkloch-wiki"
+          echo "Dynamische Abhängigkeiten von funkloch-wiki:"
+          objdump -p "$wiki" | grep NEEDED
+          if objdump -p "$wiki" | grep -q 'NEEDED.*libstdc++'; then
+            echo "::error::funkloch-wiki hängt an libstdc++.so – libstdc++ sollte statisch gelinkt sein"
+            exit 1
+          fi
 
       - name: Packen (macOS, Funkloch.app)
         if: runner.os == 'macOS'
@@ -279,6 +336,12 @@ jobs:
           cp licenses/THIRD-PARTY-funkloch-launcher.txt stage/THIRD-PARTY-LICENSES.txt
           (cd stage && 7z a -tzip ../dist/funkloch-windows-x86_64.zip \
             funkloch.exe LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt)
+          # Funkloch Wiki darf keine C++-Laufzeit-DLL brauchen (Xapian mit -MT).
+          dumpbin -nologo -dependents "target/${{ matrix.target }}/release/funkloch-wiki.exe"
+          if dumpbin -nologo -dependents "target/${{ matrix.target }}/release/funkloch-wiki.exe" | grep -iE 'msvcp|vcruntime'; then
+            echo "::error::funkloch-wiki.exe braucht eine Visual-C++-Laufzeit-DLL"
+            exit 1
+          fi
           . packaging/module/liste.sh
           eval "$VERSIONEN"
           export MODUL_META=meta
@@ -380,7 +443,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           . packaging/module/liste.sh
-          # shellcheck disable=SC2046
+          # „…“ im Text der Release-Notiz sind gewollte deutsche Anführungszeichen.
+          # shellcheck disable=SC2046,SC1111
           gh release create "$TAG" \
             --verify-tag \
             --title "Funkloch $VERSION" \

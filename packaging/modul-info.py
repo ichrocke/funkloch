@@ -21,6 +21,11 @@ Version von Hand eingetragen wird.
       zusätzliche Schlüssel für module.toml aus `[package.metadata.funkloch]`:
       `needs_packs = false` (Standard true) und `data_dir = true` (Standard
       false); Standardwerte werden weggelassen
+  packaging/modul-info.py <crate> weitere_ordner
+      zusätzliche Ordner, die zum Inhalt des Moduls zählen (aus
+      `[package.metadata.funkloch] weitere_ordner`, z. B. crates/funkloch-xapian
+      bei funkloch-wiki), mit Leerzeichen getrennt; leer, wenn keine – für
+      scripts/versionen-pruefen.sh
   packaging/modul-info.py --freigabe-dir <ordner>
       schreibt <ordner>/<crate>.freigabe.toml und <ordner>/<crate>.felder.toml
       für jedes Modul (leere Datei, wenn nichts zu schreiben ist) – für
@@ -222,6 +227,18 @@ def main(argv):
         if argv[0] not in MODULE or argv[0] not in pakete:
             fehler("unbekanntes Modul: %s" % argv[0])
         sys.stdout.write(felder_abschnitt(pakete[argv[0]], argv[0]))
+    elif len(argv) == 2 and argv[1] == "weitere_ordner":
+        pakete = cargo_metadata()
+        if argv[0] not in MODULE or argv[0] not in pakete:
+            fehler("unbekanntes Modul: %s" % argv[0])
+        meta = (pakete[argv[0]].get("metadata") or {}).get("funkloch") or {}
+        ordner = meta.get("weitere_ordner") or []
+        if not isinstance(ordner, list) or not all(
+            isinstance(o, str) and re.match(r"^[A-Za-z0-9_./-]+$", o) and ".." not in o
+            for o in ordner
+        ):
+            fehler("%s: weitere_ordner muss eine Liste von Pfaden sein" % argv[0])
+        print(" ".join(ordner))
     elif len(argv) == 3 and argv[0] == "--bei":
         if argv[2] not in PFADE:
             fehler("unbekanntes Crate: %s" % argv[2])

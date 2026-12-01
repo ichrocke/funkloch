@@ -1,7 +1,9 @@
 //! Der lokale HTTP-Server (FUNKLOCH.md §6).
 //!
 //! Adressen:
-//! - `/` Startseite, `/suche?q=` Trefferliste, `/zufall[?archiv=]` Zufallsartikel
+//! - `/` Startseite, `/suche?q=` Trefferliste (Titel und Volltext, `seite=`
+//!   blättert, `nur=titel` nur Titel), `/zufall[?archiv=]` Zufallsartikel,
+//!   `/lizenz` Lizenz und Quellcode
 //! - `/lesen/<archiv>/<pfad>` Artikelansicht (Kopfleiste + Rahmen)
 //! - `/inhalt/<archiv>/<pfad>` Inhalt aus dem Archiv (HTML, Bilder, CSS …)
 //! - `/health`, `/api/search?q=` (JSON), `/_/…` eigene, eingebettete Dateien
@@ -13,11 +15,14 @@
 use std::io::Read;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use funkloch_core::i18n::{Arg, Localizer};
 
 use crate::library::{Book, Library};
-use crate::pages::{self, Hit, VERSION};
+use crate::pages::{self, Hit, TextHitView, TextPage, TEXT_PER_PAGE, VERSION};
+use crate::snippet;
+use crate::volltext;
 use crate::web::{self, encode_path, RangeResult};
 use crate::zim::{Blob, Dirent, MAX_SEARCH_RESULTS};
 
@@ -25,6 +30,8 @@ use crate::zim::{Blob, Dirent, MAX_SEARCH_RESULTS};
 const WIKI_CSS: &str = include_str!("../assets/wiki.css");
 const WIKI_JS: &str = include_str!("../assets/wiki.js");
 const ICON_SVG: &[u8] = include_bytes!("../../../packaging/icon/funkloch.svg");
+/// GPL-Text (Funkloch Wiki steht wegen Xapian unter GPL-3.0-or-later).
+const LICENSE_GPL: &str = include_str!("../../../LICENSE-GPL");
 
 /// Content-Security-Policy der eigenen Seiten.
 pub const CSP_UI: &str = "default-src 'none'; style-src 'self'; script-src 'self'; \
@@ -42,6 +49,14 @@ frame-ancestors 'self'";
 const RESULTS_PER_PAGE: usize = MAX_SEARCH_RESULTS;
 /// Größte Anfrage-Länge, die ausgewertet wird.
 const MAX_QUERY_CHARS: usize = 200;
+/// Titel-Treffer über den Volltext-Treffern.
+const TITLES_ABOVE_TEXT: usize = 8;
+/// Weiter blättern als bis Seite … geht nicht (begrenzt den Aufwand).
+const MAX_TEXT_PAGE: usize = 25;
+/// Zeit für die Suche im Index (je Archiv); danach die bis dahin besten Treffer.
+const INDEX_TIME_LIMIT: Duration = Duration::from_millis(800);
+/// Zeit für Textauszüge je Anfrage; danach Treffer ohne Auszug.
+const SNIPPET_BUDGET: Duration = Duration::from_millis(1500);
 
 /// Eine Anfrage – unabhängig von der HTTP-Bibliothek (für Tests).
 #[derive(Debug, Default, Clone)]
@@ -261,6 +276,10 @@ impl App {
             "/suche" => self.search_page(query),
             "/api/search" => self.api_search(query),
             "/zufall" => self.random(query),
+            "/lizenz" => Reply::html(200, pages::license(self.loc(), &self.base)),
+            "/_/LICENSE-GPL.txt" => {
+                static_file("text/plain; charset=utf-8", LICENSE_GPL.as_bytes().to_vec())
+            }
             "/_/theme.css" => static_file(
                 "text/css; charset=utf-8",
                 self.theme_css.as_bytes().to_vec(),
@@ -457,7 +476,7 @@ impl App {
     /// Sucht in allen Archiven (oder in einem). Liefert Treffer und „es gibt mehr“.
     fn search(&self, q: &str, only: Option<&str>, limit: usize) -> (Vec<Hit<'_>>, bool) {
         let q: String = q.chars().take(MAX_QUERY_CHARS).collect();
-        let mut hits = Vec::new();
+        let mut groups: Vec<(u64, Vec<Hit<'_>>)> = Vec::new();
         let mut more = false;
         for book in self
             .lib
@@ -468,23 +487,27 @@ impl App {
             match book.archive.title_search(&q, limit) {
                 Ok(found) => {
                     more |= found.len() >= limit;
+                    let mut group = Vec::new();
                     for hit in found {
                         let url = match book.archive.dirent(hit.index) {
                             Ok(d) => self.reader_url(book, &d),
                             Err(_) => continue,
                         };
-                        hits.push(Hit { book, hit, url });
+                        group.push(Hit { book, hit, url });
                     }
+                    let size = book
+                        .articles
+                        .unwrap_or_else(|| u64::from(book.archive.entry_count()));
+                    groups.push((size, group));
                 }
                 Err(e) => log(&format!("search in {}: {e}", book.id)),
             }
         }
-        // Genaue Treffer zuerst, dann alphabetisch; Archive mischen sich.
-        hits.sort_by(|a, b| {
-            b.hit
-                .exact
-                .cmp(&a.hit.exact)
-                .then_with(|| a.hit.title.to_lowercase().cmp(&b.hit.title.to_lowercase()))
+        // Kleine Archive zuerst (z. B. 38 Notfall-Seiten neben Wikipedia), dann
+        // abwechselnd je Archiv – sonst gehen sie alphabetisch gemischt unter.
+        groups.sort_by_key(|(size, _)| *size);
+        let mut hits = interleave(groups.into_iter().map(|(_, g)| g).collect(), |h| {
+            h.hit.exact
         });
         if hits.len() > limit {
             hits.truncate(limit);
@@ -493,10 +516,118 @@ impl App {
         (hits, more)
     }
 
+    /// Volltextsuche in allen Archiven mit Index (oder in einem). `None`:
+    /// kein Archiv hat einen benutzbaren Index.
+    fn text_search(
+        &self,
+        q: &str,
+        only: Option<&str>,
+        offset: usize,
+        count: usize,
+        snippet_budget: Duration,
+    ) -> Option<TextPage<'_>> {
+        let books: Vec<&Book> = self
+            .lib
+            .books
+            .iter()
+            .filter(|b| only.is_none_or(|id| b.id == id))
+            .filter(|b| b.fulltext().is_some())
+            .collect();
+        if books.is_empty() {
+            return None;
+        }
+        let q: String = q.chars().take(MAX_QUERY_CHARS).collect();
+        let started = Instant::now();
+        let want = u32::try_from(offset + count + 1).unwrap_or(u32::MAX);
+        let mut page = TextPage::default();
+        let mut found = Vec::new();
+        let mut all_partial = true;
+        for book in books {
+            let Some(index) = book.fulltext() else {
+                continue;
+            };
+            match index.search(&q, 0, want, INDEX_TIME_LIMIT) {
+                Ok(r) => {
+                    page.estimate += r.estimate;
+                    if !r.hits.is_empty() {
+                        all_partial &= r.partial;
+                    }
+                    for t in r.terms {
+                        if !page.terms.contains(&t) {
+                            page.terms.push(t);
+                        }
+                    }
+                    found.extend(r.hits.into_iter().map(|h| (book, h, r.partial)));
+                }
+                Err(e) => {
+                    log(&format!("full text search in {}: {e}", book.id));
+                    page.failed = true;
+                }
+            }
+        }
+        // Treffer mit allen Wörtern zuerst, dann nach Gewicht (Archive gemischt).
+        found.sort_by(|a, b| {
+            a.2.cmp(&b.2)
+                .then_with(|| b.1.weight.total_cmp(&a.1.weight))
+        });
+        page.partial = !found.is_empty() && all_partial;
+        page.more = found.len() > offset + count;
+        for (book, hit, _) in found.into_iter().skip(offset).take(count) {
+            let Some(d) = volltext::entry_for(&book.archive, &hit.data) else {
+                continue;
+            };
+            let snippet = if started.elapsed() < snippet_budget {
+                self.snippet(book, &d, &page.terms)
+            } else {
+                Vec::new()
+            };
+            page.hits.push(TextHitView {
+                book,
+                title: d.title.clone(),
+                url: self.reader_url(book, &d),
+                snippet,
+            });
+        }
+        Some(page)
+    }
+
+    /// Textauszug aus dem Artikel (begrenzt; leer, wenn nicht lesbar).
+    fn snippet(&self, book: &Book, d: &Dirent, terms: &[String]) -> Vec<snippet::Piece> {
+        if !book.archive.mime(d).starts_with("text/html") {
+            return Vec::new();
+        }
+        let Ok(blob) = book.archive.content(d) else {
+            return Vec::new();
+        };
+        let mut html = Vec::new();
+        let len = blob.len().min(snippet::MAX_HTML_BYTES as u64);
+        if blob.reader(0, len).read_to_end(&mut html).is_err() {
+            return Vec::new();
+        }
+        // Erst nur Fließtext (ohne Infobox); steht dort kein Suchwort, alles.
+        let prose = snippet::html_to_text(&html, snippet::MAX_TEXT_CHARS, true);
+        let pieces = snippet::excerpt(&prose, terms, snippet::EXCERPT_CHARS);
+        if pieces.iter().any(|p| p.hit) {
+            return pieces;
+        }
+        let all = snippet::html_to_text(&html, snippet::MAX_TEXT_CHARS, false);
+        let full = snippet::excerpt(&all, terms, snippet::EXCERPT_CHARS);
+        if full.iter().any(|p| p.hit) || pieces.is_empty() {
+            full
+        } else {
+            pieces
+        }
+    }
+
     fn search_page(&self, query: &str) -> Reply {
         let q = web::query_param(query, "q").unwrap_or_default();
         let q = q.trim();
         let only = web::query_param(query, "archiv");
+        let titles_only = web::query_param(query, "nur").as_deref() == Some("titel");
+        let page_no = web::query_param(query, "seite")
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(1)
+            .clamp(1, MAX_TEXT_PAGE);
         let (hits, more) = self.search(q, only.as_deref(), RESULTS_PER_PAGE);
         // Wie bei Wikipedia: Passt ein Titel genau, gleich dorthin.
         if web::query_param(query, "liste").is_none() {
@@ -504,42 +635,134 @@ impl App {
                 return Reply::redirect(&h.url);
             }
         }
-        Reply::html(
-            200,
-            pages::results(
+        let text = if titles_only || q.is_empty() {
+            None
+        } else {
+            self.text_search(
+                q,
+                only.as_deref(),
+                (page_no - 1) * TEXT_PER_PAGE,
+                TEXT_PER_PAGE,
+                SNIPPET_BUDGET,
+            )
+        };
+        let multi = self.lib.books.len() > 1;
+        let html = match text {
+            Some(text) => {
+                let more_titles = more || hits.len() > TITLES_ABOVE_TEXT;
+                let titles: &[Hit<'_>] = if page_no == 1 {
+                    &hits[..hits.len().min(TITLES_ABOVE_TEXT)]
+                } else {
+                    &[]
+                };
+                pages::results_fulltext(
+                    self.loc(),
+                    &self.base,
+                    &pages::FulltextView {
+                        query: q,
+                        only: only.as_deref(),
+                        titles,
+                        more_titles,
+                        text: &text,
+                        page: page_no,
+                        last_page: page_no >= MAX_TEXT_PAGE,
+                        multi,
+                    },
+                )
+            }
+            None => pages::results(
                 self.loc(),
                 &self.base,
                 q,
                 &hits,
                 more,
-                self.lib.books.len() > 1,
+                multi,
+                self.fulltext_hint(titles_only),
             ),
-        )
+        };
+        Reply::html(200, html)
+    }
+
+    /// Hinweis unter der reinen Titelliste: warum es keine Volltextsuche gibt.
+    fn fulltext_hint(&self, titles_only: bool) -> &'static str {
+        if titles_only {
+            "search-hint-titles-only"
+        } else if self
+            .lib
+            .books
+            .iter()
+            .any(|b| matches!(b.fulltext, volltext::State::NotBuiltIn))
+        {
+            "search-hint-not-built-in"
+        } else if self
+            .lib
+            .books
+            .iter()
+            .any(|b| matches!(b.fulltext, volltext::State::Broken(_)))
+        {
+            "search-hint-index-broken"
+        } else {
+            "search-hint"
+        }
     }
 
     fn api_search(&self, query: &str) -> Reply {
         let q = web::query_param(query, "q").unwrap_or_default();
+        let q = q.trim();
         let limit = web::query_param(query, "limit")
             .and_then(|l| l.parse::<usize>().ok())
             .unwrap_or(20)
             .clamp(1, MAX_SEARCH_RESULTS);
-        let (hits, _) = self.search(q.trim(), None, limit);
-        let list: Vec<serde_json::Value> = hits
-            .iter()
-            .map(|h| {
-                let snippet = match &h.hit.redirect_to {
-                    Some(t) => self
-                        .loc()
-                        .tr_args("search-redirect", &[("target", Arg::from(t))]),
-                    None => h.book.title.clone(),
-                };
-                serde_json::json!({
-                    "title": h.hit.title,
-                    "snippet": snippet,
-                    // Pfad ohne Rechner (beginnt mit --base-path): stimmt direkt
-                    // und hinter einem Proxy, der das Präfix entfernt.
-                    "url": h.url,
-                })
+        // nur=titel: schnelle Vorschläge beim Tippen (wiki.js).
+        let titles_only = web::query_param(query, "nur").as_deref() == Some("titel");
+        let (hits, _) = self.search(q, None, limit);
+        let title_entry = |h: &Hit<'_>| {
+            let snippet = match &h.hit.redirect_to {
+                Some(t) => self
+                    .loc()
+                    .tr_args("search-redirect", &[("target", Arg::from(t))]),
+                None => h.book.title.clone(),
+            };
+            // Pfad ohne Rechner (beginnt mit --base-path): stimmt direkt
+            // und hinter einem Proxy, der das Präfix entfernt.
+            (h.hit.title.clone(), snippet, h.url.clone())
+        };
+        let text = if titles_only || q.is_empty() {
+            None
+        } else {
+            self.text_search(q, None, 0, limit, SNIPPET_BUDGET)
+        };
+        let mut list: Vec<(String, String, String)> = Vec::new();
+        match text {
+            None => list.extend(hits.iter().map(title_entry)),
+            Some(text) => {
+                // Genau passende Titel zuerst, dann Titel aus Archiven ohne
+                // Suchindex (z. B. Notfall-Paket – sie hätten sonst keine
+                // Chance), dann Volltext, dann übrige Titel.
+                list.extend(hits.iter().filter(|h| h.hit.exact).map(title_entry));
+                list.extend(
+                    hits.iter()
+                        .filter(|h| !h.hit.exact && h.book.fulltext().is_none())
+                        .map(title_entry),
+                );
+                for t in &text.hits {
+                    let snippet = if t.snippet.is_empty() {
+                        t.book.title.clone()
+                    } else {
+                        snippet::to_plain(&t.snippet)
+                    };
+                    list.push((t.title.clone(), snippet, t.url.clone()));
+                }
+                list.extend(hits.iter().filter(|h| !h.hit.exact).map(title_entry));
+                let mut seen = std::collections::BTreeSet::new();
+                list.retain(|(_, _, url)| seen.insert(url.clone()));
+            }
+        }
+        list.truncate(limit);
+        let list: Vec<serde_json::Value> = list
+            .into_iter()
+            .map(|(title, snippet, url)| {
+                serde_json::json!({ "title": title, "snippet": snippet, "url": url })
             })
             .collect();
         Reply::json(&serde_json::Value::Array(list))
@@ -575,6 +798,30 @@ impl App {
                 &self.loc().tr("random-none"),
             ),
         )
+    }
+}
+
+/// Mischt Treffer mehrerer Archive: erst alle genau passenden (Archive in
+/// der gegebenen Reihenfolge), dann abwechselnd je ein Treffer je Archiv.
+pub fn interleave<T>(groups: Vec<Vec<T>>, exact: impl Fn(&T) -> bool) -> Vec<T> {
+    let mut first = Vec::new();
+    let mut rest: Vec<std::collections::VecDeque<T>> = Vec::new();
+    for g in groups {
+        let (e, r): (Vec<T>, Vec<T>) = g.into_iter().partition(|t| exact(t));
+        first.extend(e);
+        rest.push(r.into());
+    }
+    loop {
+        let mut any = false;
+        for q in rest.iter_mut() {
+            if let Some(t) = q.pop_front() {
+                first.push(t);
+                any = true;
+            }
+        }
+        if !any {
+            return first;
+        }
     }
 }
 
@@ -738,7 +985,17 @@ pub fn describe(lib: &Library) -> String {
     let mut parts: Vec<String> = lib
         .books
         .iter()
-        .map(|b| format!("{} ({})", b.id, b.archive.path().display()))
+        .map(|b| {
+            let fulltext = match &b.fulltext {
+                volltext::State::Ready(f) => format!(
+                    "full text: {} documents, language {:?}, stemmer {:?}",
+                    f.documents, f.language, f.stemmer
+                ),
+                volltext::State::Broken(e) => format!("full text index unusable: {e}"),
+                other => format!("full text: {}", other.label()),
+            };
+            format!("{} ({}; {fulltext})", b.id, b.archive.path().display())
+        })
         .collect();
     for f in &lib.failures {
         parts.push(format!("FAILED {}: {}", f.path.display(), f.error));
@@ -747,5 +1004,40 @@ pub fn describe(lib: &Library) -> String {
         "no archives".into()
     } else {
         parts.join(", ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::interleave;
+
+    #[test]
+    fn interleave_puts_exact_first_then_alternates() {
+        let small = vec![
+            ("Herz-Lungen-Wiederbelebung", false),
+            ("Herzinfarkt", false),
+        ];
+        let big = vec![
+            ("Herz", true),
+            ("Herzberg", false),
+            ("Herzegowina", false),
+            ("Herzog", false),
+        ];
+        let got: Vec<&str> = interleave(vec![small, big], |t| t.1)
+            .into_iter()
+            .map(|t| t.0)
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "Herz",
+                "Herz-Lungen-Wiederbelebung",
+                "Herzberg",
+                "Herzinfarkt",
+                "Herzegowina",
+                "Herzog"
+            ]
+        );
+        assert!(interleave(Vec::<Vec<u8>>::new(), |_| false).is_empty());
     }
 }

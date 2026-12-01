@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::catalog::FileRef;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, StickProblem};
 use crate::install::Progress;
 use crate::paths::{filesystem_holds_file, FAT_MAX_FILE};
 
@@ -183,6 +183,7 @@ pub fn check_parts(parts: &[Part], expected_size: u64, label: &str) -> Result<()
     let missing = |index: usize| Error::NotOnStick {
         file: label.to_string(),
         detail: format!("Teil {} fehlt", part_label(label, index)),
+        problem: StickProblem::MissingPart(part_label(label, index)),
     };
     for (i, p) in parts.iter().enumerate() {
         if p.index != i {
@@ -205,6 +206,7 @@ pub fn check_parts(parts: &[Part], expected_size: u64, label: &str) -> Result<()
         return Err(Error::NotOnStick {
             file: label.to_string(),
             detail: format!("überzähliger Teil {}", part_label(label, count)),
+            problem: StickProblem::ExtraPart(part_label(label, count)),
         });
     }
     for p in parts {

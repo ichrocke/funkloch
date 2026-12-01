@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::catalog::{CatalogLocation, FileRef, ModuleEntry, PackEntry, Resolved};
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, StickProblem};
 use crate::manifest::{ModuleManifest, MANIFEST_FILE};
 use crate::mirror::{Found, Mirror};
 use crate::names::{compare_versions, validate_id, validate_version};
@@ -309,7 +309,11 @@ pub(crate) fn not_on_stick(e: Error, located: &Located, label: &str) -> Error {
                 expected: *expected,
                 actual: *actual,
             },
-            Some(Error::NotOnStick { file, detail }) => Error::NotOnStick {
+            Some(Error::NotOnStick {
+                file,
+                detail,
+                problem,
+            }) => Error::NotOnStick {
                 file: file.clone(),
                 detail: detail.clone(),
             },
@@ -317,14 +321,17 @@ pub(crate) fn not_on_stick(e: Error, located: &Located, label: &str) -> Error {
                 file: label.to_string(),
                 detail: other.to_string(),
             },
+                problem: problem.clone(),
             None => Error::NotOnStick {
                 file: label.to_string(),
                 detail,
             },
+                problem: StickProblem::Unknown,
         },
         other => other,
     }
 }
+                problem: StickProblem::Unknown,
 
 /// Lädt eine einzelne Datei aus dem Katalog (lokal oder per HTTPS) geprüft
 /// nach `dst`. Für die Selbstaktualisierung des Launchers.

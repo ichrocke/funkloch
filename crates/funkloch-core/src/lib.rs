@@ -46,7 +46,7 @@ pub mod stick;
 pub mod theme;
 pub mod trusted_keys;
 
-pub use error::{Error, Result};
+pub use error::{Error, Result, StickProblem};
 
 /// Re-Export, damit Programme keine eigene Abhängigkeit brauchen.
 pub use ed25519_dalek::{SigningKey, VerifyingKey};

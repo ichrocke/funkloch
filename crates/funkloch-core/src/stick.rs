@@ -34,7 +34,7 @@ use sha2::{Digest, Sha256};
 use crate::catalog::{
     localized, Catalog, FileRef, Resolved, VerifiedCatalog, CATALOG_FILE, SIGNATURE_FILE,
 };
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, StickProblem};
 use crate::install::{copy_local, copy_verified, locate, not_on_stick, Offset, Progress, Tracker};
 use crate::mirror::{Mirror, INSTALL_DIR, MIRROR_DIR, OVERVIEW_FILE, README_FILE};
 use crate::net::Net;
@@ -723,6 +723,7 @@ fn source_error(e: Error, src: &Path) -> Error {
         Error::Io { path, source } if from_source(&path) => Error::NotOnStick {
             file: path.display().to_string(),
             detail: source.to_string(),
+            problem: StickProblem::Unknown,
         },
         other => other,
     }

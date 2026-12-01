@@ -110,6 +110,41 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn not_on_stick_messages_name_the_part_in_german() {
+        use funkloch_core::{Error, StickProblem};
+        let loc = load();
+        let mk = |problem| Error::NotOnStick {
+            file: "a.zim".into(),
+            detail: "Teil a.zim.001 fehlt".into(),
+            problem,
+        };
+        let plain = loc.error(&mk(StickProblem::Unknown));
+        assert!(
+            plain.contains("„a.zim“") && !plain.contains("Teil"),
+            "{plain}"
+        );
+        for (problem, word) in [
+            (
+                StickProblem::MissingPart("a.zim.001".into()),
+                "fehlt der Teil",
+            ),
+            (
+                StickProblem::ExtraPart("a.zim.003".into()),
+                "überzähliger Teil",
+            ),
+        ] {
+            let part = match &problem {
+                StickProblem::MissingPart(p) | StickProblem::ExtraPart(p) => p.clone(),
+                StickProblem::Unknown => unreachable!(),
+            };
+            let text = loc.error(&mk(problem));
+            assert!(text.contains(word) && text.contains(&part), "{text}");
+            assert!(text.contains("Schreib den Stick neu"), "{text}");
+            assert!(!text.contains('$') && !text.contains('{'), "{text}");
+        }
+    }
+
     fn no_isolation_marks() {
         let loc = load();
         let s = loc.tr_args("size-mb", &[("value", "1,5".into())]);

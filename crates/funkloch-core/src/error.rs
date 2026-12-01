@@ -266,8 +266,10 @@ pub enum Error {
     NotOnStick {
         /// Dateiname.
         file: String,
-        /// Technische Einzelheiten (Netzfehler).
+        /// Technische Einzelheiten (Netzfehler); nur fürs Protokoll, nicht für die Oberfläche.
         detail: String,
+        /// Genauer Grund, wenn auf dem Stick Teile der Datei fehlen.
+        problem: StickProblem,
     },
     /// Auf dem Ziel ist nicht genug Platz frei.
     #[error("not enough space: {needed} bytes needed, {free} bytes free")]
@@ -308,6 +310,17 @@ pub enum Error {
         /// ID.
         id: String,
     },
+}
+
+/// Warum eine aufgeteilte Datei nicht vollständig auf dem Stick liegt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StickProblem {
+    /// Kein bekannter Grund auf dem Stick (nur: aus dem Netz nicht ladbar).
+    Unknown,
+    /// Ein Teil fehlt; trägt den Teilnamen (`datei.001`).
+    MissingPart(String),
+    /// Es liegt ein überzähliger Teil dort; trägt den Teilnamen.
+    ExtraPart(String),
 }
 
 impl Error {
@@ -356,6 +369,8 @@ impl Error {
         "error-module-not-ready",
         "error-module-exited",
         "error-not-on-stick",
+        "error-not-on-stick-missing-part",
+        "error-not-on-stick-extra-part",
         "error-not-enough-space",
         "error-too-large-for-fat",
         "error-stick-target-foreign",
@@ -424,7 +439,11 @@ impl Error {
             Error::ModuleStartFailed { .. } => "error-module-start-failed",
             Error::ModuleNotReady { .. } => "error-module-not-ready",
             Error::ModuleExited { .. } => "error-module-exited",
-            Error::NotOnStick { .. } => "error-not-on-stick",
+            Error::NotOnStick { problem, .. } => match problem {
+                StickProblem::Unknown => "error-not-on-stick",
+                StickProblem::MissingPart(_) => "error-not-on-stick-missing-part",
+                StickProblem::ExtraPart(_) => "error-not-on-stick-extra-part",
+            },
             Error::NotEnoughSpace { .. } => "error-not-enough-space",
             Error::TooLargeForFat { .. } => "error-too-large-for-fat",
             Error::NoSpaceForSplit { .. } => "error-no-space-for-split",
@@ -463,9 +482,15 @@ impl Error {
             ],
             Error::HashMismatch { file }
             | Error::ArchiveUnsupported { file }
-            | Error::NotOnStick { file, .. }
             | Error::TooLargeForFat { file } => {
                 vec![("file", file.clone())]
+            }
+            Error::NotOnStick { file, problem, .. } => {
+                let mut args = vec![("file", file.clone())];
+                if let StickProblem::MissingPart(part) | StickProblem::ExtraPart(part) = problem {
+                    args.push(("part", part.clone()));
+                }
+                args
             }
             Error::NotEnoughSpace { needed, free } => {
                 vec![("needed", needed.to_string()), ("free", free.to_string())]

@@ -20,7 +20,7 @@ use funkloch_core::paths::DataDir;
 use funkloch_core::platform::{current_platform, executable_file_name};
 use funkloch_core::split::{self, part_path};
 use funkloch_core::state::State;
-use funkloch_core::{signature, Error, SigningKey};
+use funkloch_core::{signature, Error, SigningKey, StickProblem};
 use sha2::{Digest, Sha256};
 
 const PART: u64 = 4;
@@ -316,13 +316,25 @@ fn incomplete_parts_offline_are_reported_and_leave_nothing() {
     assert!(matches!(mirror.find(&f), Found::Missing(Some(_))));
     let err = stick.install(&vc).unwrap_err();
     match &err {
-        Error::NotOnStick { file, detail } => {
+        Error::NotOnStick {
+            file,
+            detail,
+            problem,
+        } => {
             assert_eq!(file, "a.txt");
             assert!(detail.contains("a.txt.001"), "{detail}");
+            assert_eq!(problem, &StickProblem::MissingPart("a.txt.001".into()));
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(err.key(), "error-not-on-stick");
+    assert_eq!(err.key(), "error-not-on-stick-missing-part");
+    assert_eq!(
+        err.args()[..2],
+        [
+            ("file", "a.txt".to_string()),
+            ("part", "a.txt.001".to_string())
+        ]
+    );
     stick.assert_untouched();
     std::fs::write(&p1, &saved).unwrap();
 
@@ -356,6 +368,8 @@ fn incomplete_parts_offline_are_reported_and_leave_nothing() {
         matches!(&err, Error::NotOnStick { detail, .. } if detail.contains("überzählig")),
         "{err:?}"
     );
+    assert_eq!(err.key(), "error-not-on-stick-extra-part");
+    assert_eq!(err.args()[1], ("part", "a.txt.003".to_string()));
     stick.assert_untouched();
     std::fs::remove_file(part_path(&whole, 3)).unwrap();
 

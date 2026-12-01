@@ -555,7 +555,17 @@ const XAPIAN_VERSION: &str = "-";
 ///
 /// Der Rahmen trennt das CSS der Archive sauber von der eigenen Oberfläche.
 /// `sandbox` ohne `allow-scripts`: Skripte der Archive laufen nicht.
-pub fn viewer(loc: &Localizer, base: &str, book: &Book, title: &str, content_url: &str) -> String {
+///
+/// `(original, toggle)`: zeigt der Rahmen die Original-Darstellung des Archivs,
+/// und die Adresse zum Umschalten (Link in der Lizenzzeile).
+pub fn viewer(
+    loc: &Localizer,
+    base: &str,
+    book: &Book,
+    title: &str,
+    content_url: &str,
+    (original, toggle): (bool, &str),
+) -> String {
     let (license, attribution) = license_parts(loc, book);
     let line = match attribution {
         Some(a) => format!("{a} · {license}"),
@@ -564,8 +574,20 @@ pub fn viewer(loc: &Localizer, base: &str, book: &Book, title: &str, content_url
     let main = format!(
         "<iframe class=\"article\" src=\"{src}\" title=\"{ftitle}\" \
 sandbox=\"allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-downloads\"></iframe>\
-<footer class=\"license-bar\"><span>{line}</span> <span class=\"book-name\">· {book}</span></footer>",
+<footer class=\"license-bar\"><span>{line}</span> <span class=\"book-name\">· {book}</span>\
+<a class=\"darstellung\" href=\"{toggle}\" title=\"{ttitle}\">{tlabel}</a></footer>",
         src = esc(content_url),
+        toggle = esc(toggle),
+        tlabel = esc(&loc.tr(if original {
+            "viewer-style-adapted"
+        } else {
+            "viewer-style-original"
+        })),
+        ttitle = esc(&loc.tr(if original {
+            "viewer-style-adapted-title"
+        } else {
+            "viewer-style-original-title"
+        })),
         ftitle = esc(&loc.tr("viewer-frame-title")),
         line = esc(&line),
         book = esc(&book.title),

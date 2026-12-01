@@ -199,6 +199,131 @@ fn ranges() {
 }
 
 #[test]
+fn article_stylesheet_and_original_toggle() {
+    let (_d, app) = app(&Options::default());
+    let tag = "<link rel=\"stylesheet\" href=\"/_/artikel.css\" data-funkloch=\"angleichung\">";
+    // HTML aus dem Archiv: eigenes Stylesheet vor </head>, gleiche strenge CSP.
+    let r = app.handle(&get("/inhalt/testlexikon_de/Berlin"));
+    assert_eq!(r.get("Content-Security-Policy"), Some(CSP_CONTENT));
+    let etag = r.get("ETag").unwrap().to_string();
+    let (_, html) = text(r);
+    assert!(html.contains(&format!("{tag}</head>")), "{html}");
+    // Ohne <head>: vor <body.
+    let (_, html) = text(app.handle(&get("/inhalt/testlexikon_de/Bern")));
+    assert!(html.starts_with(&format!("<html>{tag}<body>")), "{html}");
+    // Bilder bleiben unverändert.
+    let r = app.handle(&get("/inhalt/testlexikon_de/_res_/bild.png"));
+    assert_eq!(r.body.len(), 14);
+
+    // Original-Darstellung (Cookie): unverändert, anderes ETag.
+    let original = Req {
+        cookie: Some("x=1; funkloch_wiki_original=1"),
+        ..get("/inhalt/testlexikon_de/Berlin")
+    };
+    let r = app.handle(&original);
+    assert_ne!(r.get("ETag"), Some(etag.as_str()));
+    let (_, html) = text(r);
+    assert!(!html.contains("artikel.css"));
+    let r = app.handle(&Req {
+        if_none_match: Some(&etag),
+        ..original
+    });
+    assert_eq!(r.status, 200);
+
+    // Das Stylesheet selbst: Farben aus dem Design, nur Farben und Schriften.
+    let r = app.handle(&get("/_/artikel.css"));
+    assert_eq!(r.get("Content-Type"), Some("text/css; charset=utf-8"));
+    let (_, css) = text(r);
+    let theme = funkloch_core::theme::builtin();
+    assert!(css.contains(&format!("--fl-bg: {}", theme.light.bg)));
+    assert!(css.contains(&format!("--fl-bg: {}", theme.dark.bg)));
+    assert!(!css.contains("http"));
+    // Nur Farben, Schriften und Variablen – keine Layout-Eigenschaften.
+    let mut code = String::new();
+    for (i, part) in css.split("/*").enumerate() {
+        code.push_str(if i == 0 {
+            part
+        } else {
+            part.split_once("*/").map_or("", |(_, rest)| rest)
+        });
+    }
+    let allowed = [
+        "color",
+        "background-color",
+        "font-family",
+        "color-scheme",
+        "font-style",
+        "font-weight",
+        "font-display",
+        "src",
+    ];
+    // Stücke, die auf `{` enden, sind Selektoren; der Rest Deklarationen.
+    for decl in code.split_inclusive(['{', ';', '}']) {
+        if decl.ends_with('{') {
+            continue;
+        }
+        let Some((prop, _)) = decl.split_once(':') else {
+            continue;
+        };
+        let prop = prop.trim();
+        if prop.starts_with("--") {
+            continue;
+        }
+        assert!(
+            allowed.contains(&prop),
+            "Eigenschaft {prop} im Artikel-Stylesheet"
+        );
+    }
+
+    // Umschalter in der Artikelansicht und der Weg zurück.
+    let (_, viewer) = text(app.handle(&get("/lesen/testlexikon_de/Berlin")));
+    assert!(viewer.contains(
+        "href=\"/_/darstellung?original=1&amp;zurueck=%2Flesen%2Ftestlexikon_de%2FBerlin\""
+    ));
+    let r = app.handle(&get(
+        "/_/darstellung?original=1&zurueck=%2Flesen%2Ftestlexikon_de%2FBerlin",
+    ));
+    assert_eq!(r.status, 302);
+    assert_eq!(r.get("Location"), Some("/lesen/testlexikon_de/Berlin"));
+    let cookie = r.get("Set-Cookie").unwrap();
+    assert!(cookie.starts_with("funkloch_wiki_original=1; Path=/;"));
+    assert!(cookie.contains("SameSite=Strict"));
+    let (_, viewer) = text(app.handle(&Req {
+        cookie: Some("funkloch_wiki_original=1"),
+        ..get("/lesen/testlexikon_de/Berlin")
+    }));
+    assert!(viewer.contains("/_/darstellung?original=0&amp;"));
+    let r = app.handle(&get("/_/darstellung?original=0&zurueck=%2Flesen%2Fx"));
+    assert!(r.get("Set-Cookie").unwrap().contains("Max-Age=0"));
+    // Keine offene Weiterleitung.
+    for z in [
+        "https%3A%2F%2Fexample.org%2F",
+        "%2F%2Fexample.org",
+        "%2Flesen%2F%0D%0Ax",
+    ] {
+        let r = app.handle(&get(&format!("/_/darstellung?original=1&zurueck={z}")));
+        assert_eq!(r.get("Location"), Some("/"), "{z}");
+    }
+}
+
+#[test]
+fn article_link_colors_have_contrast() {
+    use funkloch_core::theme::Rgb;
+    let theme = funkloch_core::theme::builtin();
+    for (palette, (link, visited)) in [&theme.light, &theme.dark]
+        .into_iter()
+        .zip(funkloch_wiki::server::LINK_COLORS)
+    {
+        for c in [link, visited] {
+            let c = Rgb::parse(c).unwrap();
+            for bg in [palette.bg, palette.surface] {
+                assert!(c.contrast(bg) >= 4.5, "{c} auf {bg}: {}", c.contrast(bg));
+            }
+        }
+    }
+}
+
+#[test]
 fn not_found_and_bad_requests() {
     let (_d, app) = app(&Options::default());
     for url in [

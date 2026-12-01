@@ -29,6 +29,8 @@ use crate::zim::{Blob, Dirent, MAX_SEARCH_RESULTS};
 /// Eingebettete Dateien.
 const WIKI_CSS: &str = include_str!("../assets/wiki.css");
 const WIKI_JS: &str = include_str!("../assets/wiki.js");
+/// Angleichung der Archivseiten (Regeln; Farben stellt [`artikel_css`] davor).
+const ARTIKEL_CSS: &str = include_str!("../assets/artikel.css");
 const ICON_SVG: &[u8] = include_bytes!("../../../packaging/icon/funkloch.svg");
 /// Eingebettete Schriften (SIL OFL 1.1) und ihre Lizenztexte: (Dateiname, Typ, Inhalt).
 const FONTS: &[(&str, &str, &[u8])] = &[
@@ -89,6 +91,14 @@ style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'none'; \
 connect-src 'none'; frame-src 'self'; form-action 'none'; base-uri 'self'; \
 frame-ancestors 'self'";
 
+/// Cookie „Original-Darstellung“: Archivseiten ohne eigenes Stylesheet zeigen.
+pub const COOKIE_ORIGINAL: &str = "funkloch_wiki_original";
+/// Größte HTML-Seite, in die das Stylesheet eingehängt wird (größere: unverändert).
+const MAX_INJECT_BYTES: usize = 32 << 20;
+/// Linkfarben in Archivseiten (hell, dunkel), je (Link, besuchter Link) –
+/// Link wie `--link` in wiki.css, besuchte violett abgesetzt; alle ≥ 4,5:1 (Test).
+pub const LINK_COLORS: [(&str, &str); 2] = [("#0F5C56", "#5B4A86"), ("#9FD6CE", "#C9BCEB")];
+
 /// Treffer in der Liste (die Suche liefert höchstens so viele je Archiv).
 const RESULTS_PER_PAGE: usize = MAX_SEARCH_RESULTS;
 /// Größte Anfrage-Länge, die ausgewertet wird.
@@ -117,6 +127,8 @@ pub struct Req<'a> {
     pub if_none_match: Option<&'a str>,
     /// `Sec-Fetch-Dest` (Browser: `document`, `iframe`, `image` …).
     pub fetch_dest: Option<&'a str>,
+    /// `Cookie`.
+    pub cookie: Option<&'a str>,
 }
 
 /// Inhalt einer Antwort.
@@ -231,6 +243,7 @@ pub struct App {
     /// Pfadpräfix (`--base-path`) ohne abschließenden Schrägstrich, leer = `/`.
     base: String,
     theme_css: String,
+    artikel_css: String,
     port: u16,
     lan: bool,
 }
@@ -243,6 +256,7 @@ impl App {
             lang: lang.to_string(),
             base: String::new(),
             theme_css: funkloch_core::theme::css(funkloch_core::theme::builtin()),
+            artikel_css: artikel_css(funkloch_core::theme::builtin()),
             port,
             lan,
         }
@@ -328,6 +342,11 @@ impl App {
                 "text/css; charset=utf-8",
                 self.theme_css.as_bytes().to_vec(),
             ),
+            "/_/artikel.css" => static_file(
+                "text/css; charset=utf-8",
+                self.artikel_css.as_bytes().to_vec(),
+            ),
+            "/_/darstellung" => self.toggle_original(query),
             "/_/wiki.css" => static_file("text/css; charset=utf-8", WIKI_CSS.as_bytes().to_vec()),
             "/_/wiki.js" => static_file(
                 "text/javascript; charset=utf-8",
@@ -341,7 +360,7 @@ impl App {
                         None => self.not_found(),
                     }
                 } else if let Some(rest) = p.strip_prefix("/lesen/") {
-                    self.viewer(rest)
+                    self.viewer(req, rest)
                 } else if let Some(rest) = p.strip_prefix("/inhalt/") {
                     self.content(req, rest)
                 } else {
@@ -428,7 +447,7 @@ impl App {
     }
 
     /// Artikelansicht.
-    fn viewer(&self, rest: &str) -> Reply {
+    fn viewer(&self, req: &Req<'_>, rest: &str) -> Reply {
         let (book, entry) = match self.lookup(rest) {
             Ok(x) => x,
             Err(r) => return r,
@@ -447,6 +466,13 @@ impl App {
                 Err(e) => self.server_error(&e),
             };
         }
+        let original = wants_original(req.cookie);
+        let toggle = format!(
+            "{}/_/darstellung?original={}&zurueck={}",
+            self.base,
+            if original { 0 } else { 1 },
+            web::encode_query(&self.reader_url(book, &d))
+        );
         Reply::html(
             200,
             pages::viewer(
@@ -455,8 +481,33 @@ impl App {
                 book,
                 &d.title,
                 &self.content_url(book, &d),
+                (original, &toggle),
             ),
         )
+    }
+
+    /// `/_/darstellung?original=1|0&zurueck=…`: merkt die Wahl im Browser (Cookie)
+    /// und kehrt zur Artikelansicht zurück. Funktioniert auch ohne Skript.
+    fn toggle_original(&self, query: &str) -> Reply {
+        let original = web::query_param(query, "original").as_deref() == Some("1");
+        // Nur zurück in die eigene Artikelansicht (keine offene Weiterleitung).
+        let back = web::query_param(query, "zurueck")
+            .filter(|z| {
+                z.starts_with(&format!("{}/lesen/", self.base))
+                    && z.bytes().all(|b| b.is_ascii_graphic() && b != b'\\')
+            })
+            .unwrap_or_else(|| format!("{}/", self.base));
+        let path = if self.base.is_empty() {
+            "/"
+        } else {
+            &self.base
+        };
+        let cookie = if original {
+            format!("{COOKIE_ORIGINAL}=1; Path={path}; Max-Age=31536000; SameSite=Strict; HttpOnly")
+        } else {
+            format!("{COOKIE_ORIGINAL}=; Path={path}; Max-Age=0; SameSite=Strict; HttpOnly")
+        };
+        Reply::redirect(&back).header("Set-Cookie", cookie)
     }
 
     /// Inhalt aus dem Archiv – mit ETag, Range und strenger CSP.
@@ -485,7 +536,15 @@ impl App {
         if req.fetch_dest == Some("document") && mime.starts_with("text/html") {
             return Reply::redirect(&self.reader_url(book, &d));
         }
-        let etag = format!("\"{}-{}\"", &book.archive.uuid_hex()[..16], d.index);
+        // HTML bekommt das eigene Stylesheet (außer „Original-Darstellung“);
+        // eigenes ETag, damit der Browser beide Fassungen auseinanderhält.
+        let inject = mime.starts_with("text/html") && !wants_original(req.cookie);
+        let etag = format!(
+            "\"{}-{}{}\"",
+            &book.archive.uuid_hex()[..16],
+            d.index,
+            if inject { "-fl" } else { "" }
+        );
         if req
             .if_none_match
             .is_some_and(|v| v.split(',').any(|t| t.trim() == etag || t.trim() == "*"))
@@ -498,7 +557,23 @@ impl App {
             Ok(b) => b,
             Err(e) => return self.server_error(&e),
         };
-        let len = blob.len();
+        let injected = if inject {
+            // Zu groß oder nicht lesbar → unverändert ausliefern.
+            blob.to_vec(MAX_INJECT_BYTES).ok().map(|html| {
+                let tag = format!(
+                    "<link rel=\"stylesheet\" href=\"{}/_/artikel.css\" data-funkloch=\"angleichung\">",
+                    self.base
+                );
+                inject_stylesheet(&html, &tag)
+            })
+        } else {
+            None
+        };
+        let len = injected.as_ref().map_or(blob.len(), |v| v.len() as u64);
+        let part = |from: u64, to: u64| match &injected {
+            Some(v) => Body::Bytes(v[from as usize..to as usize].to_vec()),
+            None => Body::Blob(blob.clone(), from, to),
+        };
         let content_type = if mime.is_empty() {
             "application/octet-stream".to_string()
         } else {
@@ -513,8 +588,8 @@ impl App {
                 .header("X-Frame-Options", "SAMEORIGIN")
         };
         match web::parse_range(req.range, len) {
-            RangeResult::Full => base(200, Body::Blob(blob, 0, len)),
-            RangeResult::Part(from, to) => base(206, Body::Blob(blob, from, to))
+            RangeResult::Full => base(200, part(0, len)),
+            RangeResult::Part(from, to) => base(206, part(from, to))
                 .header("Content-Range", format!("bytes {from}-{}/{len}", to - 1)),
             RangeResult::Unsatisfiable => {
                 base(416, Body::Empty).header("Content-Range", format!("bytes */{len}"))
@@ -887,6 +962,71 @@ fn static_file(content_type: &str, data: Vec<u8>) -> Reply {
     Reply::new(200, content_type, Body::Bytes(data)).header("Cache-Control", "max-age=86400")
 }
 
+/// Hat der Browser „Original-Darstellung“ gewählt (Cookie)?
+fn wants_original(cookie: Option<&str>) -> bool {
+    cookie.is_some_and(|c| {
+        c.split(';')
+            .any(|p| p.trim().strip_prefix(COOKIE_ORIGINAL) == Some("=1"))
+    })
+}
+
+/// Hängt `tag` in eine HTML-Seite ein: vor `</head>` (also nach dem CSS des
+/// Archivs), ohne `</head>` vor `<body`, sonst am Ende.
+pub fn inject_stylesheet(html: &[u8], tag: &str) -> Vec<u8> {
+    let find = |needle: &[u8]| {
+        html.windows(needle.len())
+            .position(|w| w.eq_ignore_ascii_case(needle))
+    };
+    let at = find(b"</head")
+        .or_else(|| find(b"<body"))
+        .unwrap_or(html.len());
+    let mut out = Vec::with_capacity(html.len() + tag.len());
+    out.extend_from_slice(&html[..at]);
+    out.extend_from_slice(tag.as_bytes());
+    out.extend_from_slice(&html[at..]);
+    out
+}
+
+/// Das Stylesheet für Archivseiten: Farbvariablen aus dem Design, dann die Regeln.
+/// Dunkel nur für Archive, die selbst ein dunkles Schema haben (siehe artikel.css).
+pub fn artikel_css(t: &funkloch_core::theme::Theme) -> String {
+    // Wikimedia-Archive (Codex-Variablen): so färben sich Infoboxen, Tabellen
+    // und Links mit, ohne dass ihr Aufbau angefasst wird.
+    const WIKIMEDIA: &str = "--background-color-base: var(--fl-bg); \
+--background-color-neutral-subtle: var(--fl-surface); \
+--background-color-neutral: var(--fl-bg); \
+--background-color-interactive-subtle: var(--fl-surface); \
+--color-base: var(--fl-text); --color-emphasized: var(--fl-text); \
+--color-subtle: var(--fl-muted); \
+--color-progressive: var(--fl-link); --color-progressive--hover: var(--fl-link); \
+--color-progressive--active: var(--fl-link); \
+--color-visited: var(--fl-visited); --color-visited--hover: var(--fl-visited); \
+--border-color-base: var(--fl-line); --border-color-subtle: var(--fl-line); \
+--border-color-muted: var(--fl-line);";
+    let vars = |p: &funkloch_core::theme::Palette, (link, visited): (&str, &str)| {
+        format!(
+            "--fl-bg: {}; --fl-surface: {}; --fl-text: {}; --fl-muted: {}; --fl-line: {}; \
+--fl-link: {link}; --fl-visited: {visited}; {WIKIMEDIA}",
+            p.bg, p.surface, p.text, p.muted, p.line
+        )
+    };
+    let dark = vars(&t.dark, LINK_COLORS[1]);
+    // Zwei getrennte Regeln: Kennt ein Browser :has() nicht, fällt nur die zweite weg.
+    format!(
+        "/* Farben erzeugt aus design/theme.toml. */\n\
+html:root {{ --fl-sans: \"Barlow\", {sans}; \
+--fl-display: \"Barlow Condensed\", \"Arial Narrow\", {sans}; \
+--fl-mono: \"JetBrains Mono\", {mono}; {light} }}\n\
+@media (prefers-color-scheme: dark) {{\n\
+  html:root.skin-theme-clientpref-os {{ color-scheme: dark; {dark} }}\n\
+  html:root:has(meta[name=\"color-scheme\" i][content~=\"dark\" i]) {{ color-scheme: dark; {dark} }}\n\
+}}\n{ARTIKEL_CSS}",
+        sans = t.font.sans,
+        mono = t.font.mono,
+        light = vars(&t.light, LINK_COLORS[0]),
+    )
+}
+
 /// Kopfzeilen für jede Antwort.
 fn with_common_headers(r: Reply) -> Reply {
     r.header("X-Content-Type-Options", "nosniff")
@@ -993,11 +1133,12 @@ fn serve(app: &App, request: tiny_http::Request) {
             .find(|h| h.field.equiv(name))
             .map(|h| h.value.as_str().to_string())
     };
-    let (host, range, inm, dest) = (
+    let (host, range, inm, dest, cookie) = (
         header("Host"),
         header("Range"),
         header("If-None-Match"),
         header("Sec-Fetch-Dest"),
+        header("Cookie"),
     );
     let method = request.method().as_str().to_string();
     let url = request.url().to_string();
@@ -1008,6 +1149,7 @@ fn serve(app: &App, request: tiny_http::Request) {
         range: range.as_deref(),
         if_none_match: inm.as_deref(),
         fetch_dest: dest.as_deref(),
+        cookie: cookie.as_deref(),
     });
     let len = reply.body.len();
     let headers: Vec<tiny_http::Header> = reply

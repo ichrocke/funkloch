@@ -1,0 +1,45 @@
+/* Funkloch Wiki – behutsame Angleichung der Archivseiten an das Design „Topografie“.
+   Wird vom Server in HTML-Seiten aus dem Archiv eingehängt (vor </head>, also nach
+   dem CSS des Archivs). Abschaltbar über „Original-Darstellung“ in der Fußzeile.
+
+   Regeln:
+   - Nur Farben und Schriftfamilie. Keine Layout-Eigenschaften (display, float,
+     width, margin …), Tabellen, Bilder und Aufbau bleiben, wie das Archiv sie liefert.
+   - Hintergrund und Textfarbe immer gemeinsam setzen.
+   - Dunkel nur, wenn das Archiv selbst ein dunkles Schema kennt (Wikimedia-Archive:
+     Klasse skin-theme-clientpref-os; sonst <meta name="color-scheme" content="… dark">).
+     Archive ohne dunkles Schema bleiben hell – sie färben ihre Kästen oft fest hell,
+     heller Text darauf wäre unlesbar.
+   - Geringe Spezifität (:where), damit gezielte Farben des Archivs (z. B. rote Links,
+     farbige Kästen) erhalten bleiben.
+
+   Die Farbvariablen (--fl-*, dazu die Wikimedia-Variablen) stellt der Server aus
+   design/theme.toml davor. */
+
+/* Eingebettete Schriften (SIL OFL 1.1). Pfade relativ zu dieser Datei (/_/artikel.css). */
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("schriften/barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-condensed-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url("schriften/barlow-condensed-700.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/jetbrains-mono-400.woff2") format("woff2"); }
+
+/* Seitengrund, Text, Schrift. */
+html:root,
+html:root body {
+  background-color: var(--fl-bg);
+  color: var(--fl-text);
+}
+html:root body { font-family: var(--fl-sans); }
+
+/* Überschriften in Barlow Condensed (keine Großbuchstaben: lange Titel).
+   !important, weil Wikipedia den Titel über eine ID festlegt (.mw-body #firstHeading);
+   betrifft nur die Schriftfamilie, nicht Größe oder Abstände. */
+html:root :is(h1, h2, h3, h4, h5, h6) { font-family: var(--fl-display) !important; }
+
+/* Code und Tastatur in JetBrains Mono. */
+html:root :is(code, pre, kbd, samp, tt) { font-family: var(--fl-mono); }
+
+/* Links: Blaugrün, besuchte leicht abgesetzt. :where → leicht zu übertreffen. */
+:where(a):link { color: var(--fl-link); }
+:where(a):visited { color: var(--fl-visited); }

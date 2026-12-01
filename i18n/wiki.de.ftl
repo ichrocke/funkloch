@@ -79,6 +79,10 @@ random-none = In diesem Archiv wurde kein Artikel gefunden.
 
 viewer-frame-title = Artikel
 viewer-license = { $attribution } · Lizenz: { $license }
+viewer-style-original = Original-Darstellung
+viewer-style-original-title = Artikel so zeigen, wie das Archiv ihn liefert (ohne Funkloch-Farben und -Schriften)
+viewer-style-adapted = Funkloch-Darstellung
+viewer-style-adapted-title = Artikel wieder in Funkloch-Farben und -Schriften zeigen
 
 ## Fehlerseiten
 

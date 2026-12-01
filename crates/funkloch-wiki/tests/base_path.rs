@@ -210,8 +210,12 @@ pub fn click_path_through_proxy(zim: &std::path::Path, article_hint: &str) {
     assert!(ct.starts_with("text/html"));
     // Relative Links und Bilder des Artikels gegen die Rahmen-Adresse auflösen.
     let base = url::Url::parse(&format!("{front}{frame}")).unwrap();
+    // Eingehängtes eigenes Stylesheet: absolute Adresse mit Präfix, über den Proxy erreichbar.
+    let own = "/wiki/_/artikel.css";
+    assert!(addresses(&article).iter().any(|a| a == own));
+    assert_eq!(fetch(&agent, &format!("{front}{own}")).0, 200);
     let mut checked = 0;
-    for a in addresses(&article) {
+    for a in addresses(&article).into_iter().filter(|a| a != own) {
         if a.starts_with("http")
             || a.starts_with('#')
             || a.starts_with("data:")

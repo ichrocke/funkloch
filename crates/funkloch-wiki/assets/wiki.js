@@ -135,7 +135,14 @@
       var p = w.location.pathname;
       var inhalt = base + '/inhalt/';
       if (p.indexOf(inhalt) === 0) {
-        history.replaceState(null, '', base + '/lesen/' + p.slice(inhalt.length) + w.location.search + w.location.hash);
+        var lesen = base + '/lesen/' + p.slice(inhalt.length);
+        history.replaceState(null, '', lesen + w.location.search + w.location.hash);
+        // Umschalter Original-/Funkloch-Darstellung: zurück zum gerade gezeigten Artikel.
+        var toggle = document.querySelector('.license-bar a.darstellung');
+        if (toggle) {
+          toggle.setAttribute('href', toggle.getAttribute('href')
+            .replace(/zurueck=[^&]*/, 'zurueck=' + encodeURIComponent(lesen)));
+        }
       }
       var t = w.document.title;
       if (t) { document.title = t + ' – Funkloch Wiki'; }

@@ -42,6 +42,14 @@ fn login_flow() {
     // Offen bleiben /health und das Stylesheet.
     assert_eq!(f.get("/health").status, 200);
     assert_eq!(f.get("/_freigabe/stil.css").status, 200);
+    // Schriften sind ohne Code ladbar, Dienstpfade und unbekannte Dateien nicht.
+    let font = f.get("/_freigabe/schriften/barlow-400.woff2");
+    assert_eq!(font.status, 200);
+    assert_eq!(font.header("Content-Type"), Some("font/woff2"));
+    assert_eq!(f.get("/_freigabe/schriften/OFL-Barlow.txt").status, 200);
+    assert_eq!(f.get("/_freigabe/schriften/../t/geheim").status, 404);
+    assert_eq!(f.get("/_freigabe/schriften/gibtsnicht").status, 404);
+    assert_eq!(f.get("/t/geheim").status, 401);
 
     let form = [("Content-Type", "application/x-www-form-urlencoded")];
     // Falscher Code: gebremst, keine Sitzung.

@@ -14,8 +14,53 @@ pub const CSS: &str = include_str!("../assets/freigabe.css");
 /// Symbol (dasselbe wie im Launcher und im Wiki).
 pub const SYMBOL: &[u8] = include_bytes!("../../../packaging/icon/funkloch.svg");
 
+/// Eingebettete Schriften (SIL OFL 1.1) und ihre Lizenztexte: (Dateiname, Typ, Inhalt).
+/// Ausgeliefert unter `/_freigabe/schriften/<Dateiname>` (ohne Anmeldung, wie das Stylesheet).
+pub const SCHRIFTEN: &[(&str, &str, &[u8])] = &[
+    (
+        "barlow-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-400-normal.woff2"),
+    ),
+    (
+        "barlow-500.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-500-normal.woff2"),
+    ),
+    (
+        "barlow-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-700.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-700-normal.woff2"),
+    ),
+    (
+        "jetbrains-mono-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/jetbrains-mono-latin-400-normal.woff2"),
+    ),
+    (
+        "OFL-Barlow.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-Barlow.txt"),
+    ),
+    (
+        "OFL-JetBrainsMono.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-JetBrainsMono.txt"),
+    ),
+];
+
 /// Content-Security-Policy der eigenen Seiten: keine Skripte, nichts von außen.
-pub const CSP: &str = "default-src 'none'; style-src 'self'; img-src 'self'; \
+pub const CSP: &str = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; \
 form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 /// Lädt die Sprache (fehlt sie: Deutsch, mit Warnung).
@@ -51,7 +96,22 @@ pub fn html(s: &str) -> String {
     out
 }
 
-const LOGO: &str = "<svg class=\"logo\" viewBox=\"0 0 64 64\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\" stroke-linecap=\"round\"><path d=\"M12 28a28 28 0 0 1 40 0\"/><path d=\"M20 37a16 16 0 0 1 24 0\"/><path class=\"halo\" d=\"M10 56L54 8\" stroke-width=\"10\"/><path d=\"M10 56L54 8\"/></g><circle cx=\"32\" cy=\"46\" r=\"3\" fill=\"currentColor\"/></svg>";
+/// Symbol der Kopfleiste (Strichpfad, Farbe über CSS).
+const LOGO: &str = "<svg class=\"icon logo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 10a13 13 0 0 1 18 0 M6.5 13.5a8 8 0 0 1 11 0 M12 18h.01\"/></svg>";
+
+/// Symbol des Dateiordners.
+const DATEIEN_SYMBOL: &str = "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 6h6l2 2h10v11H3z\"/></svg>";
+
+/// Symbol eines Dienstes, am Pfad erkannt; sonst ein neutrales Kästchen.
+fn dienst_symbol(pfad: &str) -> &'static str {
+    match pfad {
+        "wiki" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11\"/></svg>",
+        "karte" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z M9 4v14 M15 6v14\"/></svg>",
+        "notizen" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7\"/></svg>",
+        "ki" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16v11H10l-6 4z M8 9h8 M8 12h5\"/></svg>",
+        _ => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 5h14v14H5z\"/></svg>",
+    }
+}
 
 /// Rahmen jeder Seite. `abmelden`: Knopf zum Abmelden zeigen.
 pub fn seite(t: &Localizer, titel: &str, inhalt: &str, abmelden: bool) -> String {
@@ -76,7 +136,7 @@ pub fn seite(t: &Localizer, titel: &str, inhalt: &str, abmelden: bool) -> String
 <meta name=\"color-scheme\" content=\"light dark\">\n<title>{titel}</title>\n\
 <link rel=\"icon\" type=\"image/svg+xml\" href=\"/_freigabe/symbol.svg\">\n\
 <link rel=\"stylesheet\" href=\"/_freigabe/stil.css\">\n</head>\n<body>\n\
-<header class=\"kopf\"><a class=\"marke\" href=\"/\">{LOGO}{marke}</a>{knopf}</header>\n\
+<header class=\"kopf\"><a class=\"marke\" href=\"/\">{LOGO}<span>{marke}</span></a>{knopf}</header>\n\
 <main class=\"text\">\n{inhalt}\n</main>\n</body>\n</html>\n",
         lang = html(t.lang()),
         marke = html(&marke),
@@ -126,14 +186,15 @@ pub fn start(t: &Localizer, s: &Start<'_>) -> String {
                 String::new()
             };
             inhalt.push_str(&format!(
-                "<li><a href=\"/{p}/\"><span class=\"name\">{n}</span><span class=\"pfad\">/{p}/</span>{neben}</a></li>\n",
+                "<li><a href=\"/{p}/\">{sym}<span class=\"info\"><span class=\"name\">{n}</span>{neben}</span><span class=\"pfad\">/{p}/</span></a></li>\n",
+                sym = dienst_symbol(&d.pfad),
                 p = html(&d.pfad),
                 n = html(&d.name)
             ));
         }
         if s.dateien {
             inhalt.push_str(&format!(
-                "<li><a href=\"/dateien/\"><span class=\"name\">{}</span><span class=\"neben\">{}</span></a></li>\n",
+                "<li><a href=\"/dateien/\">{DATEIEN_SYMBOL}<span class=\"info\"><span class=\"name\">{}</span><span class=\"neben\">{}</span></span></a></li>\n",
                 html(&t.tr("start-dateien")),
                 html(&t.tr("start-dateien-hinweis"))
             ));
@@ -171,8 +232,11 @@ pub fn start(t: &Localizer, s: &Start<'_>) -> String {
         inhalt.push_str("</ul>\n");
     }
     inhalt.push_str(&format!(
-        "<p class=\"neben\">{}</p>\n</section>",
-        html(&t.tr("start-hinweis-netz"))
+        "<p class=\"neben\">{}</p>\n</section>\n\
+<p class=\"neben schriften\">{} <a href=\"/_freigabe/schriften/OFL-Barlow.txt\">Barlow</a> · \
+<a href=\"/_freigabe/schriften/OFL-JetBrainsMono.txt\">JetBrains Mono</a></p>",
+        html(&t.tr("start-hinweis-netz")),
+        html(&t.tr("start-schriften"))
     ));
     seite(t, &t.tr("freigabe-titel"), &inhalt, s.abmelden)
 }

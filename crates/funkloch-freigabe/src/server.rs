@@ -257,6 +257,17 @@ impl App {
                         .mit("Cache-Control", "max-age=86400"),
                 )
             }
+            // Eingebettete Schriften: wie das Stylesheet ohne Anmeldung, nur diese festen Dateinamen.
+            p if p.starts_with("/_freigabe/schriften/") => {
+                let name = &p["/_freigabe/schriften/".len()..];
+                return Ergebnis::Fertig(
+                    match seiten::SCHRIFTEN.iter().find(|(n, _, _)| *n == name) {
+                        Some((_, typ, daten)) => Antwort::neu(200, typ, daten.to_vec())
+                            .mit("Cache-Control", "max-age=86400"),
+                        None => self.nicht_gefunden(),
+                    },
+                );
+            }
             _ => {}
         }
 

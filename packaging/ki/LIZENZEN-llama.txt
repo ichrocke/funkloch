@@ -17,6 +17,12 @@ Darin stecken außer llama.cpp/ggml selbst (MIT) diese Bausteine:
 - subprocess.h (sheredom, The Unlicense, gemeinfrei)
 - stb_image (Sean Barrett, wahlweise MIT oder gemeinfrei; hier: gemeinfrei)
 - miniaudio (David Reid, wahlweise gemeinfrei oder MIT-0; hier: gemeinfrei)
+- Vulkan-Pakete zusätzlich libggml-vulkan.so bzw. ggml-vulkan.dll (das
+  Vulkan-Backend von ggml, MIT wie llama.cpp/ggml; die Vulkan-Header sind nur
+  zur Bauzeit nötig und stehen nicht im Paket; im Backend einkompilierte
+  Shader sind Teil von ggml). Der Vulkan-Loader (libvulkan.so.1 bzw.
+  vulkan-1.dll) gehört nicht zum Paket; er kommt mit dem Grafiktreiber des
+  Systems.
 - Unter Windows zusätzlich libomp.dll (LLVM OpenMP, Apache-2.0 WITH
   LLVM-exception) – Lizenztext am Ende dieser Datei (nur im Windows-Paket).
 

@@ -67,10 +67,17 @@ Installation voraus und bleibt deshalb Option. Ein Absturz im Modell reißt bei 
 außerdem nicht die Oberfläche mit (der Nutzer bekommt eine Meldung, das Modell wird
 beim nächsten Senden neu geladen).
 
-Vulkan wird bewusst **nicht** ausgeliefert: Die Vulkan-Dateien sind 2–3× so groß
-(Linux: `libggml-vulkan.so` 44 MB), brauchen einen passenden Treiber und bringen auf
-integrierter Grafik oft nichts oder Abstürze. CPU ist überall robust. Später möglich:
-eigenes Zusatzpaket „GPU (Vulkan)“ mit Rückfall auf CPU.
+Vulkan (Grafikkarte) gibt es als **eigenes Zusatzpaket** neben der CPU-Variante
+(`funkloch-ki-<plattform>-vulkan`, für Linux x86_64/aarch64 und Windows x86_64): Die
+Dateien sind größer (Linux x86_64 31,6 MB statt 17,9 MB, Windows 33,1 MB statt 19,4 MB;
+allein `libggml-vulkan.so` ist 44 MB entpackt), und sie brauchen einen Grafiktreiber mit
+Vulkan. Das Paket enthält dieselben Dateien wie die CPU-Variante plus das Vulkan-Backend
+(`libggml-vulkan.so` / `ggml-vulkan.dll`); der Vulkan-Loader (`libvulkan.so.1` /
+`vulkan-1.dll`) wird nicht mitgeliefert, er kommt mit dem Treiber. Ohne passenden Treiber
+rechnet auch diese Variante laut llama.cpp-Quelltext auf dem Prozessor (die CPU-Backends
+liegen im Paket). **Nicht auf echter Hardware getestet:** weder der Start mit Treiber noch
+der Rückfall ohne Treiber noch die Geschwindigkeit; auf integrierter Grafik bringt Vulkan
+oft nichts. Die CPU-Variante bleibt die robuste Standardwahl.
 
 ### llama.cpp b12774 (v1.1.0) – gepinnte Dateien
 
@@ -383,7 +390,7 @@ steht es im Beschreibungstext; funkloch-ki warnt zusätzlich vor dem Laden.
   Linux-Code nur per `cargo clippy --target …` in einem Hilfs-Crate geprüft.
 - Mittleres und großes Modell nicht geladen/getestet (Download-Rahmen); Gemma 4 E2B
   nur zum Vergleich getestet.
-- Vulkan/CUDA nicht ausgeliefert. Nur CPU gemessen auf demselben Mac (`-ngl 0`, 6 Threads):
+- CUDA nicht ausgeliefert; Vulkan nur als Paket gebaut, nie ausgeführt. Nur CPU gemessen auf demselben Mac (`-ngl 0`, 6 Threads):
   3B-Modell 32 Token/s Antwort, 138 Token/s Prompt. Ein älterer oder sparsamer
   x86-Laptop dürfte deutlich langsamer sein (nicht gemessen); die erste Antwort mit
   Systemprompt braucht dort spürbar länger.

@@ -7,10 +7,14 @@
 #
 # Plattformen: linux-x86_64, linux-aarch64, macos-aarch64, macos-x86_64,
 #              windows-x86_64, windows-aarch64
+#              Vulkan (Grafikkarte, zusätzlich zur CPU-Variante; eigenes Paket):
+#              linux-x86_64-vulkan, linux-aarch64-vulkan, windows-x86_64-vulkan
 #
 # Es werden nur die offiziellen, unveränderten Dateien von
 # github.com/ggml-org/llama.cpp benutzt (CPU-Varianten; unter macOS mit
-# Metal). Symbolische Links werden aufgelöst, weil der Launcher in
+# Metal; die Vulkan-Varianten enthalten dieselben Dateien plus ggml-vulkan,
+# den Vulkan-Loader liefern wir nicht mit, der kommt mit dem Grafiktreiber).
+# Symbolische Links werden aufgelöst, weil der Launcher in
 # Modul-Archiven keine Links erlaubt.
 set -eu
 
@@ -25,6 +29,9 @@ case "$platform" in
   macos-x86_64)    asset="macos-x64.tar.gz";    sha="0368e3dbdae70065a928c130aa235efc84090bb7817c3267998f00df4e6ed862" ;;
   windows-x86_64)  asset="win-cpu-x64.zip";     sha="44b70b20f3374eec3d16a002beceefef33cc3565678caeb3eea5f6cacba61836" ;;
   windows-aarch64) asset="win-cpu-arm64.zip";   sha="0ba8524390eee562ce196a5a901ea26cc4af1ea539b932fef0e91f4a5f7c8b3c" ;;
+  linux-x86_64-vulkan)   asset="ubuntu-vulkan-x64.tar.gz";   sha="75b7044df1232bd5bc78ffc753f14a5a44d9f3b5c67228b6103705c57084d02d" ;;
+  linux-aarch64-vulkan)  asset="ubuntu-vulkan-arm64.tar.gz"; sha="e5023727501802ee7692396cf2a018790bb2f0acf989d8c8964bb44ea2b25c7b" ;;
+  windows-x86_64-vulkan) asset="win-vulkan-x64.zip";         sha="d29a16265d26ef7598209caaf1a544cbfa6abe2858c24b0ce4ae6bff87a76f22" ;;
   *) echo "Unbekannte Plattform: $platform" >&2; exit 2 ;;
 esac
 
@@ -77,11 +84,15 @@ case "$platform" in
     for n in llama-common mtmd llama ggml ggml-base; do take "lib$n.so.1"; done
     # CPU-Varianten (ggml wählt zur Laufzeit die beste für den Prozessor).
     for f in "$src"/libggml-cpu-*.so; do take "$(basename "$f")"; done
+    # Vulkan-Variante: das Vulkan-Backend (lädt libvulkan.so.1 vom System).
+    case "$platform" in *-vulkan) take libggml-vulkan.so ;; esac
     ;;
   windows-*)
     for f in llama-server.exe llama-server-impl.dll llama-common.dll mtmd.dll llama.dll \
              ggml.dll ggml-base.dll libomp.dll; do take "$f"; done
     for f in "$src"/ggml-cpu*.dll; do take "$(basename "$f")"; done
+    # Vulkan-Variante: das Vulkan-Backend (lädt vulkan-1.dll vom Grafiktreiber).
+    case "$platform" in *-vulkan) take ggml-vulkan.dll ;; esac
     ;;
 esac
 chmod 755 "$dest"/llama-server* 2>/dev/null || true

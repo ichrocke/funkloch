@@ -16,6 +16,10 @@
 #     licenses/THIRD-PARTY-funkloch-ki.txt dist
 #
 # Ergebnis: <zielordner>/funkloch-ki-<plattform>.tar.gz (Windows: .zip).
+# Vulkan-Varianten (Grafikkarte) als eigenes Paket neben der CPU-Variante:
+# Plattform linux-x86_64-vulkan, linux-aarch64-vulkan oder windows-x86_64-vulkan
+# ergibt funkloch-ki-linux-x86_64-vulkan.tar.gz usw. (Windows: .zip). module.toml ist in beiden
+# Varianten gleich (die Plattform steht nur im Katalog, nicht im Paket).
 # macOS bewusst je Architektur (macos-aarch64, macos-x86_64) statt
 # universell: llama.cpp liefert getrennte Dateien, so ist jeder Download
 # nur halb so groß.

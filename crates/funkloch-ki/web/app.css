@@ -1,37 +1,47 @@
-/* Funkloch KI – Design „Kartenblatt“. Alle Farben und Maße kommen als
-   CSS-Variablen aus design/theme.toml (theme.css). Eine Akzentfarbe,
-   feine Linien, Festbreitenschrift nur für Werte und Code. */
+/* Funkloch KI – Design „Topografie“.
+   Farben und Maße aus design/theme.toml (theme.css). Eigene Variablen nur für
+   Linkfarbe und Kopfleiste (hell/dunkel über prefers-color-scheme wie theme.css). */
+
+/* Eingebettete Schriften (SIL OFL 1.1, Lizenztexte unter static/schriften/OFL-*.txt).
+   Pfade relativ zu dieser Datei, damit --base-path mitgilt. */
+@font-face{font-family:"Barlow";font-style:normal;font-weight:400;font-display:swap;src:url("schriften/barlow-400.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:500;font-display:swap;src:url("schriften/barlow-500.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:600;font-display:swap;src:url("schriften/barlow-600.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("schriften/barlow-condensed-600.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("schriften/barlow-condensed-700.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("schriften/jetbrains-mono-400.woff2") format("woff2")}
+:root{--ki-sans:"Barlow",var(--font-sans);--ki-display:"Barlow Condensed","Arial Narrow",var(--font-sans);--ki-mono:"JetBrains Mono",var(--font-mono);--link:#0F5C56;--bar-bg:#DFE7E2}
+@media (prefers-color-scheme:dark){:root{--link:#9FD6CE;--bar-bg:#0B1D21}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;color-scheme:light dark}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:var(--size-body);line-height:1.55}
-a,.verweis{color:var(--accent);text-decoration:underline;text-decoration-thickness:var(--line-width);text-underline-offset:calc(var(--space) / 4)}
-a:hover,.verweis:hover{text-decoration-thickness:calc(var(--line-width) * 2)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--ki-sans);font-size:var(--size-body);line-height:1.6}
+a,.verweis{color:var(--link);text-decoration:underline;text-decoration-thickness:var(--line-width);text-underline-offset:calc(var(--space) / 4)}
+a:hover,.verweis:hover{color:var(--accent);text-decoration-thickness:calc(var(--line-width) * 2)}
 .verweis{font:inherit;background:none;border:0;padding:0;cursor:pointer}
 :focus-visible{outline:calc(var(--line-width) * 2) solid var(--accent);outline-offset:calc(var(--line-width) * 2)}
 .unsichtbar{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [hidden]{display:none !important}
 
-/* Kopfleiste mit feinen Teilstrichen wie ein Kartenrand */
-.kopf{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space) calc(var(--space) * 2);padding:calc(var(--space) * 1.75) calc(var(--space) * 2) var(--space);border-bottom:var(--line-width) solid var(--line);background:var(--bg)}
-.kopf::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--space) * 0.75);background:repeating-linear-gradient(90deg,var(--line) 0 var(--line-width),transparent var(--line-width) var(--space))}
-.marke{display:flex;align-items:center;gap:var(--space);font-weight:700;color:var(--text);text-decoration:none;white-space:nowrap}
-a.marke:hover{text-decoration:underline}
-.logo{width:calc(var(--space) * 3);height:calc(var(--space) * 3)}
-.logo .halo{stroke:var(--bg)}
-.wahl{display:flex;align-items:center;gap:calc(var(--space) * 0.75);min-width:0;font-size:var(--size-small);color:var(--muted)}
+/* Kopfleiste: dunklere Leiste, Modulsymbol in Akzentfarbe */
+.kopf{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space) calc(var(--space) * 2);padding:var(--space) calc(var(--space) * 2);border-bottom:var(--line-width) solid var(--line);background:var(--bar-bg)}
+.icon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.marke{display:flex;align-items:center;gap:calc(var(--space) * 1.25);font-family:var(--ki-display);font-weight:700;font-size:calc(var(--size-body) * 1.5);line-height:1;letter-spacing:0.04em;text-transform:uppercase;color:var(--text);text-decoration:none;white-space:nowrap}
+a.marke:hover{color:var(--accent);text-decoration:none}
+.logo{width:calc(var(--space) * 3);height:calc(var(--space) * 3);color:var(--accent)}
+.wahl{display:flex;align-items:center;gap:calc(var(--space) * 0.75);min-width:0;font-size:var(--size-small);font-weight:500;color:var(--muted)}
 select,.knopf{font:inherit;font-size:var(--size-small);color:var(--text);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);padding:calc(var(--space) / 2) var(--space);min-height:calc(var(--space) * 4)}
 select{max-width:100%;min-width:0}
 .knopf{cursor:pointer}
 .knopf:hover:not(:disabled){border-color:var(--text)}
 .knopf:disabled{color:var(--muted);cursor:default}
-.knopf.haupt{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700;padding-left:calc(var(--space) * 2);padding-right:calc(var(--space) * 2)}
+.knopf.haupt{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600;padding-left:calc(var(--space) * 2);padding-right:calc(var(--space) * 2)}
 .knopf.haupt:hover:not(:disabled){border-color:var(--text)}
 .knopf.haupt:disabled{background:var(--surface);border-color:var(--line);color:var(--muted)}
 #neu{margin-left:auto}
 .zurueck{margin-left:auto;font-size:var(--size-small)}
 
 /* Dauerhafter Hinweis */
-.hinweisleiste{margin:0;padding:calc(var(--space) * 0.75) calc(var(--space) * 2);border-bottom:var(--line-width) solid var(--line);font-size:var(--size-small);color:var(--muted)}
+.hinweisleiste{margin:0;background:var(--surface);padding:calc(var(--space) * 0.75) calc(var(--space) * 2);border-bottom:var(--line-width) solid var(--line);font-size:var(--size-small);color:var(--muted)}
 
 /* Seitenaufbau: Verlauf rollt, Eingabe bleibt unten */
 .chatseite{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
@@ -44,8 +54,10 @@ select{max-width:100%;min-width:0}
 .beitrag:first-of-type{border-top:0}
 .status.hinweis{margin:0 0 var(--space)}
 .wer{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--space);margin:0 0 calc(var(--space) / 2);font-size:var(--size-small);font-weight:700;color:var(--muted)}
+.wer{font-family:var(--ki-display);font-weight:600;font-size:calc(var(--size-body) * 1.05);letter-spacing:0.04em;text-transform:uppercase}
 .beitrag.ki .wer{color:var(--accent)}
-.wer .wert{font-weight:400;color:var(--muted)}
+.beitrag.du .inhalt{padding-left:calc(var(--space) * 1.5);border-left:calc(var(--space) / 4) solid var(--line)}
+.wer .wert{text-transform:none;letter-spacing:0;font-family:var(--ki-sans);font-weight:400;color:var(--muted)}
 .inhalt{overflow-wrap:anywhere}
 .beitrag.du .inhalt{white-space:pre-wrap}
 .inhalt p{margin:0 0 var(--space)}
@@ -54,16 +66,16 @@ select{max-width:100%;min-width:0}
 .inhalt li{margin:calc(var(--space) / 4) 0}
 .inhalt li.tief{margin-left:calc(var(--space) * 3)}
 .inhalt .titel{margin-top:calc(var(--space) * 1.5)}
-.inhalt code,.inhalt pre{font-family:var(--font-mono);font-size:var(--size-small)}
+.inhalt code,.inhalt pre{font-family:var(--ki-mono);font-size:var(--size-small)}
 .inhalt code{padding:0 calc(var(--space) / 4);border:var(--line-width) solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .inhalt pre{margin:0 0 var(--space);padding:var(--space) calc(var(--space) * 1.5);border:var(--line-width) solid var(--line);border-radius:var(--radius);background:var(--surface);overflow-x:auto;white-space:pre}
 .inhalt pre code{padding:0;border:0;background:none}
 .inhalt hr{border:0;border-top:var(--line-width) solid var(--line);margin:calc(var(--space) * 1.5) 0}
 .status{margin:var(--space) 0 0;font-size:var(--size-small);color:var(--muted)}
-.status .wert{font-family:var(--font-mono)}
+.status .wert{font-family:var(--ki-mono)}
 .fehlertext{margin:var(--space) 0 0;padding-left:calc(var(--space) * 1.5);border-left:calc(var(--space) / 4) solid var(--warn);color:var(--warn)}
 .fehlertext details{margin-top:calc(var(--space) / 2);color:var(--muted);font-size:var(--size-small)}
-.fehlertext details pre{font-family:var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:calc(var(--space) / 2) 0 0}
+.fehlertext details pre{font-family:var(--ki-mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:calc(var(--space) / 2) 0 0}
 .werkzeug{display:flex;gap:calc(var(--space) * 2);margin-top:var(--space);font-size:var(--size-small)}
 .quellen{margin:var(--space) 0 0;padding:0;list-style:none;font-size:var(--size-small);color:var(--muted)}
 .quellen li{margin:calc(var(--space) / 4) 0}
@@ -77,10 +89,10 @@ textarea:focus{border-color:var(--accent);outline:none}
 textarea:disabled{color:var(--muted)}
 .aktionen{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space);margin-top:var(--space)}
 .aktionen .enter{margin-right:auto}
-.aktionen .wiki+.enter{margin-left:calc(var(--space) * 2)}
+.aktionen .wiki:not([hidden])+.enter{margin-left:calc(var(--space) * 2)}
 .aktionen .wiki:not([hidden])~.enter{margin-right:auto}
 .neben{color:var(--muted);font-size:var(--size-small)}
-.wert{font-family:var(--font-mono);font-size:var(--size-small)}
+.wert{font-family:var(--ki-mono);font-size:var(--size-small)}
 .zustand{margin:0 0 var(--space);padding:var(--space) calc(var(--space) * 1.5);border:var(--line-width) solid var(--line);border-left:calc(var(--space) / 2) solid var(--text);border-radius:var(--radius);background:var(--surface);font-size:var(--size-small)}
 .zustand.warnung{border-left-color:var(--warn)}
 .zustand p{margin:0}
@@ -92,21 +104,24 @@ textarea:disabled{color:var(--muted)}
 
 /* Textseiten (Lizenzen) */
 .text{max-width:calc(var(--content-max) + var(--space) * 4);padding:calc(var(--space) * 4) calc(var(--space) * 2)}
-.text h1{font-size:var(--size-h1);line-height:1.2;margin:0 0 calc(var(--space) * 3)}
-.text h2{font-size:var(--size-h2);line-height:1.3;margin:0 0 var(--space)}
+.text h1{font-family:var(--ki-display);font-weight:700;font-size:calc(var(--size-h1) * 1.6);line-height:1;letter-spacing:0.01em;text-transform:uppercase;margin:0 0 calc(var(--space) * 3)}
+.text h1::after{content:"";display:block;width:calc(var(--space) * 9);height:calc(var(--line-width) * 2);margin-top:calc(var(--space) * 2);background:var(--accent)}
+.text h2{font-family:var(--ki-display);font-weight:600;font-size:calc(var(--size-h2) * 1.2);line-height:1.15;letter-spacing:0.02em;text-transform:uppercase;margin:0 0 var(--space)}
 .text section{padding:calc(var(--space) * 2) 0;border-top:var(--line-width) solid var(--line)}
 .text p{margin:0 0 var(--space)}
 .liste{list-style:none;margin:0;padding:0}
 .liste li{padding:var(--space) 0;border-bottom:var(--line-width) solid var(--line)}
 .liste li:last-child{border-bottom:0}
-.volltext{font-family:var(--font-mono);font-size:var(--size-small);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--muted)}
+.volltext{font-family:var(--ki-mono);font-size:var(--size-small);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--muted)}
 
 @media (max-width:560px){
 .kopf{padding-left:var(--space);padding-right:var(--space);gap:var(--space)}
-.marke{font-size:var(--size-small);width:100%}
+.marke{font-size:calc(var(--size-body) * 1.25);width:100%}
 .logo{width:calc(var(--space) * 2.5);height:calc(var(--space) * 2.5)}
-.wahl .beschriftung{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#neu{margin-left:auto}
+/* Beschriftung bleibt sichtbar: klein über dem Auswahlfeld */
+.wahl{flex-direction:column;align-items:stretch;gap:calc(var(--space) / 4);flex:1 1 40%}
+.wahl select{width:100%}
+#neu{margin-left:0;flex:1 1 100%}
 .hinweisleiste,.fuss{padding-left:var(--space);padding-right:var(--space)}
 .spalte{padding:0 var(--space)}
 .aktionen .enter{display:none}

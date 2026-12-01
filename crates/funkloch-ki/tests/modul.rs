@@ -948,12 +948,27 @@ fn ui_never_inserts_html() {
     ] {
         assert!(!js.contains(bad), "app.js enthält {bad}");
     }
-    let css = include_str!("../web/app.css");
+    // Erlaubt sind nur die eingebetteten Schriften (relative Pfade unter schriften/)
+    // und die Variablen --link und --bar-bg (Linkfarbe und Kopfleiste, hell/dunkel).
+    let css: String = include_str!("../web/app.css")
+        .lines()
+        .filter(|l| {
+            if l.starts_with("@font-face") {
+                assert!(
+                    l.matches("url(").count() == 1 && l.contains("url(\"schriften/"),
+                    "nur eingebettete Schriften: {l}"
+                );
+                return false;
+            }
+            !(l.starts_with(":root{") || l.starts_with("@media (prefers-color-scheme:dark){:root{"))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     assert!(
         !css.contains("url(") && !css.contains("@import"),
         "CSS lädt nichts nach"
     );
-    // Farben nur aus dem Design (theme.css): keine Hex-Farben, kein rgb().
+    // Farben sonst nur aus dem Design (theme.css): keine Hex-Farben, kein rgb().
     let b = css.as_bytes();
     for (i, c) in b.iter().enumerate() {
         if *c == b'#' {

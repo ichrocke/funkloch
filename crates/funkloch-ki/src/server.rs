@@ -25,7 +25,7 @@ use crate::texte::{html, size, Texts};
 use crate::wiki::Wiki;
 
 /// Content-Security-Policy: nur eigene Dateien, keine fremden Verbindungen.
-pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
+pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; \
 img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'; \
 frame-ancestors 'none'";
 
@@ -36,6 +36,49 @@ const INDEX_TEMPLATE: &str = include_str!("../web/index.html");
 const LIZENZEN_TEMPLATE: &str = include_str!("../web/lizenzen.html");
 const APP_JS: &str = include_str!("../web/app.js");
 const APP_CSS: &str = include_str!("../web/app.css");
+/// Eingebettete Schriften (SIL OFL 1.1) und ihre Lizenztexte: (Dateiname, Typ, Inhalt).
+const FONTS: &[(&str, &str, &[u8])] = &[
+    (
+        "barlow-400.woff2",
+        "font/woff2",
+        include_bytes!("../web/schriften/barlow-latin-400-normal.woff2"),
+    ),
+    (
+        "barlow-500.woff2",
+        "font/woff2",
+        include_bytes!("../web/schriften/barlow-latin-500-normal.woff2"),
+    ),
+    (
+        "barlow-600.woff2",
+        "font/woff2",
+        include_bytes!("../web/schriften/barlow-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-600.woff2",
+        "font/woff2",
+        include_bytes!("../web/schriften/barlow-condensed-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-700.woff2",
+        "font/woff2",
+        include_bytes!("../web/schriften/barlow-condensed-latin-700-normal.woff2"),
+    ),
+    (
+        "jetbrains-mono-400.woff2",
+        "font/woff2",
+        include_bytes!("../web/schriften/jetbrains-mono-latin-400-normal.woff2"),
+    ),
+    (
+        "OFL-Barlow.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../web/schriften/OFL-Barlow.txt"),
+    ),
+    (
+        "OFL-JetBrainsMono.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../web/schriften/OFL-JetBrainsMono.txt"),
+    ),
+];
 
 /// Bestandteile für die Lizenzseite: (Name, Version, Lizenz, Zweck).
 pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
@@ -376,7 +419,13 @@ impl App {
                 Reply::bytes(200, "text/javascript; charset=utf-8", APP_JS.as_bytes())
             }
             "/static/app.css" => Reply::bytes(200, "text/css; charset=utf-8", APP_CSS.as_bytes()),
-            _ => Reply::text(404, &self.tr("fehler-nicht-gefunden")),
+            p => match p
+                .strip_prefix("/static/schriften/")
+                .and_then(|name| FONTS.iter().find(|(n, _, _)| *n == name))
+            {
+                Some((_, typ, data)) => Reply::bytes(200, typ, *data),
+                None => Reply::text(404, &self.tr("fehler-nicht-gefunden")),
+            },
         })
     }
 

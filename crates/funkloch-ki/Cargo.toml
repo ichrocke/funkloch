@@ -2,7 +2,7 @@
 name = "funkloch-ki"
 description = "Funkloch KI: KI-Chat, der vollständig offline auf dem eigenen Rechner läuft"
 # Module haben eigene Versionsstände (unabhängig von Launcher und anderen Modulen).
-version = "0.1.3"
+version = "0.1.4"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true

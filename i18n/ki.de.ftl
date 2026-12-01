@@ -96,6 +96,7 @@ lizenzen-modell-ohne = Die Modelldatei nennt keine Lizenz. Sieh im Katalog nach.
 lizenzen-teile-titel = Mitgelieferte Programmteile
 lizenzen-teile-text = Diese Bausteine stecken in Funkloch KI. Alle sind frei weitergebbar. Die vollständigen Lizenztexte stehen darunter.
 lizenzen-volltexte = Lizenztexte
+lizenzen-schriften = Schriften: Barlow, Barlow Condensed (© The Barlow Project Authors) und JetBrains Mono (© The JetBrains Mono Project Authors), beide unter der SIL Open Font License 1.1. Lizenztexte:
 lizenzen-llama-fehlt = Die Lizenztexte von llama.cpp liegen nicht neben dem Programm (Entwicklungsversion).
 lizenzen-datenschutz-titel = Datenschutz
 lizenzen-datenschutz-text = Funkloch KI schickt nichts ins Internet. Deine Fragen und die Antworten bleiben auf diesem Gerät und werden nicht gespeichert.

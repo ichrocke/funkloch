@@ -38,6 +38,12 @@ das ganze Projekt.
   stehen in Festbreite und Großbuchstaben. Stick-Dialog: Zielordner in einer Fläche, Summe
   mit Platzbalken, FAT32-, Zwischendatei- und Restdatei-Hinweise als ruhige Hinweiskästen.
   Der Bildschirmfoto-Modus (`--debug-screenshot`) wartet, bis die Kataloge geladen sind.
+- Launcher: dritter Durchgang Design „Topografie“. Schmale Fenster (640 px): der
+  Programmkopf gibt dem Namen den Platz neben den Knöpfen und verzichtet unter 480 px
+  Kartenbreite auf das Symbolkästchen; im Stick-Dialog bricht der Titel neben „Zurück zur
+  Bibliothek“ um. Stick: Katalogzeile einzeilig (ganzer Text als Hinweis), Auswahlkästchen
+  und Größe mittig auf der Namenszeile. Dialog- und Hinweisüberschriften (Bestätigungen,
+  Update, Stick gefunden/fertig/abgebrochen/fehlgeschlagen) in Barlow Condensed.
 - Theme: neue optionale Schlüssel `accent_fill` und `on_accent_fill` je Schema (Füllfarbe
   für Hauptknöpfe und Balken und der Text darauf; fehlen sie, gelten `accent`/`on_accent`).
   Beide Schemata: #FF8A3D mit Text #10262B. `accent` bleibt die Farbe für Text, Symbole und

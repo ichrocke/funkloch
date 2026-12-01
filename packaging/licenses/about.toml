@@ -28,3 +28,13 @@ targets = [
 ]
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
+
+# GPL nur für die Volltextsuche von Funkloch Wiki (wie in deny.toml): Xapian
+# (über funkloch-xapian) und das Programm funkloch-wiki selbst. Die Lizenztexte
+# von Xapian, zlib und Snowball stehen in crates/funkloch-xapian/THIRD-PARTY.txt
+# (Spalte 6 der Modulliste), der GPL-Text in LICENSE-GPL.
+[funkloch-xapian]
+accepted = ["GPL-2.0-or-later"]
+
+[funkloch-wiki]
+accepted = ["GPL-3.0-or-later"]

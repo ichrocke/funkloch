@@ -36,11 +36,26 @@ allow = [
 ]
 confidence-threshold = 0.8
 
+# GPL nur für genau diese zwei Crates (Entscheidung 2026-12-01, docs/volltext.md):
+# funkloch-xapian bindet Xapian (GPL-2.0-or-later) ein, funkloch-wiki steht
+# deshalb als Programm unter GPL-3.0-or-later. Alle anderen Crates bleiben
+# auf die Liste oben beschränkt; ein GPL-Crate anderswo fällt hier auf.
+[[licenses.exceptions]]
+crate = "funkloch-xapian"
+allow = ["GPL-2.0-or-later"]
+
+[[licenses.exceptions]]
+crate = "funkloch-wiki"
+allow = ["GPL-3.0-or-later"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
 highlight = "all"
+# Xapian (GPL) nur in Funkloch Wiki: kein anderes Crate darf funkloch-xapian
+# einbinden (Launcher und andere Module bleiben MIT OR Apache-2.0).
+deny = [{ crate = "funkloch-xapian", wrappers = ["funkloch-wiki"] }]
 
 [sources]
 unknown-registry = "deny"

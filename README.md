@@ -191,6 +191,8 @@ Probe“ bzw. das KI-Sprachmodell (2,1 GB) installieren und in der Bibliothek st
 
 Der Code steht unter **MIT OR Apache-2.0**. Du kannst Dir eine der beiden Lizenzen aussuchen, siehe [LICENSE-MIT](LICENSE-MIT) und [LICENSE-APACHE](LICENSE-APACHE).
 
+**Ausnahme: Funkloch Wiki steht unter der GPL** (GPL-3.0-or-later, siehe [LICENSE-GPL](LICENSE-GPL)). Für die Suche im ganzen Text liest es den Suchindex der Kiwix-Archive, und den kann nur die Bibliothek [Xapian](https://xapian.org) lesen, die unter der GPL steht. Ein Programm mit Xapian darf nur unter der GPL weitergegeben werden; weil darin auch Bibliotheken unter Apache-2.0 stecken, ist es Version 3. Der eigene Quellcode von Funkloch Wiki (`crates/funkloch-wiki`) steht zusätzlich unter MIT OR Apache-2.0 und lässt sich ohne Xapian weiterverwenden (`--no-default-features`); `crates/funkloch-xapian` (die Anbindung samt Xapian-Quellen) steht unter GPL-2.0-or-later. Der Launcher startet Funkloch Wiki als eigenes Programm und spricht nur über HTTP mit ihm; Launcher und alle anderen Module bleiben deshalb unter MIT OR Apache-2.0. Wo es den Quellcode zu einem Release gibt, steht in `QUELLCODE.txt` im Archiv von Funkloch Wiki. Einzelheiten: [docs/volltext.md](docs/volltext.md).
+
 Inhalte, die über Funkloch geladen werden, haben eigene Lizenzen und sind nicht Teil dieses Repositories, zum Beispiel Wikipedia (CC BY-SA 4.0) und OpenStreetMap (ODbL). Die nötige Namensnennung zeigt Funkloch bei den jeweiligen Paketen an. Die Lizenztexte der Bibliotheken, die in den Programmen stecken, liegen jedem Download als `THIRD-PARTY-LICENSES.txt` bei.
 
 ## Danke

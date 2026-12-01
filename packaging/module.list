@@ -28,3 +28,5 @@ funkloch-karte|karte|Funkloch Karte|Zeigt Offline-Karten (PMTiles) im Browser.|p
 funkloch-freigabe|freigabe|Funkloch Freigabe|Wiki, Karte und mehr auf Handy und Tablet im Heimnetz.|-|-|-|universal
 funkloch-ki|ki|Funkloch KI|KI-Chat, der vollständig auf deinem Rechner läuft – ohne Internet.|gguf|-|packaging/ki/make-ki-module.sh|je-architektur
 funkloch-notizen|notizen|Funkloch Notizen|Einfache Notizen, lokal gespeichert, im Browser bedient.|-|-|-|universal
+funkloch-brett|brett|Funkloch Brett|Schwarzes Brett und Dateiablage für das Heimnetz, über die Freigabe im Browser.|-|crates/funkloch-brett/assets/THIRD-PARTY.txt|-|universal
+funkloch-vorsorge|vorsorge|Funkloch Vorsorge|Checklisten, Vorräte, Wasser- und Energie-Rechner für die private Vorsorge.|-|crates/funkloch-vorsorge/assets/THIRD-PARTY.txt|-|universal

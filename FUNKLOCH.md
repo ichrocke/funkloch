@@ -390,7 +390,10 @@ Verbindungszustand und der Launcher-Version; bei schmalem Fenster nur Symbole. S
 Barlow, Barlow Condensed und JetBrains Mono sind eingebettet (SIL OFL 1.1,
 `crates/funkloch-launcher/assets/schriften/`, Lizenztexte unter Einstellungen → Schriften).
 Farben weiter nur aus `design/theme.toml`; Seitenleiste, Akzent als Textfarbe und
-Höhenlinien leitet `style/topo.rs` daraus ab.
+Höhenlinien leitet `style/topo.rs` daraus ab. Das Theme kennt zwei Akzentrollen:
+`accent` für Text, Symbole und den aktiven Bereich, die optionalen `accent_fill` und
+`on_accent_fill` für Hauptknöpfe und Balken (fehlen sie, gilt `accent`/`on_accent`).
+Abschnittstitel stehen überall in Festbreite und Großbuchstaben (`style::section_label`).
 
 Weitergabe per USB-Stick: In der Bibliothek „Auf USB-Stick weitergeben …“ oder über
 „USB-Stick“ in der Seitenleiste: Zielordner wählen, Auswahl (vorbelegt: alles Installierte)

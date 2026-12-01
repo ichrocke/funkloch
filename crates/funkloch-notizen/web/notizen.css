@@ -1,6 +1,27 @@
-/* Funkloch Notizen – Design „Kartenblatt“.
-   Nur CSS-Variablen aus design/theme.toml (/static/theme.css), keine eigenen
-   Farben oder Größen. Hell/dunkel folgt prefers-color-scheme. */
+/* Funkloch Notizen – Design „Topografie“.
+   Farben und Maße aus design/theme.toml (/static/theme.css). Eigene Variablen nur für
+   Linkfarbe und Kopfleiste (hell/dunkel über prefers-color-scheme wie theme.css). */
+
+/* Eingebettete Schriften (SIL OFL 1.1, Lizenztexte unter /static/schriften/OFL-*.txt).
+   Pfade relativ zu dieser Datei, damit --base-path mitgilt. */
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("schriften/barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url("schriften/barlow-condensed-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url("schriften/barlow-condensed-700.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("schriften/jetbrains-mono-400.woff2") format("woff2"); }
+
+:root {
+  --notizen-sans: "Barlow", var(--font-sans);
+  --notizen-display: "Barlow Condensed", "Arial Narrow", var(--font-sans);
+  --notizen-mono: "JetBrains Mono", var(--font-mono);
+  /* Links im Text: Blaugrün statt Orange (Orange bleibt für Aktives). */
+  --link: #0F5C56;
+  --bar-bg: #DFE7E2;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --link: #9FD6CE; --bar-bg: #0B1D21; }
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
@@ -8,31 +29,46 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans);
+  font-family: var(--notizen-sans);
   font-size: var(--size-body);
-  line-height: 1.5;
+  line-height: 1.6;
 }
 [hidden] { display: none !important; }
-a { color: var(--accent); }
+a { color: var(--link); }
+a:hover { color: var(--accent); }
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: calc(var(--line-width) * 2) solid var(--accent);
   outline-offset: var(--line-width);
 }
-h1 { font-size: var(--size-h1); line-height: 1.2; margin: calc(var(--space) * 2) 0 var(--space); font-weight: 600; overflow-wrap: anywhere; }
+h1 {
+  font-family: var(--notizen-display);
+  font-weight: 700;
+  font-size: calc(var(--size-h1) * 1.6);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  margin: calc(var(--space) * 4) 0 calc(var(--space) * 2);
+  overflow-wrap: anywhere;
+}
+/* Kurze orange Linie unter dem Seitentitel. */
+h1::after {
+  content: "";
+  display: block;
+  width: calc(var(--space) * 9);
+  height: calc(var(--line-width) * 2);
+  margin-top: calc(var(--space) * 2);
+  background: var(--accent);
+}
 p { margin: 0 0 var(--space); }
 .neben, .muted { color: var(--muted); font-size: var(--size-small); }
-.wert, code, pre, time { font-family: var(--font-mono); }
+.wert, code, pre, time { font-family: var(--notizen-mono); }
 .wert { font-size: var(--size-small); overflow-wrap: anywhere; }
 .warn { color: var(--warn); }
 
-/* Kopfleiste: Teilstriche wie ein Kartenrand, darunter eine Zeile. */
-.bar { background: var(--bg); border-bottom: var(--line-width) solid var(--line); }
-.ticks {
-  height: var(--space);
-  background-image: repeating-linear-gradient(to right,
-    var(--line) 0, var(--line) var(--line-width),
-    transparent var(--line-width), transparent var(--space));
-}
+/* Kopfleiste: dunklere Leiste, Notizsymbol in Akzentfarbe. */
+.bar { background: var(--bar-bg); border-bottom: var(--line-width) solid var(--line); }
+.ticks { display: none; }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .bar-inner {
   display: flex;
   align-items: center;
@@ -41,7 +77,33 @@ p { margin: 0 0 var(--space); }
   max-width: calc(var(--content-max) + var(--space) * 4);
   margin: 0 auto;
 }
-.brand { color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 1.25);
+  color: var(--text);
+  font-family: var(--notizen-display);
+  font-weight: 700;
+  font-size: calc(var(--size-body) * 1.5);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand-icon { width: calc(var(--space) * 3); height: calc(var(--space) * 3); color: var(--accent); }
+.lens {
+  position: absolute;
+  left: calc(var(--space) * 1.5);
+  top: 50%;
+  width: calc(var(--space) * 2.25);
+  height: calc(var(--space) * 2.25);
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.field { position: relative; flex: 1 1 0; min-width: 0; display: block; }
+.search input[type=search] { min-height: calc(var(--space) * 5.5); padding: 0 var(--space) 0 calc(var(--space) * 5); }
 .brand:hover { color: var(--accent); }
 .spacer { flex: 1; }
 .search { display: flex; flex: 1; gap: var(--space); min-width: 0; }
@@ -74,11 +136,12 @@ button, .button {
 button:hover, .button:hover { border-color: var(--text); }
 .primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .primary:hover { border-color: var(--text); }
+.button.primary:hover { color: var(--on-accent); }
 .warn-knopf { color: var(--warn); border-color: var(--warn); }
 /* Knopf, der wie ein Link aussieht (Formulare mit nur einem Knopf). */
 form.inline { display: inline; margin: 0; }
 button.link {
-  border: 0; background: none; padding: 0; color: var(--accent);
+  border: 0; background: none; padding: 0; color: var(--link);
   text-decoration: underline; font-size: inherit;
 }
 
@@ -124,6 +187,7 @@ button.link {
   white-space: nowrap;
   text-decoration: none;
 }
+.notizen a { font-weight: 500; }
 .notizen a:hover { text-decoration: underline; }
 .notizen time { flex: none; color: var(--muted); font-size: var(--size-small); }
 .ausschnitt {
@@ -158,8 +222,16 @@ button.link {
 .aktionen .neben { margin-right: auto; }
 .aktionen .button { padding: calc(var(--space) * 0.5) calc(var(--space) * 1.5); }
 .notiz-text { line-height: 1.6; overflow-wrap: anywhere; }
-.notiz-text h2 { font-size: var(--size-h2); margin: calc(var(--space) * 3) 0 var(--space); line-height: 1.3; }
-.notiz-text h3, .notiz-text h4, .notiz-text h5, .notiz-text h6 { font-size: var(--size-body); margin: calc(var(--space) * 2) 0 calc(var(--space) * 0.5); }
+.notiz-text p, .notiz-text li { max-width: var(--content-max); }
+.notiz-text h2, .notiz-text h3, .notiz-text h4, .notiz-text h5, .notiz-text h6 {
+  font-family: var(--notizen-display);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.notiz-text h2 { font-size: calc(var(--size-h2) * 1.2); margin: calc(var(--space) * 3) 0 var(--space); }
+.notiz-text h3, .notiz-text h4, .notiz-text h5, .notiz-text h6 { font-size: calc(var(--size-body) * 1.2); margin: calc(var(--space) * 2) 0 calc(var(--space) * 0.5); }
 .notiz-text > :first-child { margin-top: 0; }
 .notiz-text ul, .notiz-text ol { margin: 0 0 var(--space); padding-left: calc(var(--space) * 3); }
 .notiz-text li { margin: calc(var(--space) * 0.25) 0; }
@@ -182,9 +254,9 @@ button.link {
 .datei { margin-top: calc(var(--space) * 3); padding-top: var(--space); border-top: var(--line-width) solid var(--line); }
 
 /* Formulare */
-.editor label { display: block; font-weight: 600; margin: calc(var(--space) * 2) 0 calc(var(--space) * 0.5); }
+.editor label { display: block; font-family: var(--notizen-display); font-weight: 600; font-size: calc(var(--size-body) * 1.15); letter-spacing: 0.04em; text-transform: uppercase; margin: calc(var(--space) * 2) 0 calc(var(--space) * 0.5); }
 /* Textfeld füllt den Bildschirm, die Knöpfe bleiben unten sichtbar. */
-.editor textarea { height: max(14em, calc(100vh - 400px)); height: max(14em, calc(100dvh - 400px)); resize: vertical; line-height: 1.5; }
+.editor textarea { height: max(14em, calc(100vh - 400px)); height: max(14em, calc(100dvh - 400px)); resize: vertical; line-height: 1.5; font-family: var(--notizen-mono); font-size: var(--size-small); }
 .hilfe { margin-top: calc(var(--space) * 0.5); }
 .knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space) calc(var(--space) * 2); margin-top: calc(var(--space) * 2); }
 .editor .knoepfe {
@@ -198,6 +270,7 @@ button.link {
 .status { color: var(--muted); font-size: var(--size-small); }
 .status.warn { color: var(--warn); }
 
+.foot p { margin: 0 0 calc(var(--space) * 0.5); }
 .foot {
   max-width: calc(var(--content-max) + var(--space) * 4);
   margin: 0 auto;
@@ -210,11 +283,11 @@ button.link {
 /* Schmal (Handy): Suchfeld in eine eigene Zeile. */
 @media (max-width: 600px) {
   .bar-inner { flex-wrap: wrap; gap: var(--space); padding: var(--space) calc(var(--space) * 2); }
-  .brand { flex: 1; }
+  .brand { flex: 1; font-size: var(--size-h2); }
   .liste .search { order: 3; flex: 1 0 100%; }
   .search button { display: none; }
   .bar-inner .button { padding: calc(var(--space) * 0.5) calc(var(--space) * 1.5); }
-  h1 { font-size: var(--size-h2); }
+  h1 { font-size: var(--size-h1); }
   .editor textarea { height: max(12em, calc(100dvh - 380px)); }
   .aktionen .neben { flex: 1 0 100%; }
 }

@@ -86,13 +86,14 @@ pub fn rahmen(c: &Ctx<'_>, titel: &str, art: Art, suche: &str, haupt: &str) -> S
     let suchfeld = if art == Art::Liste {
         format!(
             "<form class=\"search\" action=\"{aktion}\" method=\"get\" role=\"search\">\
-<input type=\"search\" name=\"q\" value=\"{q}\" placeholder=\"{ph}\" aria-label=\"{label}\" autocomplete=\"off\" enterkeyhint=\"search\">\
+<span class=\"field\">{LENS_ICON}<input type=\"search\" name=\"q\" value=\"{q}\" placeholder=\"{ph}\" aria-label=\"{label}\" autocomplete=\"off\" enterkeyhint=\"search\"></span>\
 <button type=\"submit\">{knopf}</button></form>",
             aktion = html(&c.url("/")),
             q = html(suche),
             ph = c.tr("notizen-suche-platzhalter"),
             label = c.tr("notizen-suche-label"),
             knopf = c.tr("notizen-suche-knopf"),
+            LENS_ICON = LENS_ICON,
         )
     } else {
         "<span class=\"spacer\"></span>".to_string()
@@ -123,9 +124,9 @@ pub fn rahmen(c: &Ctx<'_>, titel: &str, art: Art, suche: &str, haupt: &str) -> S
 <script src=\"{b}/static/notizen.js?v={v}\" defer></script>\
 </head><body class=\"{klasse}\">\
 <header class=\"bar\"><div class=\"ticks\"></div><div class=\"bar-inner\">\
-<a class=\"brand\" href=\"{start}\">{name}</a>{suchfeld}{neu}</div></header>\
+<a class=\"brand\" href=\"{start}\">{BRAND_ICON}<span>{name}</span></a>{suchfeld}{neu}</div></header>\
 <main class=\"content\">{haupt}</main>\
-<footer class=\"foot\"><p>{fuss}</p></footer>\
+<footer class=\"foot\"><p>{fuss}</p><p>{schriften} <a href=\"{b}/static/schriften/OFL-Barlow.txt\">Barlow</a> · <a href=\"{b}/static/schriften/OFL-JetBrainsMono.txt\">JetBrains Mono</a></p></footer>\
 <script type=\"application/json\" id=\"texte\">{js}</script>\
 </body></html>\n",
         lang = html(c.t.lang()),
@@ -136,8 +137,18 @@ pub fn rahmen(c: &Ctx<'_>, titel: &str, art: Art, suche: &str, haupt: &str) -> S
         name = c.tr("notizen-name"),
         fuss = c.tr_args("notizen-fuss", &[("version", Arg::from(VERSION))]),
         js = c.t.js_json(),
+        schriften = c.tr("notizen-schriften"),
+        BRAND_ICON = BRAND_ICON,
     )
 }
+
+/// Notizsymbol der Kopfleiste (Strichpfad, Farbe über CSS).
+const BRAND_ICON: &str =
+    "<svg class=\"icon brand-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">\
+<path d=\"M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7\"/></svg>";
+/// Lupe im Suchfeld.
+const LENS_ICON: &str = "<svg class=\"icon lens\" viewBox=\"0 0 20 20\" aria-hidden=\"true\">\
+<path d=\"M9 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M13.5 13.5 17 17\"/></svg>";
 
 /// Zeitpunkt als (ISO-8601 in UTC, lesbarer Text in UTC). Das Skript zeigt
 /// die Zeit in der Ortszeit des Browsers an.

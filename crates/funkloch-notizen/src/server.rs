@@ -24,7 +24,7 @@ use crate::texte::{dekodieren, kodieren, paare, Texts};
 
 /// Content-Security-Policy: nur eigene Dateien, Formulare nur an sich selbst.
 pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; \
+font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; \
 frame-ancestors 'none'";
 
 /// Größter angenommener Anfrage-Inhalt (Formular-Kodierung bläht bis zu 3× auf).
@@ -36,6 +36,49 @@ pub const NUR_LESEN_KOPF: &str = "X-Funkloch-Nur-Lesen";
 
 const CSS: &str = include_str!("../web/notizen.css");
 const JS: &str = include_str!("../web/notizen.js");
+/// Eingebettete Schriften (SIL OFL 1.1) und ihre Lizenztexte: (Dateiname, Typ, Inhalt).
+const FONTS: &[(&str, &str, &[u8])] = &[
+    (
+        "barlow-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-400-normal.woff2"),
+    ),
+    (
+        "barlow-500.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-500-normal.woff2"),
+    ),
+    (
+        "barlow-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-600.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-600-normal.woff2"),
+    ),
+    (
+        "barlow-condensed-700.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/barlow-condensed-latin-700-normal.woff2"),
+    ),
+    (
+        "jetbrains-mono-400.woff2",
+        "font/woff2",
+        include_bytes!("../assets/schriften/jetbrains-mono-latin-400-normal.woff2"),
+    ),
+    (
+        "OFL-Barlow.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-Barlow.txt"),
+    ),
+    (
+        "OFL-JetBrainsMono.txt",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/schriften/OFL-JetBrainsMono.txt"),
+    ),
+];
 
 /// Zugriff auf Anfrage-Kopfzeilen (Name ohne Beachtung der Groß-/Kleinschreibung).
 pub trait Headers {
@@ -459,6 +502,10 @@ impl App {
                 Antwort::neu(200, "text/css; charset=utf-8", self.theme_css.as_bytes())
             }
             ["static", "notizen.css"] => Antwort::neu(200, "text/css; charset=utf-8", CSS),
+            ["static", "schriften", name] => match FONTS.iter().find(|(n, _, _)| n == name) {
+                Some((_, typ, daten)) => Antwort::neu(200, typ, daten.to_vec()),
+                None => self.fehlerseite(t, 404, "notizen-fehler-seite"),
+            },
             ["static", "notizen.js"] => Antwort::neu(200, "text/javascript; charset=utf-8", JS),
             ["favicon.svg"] | ["favicon.ico"] => {
                 Antwort::neu(200, "image/svg+xml", self.favicon.as_bytes())

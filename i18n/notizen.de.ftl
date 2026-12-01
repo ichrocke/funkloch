@@ -10,6 +10,7 @@
 notizen-name = Funkloch Notizen
 notizen-seitentitel = { $titel } – Funkloch Notizen
 notizen-fuss = Funkloch Notizen { $version } · Alles bleibt auf diesem Gerät.
+notizen-schriften = Schriften: Barlow, Barlow Condensed und JetBrains Mono (SIL Open Font License 1.1). Lizenztexte:
 notizen-zeit-utc = { $zeit } UTC
 
 ## Liste

@@ -91,8 +91,9 @@ Jede Notiz ist eine Datei `<Titel>.md` (UTF-8, Zeilenende `\n`) direkt im Dateno
 ## Sicherheit
 
 - `Host` nur `127.0.0.1`/`localhost`/`[::1]` (und andere Loopback-IPs) mit eigenem Port → sonst 403 (DNS-Rebinding).
-- CSP: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
-  connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+- Schriften (Barlow, Barlow Condensed, JetBrains Mono, SIL OFL 1.1) liegen in `assets/schriften/`, sind eingebettet und kommen von `/static/schriften/`; Lizenzhinweis in der Fußzeile.
+- CSP: `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self';
+  img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
   dazu `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`
   (nicht `no-referrer`: dann senden Browser bei Formularen `Origin: null`).
   HTML-Seiten und Notizen mit `Cache-Control: no-store`.

@@ -14,6 +14,7 @@ das ganze Projekt.
 ## [Unveröffentlicht]
 
 - Funkloch Wiki 0.3.1: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `/_/schriften/`, Hinweis auf der Lizenzseite), dunklere Kopfleiste mit Buchsymbol und Lupe im Suchfeld, Seitentitel in Großbuchstaben mit oranger Linie, Links in Blaugrün statt Orange.
+- Funkloch Notizen 0.1.2: Design „Topografie“ – eingebettete Schriften Barlow, Barlow Condensed und JetBrains Mono (SIL OFL 1.1, offline ausgeliefert unter `/static/schriften/`, Lizenzhinweis mit Links in der Fußzeile, `font-src 'self'` in der CSP), dunklere Kopfleiste mit Notizsymbol und Lupe im Suchfeld, Seitentitel in Großbuchstaben mit oranger Linie, Links in Blaugrün statt Orange, Editor in JetBrains Mono.
 
 ### Geändert
 

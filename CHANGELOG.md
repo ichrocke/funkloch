@@ -13,6 +13,23 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- Webseite im neuen Design „Topografie“: dunkles Petrol bzw. helles Kartenpapier,
+  Höhenlinien im Kopfbereich, Signalorange als einzige Akzentfarbe, Überschriften in
+  Barlow Condensed, Werte und Dateinamen in JetBrains Mono, ein Symbol je Modul. Die
+  Startseite ist neu gegliedert (Module als Karten, Beispiel-Bibliothek mit echten
+  Katalogpaketen, Ablauf in Schritten, Download-Kasten); alle Inhalte bleiben. Hell und
+  dunkel folgen weiter der Systemeinstellung; die Unterseiten nutzen dasselbe CSS.
+  Neues Favicon in den Farben des Designs.
+- Die Webseite liefert ihre Schriften selbst aus (`site/schriften/`, WOFF2, nur
+  lateinischer Zeichenvorrat, rund 150 KB), nichts kommt von fremden Servern.
+  Barlow, Barlow Condensed und JetBrains Mono stehen unter der SIL OFL 1.1; die
+  Lizenztexte liegen bei und sind im Abschnitt „Lizenzen“ verlinkt.
+- Übergang: Die Farben der Webseite stehen vorerst in `site/style.css`, nicht in
+  `design/theme.toml`. Launcher und Module behalten bis zu ihrem Umbau das Design
+  „Kartenblatt“ (siehe README, „Design anpassen“).
+
 ## [0.3.3] – 2026-12-01
 
 Grafikkarte für die KI (Vulkan, auf echter Grafikkarte noch ungetestet), große Dateien auf

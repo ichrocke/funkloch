@@ -76,7 +76,19 @@ Das Aussehen von Launcher und Webseite steht nur in `design/theme.toml`
 3. Launcher neu bauen (`cargo build --release -p funkloch-launcher`).
 
 `cargo test` prüft, dass die Datei gültig ist, die Textfarben genug Kontrast haben
-(WCAG AA, 4,5:1) und `site/theme.css` zur Datei passt. Bilder der Oberfläche ohne
+(WCAG AA, 4,5:1) und `site/theme.css` zur Datei passt.
+
+**Übergang zum Design „Topografie“:** Die Webseite hat schon das neue Design. Ihre
+Farben, Schriften und Maße stehen vorerst als CSS-Variablen oben in `site/style.css`;
+`site/theme.css` wird erzeugt und geprüft, aber von der Webseite nicht mehr
+eingebunden. Launcher und Module nutzen weiter `design/theme.toml` („Kartenblatt“).
+Beim Umbau von Launcher und Modulen kommen die neuen Werte nach `design/theme.toml`:
+Dafür braucht die Datei neue Schlüssel (getrennte Akzentrollen: Fläche `#FF8A3D`,
+Text/Symbol hell `#A84300`, Linie hell `#D9641A`; Hauptknopf; zweite Nebentextfarbe;
+Höhenlinien; Überschrift-Schrift; zwei Eckenrundungen), die `funkloch-core/src/theme.rs`
+(`deny_unknown_fields`) und `theme::css` kennen müssen. Danach liest die Webseite
+wieder `site/theme.css`. Die Schriften der Webseite (Barlow, Barlow Condensed,
+JetBrains Mono, SIL OFL 1.1) liegen in `site/schriften/`. Bilder der Oberfläche ohne
 Bildschirm: `cargo run -p funkloch-launcher --features screenshot -- --debug-screenshot bild.png --theme dunkel --ansicht katalog`.
 
 ## Installieren und aktualisieren

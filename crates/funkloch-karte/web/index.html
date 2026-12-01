@@ -33,6 +33,21 @@
 <button type="button" class="knopf quadrat" id="rein" title="{{karte-zoom-rein}}" aria-label="{{karte-zoom-rein}}">+</button>
 <button type="button" class="knopf quadrat" id="raus" title="{{karte-zoom-raus}}" aria-label="{{karte-zoom-raus}}">&minus;</button>
 </div>
+<div class="werkzeuge" role="toolbar" aria-label="{{karte-werkzeuge}}" aria-orientation="vertical">
+<button type="button" class="knopf quadrat" id="mitte" title="{{karte-koord-mitte}}" aria-label="{{karte-koord-mitte}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v4 M10 14.5v4 M1.5 10h4 M14.5 10h4"/></svg></button>
+</div>
+<section class="tafel" id="punkt" aria-labelledby="punkt-titel" hidden>
+<div class="tafel-kopf"><h2 id="punkt-titel">{{karte-koord-titel}}</h2><button type="button" class="knopf klein zu" id="punkt-zu" aria-label="{{karte-schliessen}}" title="{{karte-schliessen}}">&times;</button></div>
+<dl class="koord" id="koord">
+<div><dt>{{karte-koord-dezimal}}</dt><dd><output class="wert" data-feld="dezimal"></output><button type="button" class="knopf klein kopie" data-feld="dezimal">{{karte-koord-kopieren}}</button></dd></div>
+<div><dt>{{karte-koord-gms}}</dt><dd><output class="wert" data-feld="gms"></output><button type="button" class="knopf klein kopie" data-feld="gms">{{karte-koord-kopieren}}</button></dd></div>
+<div class="nur-utm"><dt>{{karte-koord-utm}}</dt><dd><output class="wert" data-feld="utm"></output><button type="button" class="knopf klein kopie" data-feld="utm">{{karte-koord-kopieren}}</button></dd></div>
+<div class="nur-utm"><dt>{{karte-koord-mgrs}} <span class="umschalter" role="group" aria-label="{{karte-koord-mgrs}}"><button type="button" class="knopf klein" id="mgrs-10" aria-pressed="true">{{karte-koord-mgrs-10}}</button><button type="button" class="knopf klein" id="mgrs-1" aria-pressed="false">{{karte-koord-mgrs-1}}</button></span></dt><dd><output class="wert" data-feld="mgrs"></output><button type="button" class="knopf klein kopie" data-feld="mgrs">{{karte-koord-kopieren}}</button></dd></div>
+</dl>
+<p class="neben" id="koord-polar" hidden></p>
+<p class="neben" id="koord-meldung" role="status" aria-live="polite"></p>
+<p class="neben">{{karte-koord-hinweis}}</p>
+</section>
 <p class="hinweis" id="hinweis" role="status" aria-live="polite">{{karte-laedt}}</p>
 </main>
 <footer class="fuss">

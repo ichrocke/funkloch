@@ -549,6 +549,41 @@ wenig Speicher besser je Bundesland bauen.
 - Die Zuordnung hängt an `canon(name, false)`: ändert sich die Vereinheitlichung der
   Straßensuche, müssen die Adresspakete neu gebaut werden (Blockindex und Sortierung).
 
+## Koordinaten (seit 0.2.3, `src/koordinaten.rs`)
+
+Ein Klick/Tipp auf die Karte (oder der Knopf mit dem Fadenkreuz für die Kartenmitte)
+öffnet die Tafel „Punkt“: Dezimalgrad, Grad-Minuten-Sekunden, UTM und MGRS/UTMREF
+(10 m oder 1 m, gemerkt im Browser), jeweils mit „Kopieren“ (ohne sicheren Kontext,
+also im Heimnetz über `http://`, über ein verstecktes Textfeld). `?punkt=lat,lon` in der
+Adresse öffnet die Tafel gleich für diesen Punkt. Gerechnet wird **nur im Server**; die
+Oberfläche rechnet nichts selbst.
+
+- **Projektion:** Transversale Mercator nach den Krüger-Reihen in der Form von Karney
+  (2011, „Transverse Mercator with an accuracy of a few nanometers“, Gl. 7–11, 35, 36),
+  bis n⁶ wie GeographicLib; Rückweg der konformen Breite per Newton (Gl. 19–21).
+  WGS84, k₀ = 0,9996, Ost +500 000 m, Süd +10 000 000 m.
+- **UTM-Text:** `32U 468092 5763531` – der Buchstabe ist das Breitenband (C–M Süd, N–X Nord),
+  Werte auf ganze Meter abgeschnitten.
+- **MGRS:** 100-km-Quadrate nach dem „AA“-Schema (WGS84), Ziffern abgeschnitten; einstellige
+  Zonen ohne führende Null (`4QFJ…`), gelesen werden beide Formen. Beim Lesen zählt die
+  Mitte des Rasterfelds.
+- **Ausnahmen:** 32V (3–12° O zwischen 56° und 64° N) und Spitzbergen (31X, 33X, 35X, 37X)
+  sind umgesetzt. **Polargebiete** (südlich 80° S, nördlich 84° N, dort gilt UPS) nicht:
+  Die Tafel zeigt dort nur Grad und einen Hinweis; UTM/MGRS-Eingaben dorthin gelten nicht.
+- **Eingabe im Suchfeld:** „52.0215, 8.5350“, „52,0215 8,5350“, „-33.86 151.21“,
+  „52.02 N 8.53 O“, „52°01'17.4"N 8°32'06"E“ (auch ′ ″, O für Ost, Minuten mit
+  Nachkommastellen), „32U 468123 5763456“, „32UMC6812363456“ / „32U MC 68123 63456“. Der
+  Treffer steht allein in der Liste (Art `koordinate`), auch solange das Ortsverzeichnis
+  noch aufgebaut wird. Zwei ganze Zahlen ohne Halbkugel („12 34“) gelten nicht als
+  Koordinate.
+- **Schnittstelle:** `GET /api/koordinaten?lat=…&lon=…` →
+  `{"lat","lon","dezimal","gms","utm","mgrs10","mgrs1"}`, im Polargebiet statt `utm`/`mgrs*`
+  ein `hinweis`; 400 bei fehlenden oder ungültigen Werten.
+- **Tests:** Referenzwerte mit Quelle im Test `koordinaten::tests::referenzwerte`
+  (geodesy-Testdaten von C. Veness mit mm-Werten und den IBM-„coordconvert“-Werten,
+  movable-type.co.uk, proj4js/mgrs, GeographicLib GeoConvert), dazu Rundreisen über die
+  ganze Welt (UTM < 1 cm, MGRS innerhalb des Rasterfelds) und Zonen-Ausnahmen.
+
 
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt
 

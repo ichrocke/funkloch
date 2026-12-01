@@ -11,6 +11,7 @@ use serde_json::json;
 
 use crate::assets::{self, Asset};
 use crate::hausnummern::{self, AdressTreffer, Adressbestand, Zeile};
+use crate::koordinaten;
 use crate::orte::{self, Kind, Orte};
 use crate::packs::{Pack, RangeReader};
 use crate::range::{self, Range};
@@ -77,6 +78,9 @@ pub struct App {
     address_other_in_template: String,
     /// Lizenzseite: Abschnitt über die Adresspakete (Titel, Text, Angabe je Datei).
     lizenz_adressen: [String; 3],
+    /// Koordinaten: Zusatz in der Trefferliste je Form (Dezimal, GMS, UTM, MGRS)
+    /// und Hinweis für Polargebiete.
+    koord_texte: [String; 5],
 }
 
 /// So viele Plätze in der Trefferliste bleiben für Straßen frei, wenn es
@@ -222,6 +226,13 @@ impl App {
                 texts.tr("lizenzen-adressen-text"),
                 texts.tr("lizenzen-adressen-angabe"),
             ],
+            koord_texte: [
+                texts.tr("karte-koord-form-dezimal"),
+                texts.tr("karte-koord-form-gms"),
+                texts.tr("karte-koord-form-utm"),
+                texts.tr("karte-koord-form-mgrs"),
+                texts.tr("karte-koord-polar"),
+            ],
             packs,
             port,
             lan,
@@ -332,6 +343,7 @@ impl App {
             "/api/karten" => Reply::bytes(200, "application/json", self.karten_json.clone()),
             "/api/search" => self.search(url, true),
             "/api/orte" => self.search(url, false),
+            "/api/koordinaten" => self.koordinaten(url),
             "/theme.css" => Reply::bytes(
                 200,
                 "text/css; charset=utf-8",
@@ -541,6 +553,11 @@ impl App {
             );
             ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lon, lat))
         });
+        // Koordinaten („52.0215, 8.535“, GMS, UTM, MGRS) springen direkt dorthin,
+        // auch solange die Verzeichnisse noch im Aufbau sind.
+        if let Some(k) = koordinaten::lesen(&q) {
+            return self.koordinaten_treffer(&k, unified);
+        }
         let Some(index) = self.orte.get() else {
             // Noch im Aufbau: einheitliche Suche antwortet „später nochmal“,
             // die Oberfläche zeigt „Ortsverzeichnis wird vorbereitet …“.
@@ -636,6 +653,65 @@ impl App {
             json!({ "bereit": true, "strassen": ready, "treffer": v })
         };
         Reply::json(&body).header("Cache-Control", "no-store")
+    }
+
+    /// Suchtreffer für eine eingegebene Koordinate.
+    fn koordinaten_treffer(&self, k: &koordinaten::Eingabe, unified: bool) -> Reply {
+        let name = koordinaten::dezimal_text(k.lat, k.lon);
+        let zusatz = self.koord_texte[match k.form {
+            koordinaten::Form::Dezimal => 0,
+            koordinaten::Form::Gms => 1,
+            koordinaten::Form::Utm => 2,
+            koordinaten::Form::Mgrs => 3,
+        }]
+        .clone();
+        let zoom = 15;
+        let url = format!(
+            "{}?ziel={:.5},{:.5}#{zoom}/{:.5}/{:.5}",
+            self.base, k.lat, k.lon, k.lat, k.lon
+        );
+        let body = if unified {
+            json!([{ "title": name, "snippet": zusatz, "url": url }])
+        } else {
+            let r6 = |x: f64| (x * 1e6).round() / 1e6;
+            json!({ "bereit": true, "strassen": "bereit", "treffer": [{
+                "art": "koordinate",
+                "name": name,
+                "zusatz": zusatz,
+                "lat": r6(k.lat),
+                "lon": r6(k.lon),
+                "zoom": zoom,
+                "url": url,
+            }]})
+        };
+        Reply::json(&body).header("Cache-Control", "no-store")
+    }
+
+    /// `/api/koordinaten?lat=…&lon=…`: ein Punkt in allen Schreibweisen.
+    /// Außerhalb von UTM (Polargebiete) fehlen `utm`/`mgrs`, dafür steht `hinweis` da.
+    fn koordinaten(&self, url: &str) -> Reply {
+        let zahl = |n: &str| query_param(url, n).and_then(|v| v.trim().parse::<f64>().ok());
+        let (Some(lat), Some(lon)) = (zahl("lat"), zahl("lon")) else {
+            return Reply::text(400, "lat und lon fehlen\n".into());
+        };
+        if !lat.is_finite() || !lon.is_finite() || lat.abs() > 90.0 || lon.abs() > 180.0 {
+            return Reply::text(400, "Ungültige Koordinate\n".into());
+        }
+        let mut v = json!({
+            "lat": (lat * 1e6).round() / 1e6,
+            "lon": (lon * 1e6).round() / 1e6,
+            "dezimal": koordinaten::dezimal_text(lat, lon),
+            "gms": koordinaten::gms_text(lat, lon),
+        });
+        match koordinaten::nach_utm(lat, lon) {
+            Ok(u) => {
+                v["utm"] = koordinaten::utm_text(&u).into();
+                v["mgrs10"] = koordinaten::mgrs_lesbar(&koordinaten::mgrs_aus_utm(&u, 4)).into();
+                v["mgrs1"] = koordinaten::mgrs_lesbar(&koordinaten::mgrs_aus_utm(&u, 5)).into();
+            }
+            Err(_) => v["hinweis"] = self.koord_texte[4].clone().into(),
+        }
+        Reply::json(&v).header("Cache-Control", "no-store")
     }
 
     /// `/stil/<paket|alle|leer>/<hell|dunkel>.json`
@@ -1519,5 +1595,71 @@ mod tests {
         assert!(seite.contains("Gebiet detmold-regbez · Datenstand 30.11.2026"));
         assert!(!seite.contains("<!--adressen-->"));
         assert_eq!(datum("kaputt"), "kaputt");
+    }
+
+    #[test]
+    fn koordinaten_schnittstelle() {
+        let a = app(false);
+        let h = [("Host", "127.0.0.1:8123")];
+        // Referenz V1 (Eiffelturm): 31N 448251.898 5411943.794
+        let (s, v) = body_json(a.handle("GET", "/api/koordinaten?lat=48.8583&lon=2.2945", &h));
+        assert_eq!(s, 200);
+        assert_eq!(v["utm"], "31U 448251 5411943");
+        assert_eq!(v["mgrs1"], "31U DQ 48251 11943");
+        assert_eq!(v["mgrs10"], "31U DQ 4825 1194");
+        assert_eq!(v["dezimal"], "48,85830° N  2,29450° O");
+        assert_eq!(v["gms"], "48° 51′ 29,9″ N  2° 17′ 40,2″ O");
+        assert!(v.get("hinweis").is_none());
+        // Polargebiet: kein UTM, verständlicher Hinweis
+        let (s, v) = body_json(a.handle("GET", "/api/koordinaten?lat=85&lon=10", &h));
+        assert_eq!(s, 200);
+        assert!(v.get("utm").is_none() && v.get("mgrs1").is_none());
+        assert!(v["hinweis"].as_str().unwrap().contains("UPS"));
+        for q in [
+            "",
+            "?lat=91&lon=0",
+            "?lat=1",
+            "?lat=x&lon=1",
+            "?lat=NaN&lon=1",
+        ] {
+            let r = a.handle("GET", &format!("/api/koordinaten{q}"), &h);
+            assert_eq!(r.status, 400, "{q}");
+        }
+    }
+
+    #[test]
+    fn koordinaten_in_der_suche() {
+        // Auch während das Ortsverzeichnis noch aufgebaut wird.
+        let (t, _) = Texts::load("de");
+        let a = App::new(Vec::new(), &t, 8123, false, "/karte/");
+        let h = [("Host", "127.0.0.1:8123")];
+        for (q, form) in [
+            ("52.0215%2C+8.5350", "Dezimalgrad"),
+            ("52%2C0215+8%2C5350", "Dezimalgrad"),
+            ("52%C2%B001%2717.4%22N+8%C2%B032%2706%22E", "Grad"),
+        ] {
+            let (s, v) = body_json(a.handle("GET", &format!("/api/orte?q={q}"), &h));
+            assert_eq!(s, 200, "{q}");
+            let t = &v["treffer"][0];
+            assert_eq!(t["art"], "koordinate", "{q}");
+            assert!(t["zusatz"].as_str().unwrap().contains(form), "{q}: {t}");
+            assert!((t["lat"].as_f64().unwrap() - 52.0215).abs() < 1e-6);
+            assert!((t["lon"].as_f64().unwrap() - 8.535).abs() < 1e-6);
+        }
+        // UTM und MGRS (Rundreise über die Referenz Bergen, 32V)
+        let (_, v) = body_json(a.handle("GET", "/api/orte?q=32V+297508+6700645", &h));
+        let t = &v["treffer"][0];
+        assert_eq!(t["art"], "koordinate");
+        assert!((t["lat"].as_f64().unwrap() - 60.39135).abs() < 2e-5, "{t}");
+        assert!((t["lon"].as_f64().unwrap() - 5.3249).abs() < 2e-5, "{t}");
+        let (_, v) = body_json(a.handle("GET", "/api/search?q=33UXP0500444997", &h));
+        assert_eq!(v[0]["snippet"], "Koordinate (MGRS, Mitte des Rasterfelds)");
+        assert!(v[0]["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("/karte/?ziel=48.24949,16.41450#15/"));
+        // Kein Koordinaten-Text: normale Suche (hier noch im Aufbau)
+        let (_, v) = body_json(a.handle("GET", "/api/orte?q=Bielefeld", &h));
+        assert_eq!(v["bereit"], false);
     }
 }

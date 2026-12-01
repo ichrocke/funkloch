@@ -89,6 +89,29 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .hinweis{position:absolute;top:calc(var(--space) * 2);left:calc(var(--space) * 2);right:calc(var(--space) * 9);max-width:calc(var(--space) * 48);margin:0;padding:var(--space) calc(var(--space) * 1.5);background:var(--bar-bg);border-radius:var(--radius);font-size:var(--size-small);border:var(--line-width) solid var(--line);border-left:calc(var(--line-width) * 3) solid var(--accent)}
 .knopf.klein{min-height:0;padding:calc(var(--space) / 4) var(--space);margin-top:calc(var(--space) / 2)}
 
+/* Werkzeuge unter dem Zoom; Tafel für Punkt, Messen und eigene Orte (unten links
+   über der Karte, auf schmalen Bildschirmen als Leiste über die ganze Breite). */
+.werkzeuge{position:absolute;top:calc(var(--space) * 14);right:calc(var(--space) * 2);display:flex;flex-direction:column;gap:var(--space)}
+.werkzeuge .quadrat{display:flex;align-items:center;justify-content:center}
+.werkzeuge .icon{width:calc(var(--space) * 2.75);height:calc(var(--space) * 2.75)}
+.werkzeuge [aria-pressed="true"]{background:var(--accent-fill);color:var(--on-accent-fill);border-color:var(--accent-fill)}
+.tafel{position:absolute;left:calc(var(--space) * 2);bottom:calc(var(--space) * 6);z-index:5;width:min(calc(var(--space) * 52), calc(100% - var(--space) * 11));max-height:calc(100% - var(--space) * 8);overflow-y:auto;background:var(--surface);border:var(--line-width) solid var(--line);border-left:calc(var(--line-width) * 3) solid var(--accent);border-radius:var(--radius);padding:var(--space) calc(var(--space) * 1.5);font-size:var(--size-small)}
+.tafel-kopf{display:flex;align-items:center;justify-content:space-between;gap:var(--space)}
+.tafel h2{font-family:var(--k-display);font-weight:600;font-size:var(--size-h2);letter-spacing:.02em;text-transform:uppercase;margin:0}
+.tafel .zu{margin:0;min-width:calc(var(--space) * 5);min-height:calc(var(--space) * 5);font-size:var(--size-h2);line-height:1}
+.tafel p{margin:calc(var(--space) / 2) 0 0}
+.tafel p:empty{display:none}
+.koord{margin:var(--space) 0 0}
+.koord>div{padding:calc(var(--space) / 2) 0;border-top:var(--line-width) solid var(--line)}
+.koord dt{color:var(--muted);display:flex;align-items:center;gap:var(--space);flex-wrap:wrap}
+.koord dd{margin:0;display:flex;align-items:center;justify-content:space-between;gap:var(--space)}
+.koord .wert{font-size:var(--size-body);color:var(--text);overflow-wrap:anywhere;user-select:all}
+.koord .knopf.klein,.umschalter .knopf.klein{margin:0;min-height:calc(var(--space) * 4.5)}
+.umschalter{display:inline-flex}
+.umschalter .knopf+.knopf{margin-left:calc(var(--line-width) * -1)}
+.knopf[aria-pressed="true"]{background:var(--accent-fill);color:var(--on-accent-fill);border-color:var(--accent-fill)}
+.punktmarke{width:calc(var(--space) * 3);height:calc(var(--space) * 3);border-radius:50%;border:calc(var(--line-width) * 2) solid var(--accent);background:color-mix(in srgb, var(--accent) 25%, transparent);box-shadow:0 0 0 var(--line-width) var(--bg);pointer-events:none}
+
 /* Maßstab (MapLibre), im Stil einer Kartenlegende */
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl{margin:0 0 calc(var(--space) * 1.5) calc(var(--space) * 2)}
 .maplibregl-ctrl.maplibregl-ctrl-scale{background:var(--bg);color:var(--text);border:var(--line-width) solid var(--muted);border-top:0;border-radius:0;font-family:var(--k-mono);font-size:var(--size-small);line-height:1.4;padding:0 calc(var(--space) / 2);opacity:.75}
@@ -129,6 +152,9 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .marke-symbol{width:calc(var(--space) * 2.5);height:calc(var(--space) * 2.5)}
 .text h1{font-size:var(--size-h1)}
 .zoom{right:var(--space);top:var(--space)}
+.werkzeuge{right:var(--space);top:calc(var(--space) * 13)}
+.tafel{left:var(--space);right:var(--space);bottom:var(--space);width:auto;max-height:60%}
+.tafel-offen .maplibregl-ctrl-bottom-left{display:none}
 .hinweis{left:var(--space);top:var(--space);right:calc(var(--space) * 7)}
 .fuss{padding-left:var(--space);padding-right:var(--space)}
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl{margin-left:var(--space)}

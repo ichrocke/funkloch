@@ -20,8 +20,8 @@ karte-karte-label = Karte. Mit den Pfeiltasten verschiebst du sie, mit Plus und 
 
 karte-suchen = Suchen
 karte-schliessen = Schließen
-karte-suche-label = Ort oder Straße suchen
-karte-suche-platzhalter = Ort oder Straße, z. B. Bielefeld
+karte-suche-label = Ort, Straße oder Koordinate suchen
+karte-suche-platzhalter = Ort, Straße oder Koordinate
 karte-suche-vorschlaege = Vorschläge
 karte-suche-vorbereitung = Ortsverzeichnis wird vorbereitet …
 karte-suche-strassen-vorbereitung = Straßen werden vorbereitet …
@@ -78,6 +78,28 @@ karte-ausserhalb = Hier hat dieses Kartenpaket keine Daten.
 karte-zu-nah = Genauer wird es mit diesem Kartenpaket nicht. Die Karte wird nur noch vergrößert.
 karte-kein-webgl = Dein Browser kann die Karte nicht zeichnen, weil WebGL fehlt oder ausgeschaltet ist. Probiere einen anderen Browser, zum Beispiel Firefox oder Chrome.
 karte-fehler = Die Karte konnte nicht geladen werden. Starte Funkloch Karte im Launcher neu.
+
+## Koordinaten (Punkt antippen; Eingabe im Suchfeld)
+
+karte-werkzeuge = Werkzeuge
+karte-koord-mitte = Koordinaten der Kartenmitte
+karte-koord-titel = Punkt
+karte-koord-dezimal = Dezimalgrad
+karte-koord-gms = Grad, Minuten, Sekunden
+karte-koord-utm = UTM (WGS84)
+karte-koord-mgrs = MGRS / UTMREF
+karte-koord-mgrs-10 = 10 m
+karte-koord-mgrs-1 = 1 m
+karte-koord-kopieren = Kopieren
+karte-koord-kopiert = Kopiert.
+karte-koord-nicht-kopiert = Kopieren ging nicht. Markiere den Text und kopiere ihn selbst.
+karte-koord-polar = In den Polargebieten (südlich 80° S, nördlich 84° N) gibt es kein UTM und MGRS, dort gilt UPS. Das kann die Karte nicht.
+karte-koord-hinweis = Tippe auf die Karte, um einen anderen Punkt zu sehen. Eingeben kannst du Koordinaten im Suchfeld, z. B. 52,0215 8,5350 oder 32U 468123 5763456.
+# Zusatz in der Trefferliste, wenn im Suchfeld eine Koordinate steht
+karte-koord-form-dezimal = Koordinate (Dezimalgrad)
+karte-koord-form-gms = Koordinate (Grad, Minuten, Sekunden)
+karte-koord-form-utm = Koordinate (UTM)
+karte-koord-form-mgrs = Koordinate (MGRS, Mitte des Rasterfelds)
 
 ## Namensnennung (Pflicht, immer sichtbar)
 

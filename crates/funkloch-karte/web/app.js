@@ -363,6 +363,8 @@ function sucheEinrichten() {
     input.blur();
     if (document.body.classList.contains('suche-offen')) klappe(false);
     springe(t);
+    // Eingegebene Koordinate: gleich in allen Schreibweisen zeigen.
+    if (t.art === 'koordinate') zeigePunkt(t.lon, t.lat);
   }
 
   function frage(q, mine) {
@@ -439,10 +441,125 @@ function sucheEinrichten() {
   knopf.addEventListener('click', () => klappe(!document.body.classList.contains('suche-offen')));
 }
 
+// ---------------------------------------------------------------------------
+// Koordinaten eines Punkts: Antippen der Karte oder „Kartenmitte“. Umgerechnet
+// wird nur im Server (src/koordinaten.rs, getestet) – hier wird nichts gerechnet.
+
+let punktMarke = null;
+let punktTicket = 0;
+let punktDaten = null;
+let mgrsFein = false;
+try { mgrsFein = localStorage.getItem('funkloch.karte.mgrs') === '1'; } catch (e) { /* ohne Speicher */ }
+
+function punktMarkeSetzen(lon, lat) {
+  if (!punktMarke) {
+    const el = document.createElement('div');
+    el.className = 'punktmarke';
+    el.setAttribute('aria-hidden', 'true');
+    punktMarke = new maplibregl.Marker({ element: el });
+  }
+  punktMarke.setLngLat([lon, lat]).addTo(map);
+}
+
+function punktFuellen() {
+  const d = punktDaten;
+  if (!d) return;
+  const werte = { dezimal: d.dezimal, gms: d.gms, utm: d.utm || '', mgrs: (mgrsFein ? d.mgrs1 : d.mgrs10) || '' };
+  for (const o of document.querySelectorAll('#koord output')) o.textContent = werte[o.dataset.feld];
+  for (const el of document.querySelectorAll('#koord .nur-utm')) el.hidden = !d.utm;
+  $('koord-polar').hidden = !d.hinweis;
+  $('koord-polar').textContent = d.hinweis || '';
+  $('mgrs-10').setAttribute('aria-pressed', mgrsFein ? 'false' : 'true');
+  $('mgrs-1').setAttribute('aria-pressed', mgrsFein ? 'true' : 'false');
+}
+
+async function zeigePunkt(lon, lat) {
+  if (!map) return;
+  // Länge nach dem Weiterdrehen der Welt wieder auf −180…180.
+  lon = ((lon + 180) % 360 + 360) % 360 - 180;
+  const mine = ++punktTicket;
+  punktMarkeSetzen(lon, lat);
+  $('koord-meldung').textContent = '';
+  const r = await fetch(`api/koordinaten?lat=${lat.toFixed(7)}&lon=${lon.toFixed(7)}`);
+  if (mine !== punktTicket || !r.ok) return;
+  punktDaten = await r.json();
+  punktFuellen();
+  $('punkt').hidden = false;
+  document.body.classList.add('tafel-offen');
+}
+
+function punktSchliessen() {
+  punktTicket++;
+  $('punkt').hidden = true;
+  document.body.classList.remove('tafel-offen');
+  if (punktMarke) punktMarke.remove();
+}
+
+// In die Zwischenablage; ohne sicheren Kontext (Heimnetz über http) über ein
+// verstecktes Textfeld.
+async function kopiere(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* weiter mit dem Notweg */ }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.className = 'unsichtbar';
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+function punktEinrichten() {
+  $('punkt-zu').addEventListener('click', punktSchliessen);
+  $('mitte').addEventListener('click', () => {
+    const c = map.getCenter();
+    zeigePunkt(c.lng, c.lat);
+  });
+  for (const [id, fein] of [['mgrs-10', false], ['mgrs-1', true]]) {
+    $(id).addEventListener('click', () => {
+      mgrsFein = fein;
+      try { localStorage.setItem('funkloch.karte.mgrs', fein ? '1' : '0'); } catch (e) { /* egal */ }
+      punktFuellen();
+    });
+  }
+  $('koord').addEventListener('click', async (e) => {
+    const b = e.target.closest('button.kopie');
+    if (!b) return;
+    const o = document.querySelector(`#koord output[data-feld="${b.dataset.feld}"]`);
+    const ok = await kopiere(o.textContent);
+    $('koord-meldung').textContent = ok ? T['karte-koord-kopiert'] : T['karte-koord-nicht-kopiert'];
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('punkt').hidden && !e.target.closest('.suche')) punktSchliessen();
+  });
+  map.on('click', (e) => {
+    if (werkzeugKlick && werkzeugKlick(e)) return;
+    zeigePunkt(e.lngLat.lng, e.lngLat.lat);
+  });
+}
+
+// Andere Werkzeuge (Messen) können Klicks auf die Karte übernehmen.
+let werkzeugKlick = null;
+
 // Adresse mit ?ziel=lat,lon (Links aus /api/search): Ziel kurz markieren,
 // dann den Parameter entfernen (die Position steht im Hash).
 function zielAusAdresse() {
   const url = new URL(location.href);
+  // ?punkt=lat,lon: diesen Punkt gleich mit Koordinaten zeigen (Link zum Weitergeben).
+  const p = url.searchParams.get('punkt');
+  if (p) {
+    url.searchParams.delete('punkt');
+    history.replaceState(null, '', url);
+    const [lat, lon] = p.split(',').map(Number);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) zeigePunkt(lon, lat);
+  }
   const z = url.searchParams.get('ziel');
   if (!z) return;
   url.searchParams.delete('ziel');
@@ -455,7 +572,7 @@ function zielAusAdresse() {
 
 start().then(() => {
   sucheEinrichten();
-  if (map) zielAusAdresse();
+  if (map) { punktEinrichten(); zielAusAdresse(); }
 }).catch((e) => {
   console.error(e);
   zeige(T['karte-fehler']);

@@ -303,6 +303,12 @@ pub fn section_label(ui: &mut egui::Ui, text: &str) {
     );
 }
 
+/// Höhe von [`storage_bar`] (Wertezeile, Abstand, Balken).
+pub fn storage_bar_height(ui: &egui::Ui) -> f32 {
+    let row = ui.text_style_height(&egui::TextStyle::Monospace);
+    row + ui.spacing().item_spacing.y + space(1.0)
+}
+
 /// Speicherbalken: oben zwei Werte (links, rechts), darunter der Balken.
 pub fn storage_bar(ui: &mut egui::Ui, frac: f32, left: &str, right: &str, width: f32) {
     let p = pal(ui);
@@ -323,7 +329,10 @@ pub fn storage_bar(ui: &mut egui::Ui, frac: f32, left: &str, right: &str, width:
             egui::StrokeKind::Inside,
         );
         let mut fill = rect.shrink(line_width());
-        fill.max.x = fill.min.x + fill.width() * frac.clamp(0.0, 1.0);
+        let frac = frac.clamp(0.0, 1.0);
+        // Ist überhaupt etwas belegt, bleibt der gefüllte Teil sichtbar (mind. 3 px).
+        let min = if frac > 0.0 { 3.0 } else { 0.0 };
+        fill.max.x = fill.min.x + (fill.width() * frac).max(min).min(fill.width());
         if fill.width() > 0.0 {
             ui.painter().rect_filled(fill, radius(), col(p.accent));
         }

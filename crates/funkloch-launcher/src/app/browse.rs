@@ -1464,30 +1464,45 @@ impl FunklochApp {
                 &[("free", Arg::from(format::size(&self.loc, f)))],
             )
         });
-        // Seitenkopf: Überschrift links, Speicherbalken rechts (wenn Platz ist).
+        // Seitenkopf: Überschrift links, Speicherbalken rechts unten bündig
+        // mit dem Titel (wenn Platz ist).
         let bar_w = style::space(37.5);
-        ui.horizontal(|ui| {
-            let title_w = (ui.available_width() - bar_w - style::space(3.0)).max(0.0);
-            ui.allocate_ui_with_layout(
+        let full = ui.available_rect_before_wrap();
+        let title_w = (full.width() - bar_w - style::space(3.0)).max(0.0);
+        let title = ui
+            .allocate_ui_with_layout(
                 egui::vec2(title_w, 0.0),
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| style::page_title(ui, &self.loc.tr("library-title"), None),
+            )
+            .response
+            .rect;
+        let bar_shown = free.is_some() && title_w > style::space(20.0);
+        if let Some(f) = free.filter(|_| bar_shown) {
+            let h = style::storage_bar_height(ui);
+            let rect = egui::Rect::from_min_max(
+                egui::pos2(full.max.x - bar_w, title.max.y - h),
+                egui::pos2(full.max.x, title.max.y),
             );
-            if let Some(f) = free.filter(|_| title_w > style::space(20.0)) {
-                ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
-                    let frac = total as f32 / (total + f).max(1) as f32;
-                    style::storage_bar(
-                        ui,
-                        frac,
-                        &used_text,
-                        free_text.as_deref().unwrap_or_default(),
-                        bar_w,
-                    );
-                });
-            }
-        });
+            let mut bui = ui.new_child(
+                egui::UiBuilder::new()
+                    .id_salt("speicherbalken")
+                    .max_rect(rect)
+                    .layout(egui::Layout::top_down(egui::Align::Min)),
+            );
+            let frac = total as f32 / (total + f).max(1) as f32;
+            style::storage_bar(
+                &mut bui,
+                frac,
+                &used_text,
+                free_text.as_deref().unwrap_or_default(),
+                bar_w,
+            );
+        }
         ui.add_space(style::space(2.0));
+        // Steht der Speicher schon im Kopf, nicht noch einmal in der Suchzeile.
         let note = match free_text {
+            _ if bar_shown => String::new(),
             Some(f) => format!("{used_text} · {f}"),
             None => used_text,
         };
@@ -1891,12 +1906,11 @@ impl FunklochApp {
                     return;
                 }
                 // Rechts: „Beenden“ (nur wenn etwas läuft oder startet), links
-                // davon die Hauptaktion. Ohne „Beenden“ bleibt der Platz frei,
-                // damit die Hauptaktion immer an derselben Stelle steht.
+                // davon die Hauptaktion; ohne „Beenden“ steht sie direkt neben „Info“.
                 let stop_w = style::action_stop_w();
                 let main_w = style::action_main_w();
-                if matches!(run_state, Some(ModState::Running(_) | ModState::Starting)) {
-                    if style::compact(
+                if matches!(run_state, Some(ModState::Running(_) | ModState::Starting))
+                    && style::compact(
                         ui,
                         style::Emph::Outline,
                         true,
@@ -1904,11 +1918,8 @@ impl FunklochApp {
                         stop_w,
                     )
                     .clicked()
-                    {
-                        acts.stop = Some(m.id.clone());
-                    }
-                } else {
-                    ui.add_space(stop_w + ui.spacing().item_spacing.x);
+                {
+                    acts.stop = Some(m.id.clone());
                 }
                 let filled = |ui: &mut egui::Ui, enabled: bool, key: &str| {
                     style::compact(ui, style::Emph::Filled, enabled, &self.loc.tr(key), main_w)

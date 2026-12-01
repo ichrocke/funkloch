@@ -235,15 +235,19 @@ Unsicherheit zugeben, kein Internet, bei Gesundheit/Recht/Notfall vorsichtig, 11
 
 Mit `--wiki-url` erscheint ein Häkchen „Mit Wikipedia nachschlagen“. Aus der Frage werden
 Suchbegriffe gewonnen (Namen aus mehreren großgeschriebenen Wörtern zuerst, dann lange
-Wörter ohne Füllwörter, höchstens 4 Suchen). `GET <wiki>/api/search?q=…` liefert Titel;
-übernommen werden nur Artikel mit genau diesem Titel (höchstens 3). Von ihnen holt
-funkloch-ki `/inhalt/…` (statt `/lesen/…`), nimmt die ersten `<p>`-Absätze (max.
-1500 Zeichen, ohne Fußnoten) und hängt sie an den Systemprompt. Unter der Antwort stehen
+Wörter ohne Füllwörter, höchstens 4 Suchen). `GET <wiki>/api/search?q=…` liefert Titel
+(und ab Funkloch Wiki 0.3.0 auch Volltext-Treffer); zuerst übernommen werden Artikel mit
+genau diesem Titel (höchstens 3). Sind es weniger, sucht funkloch-ki (ab 0.1.2) einmal mit
+bis zu 6 Wörtern der Frage im ganzen Text und nimmt höchstens 2 weitere Treffer dazu –
+keine Titel, die nur mit einem Suchbegriff anfangen. Von den Artikeln holt funkloch-ki
+`/inhalt/…` (statt `/lesen/…`), nimmt die ersten `<p>`-Absätze (max. 1500 Zeichen, ohne
+Fußnoten; bei Volltext-Treffern steht die Fundstelle aus dem Wiki, max. 400 Zeichen,
+davor) und hängt sie an den Systemprompt. Unter der Antwort stehen
 die Artikel als Links ins Wiki. Wiki nicht erreichbar → Antwort ohne Nachschlagen mit
 Hinweis. Geprüft mit `wikipedia_de_top_mini_2026-10.zim` und Ministral 3B.
 
-Grenzen: Das Wiki hat nur eine Titelsuche (keine Volltextsuche), Fragen ohne klaren
-Begriff („Was tun bei Sonnenbrand?“) finden oft nichts. Hinter einem Freigabe-Proxy zeigen
+Grenzen: Ohne Volltextindex im Archiv (oder mit einem Wiki vor 0.3.0) gibt es nur die
+Titelsuche; Fragen ohne klaren Begriff („Was tun bei Sonnenbrand?“) finden dann oft nichts. Hinter einem Freigabe-Proxy zeigen
 die Quellen-Links auf `127.0.0.1:<wiki-port>`; das Freigabe-Modul müsste dann seine eigene
 Wiki-Adresse übergeben.
 

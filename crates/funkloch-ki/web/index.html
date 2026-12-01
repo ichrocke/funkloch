@@ -21,9 +21,14 @@
 <option value="normal" selected>{{stil-normal}}</option>
 <option value="kreativ">{{stil-kreativ}}</option>
 </select></label>
+<label class="wahl" id="grafik-wahl" hidden><span class="beschriftung">{{ki-grafik-wahl}}</span><select id="grafik">
+<option value="auto" selected>{{grafik-auto}}</option>
+<option value="aus">{{grafik-aus}}</option>
+</select></label>
 <button type="button" class="knopf" id="neu">{{ki-neu}}</button>
 </header>
 <p class="hinweisleiste">{{ki-hinweis}}</p>
+<p class="hinweisleiste" id="grafik-hinweis" role="status" hidden>{{ki-grafik-rueckfall}}</p>
 <main class="verlauf" id="verlauf">
 <div class="spalte" id="spalte" aria-live="polite">
 <p class="leer" id="leer">{{ki-bereit}}</p>

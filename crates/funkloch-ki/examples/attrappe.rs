@@ -7,10 +7,13 @@
 //!
 //! Steuerung über Umgebungsvariablen:
 //! - `ATTRAPPE_PIDDATEI`: eigene Prozessnummer hineinschreiben
-//! - `ATTRAPPE_LOG`: Ereignisse anhängen (`start`, `anfrage`, `fertig`, `abgebrochen`)
+//! - `ATTRAPPE_LOG`: Ereignisse anhängen (`start`, `geraet <wert von --device>`,
+//!   `anfrage`, `fertig`, `abgebrochen`)
 //! - `ATTRAPPE_MODUS`: `normal`, `startfehler` (sofort Ende mit Fehlermeldung),
 //!   `absturz` (stirbt mitten in einer Antwort), `haengt` (wird nie bereit),
-//!   `stur` (ignoriert SIGTERM)
+//!   `stur` (ignoriert SIGTERM), `grafikfehler` (scheitert wie ein kaputter
+//!   Grafiktreiber, außer mit `--device none`), `immerfehler` (scheitert immer
+//!   mit derselben Grafik-Fehlermeldung, auch ohne Grafikkarte)
 //! - `ATTRAPPE_LADEZEIT_MS`: so lange antwortet `/health` mit 503 (Standard 300)
 //!
 //! Die Antwort hängt von der Frage ab: enthält sie „lang“, kommen 200 Token
@@ -45,6 +48,13 @@ fn main() {
         let _ = std::fs::write(p, std::process::id().to_string());
     }
     log("start");
+    let device = arg("--device");
+    log(&format!("geraet {}", device.as_deref().unwrap_or("auto")));
+    if mode == "immerfehler" || (mode == "grafikfehler" && device.as_deref() != Some("none")) {
+        eprintln!("ggml_vulkan: Device memory allocation of size 4096 failed.");
+        eprintln!("llama_model_load: error loading model: failed to allocate buffer");
+        std::process::exit(1);
+    }
     if mode == "startfehler" {
         eprintln!("llama_model_load: error loading model: unknown model architecture: 'attrappe'");
         std::process::exit(1);

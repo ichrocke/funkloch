@@ -5,6 +5,13 @@
 //! ihn, prüft `/health`, bis das Modell geladen ist, bemerkt Abstürze und
 //! beendet ihn beim Modellwechsel oder Programmende. Den Zustand liest die
 //! Oberfläche über [`Motor::snapshot`].
+//!
+//! Grafikkarte: Im Modus „Automatisch“ entscheidet llama.cpp selbst (Metal
+//! unter macOS, Vulkan in der Vulkan-Variante des Pakets). „Aus“ startet
+//! llama-server mit `--device none` (nichts wird ausgelagert, alles rechnet
+//! der Prozessor). Scheitert im Modus „Automatisch“ der Start oder das Laden
+//! und liegt eine Grafik-Bibliothek von llama.cpp neben dem Programm, wird
+//! einmal ohne Grafikkarte neu gestartet (siehe [`retry_without_gpu`]).
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -13,6 +20,8 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+use funkloch_core::platform::GpuChoice;
 
 use crate::oai::{self, Target};
 use crate::packs::Model;
@@ -70,7 +79,8 @@ pub enum State {
 }
 
 enum Cmd {
-    Load(String),
+    /// Modell laden; `bool` = Grafikkarte benutzen, wenn möglich.
+    Load(String, bool),
     Unload,
     Shutdown(Sender<()>),
 }
@@ -80,6 +90,29 @@ struct Shared {
     since: Instant,
     target: Option<Target>,
     remote_models: Option<(Instant, Result<Vec<String>, String>)>,
+    /// Läuft bzw. lädt das aktuelle Modell mit Grafikkarte (Modus „Automatisch“)?
+    gpu: bool,
+    /// `FUNKLOCH_GRAFIKKARTE=aus`: nie die Grafikkarte.
+    gpu_forced_off: bool,
+    /// Die Grafikkarte ist in dieser Sitzung gescheitert, der Prozessor hat
+    /// übernommen: bis zum Programmende ohne Grafikkarte.
+    gpu_fallback: bool,
+}
+
+impl Shared {
+    /// Wird mit Grafikkarte gestartet, wenn der Nutzer `wish` gewählt hat?
+    fn effective_gpu(&self, wish: bool) -> bool {
+        wish && !self.gpu_forced_off && !self.gpu_fallback
+    }
+}
+
+/// Wie die Grafikkarte gerade benutzt wird (für die Oberfläche).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GpuInfo {
+    /// `FUNKLOCH_GRAFIKKARTE=aus` ist gesetzt.
+    pub forced_off: bool,
+    /// Die Grafikkarte ist in dieser Sitzung gescheitert; es rechnet der Prozessor.
+    pub fallback: bool,
 }
 
 /// Griff auf den Motor (billig zu klonen).
@@ -98,6 +131,9 @@ impl Motor {
             since: Instant::now(),
             target: None,
             remote_models: None,
+            gpu: false,
+            gpu_forced_off: GpuChoice::from_env() == GpuChoice::Off,
+            gpu_fallback: false,
         }));
         let (tx, rx) = channel();
         let remote = match &backend {
@@ -134,12 +170,16 @@ impl Motor {
     }
 
     /// Modell laden (kehrt sofort zurück; Fortschritt über [`Motor::snapshot`]).
-    pub fn load(&self, model: &str) {
+    /// `gpu`: Grafikkarte benutzen, wenn möglich (Einstellung „Automatisch“);
+    /// `false` = nur Prozessor. Läuft das Modell schon mit der anderen
+    /// Einstellung, wird es neu gestartet.
+    pub fn load(&self, model: &str, gpu: bool) {
         {
             // Zustand sofort umstellen, damit eine gleich folgende Abfrage
             // nicht noch den alten Zustand (z. B. einen Fehler) sieht.
             let mut s = self.shared.lock().expect("Motor-Zustand");
-            let same = matches!(&s.state, State::Ready { model: m } | State::Loading { model: m, .. } if m == model);
+            let same = matches!(&s.state, State::Ready { model: m } | State::Loading { model: m, .. } if m == model)
+                && (self.remote.is_some() || s.effective_gpu(gpu) == s.gpu);
             if !same && self.remote.is_none() {
                 s.state = State::Loading {
                     model: model.to_string(),
@@ -149,7 +189,7 @@ impl Motor {
                 s.target = None;
             }
         }
-        let _ = self.tx.send(Cmd::Load(model.to_string()));
+        let _ = self.tx.send(Cmd::Load(model.to_string(), gpu));
     }
 
     /// Modell entladen (Speicher freigeben).
@@ -162,6 +202,15 @@ impl Motor {
         let (ack, done) = channel();
         if self.tx.send(Cmd::Shutdown(ack)).is_ok() {
             let _ = done.recv_timeout(wait);
+        }
+    }
+
+    /// Wie die Grafikkarte gerade benutzt wird.
+    pub fn gpu_info(&self) -> GpuInfo {
+        let s = self.shared.lock().expect("Motor-Zustand");
+        GpuInfo {
+            forced_off: s.gpu_forced_off,
+            fallback: s.gpu_fallback,
         }
     }
 
@@ -200,6 +249,10 @@ struct Running {
     started: Instant,
     ready: bool,
     tail: Arc<Mutex<VecDeque<String>>>,
+    /// Mit Grafikkarte gestartet (ohne `--device none`)?
+    gpu: bool,
+    /// Zweiter Versuch ohne Grafikkarte (es gibt keinen dritten)?
+    retry: bool,
 }
 
 fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
@@ -209,7 +262,7 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
             // Fremder Server: „Laden“ heißt nur, das Modell auszuwählen.
             loop {
                 match rx.recv() {
-                    Ok(Cmd::Load(model)) => {
+                    Ok(Cmd::Load(model, _)) => {
                         let t = Target {
                             base: base.clone(),
                             key: None,
@@ -228,13 +281,18 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
             }
         }
     };
+    let gpu_backend = has_gpu_backend(&program);
     let health = oai::agent(Duration::from_secs(2));
     let mut current: Option<Running> = None;
     let mut last_check = Instant::now();
     loop {
         match rx.recv_timeout(Duration::from_millis(100)) {
-            Ok(Cmd::Load(id)) => {
-                if current.as_ref().is_some_and(|r| r.model == id) {
+            Ok(Cmd::Load(id, wish)) => {
+                let gpu = shared.lock().expect("Motor-Zustand").effective_gpu(wish);
+                if current
+                    .as_ref()
+                    .is_some_and(|r| r.model == id && r.gpu == gpu)
+                {
                     continue;
                 }
                 if let Some(mut r) = current.take() {
@@ -243,7 +301,7 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
                 let Some(model) = models.iter().find(|m| m.id == id) else {
                     continue;
                 };
-                current = spawn(&program, model, shared);
+                current = spawn(&program, model, gpu, shared);
             }
             Ok(Cmd::Unload) => {
                 if let Some(mut r) = current.take() {
@@ -273,6 +331,7 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
         if let Some(status) = r.kind.try_wait() {
             let detail = last_error(&r.tail);
             let key = failure_key(status.code(), &detail, r.ready);
+            let tail = r.tail.lock().map(|t| t.clone()).unwrap_or_default();
             eprintln!(
                 "funkloch-ki: llama-server beendet ({status}){}",
                 if detail.is_empty() {
@@ -282,8 +341,13 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
                 }
             );
             let model = r.model.clone();
+            let retry = !r.ready && gpu_backend && r.gpu && retry_without_gpu(key, &tail);
             current = None;
-            set(shared, State::Failed { model, key, detail }, None);
+            if retry {
+                current = start_without_gpu(&program, &models, &model, shared);
+            } else {
+                set(shared, State::Failed { model, key, detail }, None);
+            }
             continue;
         }
         if r.ready || last_check.elapsed() < Duration::from_millis(250) {
@@ -296,6 +360,10 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
             .is_ok_and(|resp| resp.status().as_u16() == 200);
         if ok {
             r.ready = true;
+            if r.retry {
+                eprintln!("funkloch-ki: ohne Grafikkarte geladen, bleibe für diese Sitzung dabei");
+                shared.lock().expect("Motor-Zustand").gpu_fallback = true;
+            }
             eprintln!(
                 "funkloch-ki: Modell „{}“ geladen ({:.1} s)",
                 r.model,
@@ -316,8 +384,14 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
             );
         } else if r.started.elapsed() > LOAD_TIMEOUT {
             let model = r.model.clone();
+            let retry = gpu_backend && r.gpu;
             if let Some(mut r) = current.take() {
                 r.kind.stop();
+            }
+            if retry {
+                eprintln!("funkloch-ki: Laden dauert zu lange");
+                current = start_without_gpu(&program, &models, &model, shared);
+                continue;
             }
             set(
                 shared,
@@ -332,8 +406,30 @@ fn run(backend: Backend, shared: &Mutex<Shared>, rx: &Receiver<Cmd>) {
     }
 }
 
-/// Startet llama-server für ein Modell.
-fn spawn(program: &std::path::Path, model: &Model, shared: &Mutex<Shared>) -> Option<Running> {
+/// Zweiter (und letzter) Versuch nach einem gescheiterten Start mit Grafikkarte.
+fn start_without_gpu(
+    program: &std::path::Path,
+    models: &[Model],
+    id: &str,
+    shared: &Mutex<Shared>,
+) -> Option<Running> {
+    let model = models.iter().find(|m| m.id == id)?;
+    eprintln!(
+        "funkloch-ki: Start mit Grafikkarte gescheitert, neuer Versuch nur mit dem Prozessor"
+    );
+    let mut r = spawn(program, model, false, shared)?;
+    r.retry = true;
+    Some(r)
+}
+
+/// Startet llama-server für ein Modell (`gpu`: Grafikkarte erlaubt).
+fn spawn(
+    program: &std::path::Path,
+    model: &Model,
+    gpu: bool,
+    shared: &Mutex<Shared>,
+) -> Option<Running> {
+    shared.lock().expect("Motor-Zustand").gpu = gpu;
     set(
         shared,
         State::Loading {
@@ -361,14 +457,19 @@ fn spawn(program: &std::path::Path, model: &Model, shared: &Mutex<Shared>) -> Op
         .info
         .context_length
         .map_or(CONTEXT, |c| c.min(CONTEXT));
-    let args = server_args(model, port, ctx);
+    let args = server_args(model, port, ctx, gpu);
     // Schlüssel über die Umgebung, damit er nicht in der Prozessliste steht.
     match Kind::start(program, &args, &[("LLAMA_API_KEY", &key)]) {
         Ok((kind, stderr)) => {
             eprintln!(
-                "funkloch-ki: lade „{}“ (Prozess {}, Port {port})",
+                "funkloch-ki: lade „{}“ (Prozess {}, Port {port}, {})",
                 model.name,
-                kind.id()
+                kind.id(),
+                if gpu {
+                    "Grafikkarte automatisch"
+                } else {
+                    "nur Prozessor"
+                }
             );
             let tail = Arc::new(Mutex::new(VecDeque::new()));
             let t = Arc::clone(&tail);
@@ -381,6 +482,8 @@ fn spawn(program: &std::path::Path, model: &Model, shared: &Mutex<Shared>) -> Op
                 started: Instant::now(),
                 ready: false,
                 tail,
+                gpu,
+                retry: false,
             })
         }
         Err(e) => {
@@ -401,8 +504,9 @@ fn spawn(program: &std::path::Path, model: &Model, shared: &Mutex<Shared>) -> Op
 
 /// Befehlszeile für llama-server. Nur Loopback, keine eigene Web-Oberfläche,
 /// kein Netzzugriff (`--offline`), eine Anfrage zur Zeit. Der zufällige
-/// Schlüssel kommt über `LLAMA_API_KEY`.
-pub fn server_args(model: &Model, port: u16, ctx: u64) -> Vec<OsString> {
+/// Schlüssel kommt über `LLAMA_API_KEY`. Ohne `gpu` kommt `--device none`
+/// dazu: llama.cpp lagert dann nichts auf eine Grafikkarte aus.
+pub fn server_args(model: &Model, port: u16, ctx: u64, gpu: bool) -> Vec<OsString> {
     let mut a: Vec<OsString> = Vec::new();
     let mut push = |s: &str| a.push(s.into());
     push("--model");
@@ -428,7 +532,57 @@ pub fn server_args(model: &Model, port: u16, ctx: u64) -> Vec<OsString> {
     ] {
         a.push(s.into());
     }
+    if !gpu {
+        a.push("--device".into());
+        a.push("none".into());
+    }
     a
+}
+
+/// Liegt neben llama-server eine Grafik-Bibliothek von llama.cpp
+/// (`libggml-vulkan.so`, `ggml-vulkan.dll`, `libggml-metal.dylib` …)?
+/// Nur dann kann ein Start an der Grafikkarte scheitern und ein zweiter
+/// Versuch ohne sie helfen. (Ein Build mit fest eingebautem Grafik-Teil fiele
+/// hier durch – dann gibt es eben keinen Rückfall, nur die Fehlermeldung.)
+pub fn has_gpu_backend(program: &std::path::Path) -> bool {
+    const NAMES: [&str; 5] = [
+        "ggml-vulkan",
+        "ggml-metal",
+        "ggml-cuda",
+        "ggml-hip",
+        "ggml-sycl",
+    ];
+    let Some(dir) = program.parent() else {
+        return false;
+    };
+    std::fs::read_dir(dir).is_ok_and(|entries| {
+        entries.flatten().any(|e| {
+            let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+            NAMES.iter().any(|n| name.contains(n))
+        })
+    })
+}
+
+/// Kann ein zweiter Start ohne Grafikkarte helfen? Nein bei Fehlern, die
+/// sicher nichts mit ihr zu tun haben: Programm oder Laufzeitbibliothek fehlt,
+/// Modelldatei fehlt oder ist unlesbar/unbekannt. Alles andere (Absturz,
+/// Speicher – auch Grafikspeicher –, unklare Meldungen) bekommt einen zweiten
+/// Versuch; der kostet bei echten Speicher- oder Modellfehlern nur einen
+/// weiteren, meist schnell scheiternden Start.
+pub fn retry_without_gpu(key: &str, tail: &VecDeque<String>) -> bool {
+    if matches!(
+        key,
+        "fehler-programm-fehlt" | "fehler-windows-laufzeit" | "fehler-bibliothek"
+    ) {
+        return false;
+    }
+    !tail.iter().any(|l| {
+        let l = l.to_ascii_lowercase();
+        l.contains("unknown model architecture")
+            || l.contains("failed to open gguf file")
+            || l.contains("error while loading shared libraries")
+            || l.contains("library not loaded")
+    })
 }
 
 /// Freier Port auf 127.0.0.1 (kurz belegt und wieder freigegeben).
@@ -559,6 +713,38 @@ mod tests {
     }
 
     #[test]
+    fn which_failures_get_a_cpu_retry() {
+        let tail = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<VecDeque<_>>();
+        let vulkan = tail(&[
+            "ggml_vulkan: Device memory allocation of size 123 failed.",
+            "llama_model_load: error loading model: failed to allocate buffer",
+            "srv load_model: failed to load model",
+        ]);
+        assert!(retry_without_gpu("fehler-speicher", &vulkan));
+        assert!(retry_without_gpu("fehler-start", &tail(&[])));
+        assert!(!retry_without_gpu("fehler-programm-fehlt", &tail(&[])));
+        assert!(!retry_without_gpu("fehler-windows-laufzeit", &tail(&[])));
+        assert!(!retry_without_gpu("fehler-bibliothek", &tail(&[])));
+        let arch = tail(&[
+            "llama_model_load: error loading model: unknown model architecture: 'xyz'",
+            "srv server_run_i: exiting due to model loading error",
+        ]);
+        assert!(!retry_without_gpu("fehler-start", &arch));
+        let missing = tail(&["gguf_init_from_file: failed to open GGUF file '/x' (No such file)"]);
+        assert!(!retry_without_gpu("fehler-start", &missing));
+    }
+
+    #[test]
+    fn gpu_backend_next_to_program() {
+        let d = tempfile::tempdir().unwrap();
+        let prog = d.path().join("llama-server");
+        std::fs::write(&prog, b"").unwrap();
+        assert!(!has_gpu_backend(&prog));
+        std::fs::write(d.path().join("libggml-vulkan.so"), b"").unwrap();
+        assert!(has_gpu_backend(&prog));
+    }
+
+    #[test]
     fn args_are_local_only() {
         let m = Model {
             id: "m".into(),
@@ -567,10 +753,19 @@ mod tests {
             size: 1,
             info: Default::default(),
         };
-        let a: Vec<String> = server_args(&m, 4242, 4096)
+        let a: Vec<String> = server_args(&m, 4242, 4096, true)
             .iter()
             .map(|s| s.to_string_lossy().into_owned())
             .collect();
+        assert!(
+            !a.contains(&"--device".to_string()),
+            "Automatisch: llama.cpp entscheidet"
+        );
+        let cpu: Vec<String> = server_args(&m, 4242, 4096, false)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(&cpu[cpu.len() - 2..], ["--device", "none"]);
         let pos = |s: &str| a.iter().position(|x| x == s).unwrap();
         assert_eq!(a[pos("--host") + 1], "127.0.0.1");
         assert_eq!(a[pos("--port") + 1], "4242");

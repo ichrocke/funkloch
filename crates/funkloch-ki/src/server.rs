@@ -451,16 +451,24 @@ impl App {
                 json!({ "text": self.tr_args("fehler-fern", &[("adresse", adresse.as_str())]), "detail": e })
             }),
             "wiki": self.wiki.is_some(),
+            "grafikkarte": if self.remote.is_some() {
+                Value::Null
+            } else {
+                let g = self.motor.gpu_info();
+                json!({ "aus_erzwungen": g.forced_off, "rueckfall": g.fallback })
+            },
         })
     }
 
-    /// `POST /api/laden` `{"modell":"…","trotzdem":false}`
+    /// `POST /api/laden` `{"modell":"…","trotzdem":false,"grafikkarte":"auto"}`
+    /// (`grafikkarte`: `auto` oder `aus`; fehlt der Wert, gilt `auto`)
     fn load(&self, body: &[u8]) -> Reply {
         let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
         let Some(id) = v["modell"].as_str() else {
             return self.error(400, "fehler-anfrage", "modell fehlt");
         };
         let force = v["trotzdem"].as_bool().unwrap_or(false);
+        let gpu = v["grafikkarte"].as_str() != Some("aus");
         if self.busy.load(Ordering::SeqCst) {
             return self.error(409, "ki-belegt", "");
         }
@@ -492,7 +500,7 @@ impl App {
                 );
             }
         }
-        self.motor.load(id);
+        self.motor.load(id, gpu);
         Reply::json(202, &json!({ "geladen": true }))
     }
 

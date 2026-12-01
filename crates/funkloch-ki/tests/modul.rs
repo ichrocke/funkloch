@@ -92,6 +92,7 @@ impl Modul {
             .env("ATTRAPPE_LOG", dir.path().join("log"))
             .env_remove("FUNKLOCH_KI_RAM_MB")
             .env_remove("FUNKLOCH_KI_RAM_FREI_MB")
+            .env_remove("FUNKLOCH_GRAFIKKARTE")
             .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -971,4 +972,145 @@ fn ui_never_inserts_html() {
         !css.contains("rgb(") && !css.contains("hsl("),
         "keine festen Farben"
     );
+}
+
+/// Kopie der Attrappe in einem Ordner, der wie die Vulkan-Variante des Pakets
+/// aussieht (leere `libggml-vulkan.so` daneben). Nur dann gibt es den Rückfall.
+fn attrappe_mit_grafik(dir: &Path) -> String {
+    let p = dir.join(format!("llama-server{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(attrappe(), &p).unwrap();
+    std::fs::write(dir.join("libggml-vulkan.so"), b"").unwrap();
+    p.to_str().unwrap().to_string()
+}
+
+/// Mit welchen `--device`-Werten wurde die Attrappe gestartet?
+fn geraete(m: &Modul) -> Vec<String> {
+    m.log()
+        .lines()
+        .filter_map(|l| l.strip_prefix("geraet "))
+        .map(str::to_string)
+        .collect()
+}
+
+fn laden_mit(m: &Modul, grafikkarte: &str) -> serde_json::Value {
+    let r = m.post(
+        "/api/laden",
+        &serde_json::json!({ "modell": MODELL, "grafikkarte": grafikkarte }),
+    );
+    assert_eq!(r.status, 202, "{}", String::from_utf8_lossy(&r.body));
+    m.wait_state(&["bereit", "fehler"])
+}
+
+#[test]
+fn gpu_setting_auto_and_off() {
+    let g = tempfile::tempdir().unwrap();
+    let prog = attrappe_mit_grafik(g.path());
+    let m = Modul::start(&["--llama-server", &prog], &[]);
+    assert_eq!(m.status()["grafikkarte"]["rueckfall"], false);
+    assert_eq!(m.status()["grafikkarte"]["aus_erzwungen"], false);
+    // Automatisch: llama.cpp entscheidet selbst (kein --device).
+    assert_eq!(laden_mit(&m, "auto")["zustand"]["art"], "bereit");
+    assert_eq!(geraete(&m), ["auto"]);
+    // Gleiche Einstellung: kein Neustart.
+    assert_eq!(laden_mit(&m, "auto")["zustand"]["art"], "bereit");
+    assert_eq!(geraete(&m), ["auto"]);
+    // Aus: Neustart mit --device none.
+    assert_eq!(laden_mit(&m, "aus")["zustand"]["art"], "bereit");
+    assert_eq!(geraete(&m), ["auto", "none"]);
+    // Ohne Angabe gilt „Automatisch“ (ältere Oberfläche).
+    m.load();
+    assert_eq!(geraete(&m), ["auto", "none", "auto"]);
+}
+
+#[test]
+fn gpu_failure_falls_back_to_cpu_once() {
+    let g = tempfile::tempdir().unwrap();
+    let prog = attrappe_mit_grafik(g.path());
+    let m = Modul::start(
+        &["--llama-server", &prog],
+        &[("ATTRAPPE_MODUS", "grafikfehler")],
+    );
+    let s = laden_mit(&m, "auto");
+    assert_eq!(s["zustand"]["art"], "bereit", "{s}");
+    assert_eq!(geraete(&m), ["auto", "none"]);
+    assert_eq!(m.status()["grafikkarte"]["rueckfall"], true);
+    // Für den Rest der Sitzung bleibt es beim Prozessor.
+    assert_eq!(m.post("/api/entladen", &serde_json::json!({})).status, 200);
+    m.wait_state(&["aus"]);
+    assert_eq!(laden_mit(&m, "auto")["zustand"]["art"], "bereit");
+    assert_eq!(geraete(&m), ["auto", "none", "none"]);
+}
+
+#[test]
+fn no_second_fallback() {
+    let g = tempfile::tempdir().unwrap();
+    let prog = attrappe_mit_grafik(g.path());
+    let m = Modul::start(
+        &["--llama-server", &prog],
+        &[("ATTRAPPE_MODUS", "immerfehler")],
+    );
+    let s = laden_mit(&m, "auto");
+    assert_eq!(s["zustand"]["art"], "fehler");
+    assert!(
+        s["zustand"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Arbeitsspeicher"),
+        "{s}"
+    );
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(geraete(&m), ["auto", "none"], "genau ein Rückfall");
+    assert_eq!(m.status()["grafikkarte"]["rueckfall"], false);
+}
+
+#[test]
+fn no_fallback_for_unrelated_errors_or_without_gpu_build() {
+    // Modelldatei unbekannt: hat nichts mit der Grafikkarte zu tun.
+    let g = tempfile::tempdir().unwrap();
+    let prog = attrappe_mit_grafik(g.path());
+    let m = Modul::start(
+        &["--llama-server", &prog],
+        &[("ATTRAPPE_MODUS", "startfehler")],
+    );
+    assert_eq!(laden_mit(&m, "auto")["zustand"]["art"], "fehler");
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(geraete(&m), ["auto"]);
+
+    // Paket ohne Grafik-Bibliothek: kein zweiter Versuch.
+    let m = Modul::start(&[], &[("ATTRAPPE_MODUS", "immerfehler")]);
+    assert_eq!(laden_mit(&m, "auto")["zustand"]["art"], "fehler");
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(geraete(&m), ["auto"]);
+}
+
+#[test]
+fn gpu_env_forces_cpu() {
+    let g = tempfile::tempdir().unwrap();
+    let prog = attrappe_mit_grafik(g.path());
+    let m = Modul::start(
+        &["--llama-server", &prog],
+        &[
+            ("ATTRAPPE_MODUS", "grafikfehler"),
+            ("FUNKLOCH_GRAFIKKARTE", "aus"),
+        ],
+    );
+    assert_eq!(m.status()["grafikkarte"]["aus_erzwungen"], true);
+    assert_eq!(laden_mit(&m, "auto")["zustand"]["art"], "bereit");
+    assert_eq!(geraete(&m), ["none"]);
+    assert_eq!(m.status()["grafikkarte"]["rueckfall"], false);
+
+    // `an` erzwingt nichts zusätzlich: wie „Automatisch“.
+    let m = Modul::start(
+        &["--llama-server", &prog],
+        &[("FUNKLOCH_GRAFIKKARTE", "an")],
+    );
+    assert_eq!(m.status()["grafikkarte"]["aus_erzwungen"], false);
+    assert_eq!(laden_mit(&m, "auto")["zustand"]["art"], "bereit");
+    assert_eq!(geraete(&m), ["auto"]);
+}
+
+#[test]
+fn remote_server_has_no_gpu_setting() {
+    let m = Modul::start_with(&["--server-url", "http://127.0.0.1:9/v1"], &[], false);
+    assert!(m.status()["grafikkarte"].is_null());
 }

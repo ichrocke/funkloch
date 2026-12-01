@@ -127,6 +127,50 @@ Aufruf von llama-server: `--host 127.0.0.1 --port <frei> --ctx-size 8192 --paral
 `auto` (Metal auf Apple Silicon automatisch, `--fit on` passt an den Speicher an).
 `--cache-ram 0` verhindert den bis zu 8 GiB großen Prompt-Zwischenspeicher.
 
+## Grafikkarte (ab 0.1.3)
+
+Einstellung **„Grafikkarte: Automatisch / Aus (nur Prozessor)“** in der Kopfleiste, wie
+„Antworten“ im Browser gemerkt (`localStorage`, Schlüssel `funkloch-ki-grafikkarte`) und
+bei jedem `POST /api/laden` mitgeschickt (`"grafikkarte": "auto" | "aus"`, fehlt der Wert:
+`auto`). Nicht sichtbar bei `--server-url` (dort entscheidet der fremde Server).
+Umstellen bei geladenem Modell startet llama-server mit der neuen Einstellung neu.
+
+- **Automatisch** (Standard): keine zusätzliche Option, llama.cpp entscheidet selbst
+  (`-ngl auto`, `--fit on` sind Standard; Metal unter macOS, Vulkan in der Vulkan-Variante).
+- **Aus**: `--device none` („none = don't offload“ laut `llama-server --help` von b12774).
+  Auf allen Plattformen, auch macOS. Von Hand geprüft (macOS arm64, b12774, Ministral 3 8B):
+  lädt und antwortet, `--list-devices` zeigt sonst `MTL0`; nur langsamer, keine weitere
+  Nebenwirkung gefunden.
+- **`FUNKLOCH_GRAFIKKARTE=aus`** (dieselbe Variable und derselbe Parser wie beim Launcher,
+  `funkloch_core::platform::GpuChoice`) schlägt die Einstellung: immer `--device none`,
+  die Auswahl ist dann gesperrt. `an` erzwingt nichts zusätzlich (wie „Automatisch“).
+- **Rückfall:** Scheitert im Modus „Automatisch“ der Start (Prozess endet vor dem
+  Bereitwerden, auch Absturz) oder dauert das Laden länger als 300 s, startet funkloch-ki
+  **einmal** neu mit `--device none`. Klappt das, bleibt es für die laufende Sitzung beim
+  Prozessor, und unter der Kopfleiste steht ein Hinweis („Die Grafikkarte ließ sich nicht
+  benutzen … stell oben „Grafikkarte“ auf „Aus““). Scheitert auch der zweite Versuch, kommt
+  die übliche Fehlermeldung (des zweiten Versuchs); beim nächsten Laden wird wieder erst
+  die Grafikkarte versucht – höchstens zwei Starts je Ladeauftrag, keine Schleife.
+- **Abwägung, damit andere Fehler nicht verzögert werden:** Einen Rückfall gibt es nur,
+  wenn neben `llama-server` eine Grafik-Bibliothek liegt (`*ggml-vulkan*`, `*ggml-metal*`,
+  CUDA/HIP/SYCL) – die normale CPU-Variante unter Windows/Linux startet also nie doppelt.
+  Kein Rückfall, wenn sicher nichts mit der Grafikkarte zu tun hat: Programm fehlt,
+  VC++-Laufzeit bzw. Linux-Bibliothek fehlt, Modelldatei fehlt („failed to open GGUF
+  file“) oder ist unbekannt („unknown model architecture“; geprüft wird die ganze
+  stderr-Ausgabe, nicht nur die letzte Zeile, weil llama-server mit „exiting due to model
+  loading error“ endet). Speicherfehler bekommen den zweiten Versuch (kann Grafikspeicher
+  sein); bei echtem RAM-Mangel kostet das einen weiteren, meist schnell scheiternden Start.
+  Ein belegter Port ist kein Thema: jeder Start sucht einen neuen freien Port. Teuerster
+  Fall: Zeitüberschreitung, dann bis zu zweimal 300 s.
+- **Keine Anzeige, worauf gerechnet wird:** llama-server b12774 nennt das Gerät weder in
+  `/props` noch in der normalen Startausgabe (geprüft mit und ohne `--device none`:
+  identische Felder, nur `build_info`, Modell usw.). Dafür müsste man ausführliche
+  Log-Zeilen auswerten, die sich je Version ändern – deshalb keine Anzeige, nur der
+  Rückfall-Hinweis (dort ist sicher: Prozessor).
+- **Nicht auf echter Hardware getestet:** Es gibt kein Testgerät mit Windows/Linux und
+  Grafikkarte. Geprüft nur mit dem Test-Doppelgänger (Modi `grafikfehler`, `immerfehler`)
+  und `--device none` von Hand unter macOS.
+
 ## Kindprozess endet immer mit
 
 - **Unix:** Zwischen `funkloch-ki` und `llama-server` sitzt ein Hüter
@@ -264,15 +308,19 @@ laufendes Wiki die Option weglassen.
 
 ## Tests
 
-- `cargo test -p funkloch-ki`: 26 Einheitentests (GGUF-Leser, SSE-Parser, Verlauf kürzen,
+- `cargo test -p funkloch-ki`: 29 Einheitentests (GGUF-Leser, SSE-Parser, Verlauf kürzen,
   Chunked-Ausgabe, RAM-Stufen, Adressprüfung, Wikipedia-Begriffe/Auszüge mit Schein-Wiki …)
-  und 14 Ende-zu-Ende-Tests mit `examples/attrappe.rs`, einem Test-Doppelgänger für
+  und 20 Ende-zu-Ende-Tests mit `examples/attrappe.rs`, einem Test-Doppelgänger für
   llama-server (`/health` mit 503 beim Laden, `/v1/models`, `/v1/chat/completions` als
-  SSE; Modi `startfehler`, `absturz`, `haengt`, `stur`): ready-Zeile, /health, Host-Prüfung,
+  SSE; Modi `startfehler`, `absturz`, `haengt`, `stur`, `grafikfehler`, `immerfehler`;
+  schreibt den Wert von `--device` ins Protokoll): ready-Zeile, /health, Host-Prüfung,
   CSP, POST-Schutz, base-path über Test-Proxy, Streaming (erstes Stück lange vor dem Ende),
   Abbrechen (Knopf und geschlossene Verbindung, Doppelgänger meldet Abbruch), Parallelzugriff,
   RAM-Warnung, Startfehler und fehlendes Programm, Absturz mitten in der Antwort,
-  Kindprozess endet bei SIGTERM/stdin-Ende/SIGKILL, Modellwechsel, `--server-url`.
+  Kindprozess endet bei SIGTERM/stdin-Ende/SIGKILL, Modellwechsel, `--server-url`,
+  Grafikkarte (Argumente bei Automatisch/Aus, Rückfall genau einmal und für die Sitzung,
+  kein Rückfall bei Modellfehler oder ohne Grafik-Bibliothek, `FUNKLOCH_GRAFIKKARTE`).
+  Die Zeitüberschreitung (300 s) ist nicht automatisch getestet.
   Die Beispiele baut `cargo test` mit; bei `--test modul` allein vorher
   `cargo build -p funkloch-ki --example attrappe`.
 
@@ -397,7 +445,8 @@ steht es im Beschreibungstext; funkloch-ki warnt zusätzlich vor dem Laden.
   Linux-Code nur per `cargo clippy --target …` in einem Hilfs-Crate geprüft.
 - Mittleres und großes Modell nicht geladen/getestet (Download-Rahmen); Gemma 4 E2B
   nur zum Vergleich getestet.
-- CUDA nicht ausgeliefert; Vulkan nur als Paket gebaut, nie ausgeführt. Nur CPU gemessen auf demselben Mac (`-ngl 0`, 6 Threads):
+- CUDA nicht ausgeliefert; Vulkan nur als Paket gebaut, nie ausgeführt (auch der
+  Rückfall auf den Prozessor nur mit dem Test-Doppelgänger geprüft). Nur CPU gemessen auf demselben Mac (`-ngl 0`, 6 Threads):
   3B-Modell 32 Token/s Antwort, 138 Token/s Prompt. Ein älterer oder sparsamer
   x86-Laptop dürfte deutlich langsamer sein (nicht gemessen); die erste Antwort mit
   Systemprompt braucht dort spürbar länger.

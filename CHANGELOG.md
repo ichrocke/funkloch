@@ -33,6 +33,15 @@ das ganze Projekt.
   unter `<kennung>-vulkan` ein; eine Vulkan-Variante ohne normale Variante derselben
   Plattform und zwei Archive für denselben Schlüssel (`.tar.gz` und `.zip`) sind Fehler.
   Bei „Katalog fehlerhaft“ nennt das Werkzeug jetzt auch den Grund.
+- Funkloch KI 0.1.3: Einstellung „Grafikkarte: Automatisch / Aus (nur Prozessor)“ in der
+  Kopfleiste (im Browser gemerkt, Standard „Automatisch“). „Aus“ startet llama-server mit
+  `--device none`, auf allen Plattformen; `FUNKLOCH_GRAFIKKARTE=aus` erzwingt das auch hier.
+  Scheitert im Modus „Automatisch“ Start oder Laden und liegt eine Grafik-Bibliothek von
+  llama.cpp im Paket, wird einmal ohne Grafikkarte neu gestartet; klappt das, bleibt es für
+  die Sitzung beim Prozessor, mit kurzem Hinweis. Kein Rückfall bei Fehlern ohne Bezug zur
+  Grafikkarte (Programm, Bibliothek oder Modelldatei fehlt/unbekannt). Keine Anzeige, worauf
+  gerechnet wird (llama-server meldet es nicht verlässlich). Nur mit dem Test-Doppelgänger
+  geprüft, nicht mit Vulkan auf echter Hardware.
 
 ### Behoben
 

@@ -28,6 +28,7 @@ const abbrechen = $('abbrechen');
 const zustand = $('zustand');
 const modellWahl = $('modell');
 const stilWahl = $('stil');
+const grafikWahl = $('grafik');
 
 // Nur in Debug-Builds: ?schema=hell|dunkel erzwingt einen Modus (Bildschirmfotos).
 const q = new URLSearchParams(location.search);
@@ -60,10 +61,13 @@ async function api(pfad, daten) {
 async function holeStatus() {
   const r = await api('api/status');
   status = r.j;
+  // Hinweis, wenn die Grafikkarte gescheitert ist und der Prozessor rechnet.
+  $('grafik-hinweis').hidden = !(status && status.grafikkarte && status.grafikkarte.rueckfall);
   return status;
 }
 
 function modell() { return modellWahl.value; }
+function grafik() { return grafikWahl.value; }
 function modellName(id) {
   const m = (status && status.modelle || []).find((x) => x.id === id);
   return m ? m.name : id;
@@ -298,12 +302,12 @@ async function sicherGeladen(b) {
   let s = await holeStatus();
   if (s.zustand.art === 'bereit' && s.zustand.modell === id) return true;
   if (!(s.zustand.art === 'laedt' && s.zustand.modell === id)) {
-    let r = await api('api/laden', { modell: id, trotzdem: false });
+    let r = await api('api/laden', { modell: id, trotzdem: false, grafikkarte: grafik() });
     if (r.j && r.j.warnung) {
       if (b) statuszeile(b, null);
       if (!(await frageRam(r.j.text))) return false;
       if (b) statuszeile(b, T['ki-laedt'], 0);
-      r = await api('api/laden', { modell: id, trotzdem: true });
+      r = await api('api/laden', { modell: id, trotzdem: true, grafikkarte: grafik() });
     }
     if (!r.ok) {
       if (b) fehler(b, (r.j && r.j.fehler) || T['fehler-start']);
@@ -482,7 +486,19 @@ async function vorladen() {
   if ((z.art === 'bereit' || z.art === 'laedt') && z.modell === modell()) return;
   const m = (s.modelle || []).find((x) => x.id === modell());
   if (m && m.passt !== 'ok') return; // Warnung erst beim Senden zeigen
-  await api('api/laden', { modell: modell(), trotzdem: false });
+  await api('api/laden', { modell: modell(), trotzdem: false, grafikkarte: grafik() });
+}
+
+// Grafikkarte umgestellt: Läuft schon ein Modell, mit der neuen Einstellung
+// neu starten (der Server erkennt, ob sich wirklich etwas ändert).
+async function grafikGeaendert() {
+  merken.set('grafikkarte', grafik());
+  if (laufend) return;
+  const s = await holeStatus();
+  const z = s.zustand;
+  if ((z.art === 'bereit' || z.art === 'laedt') && z.modell) {
+    await api('api/laden', { modell: z.modell, trotzdem: true, grafikkarte: grafik() });
+  }
 }
 
 async function start() {
@@ -507,6 +523,16 @@ async function start() {
   if (status.wiki) $('wiki').checked = merken.get('wiki') !== 'nein';
   const stil = merken.get('stil');
   if (stil && [...stilWahl.options].some((o) => o.value === stil)) stilWahl.value = stil;
+  // Grafikkarte: nur beim eigenen llama-server (nicht bei einem fremden Server).
+  const g = status.grafikkarte;
+  $('grafik-wahl').hidden = !g || !liste.length;
+  if (g && g.aus_erzwungen) {
+    grafikWahl.value = 'aus';
+    grafikWahl.disabled = true;
+    grafikWahl.title = T['ki-grafik-erzwungen'];
+  } else if (merken.get('grafikkarte') === 'aus') {
+    grafikWahl.value = 'aus';
+  }
   if (!liste.length) {
     leer.textContent = status.fern
       ? (status.fern_fehler ? status.fern_fehler.text : tx('ki-leer-fern', { adresse: status.fern }))
@@ -529,5 +555,6 @@ $('neu').addEventListener('click', neu);
 $('speichern').addEventListener('click', speichern);
 modellWahl.addEventListener('change', () => { merken.set('modell', modell()); vorgeladen = false; });
 stilWahl.addEventListener('change', () => merken.set('stil', stilWahl.value));
+grafikWahl.addEventListener('change', () => { grafikGeaendert(); });
 $('wiki').addEventListener('change', () => merken.set('wiki', $('wiki').checked ? 'ja' : 'nein'));
 start();

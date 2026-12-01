@@ -14,6 +14,11 @@ ki-stil-wahl = Antworten
 stil-knapp = Knapp
 stil-normal = Normal
 stil-kreativ = Freier formuliert
+ki-grafik-wahl = Grafikkarte
+grafik-auto = Automatisch
+grafik-aus = Aus (nur Prozessor)
+ki-grafik-erzwungen = Abgeschaltet mit FUNKLOCH_GRAFIKKARTE=aus
+ki-grafik-rueckfall = Die Grafikkarte ließ sich nicht benutzen. Die KI rechnet deshalb auf dem Prozessor, das ist langsamer. Passiert das öfter, stell oben „Grafikkarte“ auf „Aus“.
 ki-neu = Neue Unterhaltung
 ki-du = Du
 ki-ki = Funkloch KI

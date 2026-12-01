@@ -248,7 +248,11 @@ impl TestDienst {
             for s in l.incoming().flatten() {
                 let w = Arc::clone(&w);
                 std::thread::spawn(move || {
+                    let rest = s.try_clone();
                     let _ = bedienen(s, port, &w);
+                    if let Ok(s) = rest {
+                        sauber_schliessen(s);
+                    }
                 });
             }
         });
@@ -258,6 +262,18 @@ impl TestDienst {
     pub fn arg(&self, pfad: &str) -> String {
         format!("{pfad}=Test {pfad}=http://127.0.0.1:{}/", self.port)
     }
+}
+
+/// Schließt die Verbindung geordnet: erst das Senden beenden (FIN), dann bis zum
+/// Ende der Gegenseite lesen. Wer einen Socket schließt, in dessen Empfangspuffer
+/// noch Bytes liegen, löst unter Windows ein RST aus; der Proxy sähe dann bei
+/// Antworten ohne Länge einen Lesefehler statt des Endes (und Windows verwirft
+/// dabei auch schon gesendete, aber noch ungelesene Daten).
+fn sauber_schliessen(mut s: TcpStream) {
+    let _ = s.shutdown(std::net::Shutdown::Write);
+    let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+    let mut buf = [0u8; 1024];
+    while matches!(s.read(&mut buf), Ok(n) if n > 0) {}
 }
 
 fn warten(w: &AtomicBool) {

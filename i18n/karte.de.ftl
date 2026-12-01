@@ -54,6 +54,14 @@ karte-strasse-in = Straße in { $ort }
 # kurz für schmale Bildschirme: „Detmolder Straße  in Bielefeld-Sieker“
 karte-strasse-in-kurz = in { $ort }
 karte-ortsteil-name = { $ort }-{ $teil }
+# Adressen (Hausnummernsuche, nur mit Adresspaket): „Adresse in 33602 Bielefeld“
+karte-art-adresse = Adresse
+karte-adresse-in = Adresse in { $ort }
+# kurz für schmale Bildschirme
+karte-adresse-in-kurz = in { $ort }
+# Ausweichtreffer: gesuchte Nummer fehlt, nächstliegende vorhandene
+karte-adresse-ausweich = Nr. { $gesucht } nicht gefunden – nächste: { $nummer }
+karte-adresse-ausweich-in = Nr. { $gesucht } nicht gefunden – nächste: { $nummer }, { $ort }
 
 ## Position (Festbreitenschrift)
 
@@ -90,6 +98,10 @@ lizenzen-protomaps = Aufbereitung der Kartendaten: Protomaps Basemap (Schichtsch
 lizenzen-pakete-titel = Geladene Kartenpakete
 lizenzen-paket-angabe = Angabe im Paket: { $angabe }
 lizenzen-keine-pakete = Es ist kein Kartenpaket geladen.
+# Nur sichtbar, wenn Adresspakete (Hausnummern) geladen sind.
+lizenzen-adressen-titel = Geladene Adresspakete (Hausnummern)
+lizenzen-adressen-text = Die Hausnummern stammen wie die Kartendaten von OpenStreetMap. © OpenStreetMap-Mitwirkende, Open Database License (ODbL 1.0), es gilt dasselbe wie oben.
+lizenzen-adressen-angabe = Gebiet { $gebiet } · Datenstand { $stand } · { $lizenz }
 lizenzen-teile-titel = Mitgelieferte Programmteile
 lizenzen-teile-text = Diese Bausteine stecken in Funkloch Karte. Alle sind frei weitergebbar. Die vollständigen Lizenztexte stehen darunter.
 lizenzen-volltexte = Lizenztexte

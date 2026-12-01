@@ -1995,6 +1995,12 @@ impl StreetHit {
         self.rank.0 == 0
     }
 
+    /// Passt die Eingabe am Anfang des Namens (nicht erst bei einem späteren
+    /// Wort wie „Weg“ in „Van-Randenborgh-Weg“)?
+    pub fn am_anfang(&self) -> bool {
+        self.rank.2 == 0
+    }
+
     /// Zoomstufe, auf der die ganze Straße zu sehen ist, höchstens die höchste
     /// Zoomstufe des Pakets (darüber würde nur vergrößert). Die Oberfläche passt
     /// selbst an die Ausdehnung an und nimmt dies als Obergrenze.

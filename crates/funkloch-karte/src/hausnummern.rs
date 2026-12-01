@@ -341,11 +341,27 @@ pub struct Ergebnis {
 /// passende), Hausnummer darin suchen. Ausweichtreffer nur für Straßen (gleicher
 /// Name und Ort), an denen es keinen besseren Treffer gibt – dann der
 /// nächstliegende. Straßen ohne jede Adresse in der Nähe kommen als Straße
-/// nach hinten.
+/// nach hinten. Beides nur bei ganzem Namen; an nur angefangenen Namen
+/// (am Wortanfang) zählen nur gute Treffer.
 pub fn suchen(pakete: &[&Adressen], hits: &[StreetHit], d: &Deutung) -> Ergebnis {
+    // Rang eines Ausweichtreffers wie in `Adressen::suchen`: Abstand, gleiche
+    // Straßenseite (gerade/ungerade) bevorzugt, dann die kleinere Nummer.
+    let qn = Hausnummer::lesen(&d.nummer).and_then(|h| h.zahl());
+    let rang = |t: &AdressTreffer| {
+        let m = Hausnummer::lesen(&t.nummer)
+            .and_then(|h| h.zahl())
+            .unwrap_or(u32::MAX);
+        let abstand = match t.guete {
+            Guete::Naechste(a) => a,
+            _ => 0,
+        };
+        let p = u32::from(qn.is_some_and(|q| q % 2 != m % 2));
+        (abstand.saturating_add(p), p, m)
+    };
     let mut basis: Vec<&StreetHit> = hits.iter().filter(|h| h.ganzer_name()).collect();
     if basis.is_empty() {
-        basis = hits.iter().collect();
+        // Nur angefangene Namen („detmolder 12“), nicht spätere Wörter.
+        basis = hits.iter().filter(|h| h.am_anfang()).collect();
     }
     // Je Straßenstück: gute Treffer und bester Ausweichtreffer.
     type Stueck<'a> = (&'a StreetHit, Vec<AdressTreffer>, Option<AdressTreffer>);
@@ -383,7 +399,7 @@ pub fn suchen(pakete: &[&Adressen], hits: &[StreetHit], d: &Deutung) -> Ergebnis
                 };
                 if !at.ausweich() {
                     gute.push(at);
-                } else if ausweich.as_ref().is_none_or(|b| at.guete < b.guete) {
+                } else if ausweich.as_ref().is_none_or(|b| rang(&at) < rang(b)) {
                     ausweich = Some(at);
                 }
             }
@@ -421,14 +437,16 @@ pub fn suchen(pakete: &[&Adressen], hits: &[StreetHit], d: &Deutung) -> Ergebnis
         .map(|(h, _, _)| *h)
         .collect();
     for (h, _, _) in &stuecke {
-        if erledigt.iter().any(|e| gleiche_strasse(e, h)) {
+        // Nur bei ganzem Namen: zu „Weg 4“ keine Ausweichtreffer an „Wegskamp“
+        // und keine Straßen, die nur so anfangen.
+        if !h.ganzer_name() || erledigt.iter().any(|e| gleiche_strasse(e, h)) {
             continue;
         }
         let best = stuecke
             .iter()
             .filter(|(o, _, _)| gleiche_strasse(o, h))
             .filter_map(|(_, _, a)| a.as_ref())
-            .min_by_key(|t| t.guete);
+            .min_by_key(|t| rang(t));
         match best {
             Some(b) => {
                 out.hinten.push(Nachrang::Adresse(b.clone()));
@@ -827,6 +845,9 @@ mod tests {
         assert!(e.vorn.is_empty());
         assert_eq!(e.mitte.len(), 1);
         assert_eq!(e.mitte[0].titel(), "Detmolder Straße 14");
+        // … dort aber keine Ausweichtreffer und keine Straßen ohne Adressen.
+        assert_eq!(b.suchen(&st, "Detmolder 12", None), Ergebnis::default());
+        assert_eq!(b.suchen(&st, "Kirch 3", None), Ergebnis::default());
         // Straße ohne Adressen: als Straße.
         let e = b.suchen(&st, "Kirchweg 3", None);
         assert!(e.vorn.is_empty() && e.mitte.is_empty());

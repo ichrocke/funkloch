@@ -490,3 +490,33 @@ fn search_with_broken_pack_and_data_dir() {
     assert_eq!(v["treffer"], serde_json::json!([]));
     assert_eq!(m.get("/health", &[]).status, 200);
 }
+
+#[test]
+fn broken_address_pack_is_skipped() {
+    // Ein unbrauchbares Adresspaket (auch in einem Ordner) wird nicht als Karte
+    // geöffnet und stört weder den Start noch die Suche.
+    let dir = tempfile::tempdir().unwrap();
+    let karte = pack(dir.path(), "stadt.pmtiles", 5000);
+    std::fs::write(dir.path().join("stadt.adressen"), b"kein Adresspaket").unwrap();
+    let m = Modul::start(&[
+        "--pack",
+        karte.to_str().unwrap(),
+        "--pack",
+        dir.path().join("stadt.adressen").to_str().unwrap(),
+        "--pack",
+        dir.path().to_str().unwrap(),
+    ]);
+    let v: serde_json::Value = serde_json::from_slice(&m.get("/api/karten", &[]).body).unwrap();
+    assert_eq!(v["karten"].as_array().unwrap().len(), 1, "{v}");
+    let t = Instant::now();
+    let r = loop {
+        let r = m.get("/api/search?q=Hauptstra%C3%9Fe+12", &[]);
+        if r.status != 503 || t.elapsed() > Duration::from_secs(10) {
+            break r;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(r.status, 200);
+    assert_eq!(m.get("/lizenzen", &[]).status, 200);
+    assert_eq!(m.get("/health", &[]).status, 200);
+}

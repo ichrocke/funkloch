@@ -19,6 +19,13 @@ das ganze Projekt.
   (`funkloch-ki-linux-x86_64-vulkan`, `-linux-aarch64-vulkan`, `-windows-x86_64-vulkan`),
   gepackt aus den offiziellen llama.cpp-Vulkan-Dateien (b12774, SHA-256 geprüft). Noch nicht
   im Katalog und im Release-Ablauf eingetragen und nicht auf echter Hardware getestet.
+- Katalog: Module dürfen unter Linux und Windows zusätzlich eine Vulkan-Variante
+  (Grafikkarte) anbieten, Kennungen `linux-x86_64-vulkan`, `linux-aarch64-vulkan`,
+  `windows-x86_64-vulkan` (Schema angepasst). Der Launcher nimmt sie, wenn ein
+  Vulkan-Loader vorhanden ist (nur Dateiprüfung, nichts wird geladen), sonst die normale
+  Variante; eine installierte Vulkan-Variante bleibt beim Update erhalten. Abschalten
+  oder erzwingen mit `FUNKLOCH_GRAFIKKARTE=aus|an`. Launcher bis 0.3.x übergehen die
+  neuen Kennungen und nehmen weiter die normale Variante. Noch keine Einträge im Katalog.
 
 ## [0.3.2] – 2026-12-01
 

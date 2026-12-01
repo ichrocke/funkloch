@@ -119,6 +119,22 @@ funkloch/
 `linux-x86_64`, `linux-aarch64`, `macos-universal` (oder `macos-x86_64`/`macos-aarch64`),
 `windows-x86_64`. Der Launcher erkennt die eigene Plattform automatisch und wählt das passende Binary.
 
+**Vulkan-Varianten (Grafikkarte, ab Launcher nach 0.3.2):** Ein Modul darf zusätzlich
+`linux-x86_64-vulkan`, `linux-aarch64-vulkan` und `windows-x86_64-vulkan` anbieten
+(gedacht für Funkloch KI; nur bei Modulen, nicht beim Launcher, nicht für macOS). Die
+normale Variante muss es daneben weiter geben: Launcher bis 0.3.x suchen nur die genauen
+Kennungen und nehmen sie. Neue Launcher nehmen die Vulkan-Variante, wenn der Katalog eine
+für die eigene Plattform anbietet und ein Vulkan-Loader vorhanden ist (`vulkan-1.dll` im
+Windows-Systemordner bzw. `libvulkan.so.1` in den üblichen Bibliotheksordnern; es wird
+nur nach der Datei gesehen, nichts geladen). Ist die installierte Version schon die
+Vulkan-Variante, bleibt es beim Update dabei (sie enthält alle Prozessor-Teile und läuft
+auch ohne Loader) – ein Stick pendelt so nicht zwischen den Varianten. Zwischen zwei
+Versionen wird nie wegen der Variante neu geladen. Umgebungsvariable
+`FUNKLOCH_GRAFIKKARTE`: `aus` (nie Vulkan), `an` (immer, wenn angeboten), sonst `auto`.
+Warum ein Zusatz an der Kennung statt eines eigenen Feldes: Der Parser lehnt unbekannte
+Kennungen und Felder nicht ab (seit 0.1.0), und Stick-Spiegel kopieren damit auch bei alten
+Launchern alle Varianten mit.
+
 ### 4.3 Datenverzeichnis
 
 Über das Crate `directories` plattformgerecht ermitteln, vom Nutzer änderbar

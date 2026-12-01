@@ -317,7 +317,7 @@ impl FunklochApp {
                         .as_ref()
                         .is_none_or(|i| i.check_module(m).is_ok());
                     let here = self.sources[si].mirror.as_ref().is_some_and(|idx| {
-                        funkloch_core::platform::select_build(&m.builds)
+                        funkloch_core::platform::select_module_build(&m.builds, None)
                             .is_some_and(|(_, f)| idx.has(f))
                     });
                     (ok, here)
@@ -723,9 +723,8 @@ impl FunklochApp {
             Offer::Pack(p, _) => Some(p.total_size()),
         };
         let on_stick = stick.map(|idx| match offer {
-            Offer::Module(m, _) => {
-                funkloch_core::platform::select_build(&m.builds).is_some_and(|(_, f)| idx.has(f))
-            }
+            Offer::Module(m, _) => funkloch_core::platform::select_module_build(&m.builds, None)
+                .is_some_and(|(_, f)| idx.has(f)),
             Offer::Pack(p, _) => idx.has_all(p.files.iter()),
         });
         OfferInfo {

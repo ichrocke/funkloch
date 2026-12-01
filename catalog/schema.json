@@ -42,15 +42,31 @@
       }
     },
     "builds": {
+      "allOf": [
+        { "$ref": "#/$defs/buildMap" },
+        { "propertyNames": { "pattern": "^(linux|macos|windows)-(x86_64|aarch64|universal)$" } }
+      ]
+    },
+    "buildMap": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": { "pattern": "^(linux|macos|windows)-(x86_64|aarch64|universal)$" },
       "additionalProperties": {
         "allOf": [
           { "$ref": "#/$defs/file" },
           { "properties": { "url": { "pattern": "(\\.tar\\.gz|\\.tgz|\\.zip)([?#].*)?$" } } }
         ]
       }
+    },
+    "moduleBuilds": {
+      "description": "Wie builds, zusätzlich Vulkan-Varianten (Grafikkarte) für Linux und Windows x86_64: <kennung>-vulkan. Launcher bis 0.3.x suchen nur genaue Kennungen und nehmen dann die normale Variante; die normale Variante sollte es deshalb immer geben.",
+      "allOf": [
+        { "$ref": "#/$defs/buildMap" },
+        {
+          "propertyNames": {
+            "pattern": "^((linux|macos|windows)-(x86_64|aarch64|universal)|(linux-x86_64|linux-aarch64|windows-x86_64)-vulkan)$"
+          }
+        }
+      ]
     },
     "launcher": {
       "type": "object",
@@ -72,7 +88,7 @@
         "description": { "$ref": "#/$defs/localizedText" },
         "version": { "$ref": "#/$defs/version" },
         "min_launcher": { "$ref": "#/$defs/version" },
-        "builds": { "$ref": "#/$defs/builds" }
+        "builds": { "$ref": "#/$defs/moduleBuilds" }
       }
     },
     "pack": {

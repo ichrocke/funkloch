@@ -146,6 +146,40 @@ fn unknown_pack_fields_are_ignored() {
     assert!(Catalog::from_json(raw.as_bytes()).is_ok());
 }
 
+/// Vulkan-Varianten (`<kennung>-vulkan`) nur bei Modulen und nur für Linux
+/// und Windows x86_64. Der Parser (unverändert seit 0.1.0) nimmt beliebige
+/// Kennungen an; die einfache Auswahl der alten Launcher (`select_build`)
+/// übergeht die Variante und nimmt die normale.
+#[test]
+fn vulkan_variants_in_module_builds() {
+    let mut cat = example();
+    let plain = cat["modules"][0]["builds"]["linux-x86_64"].clone();
+    for key in [
+        "linux-x86_64-vulkan",
+        "linux-aarch64-vulkan",
+        "windows-x86_64-vulkan",
+    ] {
+        let mut b = plain.clone();
+        b["url"] = format!("funkloch-wiki-{key}.tar.gz").into();
+        cat["modules"][0]["builds"][key] = b;
+    }
+    let errors = schema_errors(&cat);
+    assert!(errors.is_empty(), "Schema-Fehler: {errors:#?}");
+    let raw = serde_json::to_string(&cat).unwrap();
+    let parsed = Catalog::from_json(raw.as_bytes()).expect("Katalog mit Varianten ist gültig");
+    let builds = &parsed.module("funkloch-wiki").unwrap().builds;
+    if let Some((key, _)) = funkloch_core::platform::select_build(builds) {
+        assert!(!key.ends_with("-vulkan"));
+    }
+
+    let mut mac = example();
+    mac["modules"][0]["builds"]["macos-universal-vulkan"] = plain.clone();
+    assert!(!schema_errors(&mac).is_empty());
+    let mut launcher = example();
+    launcher["launcher"]["builds"]["linux-x86_64-vulkan"] = plain;
+    assert!(!schema_errors(&launcher).is_empty());
+}
+
 #[test]
 fn group_fields_are_optional_and_checked() {
     let raw = repo_file("catalog/catalog.example.json");

@@ -27,7 +27,7 @@ use crate::mirror::Mirror;
 use crate::names::{compare_versions, validate_id, validate_version};
 use crate::net::{part_path, Net};
 use crate::paths::DataDir;
-use crate::platform::{current_platform_label, executable_file_name, select_build};
+use crate::platform::{current_platform_label, executable_file_name, select_module_build};
 use crate::state::{now_unix, InstalledModule, InstalledPack, State};
 
 /// Blockgröße beim Kopieren und Prüfen.
@@ -562,7 +562,7 @@ impl Installer {
                 });
             }
         }
-        if select_build(&entry.builds).is_none() {
+        if select_module_build(&entry.builds, None).is_none() {
             return Err(Error::NoBuildForPlatform {
                 module: entry.id.clone(),
                 platform: current_platform_label().to_string(),
@@ -571,9 +571,10 @@ impl Installer {
         Ok(())
     }
 
-    /// Größe des Downloads für ein Modul auf dieser Plattform.
+    /// Größe des Downloads für ein Modul auf dieser Plattform (ohne Rücksicht
+    /// auf eine installierte Variante, daher nur zur Anzeige).
     pub fn module_download_size(entry: &ModuleEntry) -> Option<u64> {
-        select_build(&entry.builds).map(|(_, f)| f.size)
+        select_module_build(&entry.builds, None).map(|(_, f)| f.size)
     }
 
     /// Installiert (oder aktualisiert) ein Modul.
@@ -586,15 +587,21 @@ impl Installer {
         validate_id(&entry.id)?;
         validate_version(&entry.version)?;
         self.check_module(entry)?;
+        let state = State::load(&self.data)?;
+        let installed = state.modules.get(&entry.id);
+        // Eine installierte Vulkan-Variante bleibt beim Update erhalten
+        // (siehe `platform::choose_build`).
         let (platform, file) =
-            select_build(&entry.builds).ok_or_else(|| Error::NoBuildForPlatform {
-                module: entry.id.clone(),
-                platform: current_platform_label().to_string(),
-            })?;
+            select_module_build(&entry.builds, installed.map(|m| m.platform.as_str())).ok_or_else(
+                || Error::NoBuildForPlatform {
+                    module: entry.id.clone(),
+                    platform: current_platform_label().to_string(),
+                },
+            )?;
         let kind = archive_kind(&file.url)?;
         // Kein Zurückstufen: Ein älterer (z. B. vom Stick stammender) Katalog
         // darf ein installiertes Programm nicht durch eine ältere Version ersetzen.
-        if let Some(installed) = State::load(&self.data)?.modules.get(&entry.id) {
+        if let Some(installed) = installed {
             if compare_versions(&entry.version, &installed.version).is_lt() {
                 return Err(Error::NotNewer {
                     current: installed.version.clone(),

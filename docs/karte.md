@@ -13,7 +13,10 @@ funkloch-karte --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang d
 
 - `--pack` mehrfach; eine `.pmtiles`-Datei oder ein Ordner (alle `.pmtiles` darin,
   ohne Unterordner). Kaputte oder unvollständige Dateien werden mit Meldung auf
-  stderr übersprungen, das Modul startet trotzdem.
+  stderr übersprungen, das Modul startet trotzdem. Dateien mit der Endung `.adressen`
+  (auch in einem Ordner) sind keine Karten, sondern Adresspakete für die Suche mit
+  Hausnummer (siehe „Hausnummern“); `module.toml`: `accepts_packs = ["pmtiles",
+  "adressen"]` (aus `packaging/module.list`).
 - Auf stdout steht genau eine Zeile: `{"event":"ready","url":"http://127.0.0.1:<port>/"}`.
   Alle anderen Meldungen gehen nach stderr.
 - `GET /health` → `{"status":"ok","version":"…"}`.
@@ -347,7 +350,7 @@ Aufbau-Speicher behält); Deutschland wird ausgelassen.
   eine Weile (gemessen: Deutschland 99–142 MB statt ~50 MB bis zum nächsten Start bzw. bis
   das System ihn zurückholt); aus dem Zwischenspeicher gestartet tritt das nicht auf.
 
-### Hausnummern (Format, Bauwerkzeug und Leser seit 0.2.3; Suche noch nicht angebunden)
+### Hausnummern (seit 0.2.3: Format, Bauwerkzeug, Leser und Suche)
 
 Die Kartenpakete enthalten Hausnummern nur als `addr_housenumber` an Gebäuden (Schicht
 `buildings`) – ohne Straßennamen und ohne Adresspunkte ohne Gebäude. Deshalb gibt es ein
@@ -420,7 +423,86 @@ Alle Zahlen als Varint (LEB128), vorzeichenbehaftete als ZigZag; Koordinaten in 
   davon nichts, je Gruppe die nächstliegende Nummer als `Naechste(abstand)` (gleiche
   Straßenseite – gerade/ungerade – bevorzugt). Eine Abfrage für „12“ mit Zusatz („12 a“)
   findet „12a“ genau und „12“ als `GleicheZahl`.
-- Die Suche in der Oberfläche ist noch nicht angebunden.
+- Angebunden in `src/hausnummern.rs` (siehe „Suche mit Hausnummer“).
+
+#### Suche mit Hausnummer (`src/hausnummern.rs`)
+
+**Adresspaket finden:** Der Launcher übergibt jede Datei eines installierten Pakets,
+deren Endung das Modul annimmt, als `--pack`. `hausnummern::trennen` nimmt die
+`.adressen`-Dateien heraus; ein eigener Thread öffnet sie nacheinander (Prüfsumme
+über die ganze Datei, Regierungsbezirk Detmold 10–16 ms). Mehrere Adresspakete
+(Gebiete) gleichzeitig gehen; eine unbrauchbare Datei wird mit Grund auf stderr
+gemeldet („Adresspaket „x“ übersprungen, Hausnummernsuche dafür nicht möglich: …“),
+alles andere läuft weiter. Bis das Öffnen fertig ist, sucht die Suche ohne Hausnummern.
+
+**Eingabe zerlegen** (`zerlegen`): „Straße Nr“ oder „Straße Nr, [PLZ] Ort“. Die
+Hausnummer ist das letzte Stück vor dem Komma bzw. am Ende und beginnt mit einer Ziffer
+(höchstens sechs Ziffern, kein Punkt am Ende): „Musterstraße 12“, „Musterstr. 12a“,
+„Musterstraße 12 a, Bielefeld“ (→ „12a“), „Am Markt 3-5“, „Am Markt 3 - 5“, „12/1“; ein
+„Nr.“ davor fällt weg; eine vier- oder fünfstellige Zahl am Anfang des Ortsteils gilt
+als PLZ („…, 33602 Bielefeld“). Keine Deutung bei „12 Musterstraße“ (Zahl vorn),
+„Straße des 17. Juni“ (Zahl mitten im Namen, „17.“ ist eine Ordnungszahl), nur einer
+Zahl oder einem Straßenteil mit weniger als zwei Buchstaben („B 61“).
+
+**Suchen** (`suchen`): Die bisherige Suche mit der ganzen Eingabe läuft immer. Gibt es
+eine Deutung und ein Adresspaket, fragt die Hausnummernsuche zusätzlich die
+Straßensuche nach dem Straßenteil (mit Ort, falls angegeben; 8 Straßen). Passen
+Straßen mit ganzem Namen, zählen nur diese, sonst angefangene Namen am Wortanfang
+(„detmolder 12“), nie spätere Wörter („Weg“ in „Van-Randenborgh-Weg“). Je Straßenstück:
+Ausdehnung um 100 m erweitert, Gruppen gleichen vereinheitlichten Namens darin (mit
+PLZ nur passende oder solche ohne PLZ), `suchen(gruppen, nummer, bereich)`. So landet
+„Hauptstraße 12“ in Bielefeld und in Herford je bei der Straße ihres Ortes.
+
+- Güte: `Genau` („12“) vor `GleicheZahl` („12a“ für 12, „12“ für 12a) vor `Enthalten`
+  („10-14“, „11;12“), höchstens 4 je Straßenstück; dieselbe Nummer unter 30 m
+  Abstand (zwei Stücke oder zwei Pakete) nur einmal.
+- **Ausweichtreffer** (`Naechste`): nur bei ganzem Straßennamen und nur, wenn es an
+  derselben Straße (Name + Ort) keinen besseren Treffer gibt; dann der nächstliegende
+  über alle Stücke (Abstand, gleiche Straßenseite, kleinere Nummer). In der Liste:
+  „Jahnplatz 11“ / „Nr. 99 nicht gefunden – nächste: 11, 33602 Bielefeld“.
+- Straßen mit ganzem Namen ohne jede Adresse in der Nähe erscheinen als Straße
+  (wie ohne Hausnummer, nur dass die Nummer die Straße nicht mehr versteckt).
+- Ohne Adresspaket ändert sich nichts (Test gegen die alte Zusammenstellung).
+
+**Reihenfolge** (`zusammenstellen`, `limit` gilt für alles): Ohne Adresstreffer wie
+bisher (Orte, dann Straßen, bis zu 5 Plätze für Straßen). Mit Adressen an Straßen mit
+ganzem Namen: zuerst Straßen, deren Name der ganzen Eingabe entspricht („Weg 4“ als
+echter Straßenname), dann diese Adressen, dann Orte; Adressen an angefangenen Namen
+stehen nach den Orten vor den Straßen; ganz hinten Ausweichtreffer und Straßen ohne
+Adressen (nicht doppelt).
+
+**Schnittstelle:** `/api/orte` liefert Adressen als
+`{"art":"adresse","name":"Detmolder Straße 12","zusatz":"Adresse in 33604 Bielefeld",
+"kurz":"in 33604 Bielefeld","lon","lat","zoom":17,"zmax","url","strasse","nummer",
+"gesucht","guete":"genau"|"gleiche-zahl"|"enthalten"|"naechste"}` (Ausweichtreffer
+ohne `kurz`; ohne PLZ/Ort im Adresspaket der Ort der Straße). `zoom`: 17, höchstens
+zwei Stufen über der höchsten Zoomstufe des Pakets (Vektordaten bleiben beim
+Vergrößern scharf, die Oberfläche begrenzt zusätzlich auf ihr Maximum = Paket + 3).
+`/api/search`: `title` „Detmolder Straße 12“, `snippet` wie `zusatz`, `url` mit Hash
+auf das Haus und `?ziel=` für die Markierung. Der `name` ist die **gefundene** Nummer
+(beim Ausweichtreffer also „Jahnplatz 11“).
+
+**Quellenhinweis:** „© OpenStreetMap-Mitwirkende“ in der Karte und der Abschnitt
+„Kartendaten“ der Lizenzseite decken auch die Adressen ab (dieselbe Quelle, ODbL).
+Die Lizenzseite zeigt zusätzlich je geladenem Adresspaket Dateiname, Gebiet,
+Datenstand (aus dem Kopf, z. B. 30.11.2026) und Lizenzangabe.
+
+**Gemessen** (Bielefeld-Kartenpaket + `detmold-regbez.adressen`, Debug-Build,
+`/api/orte`, zweiter Aufruf): mit Hausnummer 0,7–1,9 ms, ohne Hausnummer 0,7–0,9 ms
+(alter Stand 0,6–0,9 ms); Ergebnisse ohne Hausnummer gleich wie vorher.
+
+**Grenzen:**
+- Nur so gut wie OpenStreetMap: fehlende Hausnummern ergeben einen Ausweichtreffer
+  oder nur die Straße; falsch geschriebene `addr:street` passen nicht zur Straße der Karte.
+- Die Straße muss im Straßenverzeichnis stehen (Kartenpaket mit Zoom ≥ 14; „Karte
+  Deutschland“ genügt, Übersichtskarten nicht) – Adressen ohne passende benannte
+  Straße der Karte (z. B. `addr:place`) sind so nicht auffindbar.
+- Ohne Adresspaket gibt es keine Hausnummern (die Kartenpakete selbst haben keine
+  Straßennamen an den Hausnummern).
+- „Weg 4“: Ist „Weg 4“ eine echte Straße, steht sie vorn; zusätzlich können Adressen
+  „Weg… 4“ an Straßen erscheinen, die mit „Weg“ anfangen.
+- Hausnummernbereiche in der Eingabe („3-5“) werden als Text verglichen; sonst zählt
+  die erste Zahl (→ „Am Markt 3“ als gleiche Zahl).
 
 #### Bauwerkzeug `tools/funkloch-adressen`
 
@@ -600,9 +682,10 @@ Metadaten jedes geladenen Pakets (als Text, HTML entfernt und maskiert).
   der Launcher im Info-Bereich und beim Entfernen auf liegenbleibende Moduldaten hin –
   das sollte zusammen mit dem Launcher entschieden werden. Ältere Launcher ignorieren das
   Feld; das Modul läuft dann ohne `--daten`.)
-- **Straßensuche** (umgesetzt in 0.2.1, siehe oben). Offen: Hausnummern (Format,
-  Bauwerkzeug und Leser seit 0.2.3; Suche, Oberfläche und Auffinden des Adresspakets fehlen),
-  Gemeindegrenzen für eine genauere Ortszuordnung.
+- **Straßensuche** (umgesetzt in 0.2.1, siehe oben). Hausnummern seit 0.2.3 (siehe
+  oben); offen: Adresspakete bauen und in die Kartenpakete des Katalogs aufnehmen
+  (als zweite Datei `karte-<gebiet>-<stand>.adressen` im selben Paket), Relationen mit
+  Hausnummer, Gemeindegrenzen für eine genauere Ortszuordnung.
 - **Höhenlinien/Relief**: bräuchten ein eigenes Höhenpaket (Raster-DEM als
   PMTiles, z. B. aus Copernicus GLO-30, Lizenz prüfen) und `raster-dem`/`hillshade`
   im Stil; Höhenlinien per `maplibre-contour` (BSD-3) wären möglich, kosten aber Größe.

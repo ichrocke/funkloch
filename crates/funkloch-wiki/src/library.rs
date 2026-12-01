@@ -214,6 +214,16 @@ impl Library {
                 Err(error) => lib.failures.push(Failure { path, error }),
             }
         }
+        // Gleiche Titel (z. B. zwei Wikipedia-Auszüge) mit dem Dateinamen
+        // unterscheiden – sonst ist die Herkunft eines Treffers nicht zu erkennen.
+        let titles: Vec<String> = lib.books.iter().map(|b| b.title.clone()).collect();
+        for b in &mut lib.books {
+            if titles.iter().filter(|t| **t == b.title).count() > 1 {
+                if let Some(stem) = b.archive.path().file_stem() {
+                    b.title = format!("{} ({})", b.title, stem.to_string_lossy());
+                }
+            }
+        }
         lib
     }
 

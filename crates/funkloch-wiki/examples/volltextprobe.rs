@@ -38,8 +38,7 @@ fn main() {
                 for h in &r.hits {
                     if let Some(d) = volltext::entry_for(&archive, &h.data) {
                         if let Ok(blob) = archive.content(&d) {
-                            if let Ok(html) = blob.to_vec(funkloch_wiki::snippet::MAX_HTML_BYTES)
-                            {
+                            if let Ok(html) = blob.to_vec(funkloch_wiki::snippet::MAX_HTML_BYTES) {
                                 let text = funkloch_wiki::snippet::html_to_text(
                                     &html,
                                     funkloch_wiki::snippet::MAX_TEXT_CHARS,

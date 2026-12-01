@@ -126,8 +126,17 @@ fn zim_with_index(dir: &Path, name: &str, title: &str, index: Option<Vec<u8>>) {
         }
     }
     let index = index.unwrap_or_else(|| index_for(dir, &entries, "deu", true));
-    entries.push(file(b'X', "fulltext/xapian", "application/octet-stream+xapian", &index));
-    write_zim(&dir.join(format!("{name}.zim")), &entries, &Options::default());
+    entries.push(file(
+        b'X',
+        "fulltext/xapian",
+        "application/octet-stream+xapian",
+        &index,
+    ));
+    write_zim(
+        &dir.join(format!("{name}.zim")),
+        &entries,
+        &Options::default(),
+    );
 }
 
 fn get(app: &App, url: &str) -> (u16, String) {
@@ -180,13 +189,19 @@ fn search_page_shows_titles_and_text_hits() {
     assert!(!html.contains("Staat Frankreich"), "{html}");
     // Stemming und Umlaute: „Hauptstädte“ findet „Hauptstadt“, „Münze“ auch „Münzstätte“.
     let (_, html) = get(&app, "/suche?q=hauptst%C3%A4dte&liste=1");
-    assert!(html.contains(">Paris</a>") && html.contains(">Münze</a>"), "{html}");
+    assert!(
+        html.contains(">Paris</a>") && html.contains(">Münze</a>"),
+        "{html}"
+    );
     let (_, html) = get(&app, "/suche?q=Hauptstaedte&liste=1");
     assert!(html.contains(">Münze</a>"), "ae statt ä: {html}");
     // Ein Wort, das nur im Text steht.
     let (_, html) = get(&app, "/suche?q=zwergquastenflosserei");
     assert!(html.contains(">Quastenflosser</a>"), "{html}");
-    assert!(html.contains("<mark>Zwergquastenflosserei</mark>"), "{html}");
+    assert!(
+        html.contains("<mark>Zwergquastenflosserei</mark>"),
+        "{html}"
+    );
     // Titel-Treffer stehen getrennt darüber.
     let (_, html) = get(&app, "/suche?q=Quastenflosser&liste=1");
     let titles = html.find("Artikel mit diesem Titel").unwrap();
@@ -317,7 +332,12 @@ fn old_index_data_without_namespace() {
     entries.extend(text_entries());
     let index = index_for(dir.path(), &entries, "deu", false);
     zim_with_index(dir.path(), "alt", "Alt", Some(index));
-    let app = App::new(Library::open(&[dir.path().to_path_buf()]), "de", 4711, false);
+    let app = App::new(
+        Library::open(&[dir.path().to_path_buf()]),
+        "de",
+        4711,
+        false,
+    );
     let list = api(&app, "/api/search?q=Lichtenergie");
     assert_eq!(list[0]["url"], "/lesen/alt/Photosynthese");
 }
@@ -371,7 +391,10 @@ fn damaged_index_falls_back_to_title_search() {
     }
     let (_, html) = get(&app, "/suche?q=Paris&liste=1&archiv=muell");
     assert!(html.contains(">Paris</a>"), "{html}");
-    assert!(html.contains("Suchindex des Archivs lässt sich nicht lesen"), "{html}");
+    assert!(
+        html.contains("Suchindex des Archivs lässt sich nicht lesen"),
+        "{html}"
+    );
     let (_, home) = get(&app, "/");
     assert!(home.contains("Suchindex nicht lesbar"));
 }
@@ -397,8 +420,13 @@ fn base_path_in_fulltext_results() {
     }
     let dir = tempfile::tempdir().unwrap();
     zim_with_index(dir.path(), "lexikon", "Lexikon", None);
-    let app = App::new(Library::open(&[dir.path().to_path_buf()]), "de", 4711, false)
-        .with_base_path("/wiki");
+    let app = App::new(
+        Library::open(&[dir.path().to_path_buf()]),
+        "de",
+        4711,
+        false,
+    )
+    .with_base_path("/wiki");
     let (_, html) = get(&app, "/suche?q=leuchtturm&liste=1");
     for (attr, quote) in [("href=\"", '"'), ("src=\"", '"'), ("action=\"", '"')] {
         let mut rest = html.as_str();
@@ -406,10 +434,16 @@ fn base_path_in_fulltext_results() {
             rest = &rest[p + attr.len()..];
             let end = rest.find(quote).unwrap();
             let a = &rest[..end];
-            assert!(a.starts_with("/wiki/") || a.starts_with('#'), "ohne Präfix: {a}");
+            assert!(
+                a.starts_with("/wiki/") || a.starts_with('#'),
+                "ohne Präfix: {a}"
+            );
         }
     }
-    assert!(html.contains("/wiki/suche?q=leuchtturm&amp;liste=1&amp;seite=2"), "{html}");
+    assert!(
+        html.contains("/wiki/suche?q=leuchtturm&amp;liste=1&amp;seite=2"),
+        "{html}"
+    );
     let list = api(&app, "/api/search?q=Lichtenergie");
     assert_eq!(list[0]["url"], "/wiki/lesen/lexikon/Photosynthese");
     let (_, lic) = get(&app, "/lizenz");

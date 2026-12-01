@@ -23,6 +23,7 @@ use crate::http::{favicon, gleich, neues_token, Antwort, Headers};
 use crate::listen::{saeubern, Checkliste};
 use crate::rechnen;
 use crate::seiten::{self, Ctx};
+use crate::seiten_funk;
 use crate::seiten_rechner::{self, Eingabe, EnergieFelder, Geraete, WasserFelder, WasserVorrat};
 use crate::seiten_vorrat::{self, Ansicht, Werte, WOCHEN_MAX, WOCHEN_STANDARD};
 use crate::texte::{dekodieren, paare, Texts};
@@ -441,6 +442,17 @@ impl App {
                 };
                 Antwort::html(200, seiten_rechner::wasser(c, &felder, &lage))
             }
+            // Funk: nur Nachschlagen und Umsetzen; nichts wird gespeichert,
+            // darum gehen diese Seiten auch im Nur-Lesen-Modus.
+            ["funk"] => Antwort::html(200, seiten_funk::start(c)),
+            ["funk", "buchstabieren"] => {
+                Antwort::html(200, seiten_funk::buchstabieren(c, q("text").unwrap_or("")))
+            }
+            ["funk", "morse"] => Antwort::html(
+                200,
+                seiten_funk::morse(c, q("text").unwrap_or(""), q("richtung").unwrap_or("text")),
+            ),
+            ["funk", "frequenzen"] => Antwort::html(200, seiten_funk::frequenzen(c)),
             ["energie"] => {
                 let hinweis = q("gespeichert").map(|_| c.t.tr("vorsorge-gespeichert"));
                 let hinweis = hinweis.as_deref().map(|m| (m, false));
@@ -738,6 +750,7 @@ fn feld<'a>(paare: &'a [(String, String)], name: &str) -> Option<&'a str> {
 mod tests {
     use super::*;
     use crate::texte::kodieren;
+    use crate::{morse, tafeln};
 
     const HOST: (&str, &str) = ("Host", "127.0.0.1:8123");
     const FORM: (&str, &str) = ("Content-Type", "application/x-www-form-urlencoded");
@@ -805,7 +818,7 @@ mod tests {
         assert_eq!(r.kopfzeile("Content-Security-Policy"), Some(CSP));
         assert_eq!(r.kopfzeile("X-Content-Type-Options"), Some("nosniff"));
         let s = body(&r);
-        for teil in ["Checklisten", "Vorräte", "Wasser", "Energie"] {
+        for teil in ["Checklisten", "Vorräte", "Wasser", "Energie", "Funk"] {
             assert!(s.contains(teil), "{teil}");
         }
         assert!(!s.contains("style=") && !s.contains("onclick"));
@@ -1388,6 +1401,201 @@ mod tests {
 
     fn html_text(s: &str) -> String {
         crate::texte::html(s)
+    }
+
+    #[test]
+    fn funk_seiten_und_tabellen() {
+        let (_d, a) = app(false, "/vorsorge");
+        for pfad in [
+            "/funk",
+            "/funk/buchstabieren",
+            "/funk/morse",
+            "/funk/frequenzen",
+        ] {
+            let r = get(&a, &format!("/vorsorge{pfad}"));
+            assert_eq!(r.status, 200, "{pfad}");
+            let s = body(&r);
+            assert!(s.contains("Entwurf"), "{pfad}");
+            assert!(s.contains("href=\"/vorsorge/funk\""), "{pfad}");
+            assert!(!s.contains("style=") && !s.contains("onclick") && !s.contains("<script>"));
+            assert_eq!(r.kopfzeile("Content-Security-Policy"), Some(CSP));
+        }
+        // Startseite und Kopfleiste kennen den neuen Bereich.
+        let s = body(&get(&a, "/vorsorge/"));
+        assert!(s.contains("href=\"/vorsorge/funk\"") && s.contains("Fünf einfache Werkzeuge"));
+
+        // Buchstabiertafeln: alle Wörter stehen auf der Seite.
+        let s = body(&get(&a, "/vorsorge/funk/buchstabieren"));
+        for (_, w) in tafeln::ICAO
+            .iter()
+            .chain(&tafeln::ICAO_ZIFFERN)
+            .chain(&tafeln::DIN_2022)
+            .chain(&tafeln::POSTALISCH)
+        {
+            assert!(s.contains(&html_text(w)), "{w}");
+        }
+        assert!(s.contains("DIN 5009:2022") && s.contains("postalisch"));
+        assert!(s.contains("Geprüft am 01.12.2026") && s.contains("wikipedia.org"));
+
+        // Morsetabelle: alle Buchstaben und Ziffern mit Muster (· und −), SOS erklärt.
+        let s = body(&get(&a, "/vorsorge/funk/morse"));
+        let muster = |c: &str| c.replace('.', "·").replace('-', "−");
+        for (z, code) in morse::BUCHSTABEN.iter().chain(&morse::ZIFFERN) {
+            assert!(
+                s.contains(&format!("<span class=\"z\">{z}</span>")) && s.contains(&muster(code)),
+                "{z}"
+            );
+        }
+        assert!(s.contains("M.1677-1") && s.contains("ohne Pause dazwischen"));
+        assert!(s.contains("id=\"morse-trainer\"") && s.contains("hidden"));
+        assert!(s.contains("data-zeichen="));
+    }
+
+    #[test]
+    fn funk_buchstabieren_werkzeug() {
+        let (_d, a) = app(false, "");
+        let s = body(&get(&a, "/funk/buchstabieren?text=Bär+ß+7"));
+        assert!(s.contains("id=\"buch-ergebnis\""));
+        assert!(s.contains("Alfa Echo Romeo")); // Ä in der internationalen Tafel: AE
+        assert!(s.contains("Umlaut Aachen Berlin") || s.contains("Berlin Umlaut Aachen"));
+        assert!(s.contains("Eszett") && s.contains("Seven"));
+        assert!(s.contains("value=\"Bär ß 7\""));
+        // Unbekanntes wird genannt.
+        let s = body(&get(&a, "/funk/buchstabieren?text=a%23"));
+        assert!(s.contains("Dafür gibt es kein Wort") && s.contains('#'));
+        // Leere Eingabe: Hinweis statt Ergebnis.
+        let s = body(&get(&a, "/funk/buchstabieren?text="));
+        assert!(s.contains("Gib oben einen Text ein"));
+        // Kein HTML aus Eingaben.
+        for pfad in [
+            "/funk/buchstabieren?text=%3Cscript%3Ealert(1)%3C/script%3E%22%3E",
+            "/funk/morse?text=%3Cscript%3Ealert(1)%3C/script%3E%22%3E&richtung=text",
+            "/funk/morse?text=%3Cimg+src%3Dx%3E+...&richtung=morse",
+        ] {
+            let s = body(&get(&a, pfad));
+            assert!(
+                !s.contains("<script>alert") && !s.contains("<img src=x>"),
+                "{pfad}"
+            );
+            assert!(s.contains("&lt;"), "{pfad}");
+        }
+    }
+
+    #[test]
+    fn funk_morse_werkzeug() {
+        let (_d, a) = app(false, "");
+        let s = body(&get(&a, "/funk/morse?text=SOS+Hilfe&richtung=text"));
+        assert!(s.contains("id=\"morse-ergebnis\""));
+        assert!(s.contains("···") && s.contains("−−−"));
+        assert!(s.contains("... --- ... / .... .. .-.. ..-. ."));
+        let s = body(&get(&a, "/funk/morse?text=%3CSOS%3E&richtung=text"));
+        assert!(s.contains("...---..."));
+        let s = body(&get(&a, "/funk/morse?text=...+---+...+/+.-&richtung=morse"));
+        assert!(s.contains("SOS A"));
+        let s = body(&get(&a, "/funk/morse?text=.-+.........&richtung=morse"));
+        assert!(s.contains("A?") && s.contains("Das ließ sich nicht lesen"));
+        let s = body(&get(&a, "/funk/morse?text=%C3%A4%C3%9F%23&richtung=text"));
+        assert!(s.contains(".-.- ...--..") && s.contains("Dafür gibt es kein Morsezeichen"));
+        // Fehlende oder unbekannte Richtung: Text → Morse.
+        let s = body(&get(&a, "/funk/morse?text=e"));
+        assert!(s.contains("selected>Text → Morse") || s.contains("value=\"text\" selected"));
+    }
+
+    #[test]
+    fn funk_frequenzen_mit_quellen_und_pruefdatum() {
+        let (_d, a) = app(false, "");
+        let s = body(&get(&a, "/funk/frequenzen"));
+        // Jede Tabelle hat Quelle und Prüfdatum.
+        assert_eq!(s.matches("class=\"quelle neben\"").count(), 7);
+        assert!(s.matches("Geprüft am 01.12.2026").count() >= 7);
+        for teil in [
+            "PMR446",
+            "CB-Funk",
+            "Freenet",
+            "LPD und SRD 433 MHz",
+            "Amateurfunk",
+            "Radio im Notfall",
+            "bundesnetzagentur.de",
+            "Notruf 112",
+            "Maßgeblich ist immer die Bundesnetzagentur",
+            "446,00625",
+            "446,19375",
+            "26,965",
+            "27,405",
+            "149,0250",
+            "149,1125",
+            "höchstens 0,5 W",
+            "höchstens 4 W",
+            "höchstens 12 W",
+            "höchstens 1 W",
+        ] {
+            assert!(s.contains(teil), "{teil}");
+        }
+        // Keine erfundenen Senderfrequenzen im Radio-Abschnitt.
+        let radio = s.split("Radio im Notfall").last().unwrap();
+        assert!(!radio.contains("MHz"));
+        // Die Zahlentabellen sind vollständig.
+        for (name, n) in [("pmr", 6), ("cb", 10), ("freenet", 7), ("lpd", 5)] {
+            assert_eq!(seiten_funk::zeilenzahl(name), n);
+            for i in 1..=n {
+                let k = format!("vorsorge-freq-{name}-{i}");
+                let v = a.texte().tr(&k);
+                assert_ne!(v, k, "{k}");
+                assert!(v.contains(" | "), "{k}");
+            }
+        }
+        let t = a.texte();
+        for k in ["ka", "ar", "bt", "ve", "sk", "hh", "sos", "k", "as"] {
+            let key = format!("vorsorge-morse-bez-{k}");
+            assert_ne!(t.tr(&key), key, "{key}");
+        }
+        // PMR446: Kanal n = 446,00625 MHz + (n − 1) · 12,5 kHz.
+        for (i, f) in seiten_funk::PMR_KANAELE.iter().enumerate() {
+            let khz = 446_006.25 + 12.5 * i as f64;
+            assert_eq!(
+                f.replace(',', "."),
+                format!("{:.5}", khz / 1000.0),
+                "Kanal {}",
+                i + 1
+            );
+        }
+        // CB: 40 Kanäle im 10-kHz-Raster (Kanal 23 bis 25 sind in der Zuteilung vertauscht).
+        assert_eq!(seiten_funk::CB_KANAELE.len(), 40);
+        assert_eq!(seiten_funk::CB_KANAELE[22], "27,255");
+        assert_eq!(seiten_funk::CB_KANAELE[23], "27,235");
+    }
+
+    #[test]
+    fn funk_im_nur_lesen_modus_unveraendert_nutzbar() {
+        let (_d, a) = app(true, "");
+        let t = a.texte();
+        let kopf = [HOST, (NUR_LESEN_KOPF, "1")];
+        for pfad in [
+            "/funk",
+            "/funk/buchstabieren?text=abc",
+            "/funk/morse?text=abc&richtung=text",
+            "/funk/frequenzen",
+        ] {
+            for r in [
+                a.handle(&t, "GET", pfad, &[HOST], b""),
+                a.handle(&t, "GET", pfad, &kopf, b""),
+            ] {
+                assert_eq!(r.status, 200, "{pfad}");
+                let s = body(&r);
+                assert!(s.contains("nur ansehen"), "{pfad}");
+                // Kein Formular zum Schreiben: nur GET-Formulare, kein Token.
+                assert!(!s.contains("name=\"token\"") && !s.contains("method=\"post\""));
+            }
+        }
+        // Die Werkzeuge schreiben nichts: der Datenordner bleibt, wie er war.
+        let vorher = std::fs::read_dir(a.ablage.ordner()).unwrap().count();
+        let _ = get(&a, "/funk/morse?text=x");
+        let nachher = std::fs::read_dir(a.ablage.ordner()).unwrap().count();
+        assert_eq!(vorher, nachher);
+        // Schreibende Anfragen an Funk gibt es nicht.
+        assert_eq!(post(&a, "/funk/morse", "text=a").status, 403);
+        let (_d2, b) = app(false, "");
+        assert_eq!(post(&b, "/funk/morse", "text=a").status, 404);
     }
 
     #[test]

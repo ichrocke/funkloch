@@ -144,6 +144,7 @@ mod tests {
             include_str!("seiten.rs"),
             include_str!("seiten_vorrat.rs"),
             include_str!("seiten_rechner.rs"),
+            include_str!("seiten_funk.rs"),
         ];
         let alle = keys(LANGUAGES[0].1);
         for src in sources {

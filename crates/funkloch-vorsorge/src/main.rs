@@ -19,6 +19,7 @@ mod listen;
 mod morse;
 mod rechnen;
 mod seiten;
+mod seiten_funk;
 mod seiten_rechner;
 mod seiten_vorrat;
 mod server;

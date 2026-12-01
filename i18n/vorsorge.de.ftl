@@ -16,6 +16,7 @@ vorsorge-nav-checklisten = Checklisten
 vorsorge-nav-vorrat = Vorräte
 vorsorge-nav-wasser = Wasser
 vorsorge-nav-energie = Energie
+vorsorge-nav-funk = Funk
 vorsorge-nur-lesen = Du kannst hier alles nur ansehen. Ändern geht am Gerät selbst oder mit dem Zugangscode.
 vorsorge-stand = Stand: { $datum }
 vorsorge-drucken = Drucken
@@ -28,7 +29,7 @@ vorsorge-ordner = Datenordner:
 ## Startseite
 
 vorsorge-start-titel = Vorsorge
-vorsorge-start-text = Vier einfache Werkzeuge, um in Ruhe vorzubereiten, was man im Ernstfall braucht. Papier hilft, wenn der Akku leer ist: Listen lassen sich drucken.
+vorsorge-start-text = Fünf einfache Werkzeuge, um in Ruhe vorzubereiten, was man im Ernstfall braucht. Papier hilft, wenn der Akku leer ist: Listen lassen sich drucken.
 vorsorge-start-daten = Deine Daten liegen als einfache Textdateien im Datenordner. Du kannst sie mit jedem Editor lesen, ändern und sichern.
 vorsorge-bereich-checklisten = Checklisten
 vorsorge-bereich-checklisten-text = Listen zum Abhaken – aus Vorlagen oder ganz eigene.
@@ -38,6 +39,8 @@ vorsorge-bereich-wasser = Wasser-Rechner
 vorsorge-bereich-wasser-text = Wie viel Wasser brauchen wir für einige Tage?
 vorsorge-bereich-energie = Energie-Rechner
 vorsorge-bereich-energie-text = Wie lange reichen Akku, Powerbank oder Stromerzeuger?
+vorsorge-bereich-funk = Funk
+vorsorge-bereich-funk-text = Buchstabieren, Morsezeichen und Frequenzen zum Nachschlagen – für den Fall, dass das Netz ausfällt.
 
 ## Checklisten
 
@@ -232,3 +235,195 @@ vorsorge-fehler-stunden = Stunden je Tag müssen zwischen 0 und 24 liegen.
 vorsorge-fehler-haltbar =„Haltbar bis“ bitte als Monat und Jahr angeben, zum Beispiel 03/2027.
 vorsorge-fehler-unlesbar =Die Datei lässt sich nicht lesen: { $grund }
 vorsorge-fehler-datei = Fehler beim Lesen oder Schreiben: { $grund }
+
+## Funk
+# Alles in diesem Abschnitt ist ein ENTWURF und fachlich noch nicht geprüft.
+# Zahlen stammen aus den genannten Quellen (geprüft am 01.12.2026); im Zweifel gilt die Bundesnetzagentur.
+
+vorsorge-funk-titel = Funk
+vorsorge-funk-text = Hilfen für den Fall, dass Handy und Internet nicht gehen: Buchstaben und Zeichen richtig durchgeben, Morsezeichen und die wichtigsten Regeln für Funkgeräte, die jeder ohne Anmeldung benutzen darf. Alles hier ist ein Entwurf und noch nicht fachlich geprüft.
+vorsorge-funk-nav-label = Funk
+vorsorge-funk-nav-start = Übersicht
+vorsorge-funk-nav-buchstabieren = Buchstabieren
+vorsorge-funk-nav-morse = Morsezeichen
+vorsorge-funk-nav-frequenzen = Frequenzen
+vorsorge-funk-karte-buchstabieren = Buchstabieren
+vorsorge-funk-karte-buchstabieren-text = Internationale und deutsche Buchstabiertafeln, dazu ein Werkzeug, das einen Text für dich buchstabiert.
+vorsorge-funk-karte-morse = Morsezeichen
+vorsorge-funk-karte-morse-text = Tabelle, Umsetzer in beide Richtungen und ein kleiner Trainer.
+vorsorge-funk-karte-frequenzen = Frequenzen und Regeln
+vorsorge-funk-karte-frequenzen-text = PMR446, CB-Funk, Freenet und mehr in Deutschland – kurz und mit Quelle.
+vorsorge-funk-notruf = Funk ersetzt nicht den Notruf 112. Wenn du mit Handy oder Festnetz telefonieren kannst, ruf dort an. Funkgeräte ohne Anmeldung haben nur kurze Reichweite, und es hört nicht zwingend jemand mit.
+vorsorge-funk-aenderbar = Regeln und Zuteilungen können sich ändern. Maßgeblich ist immer die Bundesnetzagentur.
+vorsorge-funk-quelle = Quelle:
+vorsorge-funk-geprueft = Geprüft am 01.12.2026.
+
+### Buchstabieren
+
+vorsorge-buch-titel = Buchstabieren
+vorsorge-buch-text = Wenn die Verbindung schlecht ist, hilft es, Namen und Wörter Buchstabe für Buchstabe mit Wörtern durchzugeben. Tippe einen Text ein, dann siehst du ihn in allen drei Tafeln.
+vorsorge-buch-feld = Text zum Buchstabieren
+vorsorge-buch-knopf = Buchstabieren
+vorsorge-buch-ergebnis = Buchstabiert
+vorsorge-buch-vorlesen = Zum Vorlesen
+vorsorge-buch-wortgrenze = Ein Schrägstrich „/“ steht für eine Pause zwischen zwei Wörtern.
+vorsorge-buch-spalte-zeichen = Zeichen
+vorsorge-buch-spalte-icao = International (ICAO)
+vorsorge-buch-spalte-din = Deutsch, DIN 5009:2022
+vorsorge-buch-spalte-post = Deutsch, älter (postalisch)
+vorsorge-buch-tafeln = Die Tafeln
+vorsorge-buch-tafeln-text = Für Deutsch gibt es zwei Fassungen: die neue Tafel mit Städtenamen (DIN 5009 von 2022, „Deutsche Buchstabiertafel für Wirtschaft und Verwaltung“: Aachen, Berlin, Chemnitz …) und die ältere „postalische“ Tafel (Anton, Berta, Cäsar …, Stand 1950). Welche das Gegenüber kennt, ist unterschiedlich; sag am besten dazu, welche du benutzt.
+vorsorge-buch-kein-wort = –
+vorsorge-buch-ziffern-text = Die internationale Tafel hat Wörter für die Ziffern (gesprochen auf Englisch). Die deutschen Tafeln führen keine Ziffern auf; sag die Ziffer einfach einzeln an.
+vorsorge-buch-umlaute = Die internationale Tafel hat keine Umlaute: Ä, Ö, Ü und ß werden dort als AE, OE, UE und SS buchstabiert. Das Werkzeug buchstabiert Ch, Qu und Sch Buchstabe für Buchstabe.
+vorsorge-buch-folgen = Buchstabenfolgen
+vorsorge-buch-folgen-text = Nach DIN 5009:2022 sagt man Folgen Buchstabe für Buchstabe an. Die ältere Tafel hat für Ch und Sch eigene Wörter.
+vorsorge-buch-unbekannt = Dafür gibt es kein Wort in den Tafeln:
+vorsorge-buch-gekuerzt = Der Text war zu lang; nur der Anfang wurde buchstabiert.
+vorsorge-buch-leer = Gib oben einen Text ein.
+vorsorge-buch-quelle = Wikipedia „Buchstabiertafel“ (DIN 5009:2022-06 und postalische Tafel von 1950) und „ICAO-Alphabet“. Die Normtexte selbst wurden nicht eingesehen.
+vorsorge-buch-quelle-url = https://de.wikipedia.org/wiki/Buchstabiertafel und https://de.wikipedia.org/wiki/ICAO-Alphabet
+
+### Morsezeichen
+
+vorsorge-morse-titel = Morsezeichen
+vorsorge-morse-text = Morsezeichen gehen mit Licht, Ton oder Klopfen, auch wenn sonst nichts mehr funktioniert. Hier findest du die Tabelle, einen Umsetzer und einen kleinen Trainer.
+vorsorge-morse-umsetzer = Umsetzer
+vorsorge-morse-feld = Eingabe
+vorsorge-morse-richtung = Richtung
+vorsorge-morse-zu-morse = Text → Morse
+vorsorge-morse-zu-text = Morse → Text
+vorsorge-morse-knopf = Umsetzen
+vorsorge-morse-hilfe-text = Text → Morse: Umlaute und ß gehen, Groß und Klein ist egal, mehrere Leerzeichen zählen als eine Pause. Ein Betriebszeichen schreibst du in spitzen Klammern, zum Beispiel <SOS>.
+vorsorge-morse-hilfe-morse = Morse → Text: Punkt oder Mittelpunkt für kurz, Strich oder Minus für lang. Zeichen trennst du mit Leerzeichen, Wörter mit „/“.
+vorsorge-morse-ergebnis = Ergebnis
+vorsorge-morse-zum-kopieren = Als Text mit Punkt und Strich („/“ trennt Wörter):
+vorsorge-morse-leer =Gib oben etwas ein.
+vorsorge-morse-unbekannt-text = Dafür gibt es kein Morsezeichen, es fehlt im Ergebnis:
+vorsorge-morse-unbekannt-morse = Das ließ sich nicht lesen und steht als „?“ im Text:
+vorsorge-morse-gekuerzt = Die Eingabe war zu lang; nur der Anfang wurde umgesetzt.
+vorsorge-morse-tabelle = Tabelle
+vorsorge-morse-buchstaben = Buchstaben
+vorsorge-morse-ziffern = Ziffern
+vorsorge-morse-umlaute = Umlaute und weitere
+vorsorge-morse-satz = Satz- und Sonderzeichen
+vorsorge-morse-betrieb = Betriebszeichen
+vorsorge-morse-zeichen = Zeichen
+vorsorge-morse-code = Morsezeichen
+vorsorge-morse-bedeutung = Bedeutung
+vorsorge-morse-betriebszeichen-hinweis = Betriebszeichen gibt man ohne Pause zwischen den Buchstaben. Ins Umsetzer-Feld schreibst du sie in spitzen Klammern, zum Beispiel <KA>.
+vorsorge-morse-sos-titel = SOS
+vorsorge-morse-sos-text = SOS sind nicht drei Buchstaben mit Pausen, sondern ein zusammenhängendes Zeichen: dreimal kurz, dreimal lang, dreimal kurz, ohne Pause dazwischen. Man wiederholt es, bis jemand antwortet.
+vorsorge-morse-zeiten = Längen und Pausen
+vorsorge-morse-zeiten-text = Ein Strich ist so lang wie drei Punkte. Zwischen den Teilen eines Zeichens ist eine Pause von einem Punkt, zwischen Zeichen drei Punkte, zwischen Wörtern sieben Punkte.
+vorsorge-morse-kurz = kurz
+vorsorge-morse-lang = lang
+vorsorge-morse-quelle = ITU-R M.1677-1 „International Morse code“ (10/2009) für Buchstaben, Ziffern, Satz- und Betriebszeichen. Umlaute, ß, Ch und SOS stehen dort nicht; sie stammen aus Wikipedia „Morsecode“.
+vorsorge-morse-quelle-url = https://www.itu.int/dms_pubrec/itu-r/rec/m/R-REC-M.1677-1-200910-I!!PDF-E.pdf und https://de.wikipedia.org/wiki/Morsecode
+vorsorge-morse-bez-ka = Startzeichen (vor jeder Aussendung)
+vorsorge-morse-bez-ar = Ende der Nachricht (gleicher Code wie +)
+vorsorge-morse-bez-bt = Pause, Trennzeichen (gleicher Code wie =)
+vorsorge-morse-bez-ve = Verstanden
+vorsorge-morse-bez-sk = Ende des Verkehrs („Ende der Arbeit“)
+vorsorge-morse-bez-hh = Irrung, Fehler (acht Punkte)
+vorsorge-morse-bez-sos = Notzeichen (internationaler Seenotruf)
+vorsorge-morse-bez-k = Aufforderung zum Senden (gleicher Code wie K)
+vorsorge-morse-bez-as = Warten
+
+### Trainer
+
+vorsorge-trainer-titel = Trainer
+vorsorge-trainer-text = Übe die Zeichen mit Ton oder Blinklicht. Der Trainer läuft nur mit JavaScript im Browser; ohne ihn bleiben Tabelle und Umsetzer nutzbar.
+vorsorge-trainer-uebung = Übung
+vorsorge-trainer-hoeren = Hören und Sehen: Zeichen erkennen
+vorsorge-trainer-lesen = Lesen: Zeichen zum Muster finden
+vorsorge-trainer-morsen = Morsen: Muster zum Zeichen eintippen
+vorsorge-trainer-menge = Zeichen
+vorsorge-trainer-buchstaben = Buchstaben
+vorsorge-trainer-ziffern = Ziffern
+vorsorge-trainer-beides = Buchstaben und Ziffern
+vorsorge-trainer-tempo = Tempo
+vorsorge-trainer-tempo-langsam = langsam
+vorsorge-trainer-tempo-mittel = mittel
+vorsorge-trainer-tempo-schnell = zügig
+vorsorge-trainer-ton = Mit Ton
+vorsorge-trainer-kein-ton = Dieser Browser kann keinen Ton ausgeben; es gibt nur das Blinklicht.
+vorsorge-trainer-weiter = Nächstes Zeichen
+vorsorge-trainer-nochmal = Nochmal
+vorsorge-trainer-pruefen = Prüfen
+vorsorge-trainer-antwort = Deine Antwort
+vorsorge-trainer-start = Drück „Nächstes Zeichen“, um anzufangen.
+vorsorge-trainer-aufgabe-hoeren = Welches Zeichen war das? Mit „Nochmal“ kannst du es wiederholen.
+vorsorge-trainer-aufgabe-lesen = Welches Zeichen gehört zu diesem Muster?
+vorsorge-trainer-aufgabe-morsen = Gib das Muster ein: Punkt für kurz, Strich für lang, zum Beispiel .-
+vorsorge-trainer-richtig = Richtig.
+vorsorge-trainer-falsch = Nicht ganz. Gesucht war { $z } ({ $muster }).
+vorsorge-trainer-leer = Trag erst eine Antwort ein.
+vorsorge-trainer-stand = { $richtig } von { $gesamt } richtig
+
+### Frequenzen und Regeln
+
+vorsorge-freq-titel = Frequenzen und Regeln
+vorsorge-freq-text = Zum Nachschlagen: Funkgeräte, die man in Deutschland ohne Anmeldung und ohne Prüfung benutzen darf, mit den wichtigsten Angaben. Zu jeder Tabelle steht die Quelle mit dem Tag der Prüfung. Was sich nicht sicher belegen ließ, steht hier nicht.
+vorsorge-freq-hinweis-recht = Das ist keine Rechtsberatung. Regeln können sich ändern; maßgeblich sind die Allgemeinzuteilungen der Bundesnetzagentur in der jeweils gültigen Fassung (https://www.bundesnetzagentur.de/allgemeinzuteilungen). Benutze nur zugelassene Geräte (CE-Kennzeichen) und halte dich an die dort genannten Grenzen für Leistung und Betriebsart.
+vorsorge-freq-angabe = Angabe
+vorsorge-freq-wert = Wert
+vorsorge-freq-kanal = Kanal
+
+vorsorge-freq-pmr-titel = PMR446
+vorsorge-freq-pmr-intro = Kleine Handfunkgeräte, wie man sie im Elektromarkt findet; gedacht für Gruppen auf kurze Entfernung.
+vorsorge-freq-pmr-1 = Frequenzbereich | 446,0 bis 446,2 MHz
+vorsorge-freq-pmr-2 = Sendeleistung | höchstens 0,5 W (ERP)
+vorsorge-freq-pmr-3 = Geräte | tragbare Handfunkgeräte, die nur mit eingebauter Antenne arbeiten; kein Betrieb als Basisstation oder Repeater, nur direkt von Gerät zu Gerät
+vorsorge-freq-pmr-4 = Anmeldung | Allgemeinzuteilung: keine Anmeldung nötig
+vorsorge-freq-pmr-5 = Gültigkeit der Zuteilung | bis 31.12.2035
+vorsorge-freq-pmr-6 = Störungen | Das Band wird von anderen mitgenutzt; es gibt keinen Schutz vor Störungen
+vorsorge-freq-pmr-kanaele = Die 16 Kanäle für analoge Geräte (Mittenfrequenz in MHz, Abstand 12,5 kHz)
+vorsorge-freq-pmr-quelle = Bundesnetzagentur, Verfügung 91/2025 (Allgemeinzuteilung für Geräte geringer Reichweite, November 2025): https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Frequenzen/Allgemeinzuteilungen/_DL/vfg91_2025.pdf
+vorsorge-freq-pmr-quelle-kanaele = Kanalfrequenzen: Wikipedia „PMR446“, https://de.wikipedia.org/wiki/PMR446 (die Verfügung nennt nur Bereich und Leistung).
+
+vorsorge-freq-cb-titel = CB-Funk
+vorsorge-freq-cb-intro = Der „Jedermannfunk“ im Bereich um 27 MHz, mit Handgerät, Fahrzeuggerät oder Station zu Hause. Die Reichweite schwankt stark.
+vorsorge-freq-cb-1 = Kanäle | 80 Kanäle im Abstand von 10 kHz: Kanal 1 bis 40 von 26,965 bis 27,405 MHz, Kanal 41 bis 80 („nationaler Erweiterungsbereich“) von 26,565 bis 26,955 MHz
+vorsorge-freq-cb-2 = Sendeleistung, FM (Kanal 1 bis 80) | höchstens 4 W (ERP)
+vorsorge-freq-cb-3 = Sendeleistung, AM (Kanal 1 bis 40) | höchstens 4 W (ERP)
+vorsorge-freq-cb-4 = Sendeleistung, SSB (Kanal 1 bis 40) | höchstens 12 W (PEP)
+vorsorge-freq-cb-5 = Grenzwerte | Die Leistungsgrenzen gelten als Strahlungsleistung; ein Antennengewinn darf sie nicht überschreiten
+vorsorge-freq-cb-6 = Anmeldung | Allgemeinzuteilung: keine Anmeldung nötig; die Geräte müssen den EU-Vorschriften entsprechen oder eine der früheren deutschen Kennzeichnungen tragen
+vorsorge-freq-cb-7 = Nicht erlaubt | kommerzielle Nutzung, Dauersendungen, rundfunkähnliche Sendungen, Aussendungen ohne Nachrichteninhalt
+vorsorge-freq-cb-8 = Kanal 41 bis 80 | Bei Störungen in Nachbarländern muss der Sendebetrieb dort auf Aufforderung der Bundesnetzagentur eingestellt werden; in bestimmten Grenzregionen sind ortsfeste Funkstellen auf diesen Kanälen nicht gestattet
+vorsorge-freq-cb-9 = Gültigkeit der Zuteilung | bis 31.12.2030
+vorsorge-freq-cb-10 = Störungen | Der Bereich 26,957 bis 27,283 MHz wird auch von anderen Geräten benutzt; es gibt keine Gewähr für Störungsfreiheit
+vorsorge-freq-cb-brauch = Nach Brauch gilt Kanal 9 als Notrufkanal. Das ist keine Vorgabe der Zuteilung, und es ist nicht gesichert, dass jemand mithört.
+vorsorge-freq-cb-kanaele = Kanal 1 bis 40 (Mittenfrequenz in MHz)
+vorsorge-freq-cb-quelle = Bundesnetzagentur, Verfügung 21/2021 (Allgemeinzuteilung für den CB-Funk): https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Frequenzen/Allgemeinzuteilungen/_DL/MobilfunkDectWlanCBFunk/vfg21_2021.pdf
+vorsorge-freq-cb-quelle-brauch = Kanal 9: Wikipedia „CB-Funk“, https://de.wikipedia.org/wiki/CB-Funk
+
+vorsorge-freq-freenet-titel = Freenet
+vorsorge-freq-freenet-intro = Handsprechfunk im 2-Meter-Band.
+vorsorge-freq-freenet-1 = Frequenzbereich | 149,01875 bis 149,11875 MHz
+vorsorge-freq-freenet-2 = Kanäle | 6 Kanäle mit 12,5 kHz (analog oder digital) und 12 digitale Kanäle mit 6,25 kHz
+vorsorge-freq-freenet-3 = Sendeleistung | höchstens 1 W (ERP); im Grenzstreifen von 10 km zu Belgien und Polen höchstens 0,5 W
+vorsorge-freq-freenet-4 = Geräte | nur Handsprechfunkgeräte mit eigener Stromversorgung; fest verbaute oder am Gerät aufgesteckte Antenne, keine externe Antenne; nur von Gerät zu Gerät, kein Repeater, kein Gateway
+vorsorge-freq-freenet-5 = Dauer | Sendungen länger als 180 Sekunden gelten als Dauersendung und sind nicht erlaubt
+vorsorge-freq-freenet-6 = Anmeldung | Allgemeinzuteilung: keine Anmeldung nötig
+vorsorge-freq-freenet-7 = Gültigkeit der Zuteilung | vom 01.10.2025 bis 30.09.2035
+vorsorge-freq-freenet-kanaele = Die 6 Kanäle mit 12,5 kHz (Mittenfrequenz in MHz)
+vorsorge-freq-freenet-zaehlung = Die Zählung 1 bis 6 ist üblich, steht aber nicht in der Verfügung. Die 12 digitalen Kanäle mit 6,25 kHz stehen dort mit ihren Frequenzen.
+vorsorge-freq-freenet-quelle = Bundesnetzagentur, Verfügung 45/2025 (Allgemeinzuteilung 149,01875 bis 149,11875 MHz): https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Frequenzen/Allgemeinzuteilungen/_DL/MobilfunkDectWlanCBFunk/vfg45_2025.pdf
+
+vorsorge-freq-lpd-titel = LPD und SRD 433 MHz
+vorsorge-freq-lpd-intro = Sehr schwache Funkgeräte im 433-MHz-Bereich. Dort arbeiten viele andere Geräte; als Notfunk sind sie daher nur eingeschränkt brauchbar.
+vorsorge-freq-lpd-1 = Frequenzbereich | 433,05 bis 434,79 MHz
+vorsorge-freq-lpd-2 = Sendeleistung | 1 mW (ERP); bis 10 mW (ERP), wenn nicht mehr als 10 % der Zeit gesendet wird; im Teilbereich 434,04 bis 434,79 MHz 10 mW (ERP) ohne Zeitgrenze bei höchstens 25 kHz Bandbreite
+vorsorge-freq-lpd-3 = Zweck der Zuteilung | „Geräte mit geringer Reichweite für nicht näher spezifizierte Anwendungen“. Ob sich ein bestimmtes Gerät als Sprechfunkgerät betreiben lässt, steht dort nicht; prüfe die Angaben des Geräts und der Bundesnetzagentur
+vorsorge-freq-lpd-4 = Störungen | Das Band wird von anderen Funkanwendungen mitgenutzt; es gibt keinen Schutz vor Störungen
+vorsorge-freq-lpd-5 = Gültigkeit der Zuteilung | bis 31.12.2035
+vorsorge-freq-lpd-quelle = Bundesnetzagentur, Verfügung 91/2025 (Allgemeinzuteilung für Geräte geringer Reichweite, November 2025): https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Frequenzen/Allgemeinzuteilungen/_DL/vfg91_2025.pdf
+
+vorsorge-freq-ama-titel = Amateurfunk
+vorsorge-freq-ama-text = Senden im Amateurfunk darf nur, wer eine Prüfung bestanden und eine Zulassung mit Rufzeichen hat. Deshalb stehen hier keine Frequenzen. Zum Amateurfunk gehört auch die Hilfe in Not- und Katastrophenfällen (Notfunk); organisiert wird sie von den Funkamateuren selbst. Wer dabei sein möchte, fragt bei einem Amateurfunkverein in der Nähe.
+vorsorge-freq-ama-quelle = Wikipedia „Amateurfunk“, https://de.wikipedia.org/wiki/Amateurfunk
+
+vorsorge-freq-radio-titel = Radio im Notfall
+vorsorge-freq-radio-text = Ein Radio mit UKW-Empfang, das ohne Steckdose läuft (Batterien, Kurbel oder Akku), ist oft der einfachste Weg, Durchsagen zu hören. Lege Ersatzbatterien dazu. Welche Sender bei dir Durchsagen bringen, erfährst du bei deiner Gemeinde oder beim Katastrophenschutz; schreib sie dir auf. Frequenzen nennt dieses Modul nicht.

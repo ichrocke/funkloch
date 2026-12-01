@@ -61,7 +61,7 @@ impl Ctx<'_> {
     }
 }
 
-/// Die vier Bereiche.
+/// Die fünf Bereiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Bereich {
     /// Startseite.
@@ -74,6 +74,8 @@ pub enum Bereich {
     Wasser,
     /// Energie-Rechner.
     Energie,
+    /// Funk: Buchstabieren, Morsezeichen, Frequenzen.
+    Funk,
 }
 
 /// (Bereich, Pfad, Schlüssel-Stamm, Symbolpfad)
@@ -101,6 +103,12 @@ const BEREICHE: &[(Bereich, &str, &str, &str)] = &[
         "/energie",
         "energie",
         "M13 2L5 13.5h6l-1 8.5 8-11.5h-6z",
+    ),
+    (
+        Bereich::Funk,
+        "/funk",
+        "funk",
+        "M12 11.2v10 M8 21.5h8 M8.2 7.2a5.4 5.4 0 0 0 0 7.6 M15.8 7.2a5.4 5.4 0 0 1 0 7.6 M5.2 4.2a9.6 9.6 0 0 0 0 13.6 M18.8 4.2a9.6 9.6 0 0 1 0 13.6",
     ),
 ];
 
@@ -321,7 +329,7 @@ pub fn checklisten(
 }
 
 /// Marke „Entwurf“ (Text in einem Rahmen, nicht nur Farbe).
-fn entwurf(c: &Ctx<'_>) -> String {
+pub(crate) fn entwurf(c: &Ctx<'_>) -> String {
     format!("<span class=\"marke\">{}</span>", c.tr("vorsorge-entwurf"))
 }
 

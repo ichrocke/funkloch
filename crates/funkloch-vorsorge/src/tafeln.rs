@@ -212,10 +212,9 @@ pub fn buchstabieren(text: &str) -> Buchstabiert {
             din: suche(&DIN_2022, z).map(str::to_string),
             post: suche(&POSTALISCH, z).map(str::to_string),
         };
-        if zeile.icao.is_none() && zeile.din.is_none() && zeile.post.is_none() {
-            if !r.unbekannt.contains(&z) {
-                r.unbekannt.push(z);
-            }
+        let ohne_wort = zeile.icao.is_none() && zeile.din.is_none() && zeile.post.is_none();
+        if ohne_wort && !r.unbekannt.contains(&z) {
+            r.unbekannt.push(z);
         }
         r.zeilen.push(Some(zeile));
     }

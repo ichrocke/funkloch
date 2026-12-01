@@ -372,6 +372,20 @@ pub fn part_file_name(expected: &FileRef) -> String {
     format!("dl-{}.part", &sha[..sha.len().min(32)])
 }
 
+/// Vorsilbe der Zwischendateien, die das Schreiben auf einen FAT-Stick zum
+/// Aufteilen braucht (`stick-<sha>.part`). Anders als `dl-*.part` räumt
+/// [`crate::Installer::clean_downloads`] sie nach einer Frist auf.
+pub const SPLIT_TEMP_PREFIX: &str = "stick-";
+
+/// Pfad der Zwischendatei zum Aufteilen für einen Stick in einem Download-Ordner.
+pub fn split_temp_path(downloads: &Path, expected: &FileRef) -> PathBuf {
+    let name = part_file_name(expected);
+    downloads.join(format!(
+        "{SPLIT_TEMP_PREFIX}{}",
+        name.strip_prefix("dl-").unwrap_or(&name)
+    ))
+}
+
 /// Pfad der `.part`-Datei in einem Download-Ordner.
 pub fn part_path(downloads: &Path, expected: &FileRef) -> PathBuf {
     downloads.join(part_file_name(expected))

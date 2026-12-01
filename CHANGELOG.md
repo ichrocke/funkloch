@@ -20,6 +20,10 @@ das ganze Projekt.
 
 ### Geändert
 
+- USB-Stick: Die Zwischendatei, die zum Aufteilen großer Dateien (FAT32) auf der Festplatte
+  liegt, heißt jetzt `downloads/stick-<sha>.part`. Sie bleibt nach einem Abbruch 7 Tage
+  liegen (ein baldiger neuer Versuch lädt nicht neu) und wird danach beim Start gelöscht.
+  Der Stick-Dialog zeigt nach dem Schreiben, wenn noch eine liegt, und wie groß sie ist.
 - Installieren von einem Stick ohne Internet: Fehlt ein Teil einer aufgeteilten Datei (FAT32,
   `.000`, `.001`, …) oder liegt ein überzähliger Teil dort, nennt die Meldung jetzt den Teil
   und sagt, was zu tun ist („Schreib den Stick neu oder verbinde dich mit dem Internet“).

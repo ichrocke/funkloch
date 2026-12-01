@@ -96,6 +96,7 @@ mod tests {
             "stick-done-step1",
             "stick-done-step2",
             "stick-done-step3",
+            "stick-leftover",
         ] {
             assert!(loc.has(key), "{key}");
         }
@@ -109,7 +110,6 @@ mod tests {
         }
     }
 
-    #[test]
     #[test]
     fn not_on_stick_messages_name_the_part_in_german() {
         use funkloch_core::{Error, StickProblem};
@@ -145,6 +145,7 @@ mod tests {
         }
     }
 
+    #[test]
     fn no_isolation_marks() {
         let loc = load();
         let s = loc.tr_args("size-mb", &[("value", "1,5".into())]);

@@ -141,7 +141,9 @@ dateien/<sha256>.002    der letzte Teil: der Rest
   zählen nicht.
 - **Unvollständige Teile** gelten wie eine fehlende Datei: Mit Internet lädt der
   Launcher sie aus dem Netz; ohne Internet meldet er den fehlenden oder
-  überzähligen Teil („nicht auf dem Stick“) bzw. die falsche Teilgröße. Ein
+  überzähligen Teil („Es fehlt der Teil „datei.001“. Schreib den Stick neu oder
+  verbinde dich mit dem Internet.“, Fehler `NotOnStick` mit `StickProblem`) bzw.
+  die falsche Teilgröße. Ein
   veränderter Teil gleicher Größe fällt an der SHA-256 auf und wird – wie eine
   veränderte ganze Datei – nicht ersatzweise geladen.
 - **Schreiben (Kern und Oberfläche):** `stick::write` schreibt
@@ -152,11 +154,18 @@ dateien/<sha256>.002    der letzte Teil: der Rest
     Umweg über eine ganze Datei;
   - aus dem Netz über eine **Zwischendatei auf der Festplatte**
     (`downloads/dl-<sha>.part` im Datenverzeichnis, `Plan::downloads`; Fortsetzen
-    wie beim Installieren), danach aufgeteilt und die Zwischendatei gelöscht.
+    wie beim Installieren), danach aufgeteilt und die Zwischendatei gelöscht. Die
+    Zwischendatei heißt `stick-<sha>.part` (nicht `dl-…`, damit sie sich von
+    angefangenen Installations-Downloads unterscheidet).
     Vorher wird der freie Platz dort geprüft; reicht er nicht, fehlt nur diese
     Datei (`NoSpaceForSplit`, „nicht genug Platz auf diesem Rechner“), die übrigen
     werden geschrieben. Schlägt das Aufteilen fehl oder wird abgebrochen, bleibt
-    die geprüfte Zwischendatei für das nächste Mal liegen.
+    die geprüfte Zwischendatei für das nächste Mal liegen (ein baldiger neuer
+    Versuch lädt nicht neu). Damit sie nicht unbemerkt Platz belegt, löscht
+    `Installer::clean_downloads` (beim Start des Launchers) `stick-*.part` 7 Tage
+    nach der letzten Änderung (`SPLIT_TEMP_MAX_AGE`); nach dem Schreiben zeigt der
+    Stick-Dialog, wenn noch eine liegt, wie groß sie ist und dass sie so lange bleibt.
+    Angefangene Installations-Downloads (`dl-*.part`) behalten sich unverändert.
   - Wiederaufnahme: Ein vollständiger Satz Teile wird über alle Teile gegen die
     SHA-256 geprüft (`split::verify_parts`); ein veränderter Teil führt zu neuem
     Aufteilen.

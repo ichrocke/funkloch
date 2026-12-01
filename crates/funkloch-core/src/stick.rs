@@ -658,7 +658,7 @@ fn write_parts_inner(
             // Auf FAT kann die ganze Datei nicht als `.part` auf dem Stick
             // liegen: erst ganz auf die Festplatte, dann aufteilen.
             std::fs::create_dir_all(downloads).map_err(|e| Error::io(downloads, e))?;
-            let tmp = crate::net::part_path(downloads, &item.file);
+            let tmp = crate::net::split_temp_path(downloads, &item.file);
             let have = std::fs::metadata(&tmp).map_or(0, |m| m.len());
             let needed = item.file.size.saturating_sub(have);
             if let Some(free) = rules.download_free(downloads).filter(|f| *f < needed) {

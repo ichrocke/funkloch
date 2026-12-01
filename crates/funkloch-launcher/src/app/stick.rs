@@ -45,6 +45,9 @@ pub(super) struct StickState {
     checked: Option<Checked>,
     job: Option<Job>,
     result: Option<Finished>,
+    /// Größe der Zwischendateien zum Aufteilen, die nach dem Schreiben noch auf
+    /// diesem Rechner liegen (0: keine).
+    leftover: u64,
     /// Spiegel neben dem laufenden Programm (Start vom Stick).
     pub found: Option<PathBuf>,
     found_dismissed: bool,
@@ -296,6 +299,7 @@ impl FunklochApp {
             return;
         };
         self.stick.checked = None;
+        self.stick.leftover = self.installer.as_ref().map_or(0, |i| i.split_temp_size());
         self.stick.result = Some(match result {
             Ok(report) => Finished::Done {
                 plan: Box::new(job.plan),
@@ -924,6 +928,17 @@ impl FunklochApp {
                 error_label(ui, &self.loc, msg);
             }
             None => {}
+        }
+        if self.stick.leftover > 0 {
+            ui.add_space(style::space(1.0));
+            let text = self.loc.tr_args(
+                "stick-leftover",
+                &[(
+                    "size",
+                    Arg::from(format::size(&self.loc, self.stick.leftover)),
+                )],
+            );
+            ui.add(egui::Label::new(style::note(text)).wrap());
         }
         ui.add_space(style::space(2.0));
         ui.horizontal(|ui| {

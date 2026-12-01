@@ -17,6 +17,7 @@
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
@@ -32,6 +33,10 @@ use crate::state::{now_unix, InstalledModule, InstalledPack, State};
 
 /// Blockgröße beim Kopieren und Prüfen.
 const BUF_SIZE: usize = 256 * 1024;
+
+/// Wie lange eine Zwischendatei zum Aufteilen für einen Stick nach ihrer letzten
+/// Änderung liegen bleibt, bevor [`Installer::clean_downloads`] sie löscht.
+pub const SPLIT_TEMP_MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 /// Rückmeldung über den Fortschritt und Möglichkeit zum Abbrechen.
 pub trait Progress {
@@ -316,22 +321,22 @@ pub(crate) fn not_on_stick(e: Error, located: &Located, label: &str) -> Error {
             }) => Error::NotOnStick {
                 file: file.clone(),
                 detail: detail.clone(),
+                problem: problem.clone(),
             },
             Some(other) => Error::NotOnStick {
                 file: label.to_string(),
                 detail: other.to_string(),
+                problem: StickProblem::Unknown,
             },
-                problem: problem.clone(),
             None => Error::NotOnStick {
                 file: label.to_string(),
                 detail,
-            },
                 problem: StickProblem::Unknown,
+            },
         },
         other => other,
     }
 }
-                problem: StickProblem::Unknown,
 
 /// Lädt eine einzelne Datei aus dem Katalog (lokal oder per HTTPS) geprüft
 /// nach `dst`. Für die Selbstaktualisierung des Launchers.
@@ -614,8 +619,16 @@ impl Installer {
     /// Räumt Reste abgebrochener Installationen in `downloads/` auf.
     ///
     /// Nur aufrufen, wenn gerade keine Installation läuft. Angefangene
-    /// Downloads (`dl-*.part`) bleiben für das Fortsetzen erhalten.
+    /// Downloads (`dl-*.part`) bleiben für das Fortsetzen erhalten. Zwischendateien
+    /// zum Aufteilen für einen Stick (`stick-*.part`) bleiben
+    /// [`SPLIT_TEMP_MAX_AGE`] seit der letzten Änderung liegen (ein baldiger neuer
+    /// Versuch lädt nicht neu) und werden danach gelöscht.
     pub fn clean_downloads(&self) {
+        self.clean_downloads_older_than(SPLIT_TEMP_MAX_AGE);
+    }
+
+    /// Wie [`Installer::clean_downloads`] mit frei wählbarer Frist.
+    pub fn clean_downloads_older_than(&self, max_age: Duration) {
         if let Ok(rd) = std::fs::read_dir(self.data.downloads_dir()) {
             for entry in rd.flatten() {
                 let name = entry.file_name();
@@ -623,9 +636,38 @@ impl Installer {
                 if name.starts_with("dl-") && name.ends_with(".part") {
                     continue;
                 }
+                if name.starts_with(crate::net::SPLIT_TEMP_PREFIX) && name.ends_with(".part") {
+                    let age = entry
+                        .metadata()
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok());
+                    // Alter unbekannt (oder Zeitstempel in der Zukunft): behalten.
+                    if age.is_none_or(|a| a < max_age) {
+                        continue;
+                    }
+                }
                 remove_path(&entry.path());
             }
         }
+    }
+
+    /// Gesamtgröße der liegengebliebenen Zwischendateien zum Aufteilen für einen
+    /// Stick (`stick-*.part`) in Bytes; 0, wenn keine da ist.
+    pub fn split_temp_size(&self) -> u64 {
+        let Ok(rd) = std::fs::read_dir(self.data.downloads_dir()) else {
+            return 0;
+        };
+        rd.flatten()
+            .filter(|e| {
+                let name = e.file_name();
+                let name = name.to_string_lossy();
+                name.starts_with(crate::net::SPLIT_TEMP_PREFIX) && name.ends_with(".part")
+            })
+            .filter_map(|e| e.metadata().ok())
+            .filter(|m| m.is_file())
+            .map(|m| m.len())
+            .sum()
     }
 
     /// Prüft, ob das Modul auf dieser Plattform und mit diesem Launcher installiert werden kann.
@@ -920,5 +962,42 @@ mod tests {
         assert!(!target.join("alt").exists());
         assert!(!backup.exists());
         assert!(!new_dir.exists());
+    }
+
+    #[test]
+    fn clean_downloads_keeps_downloads_and_ages_out_split_temp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let inst = Installer::new(DataDir::open(tmp.path()).unwrap(), "0.0.0");
+        let dir = inst.data().downloads_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("stick-old.part");
+        let fresh = dir.join("stick-fresh.part");
+        let dl = dir.join("dl-x.part");
+        let junk = dir.join("rest.tmp");
+        for (p, n) in [(&old, 5), (&fresh, 3), (&dl, 1), (&junk, 1)] {
+            std::fs::write(p, vec![0u8; n]).unwrap();
+        }
+        let eight_days = std::time::SystemTime::now() - Duration::from_secs(8 * 24 * 3600);
+        std::fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(eight_days)
+            .unwrap();
+        assert_eq!(inst.split_temp_size(), 8);
+        inst.clean_downloads();
+        assert!(!old.exists(), "alte Zwischendatei bleibt nicht liegen");
+        assert!(
+            fresh.exists(),
+            "junge Zwischendatei bleibt für den nächsten Versuch"
+        );
+        assert!(dl.exists(), "angefangene Downloads bleiben wie bisher");
+        assert!(!junk.exists());
+        assert_eq!(inst.split_temp_size(), 3);
+        // Mit Frist 0 geht auch die junge.
+        inst.clean_downloads_older_than(Duration::ZERO);
+        assert!(!fresh.exists());
+        assert!(dl.exists());
+        assert_eq!(inst.split_temp_size(), 0);
     }
 }

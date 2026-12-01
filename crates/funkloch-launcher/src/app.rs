@@ -1614,7 +1614,7 @@ impl FunklochApp {
     }
 
     fn sources_view(&mut self, ui: &mut egui::Ui) {
-        ui.heading(self.loc.tr("sources-title"));
+        style::page_title(ui, &self.loc.tr("sources-title"), None);
         ui.add_space(style::space(1.0));
         ui.add(egui::Label::new(self.loc.tr("sources-intro")).wrap());
         style::scale_bar(ui);

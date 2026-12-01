@@ -394,7 +394,7 @@ impl FunklochApp {
 
     pub(super) fn stick_view(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.heading(self.loc.tr("stick-title"));
+            style::page_title(ui, &self.loc.tr("stick-title"), None);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.stick.job.is_none()
                     && style::secondary(ui, true, &self.loc.tr("stick-back")).clicked()

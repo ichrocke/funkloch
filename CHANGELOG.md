@@ -49,6 +49,11 @@ das ganze Projekt.
   Die Symbole sind SVG-Pfade, gezeichnet mit dem egui-Painter (keine neue
   Abhängigkeit). Farben für Seitenleiste, Akzent als Text und Höhenlinien werden aus
   `design/theme.toml` abgeleitet; die Datei selbst bleibt unverändert.
+- Launcher: Bibliothek und Katalog nach der Vorlage „Topografie“: Seitenkopf in
+  Großbuchstaben (Bibliothek mit Speicherbalken „Belegt/Noch frei“, Katalog mit
+  Unterzeile), Abschnittstitel „PROGRAMME“ und „INHALTE“, Programmkopf als Zeilen-Karte
+  mit Symbolkästchen, Suchfeld mit Lupe; Seitenkopf auch bei Quellen, USB-Stick und
+  Einstellungen. Abläufe und Texte unverändert.
 
 ## [0.3.3] – 2026-12-01
 

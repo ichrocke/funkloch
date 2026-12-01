@@ -122,6 +122,58 @@ enum Notice {
     Error(Message),
 }
 
+/// So lange bleibt eine Erfolgs- oder Infomeldung in der Statuszeile (Sekunden).
+const NOTICE_SECS: f64 = 5.0;
+
+/// Meldung mit Zeitpunkt, an dem sie zum ersten Mal sichtbar war.
+struct Entry {
+    notice: Notice,
+    born: Option<f64>,
+}
+
+/// Alle Meldungen. Erfolg und Info verschwinden nach [`NOTICE_SECS`] von
+/// selbst, Fehler bleiben stehen, bis man sie schließt.
+#[derive(Default)]
+struct Notices {
+    items: Vec<Entry>,
+}
+
+impl Notices {
+    fn push(&mut self, notice: Notice) {
+        self.items.push(Entry { notice, born: None });
+    }
+
+    #[cfg_attr(not(feature = "screenshot"), allow(dead_code))]
+    fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    fn has_errors(&self) -> bool {
+        self.items
+            .iter()
+            .any(|e| matches!(e.notice, Notice::Error(_)))
+    }
+
+    /// Zählt die Zeit ab dem ersten Bild, entfernt Abgelaufenes und liefert,
+    /// wie lange es bis zur nächsten Änderung dauert.
+    fn expire(&mut self, now: f64) -> Option<f64> {
+        let mut next: Option<f64> = None;
+        self.items.retain_mut(|e| {
+            if matches!(e.notice, Notice::Error(_)) {
+                return true;
+            }
+            let born = *e.born.get_or_insert(now);
+            let left = born + NOTICE_SECS - now;
+            if left <= 0.0 {
+                return false;
+            }
+            next = Some(next.map_or(left, |n| n.min(left)));
+            true
+        });
+        next
+    }
+}
+
 /// Laufender Auftrag mit Fortschritt.
 struct Running {
     job: Job,
@@ -218,7 +270,9 @@ pub struct FunklochApp {
     next_job: u64,
     path_input: String,
     confirm: Option<Confirm>,
-    notices: Vec<Notice>,
+    notices: Notices,
+    /// Die Statuszeile zeigt alle Fehler ausführlich (statt einer Zeile).
+    notices_open: bool,
     // Netz und Selbstaktualisierung
     net_cfg: NetConfig,
     fetch_tx: Sender<Fetched>,
@@ -296,7 +350,8 @@ impl FunklochApp {
             next_job: 1,
             path_input: String::new(),
             confirm: None,
-            notices: Vec::new(),
+            notices: Notices::default(),
+            notices_open: false,
             net_cfg,
             fetch_tx,
             fetch_rx,
@@ -434,6 +489,25 @@ impl FunklochApp {
                     }
                 }
             }
+            "modul" | "modul-stopping" => {
+                let id = "funkloch-wiki";
+                if !self.shot_started.contains(id) {
+                    self.start_module(id);
+                    if self.runner.state(id).is_some() {
+                        self.shot_started.insert(id.to_string());
+                    }
+                }
+                let up = matches!(self.runner.state(id), Some(ModState::Running(_)));
+                if state == "modul-stopping" && up && !self.shot_started.contains("stop") {
+                    self.shot_started.insert("stop".to_string());
+                    self.runner.stop(id);
+                }
+                if (state == "modul" && !up) || !self.shot_started.contains(id) {
+                    if let Some(s) = &mut self.shot {
+                        s.hold();
+                    }
+                }
+            }
             // Echt: Wiki starten, danach die KI (mit `--wiki-url`).
             "helfer" => {
                 for id in ["funkloch-wiki", "funkloch-ki"] {
@@ -494,7 +568,7 @@ impl FunklochApp {
                     task: Task::InstallPack(location, Box::new(pack)),
                 });
             }
-            "laden" if self.running.is_none() => {
+            "laden" | "laden-meldung" | "laden-fehler" if self.running.is_none() => {
                 let job = |id, label: String| Job {
                     id,
                     label,
@@ -514,11 +588,10 @@ impl FunklochApp {
                     self.loc
                         .tr_args("job-installed", &[("name", Arg::from(label))]),
                 ));
-                self.notices.push(Notice::Error(Message {
-                    text: self.loc.tr("error-offline"),
-                    detail: Some("offline".into()),
-                    offline: true,
-                }));
+            }
+            "fehler" | "fehler-mehrere" | "fehler-offen" | "laden-fehler"
+                if self.notices.is_empty() =>
+            {
                 self.notices.push(Notice::Error(Message {
                     text: self.loc.tr_args(
                         "job-failed",
@@ -530,6 +603,24 @@ impl FunklochApp {
                     detail: Some("technisch".into()),
                     offline: false,
                 }));
+                if state != "fehler" {
+                    self.notices.push(Notice::Error(Message {
+                        text: self.loc.tr("error-offline"),
+                        detail: Some("offline".into()),
+                        offline: true,
+                    }));
+                    self.notices.push(Notice::Error(Message::plain(
+                        self.loc
+                            .tr_args("module-exited", &[("name", Arg::from("Funkloch Wiki"))]),
+                    )));
+                }
+                self.notices_open = state == "fehler-offen";
+            }
+            "laden-meldung" if self.notices.is_empty() => {
+                self.notices.push(Notice::Success(
+                    self.loc
+                        .tr_args("job-installed", &[("name", Arg::from(label))]),
+                ));
             }
             "update" if self.update.is_none() => {
                 self.update = Some(UpdateOffer {
@@ -542,9 +633,6 @@ impl FunklochApp {
                     },
                     location,
                 });
-            }
-            "modul" if self.runner.state("funkloch-wiki").is_none() => {
-                self.start_module("funkloch-wiki");
             }
             _ => {}
         }
@@ -1162,10 +1250,11 @@ impl FunklochApp {
                 }
                 ModEvent::Exited { id } => {
                     let name = self.module_label(&id);
-                    self.notices.push(Notice::Info(
+                    // Unerwartet: bleibt stehen, bis man es schließt.
+                    self.notices.push(Notice::Error(Message::plain(
                         self.loc
                             .tr_args("module-exited", &[("name", Arg::from(name))]),
-                    ));
+                    )));
                 }
             }
         }
@@ -1263,86 +1352,174 @@ impl FunklochApp {
         }
     }
 
+    /// Statuszeile am unteren Rand: ein laufender Auftrag (eine Zeile) und
+    /// darunter eine einzige Meldungszeile, die immer gleich hoch ist.
     fn bottom_bar(&mut self, ui: &mut egui::Ui) {
-        style::bar_frame(ui).show(ui, |ui| {
-            if let Some(r) = &mut self.running {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(
-                        self.loc
-                            .tr_args("job-running", &[("name", Arg::from(&r.job.label))]),
-                    ));
-                    if matches!(r.job.task, Task::InstallModule(..) | Task::InstallPack(..)) {
-                        let cancel = self.loc.tr("job-cancel");
-                        if style::secondary(ui, !r.cancel_requested, &cancel).clicked() {
-                            r.cancel_requested = true;
-                            if let Some(w) = &self.worker {
-                                w.cancel_current();
-                            }
-                        }
-                    }
-                });
-                if r.total > 0 {
-                    let frac = r.done as f32 / r.total as f32;
-                    let text = self.loc.tr_args(
-                        "job-progress",
-                        &[
-                            ("done", Arg::from(format::size(&self.loc, r.done))),
-                            ("total", Arg::from(format::size(&self.loc, r.total))),
-                        ],
-                    );
-                    style::progress(ui, frac, Some(text), false);
-                } else {
-                    style::progress(ui, 0.0, None, true);
-                }
-                if !self.queue.is_empty() {
-                    ui.label(style::note(self.loc.tr_args(
-                        "job-queued",
-                        &[("count", Arg::from(self.queue.len()))],
-                    )));
-                }
-                ui.add_space(style::space(1.0));
-            }
-            let mut dismiss = None;
-            for (i, n) in self.notices.iter().enumerate().rev().take(3) {
-                let (text, tone, detail) = match n {
-                    Notice::Success(t) | Notice::Info(t) => (t.as_str(), style::Tone::Normal, None),
-                    Notice::Error(m) => (
-                        m.text.as_str(),
-                        if m.offline {
-                            style::Tone::Quiet
-                        } else {
-                            style::Tone::Error
-                        },
-                        m.detail.as_deref(),
-                    ),
-                };
-                style::notice(ui, tone, |ui| {
-                    style::row(
-                        ui,
-                        style::space(13.0),
-                        |ui| {
-                            ui.add_space(style::space(0.5));
-                            let label = ui.add(egui::Label::new(text).wrap());
-                            if let Some(d) = detail {
-                                label.on_hover_text(
-                                    self.loc
-                                        .tr_args("notice-detail", &[("detail", Arg::from(d))]),
-                                );
-                            }
-                        },
-                        |ui| {
-                            if style::secondary(ui, true, &self.loc.tr("notice-dismiss")).clicked()
-                            {
-                                dismiss = Some(i);
-                            }
-                        },
-                    );
-                });
-            }
-            if let Some(i) = dismiss {
-                self.notices.remove(i);
-            }
+        let now = ui.input(|i| i.time);
+        if let Some(left) = self.notices.expire(now) {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs_f64(left + 0.05));
+        }
+        if !self.notices.has_errors() {
+            self.notices_open = false;
+        }
+        let rect = ui.max_rect();
+        style::status_frame(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            self.job_line(ui);
+            self.status_line(ui);
         });
+        style::status_rule(ui, rect);
+    }
+
+    /// Laufender Auftrag: Name, Fortschritt, „Abbrechen“ – eine Zeile.
+    fn job_line(&mut self, ui: &mut egui::Ui) {
+        let Some(r) = &mut self.running else {
+            return;
+        };
+        let mut name = self
+            .loc
+            .tr_args("job-running", &[("name", Arg::from(&r.job.label))]);
+        if !self.queue.is_empty() {
+            name = format!(
+                "{name} · {}",
+                self.loc
+                    .tr_args("job-queued", &[("count", Arg::from(self.queue.len()))])
+            );
+        }
+        let (frac, text, animate) = if r.total > 0 {
+            let text = self.loc.tr_args(
+                "job-progress",
+                &[
+                    ("done", Arg::from(format::size(&self.loc, r.done))),
+                    ("total", Arg::from(format::size(&self.loc, r.total))),
+                ],
+            );
+            (r.done as f32 / r.total as f32, Some(text), false)
+        } else {
+            (0.0, None, true)
+        };
+        let cancelable = matches!(r.job.task, Task::InstallModule(..) | Task::InstallPack(..));
+        let cancel_label = self.loc.tr("job-cancel");
+        let cancel = cancelable.then_some((cancel_label.as_str(), !r.cancel_requested));
+        if style::job_line(ui, &name, frac, text, animate, cancel) {
+            r.cancel_requested = true;
+            if let Some(w) = &self.worker {
+                w.cancel_current();
+            }
+        }
+    }
+
+    /// Die Meldungszeile. Fehler (die jüngste, dazu „und 2 weitere“) bleiben,
+    /// bis man sie schließt; Erfolg und Info verschwinden nach einigen
+    /// Sekunden. Ein Klick auf den Text zeigt alle Fehler ausführlich.
+    fn status_line(&mut self, ui: &mut egui::Ui) {
+        let errors: Vec<usize> = self
+            .notices
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| matches!(e.notice, Notice::Error(_)))
+            .map(|(i, _)| i)
+            .collect();
+        let mut dismiss = None;
+        let mut toggle = false;
+        if errors.is_empty() {
+            let latest = self.notices.items.last();
+            ui.horizontal(|ui| {
+                ui.set_min_height(style::status_height());
+                if let Some(Entry {
+                    notice: Notice::Success(t) | Notice::Info(t),
+                    ..
+                }) = latest
+                {
+                    ui.add(egui::Label::new(t.as_str()).truncate())
+                        .on_hover_text(t);
+                }
+            });
+        } else if self.notices_open {
+            for &i in errors.iter().rev() {
+                let Notice::Error(m) = &self.notices.items[i].notice else {
+                    continue;
+                };
+                let kind = if m.offline {
+                    style::Status::Quiet
+                } else {
+                    style::Status::Error
+                };
+                style::row(
+                    ui,
+                    style::space(9.0),
+                    |ui| {
+                        let label = ui.add(
+                            egui::Label::new(style::status_text(ui, kind, &m.text))
+                                .wrap()
+                                .sense(egui::Sense::click()),
+                        );
+                        if let Some(d) = &m.detail {
+                            ui.add(egui::Label::new(style::note(
+                                self.loc
+                                    .tr_args("notice-detail", &[("detail", Arg::from(d))]),
+                            )))
+                            .on_hover_text(d);
+                        }
+                        toggle |= label.clicked();
+                    },
+                    |ui| {
+                        if style::text_button(ui, &self.loc.tr("notice-dismiss")).clicked() {
+                            dismiss = Some(i);
+                        }
+                    },
+                );
+            }
+        } else {
+            let newest = *errors.last().unwrap_or(&0);
+            let others = errors.len() - 1;
+            let Notice::Error(m) = &self.notices.items[newest].notice else {
+                return;
+            };
+            let kind = if m.offline {
+                style::Status::Quiet
+            } else {
+                style::Status::Error
+            };
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.set_min_height(style::status_height());
+                if style::text_button(ui, &self.loc.tr("notice-dismiss")).clicked() {
+                    dismiss = Some(newest);
+                }
+                if others > 0 {
+                    let more = self
+                        .loc
+                        .tr_args("notice-more", &[("count", Arg::from(others))]);
+                    toggle |= style::text_button(ui, &more).clicked();
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let label = ui.add(
+                        egui::Label::new(style::status_text(ui, kind, &m.text))
+                            .truncate()
+                            .sense(egui::Sense::click()),
+                    );
+                    let tip = match &m.detail {
+                        Some(d) => format!(
+                            "{}\n{}",
+                            m.text,
+                            self.loc
+                                .tr_args("notice-detail", &[("detail", Arg::from(d))])
+                        ),
+                        None => m.text.clone(),
+                    };
+                    toggle |= label.on_hover_text(tip).clicked();
+                });
+            });
+        }
+        if toggle {
+            self.notices_open = !self.notices_open;
+        }
+        if let Some(i) = dismiss {
+            self.notices.items.remove(i);
+        }
     }
 
     fn library_view(&mut self, ui: &mut egui::Ui) {
@@ -1450,12 +1627,8 @@ impl FunklochApp {
             self.restart_module(&id);
         }
         if let Some(id) = acts.stop {
+            // Die Zeile zeigt „Wird beendet …“ und dann wieder „Starten“.
             self.runner.stop(&id);
-            let name = self.module_label(&id);
-            self.notices.push(Notice::Info(
-                self.loc
-                    .tr_args("module-stopped", &[("name", Arg::from(name))]),
-            ));
         }
         if let Some(url) = acts.open {
             self.open_browser(&url);
@@ -1470,7 +1643,7 @@ impl FunklochApp {
             self.share_turn_on();
         }
         if acts.share_off {
-            self.share_stop(false);
+            self.share_stop();
         }
     }
 
@@ -1529,6 +1702,7 @@ impl FunklochApp {
                 ))
             }
             Some(ModState::Starting) => Some((self.loc.tr("action-starting"), false)),
+            Some(ModState::Stopping) => Some((self.loc.tr("action-stopping"), false)),
             None if !has_packs => Some((self.loc.tr("row-needs-pack"), false)),
             None => Some((self.loc.tr("kind-module"), false)),
         };
@@ -1553,9 +1727,11 @@ impl FunklochApp {
                 info_label: &label,
                 info_hint: &hint,
             },
-            |ui| match &run_state {
-                _ if is_share => {
+            |ui| {
+                if is_share {
+                    // Eine einzige Schaltfläche über die ganze Spalte: sie ist selbst „beenden“.
                     let (on, key) = match run_state {
+                        Some(ModState::Stopping) => (true, "action-stopping"),
                         Some(_) => (true, "share-action-off"),
                         None => (false, "share-action-on"),
                     };
@@ -1564,48 +1740,82 @@ impl FunklochApp {
                     } else {
                         style::Emph::Filled
                     };
-                    if style::compact(ui, emph, !busy, &self.loc.tr(key), w).clicked() {
+                    let enabled = !busy && !matches!(run_state, Some(ModState::Stopping));
+                    if style::compact(ui, emph, enabled, &self.loc.tr(key), w).clicked() {
                         if on {
                             acts.share_off = true;
                         } else {
                             acts.share_on = true;
                         }
                     }
+                    return;
                 }
-                Some(ModState::Running(p)) => {
+                // Rechts: „Beenden“ (nur wenn etwas läuft oder startet), links
+                // davon die Hauptaktion. Ohne „Beenden“ bleibt der Platz frei,
+                // damit die Hauptaktion immer an derselben Stelle steht.
+                let stop_w = style::action_stop_w();
+                let main_w = style::action_main_w();
+                if matches!(run_state, Some(ModState::Running(_) | ModState::Starting)) {
                     if style::compact(
                         ui,
-                        style::Emph::Filled,
+                        style::Emph::Outline,
                         true,
-                        &self.loc.tr("action-open-browser"),
-                        w,
+                        &self.loc.tr("action-stop"),
+                        stop_w,
                     )
                     .clicked()
                     {
-                        acts.open = Some(p.url().to_string());
+                        acts.stop = Some(m.id.clone());
                     }
+                } else {
+                    // Platz von „Beenden“ samt Abstand freihalten.
+                    ui.add_space(stop_w + ui.spacing().item_spacing.x);
                 }
-                Some(ModState::Starting) => {
-                    style::compact(
-                        ui,
-                        style::Emph::Filled,
-                        false,
-                        &self.loc.tr("action-starting"),
-                        w,
-                    );
-                }
-                None => {
-                    if style::compact(
-                        ui,
-                        style::Emph::Filled,
-                        has_packs && !busy,
-                        &self.loc.tr("action-start"),
-                        w,
-                    )
-                    .on_disabled_hover_text(self.loc.tr("module-needs-pack"))
-                    .clicked()
-                    {
-                        acts.start = Some(m.id.clone());
+                match &run_state {
+                    Some(ModState::Running(p)) => {
+                        if style::compact(
+                            ui,
+                            style::Emph::Filled,
+                            true,
+                            &self.loc.tr("action-open-browser"),
+                            main_w,
+                        )
+                        .clicked()
+                        {
+                            acts.open = Some(p.url().to_string());
+                        }
+                    }
+                    Some(ModState::Starting) => {
+                        style::compact(
+                            ui,
+                            style::Emph::Filled,
+                            false,
+                            &self.loc.tr("action-starting"),
+                            main_w,
+                        );
+                    }
+                    Some(ModState::Stopping) => {
+                        style::compact(
+                            ui,
+                            style::Emph::Filled,
+                            false,
+                            &self.loc.tr("action-stopping"),
+                            main_w,
+                        );
+                    }
+                    None => {
+                        if style::compact(
+                            ui,
+                            style::Emph::Filled,
+                            has_packs && !busy,
+                            &self.loc.tr("action-start"),
+                            main_w,
+                        )
+                        .on_disabled_hover_text(self.loc.tr("module-needs-pack"))
+                        .clicked()
+                        {
+                            acts.start = Some(m.id.clone());
+                        }
                     }
                 }
             },
@@ -1659,12 +1869,12 @@ impl FunklochApp {
             }
             ui.horizontal(|ui| match &run_state {
                 Some(_) if is_share => {}
-                Some(ModState::Running(_)) => {
+                Some(ModState::Running(_) | ModState::Starting) => {
                     if style::secondary(ui, true, &self.loc.tr("action-stop")).clicked() {
                         acts.stop = Some(m.id.clone());
                     }
                 }
-                Some(ModState::Starting) => {}
+                Some(ModState::Stopping) => {}
                 None => {
                     if style::secondary(ui, !busy, &self.loc.tr("action-remove")).clicked() {
                         acts.remove = Some(Confirm::Remove {
@@ -2733,6 +2943,7 @@ impl eframe::App for FunklochApp {
                 .show(ui, |ui| self.startup_error_view(ui, &msg, path.as_deref()));
             return;
         }
+        self.runner.set_context(&ctx);
         self.poll_fetch();
         self.poll_worker();
         self.poll_modules();
@@ -2750,11 +2961,15 @@ impl eframe::App for FunklochApp {
         egui::Panel::top("top")
             .frame(style::panel_frame(ui))
             .show(ui, |ui| self.top_bar(ui));
-        if self.running.is_some() || !self.notices.is_empty() {
-            egui::Panel::bottom("bottom")
-                .frame(style::panel_frame(ui))
-                .show(ui, |ui| self.bottom_bar(ui));
+        let bar = egui::Panel::bottom("bottom")
+            .frame(style::panel_frame(ui))
+            .show(ui, |ui| self.bottom_bar(ui));
+        #[cfg(feature = "screenshot")]
+        if self.shot.is_some() {
+            eprintln!("STATUSLEISTE {}", bar.response.rect.height());
         }
+        #[cfg(not(feature = "screenshot"))]
+        let _ = bar;
         if self.stick_selecting() {
             egui::Panel::bottom("stick-bottom")
                 .frame(style::panel_frame(ui))

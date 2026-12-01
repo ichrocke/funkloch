@@ -266,8 +266,6 @@ pub fn row(
 pub enum Tone {
     /// Normaler Hinweis.
     Normal,
-    /// Leiser Hinweis (z. B. offline).
-    Quiet,
     /// Fehler.
     Error,
 }
@@ -277,7 +275,6 @@ pub fn notice(ui: &mut egui::Ui, tone: Tone, add: impl FnOnce(&mut egui::Ui)) {
     let p = pal(ui);
     let bar = col(match tone {
         Tone::Normal => p.text,
-        Tone::Quiet => p.muted,
         Tone::Error => p.warn,
     });
     let bar_w = space(0.5);
@@ -299,6 +296,105 @@ pub fn notice(ui: &mut egui::Ui, tone: Tone, add: impl FnOnce(&mut egui::Ui)) {
     let bar_rect = egui::Rect::from_min_max(r.min, egui::pos2(r.min.x + bar_w, r.max.y));
     ui.painter().rect_filled(bar_rect, radius(), bar);
     ui.add_space(space(1.0));
+}
+
+/// Rahmen der Statuszeile am unteren Rand: feine Linie oben, kein Kasten;
+/// der Inhalt fluchtet mit der Inhaltsspalte.
+pub fn status_frame(ui: &egui::Ui) -> egui::Frame {
+    let side = ((ui.available_width() - content_max()) / 2.0).max(space(2.0));
+    let m = side.round().min(127.0) as i8;
+    egui::Frame::new()
+        .fill(col(pal(ui).bg))
+        .inner_margin(Margin::symmetric(m, margin(0.5)))
+}
+
+/// Linie über der Statuszeile (über die ganze Fensterbreite).
+pub fn status_rule(ui: &egui::Ui, rect: egui::Rect) {
+    ui.painter().hline(
+        rect.x_range(),
+        rect.min.y + line_width() / 2.0,
+        Stroke::new(line_width(), col(pal(ui).line)),
+    );
+}
+
+/// Höhe einer Zeile der Statuszeile (bleibt gleich, auch wenn sie leer ist).
+pub fn status_height() -> f32 {
+    space(3.0)
+}
+
+/// Farbe einer Meldung der Statuszeile.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    /// Leiser Hinweis (z. B. offline).
+    Quiet,
+    /// Fehler oder Warnung.
+    Error,
+}
+
+/// Text der Statuszeile in der Farbe der Meldung.
+pub fn status_text(ui: &egui::Ui, kind: Status, text: &str) -> RichText {
+    match kind {
+        Status::Quiet => RichText::new(text).color(col(pal(ui).muted)),
+        Status::Error => warn(ui, text),
+    }
+}
+
+/// Schlichte Textschaltfläche (ohne Rahmen) für die Statuszeile: „Schließen“, „und 2 weitere“.
+pub fn text_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let t = RichText::new(text).color(col(pal(ui).accent));
+    ui.add(egui::Button::new(t).frame(false))
+}
+
+/// Eine Zeile für einen laufenden Auftrag: Name | Fortschrittsbalken (Text
+/// darin) | „Abbrechen“. Liefert `true`, wenn „Abbrechen“ geklickt wurde.
+pub fn job_line(
+    ui: &mut egui::Ui,
+    name: &str,
+    frac: f32,
+    text: Option<String>,
+    animate: bool,
+    cancel: Option<(&str, bool)>,
+) -> bool {
+    let mut clicked = false;
+    let cancel_w = space(11.0);
+    let total = ui.available_width();
+    ui.horizontal(|ui| {
+        ui.set_min_height(space(3.0));
+        let name_w = ((total - cancel_w) * 0.38).max(space(8.0));
+        ui.allocate_ui_with_layout(
+            egui::vec2(name_w, space(3.0)),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.add(egui::Label::new(name).truncate())
+                    .on_hover_text(name);
+            },
+        );
+        let text_w = if text.is_some() { space(15.0) } else { 0.0 };
+        let bar_w = (total - name_w - text_w - cancel_w - space(3.0)).max(space(10.0));
+        ui.add(
+            egui::ProgressBar::new(frac)
+                .fill(col(pal(ui).accent))
+                .animate(animate)
+                .corner_radius(radius())
+                .desired_width(bar_w)
+                .desired_height(space(1.5)),
+        );
+        if let Some(t) = text {
+            ui.allocate_ui_with_layout(
+                egui::vec2(text_w, space(3.0)),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.add(egui::Label::new(note(t)).truncate());
+                },
+            );
+        }
+        if let Some((label, enabled)) = cancel {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                clicked = secondary(ui, enabled, label).clicked();
+            });
+        }
+    });
+    clicked
 }
 
 // ----------------------------------------------------------------------
@@ -487,7 +583,18 @@ pub fn action_col() -> f32 {
 
 /// Breite der Aktionsspalte in der Bibliothek (passt für „Im Heimnetz freigeben“).
 pub fn action_col_wide() -> f32 {
-    space(25.0)
+    space(30.0)
+}
+
+/// Breite von „Beenden“ rechts in der Bibliothekszeile eines laufenden Programms.
+pub fn action_stop_w() -> f32 {
+    space(10.0)
+}
+
+/// Breite der Hauptaktion („Starten“, „Im Browser öffnen“) in der Bibliothek:
+/// links neben dem Platz für „Beenden“.
+pub fn action_main_w() -> f32 {
+    action_col_wide() - action_stop_w() - space(1.0)
 }
 
 /// Gewicht einer Schaltfläche in einer Listenzeile.
@@ -522,7 +629,13 @@ pub fn compact(ui: &mut egui::Ui, emph: Emph, enabled: bool, text: &str, w: f32)
             .stroke(Stroke::new(line_width(), col(p.accent))),
         Emph::Outline => egui::Button::new(RichText::new(text).color(col(p.accent))),
     };
-    ui.add(button.min_size(size))
+    // Schmaler Innenabstand: die feste Breite bestimmt die Größe, der Text
+    // soll aber auch in schmalen Spalten (z. B. „Beenden“) hineinpassen.
+    ui.scope(|ui| {
+        ui.spacing_mut().button_padding.x = space(1.0);
+        ui.add(button.min_size(size))
+    })
+    .inner
 }
 
 /// Inhalt einer Listenzeile.

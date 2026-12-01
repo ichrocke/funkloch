@@ -2,7 +2,7 @@
 //!
 //! `funkloch --debug-screenshot <datei.png> [--theme hell|dunkel] [--ansicht bibliothek|katalog|quellen|einstellungen|stick]
 //! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
-//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|update|modul|freigabe|freigabe-erklaerung|helfer|fat32|
+//! [--groesse BxH] [--zustand bestaetigen|laden|meldung|fehler|fehler-mehrere|fehler-offen|laden-meldung|laden-fehler|update|modul|freigabe|freigabe-erklaerung|helfer|fat32|
 //! stick-auswahl|stick-laeuft|stick-fertig|stick-gefunden]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,

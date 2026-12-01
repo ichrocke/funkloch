@@ -13,6 +13,8 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.2.2] – 2026-12-01
+
 ### Hinzugefügt
 
 - Katalog: drei Sprachmodelle für Funkloch KI – Ministral 3 klein (2,1 GB, ab 8 GB
@@ -21,6 +23,19 @@ das ganze Projekt.
 - Abnahmetest `scripts/abnahme.sh`: installiert und startet alle Module aus dem
   veröffentlichten Katalog in einem frischen Datenverzeichnis und prüft sie
   (Protokoll in `docs/abnahme.md`).
+
+### Geändert
+
+- Bibliothek: Bei laufenden Programmen steht „Beenden“ jetzt direkt in der Zeile neben
+  „Im Browser öffnen“ (auch während des Startens); danach zeigt die Zeile „Wird beendet …“.
+- Meldungen: Statt hoher, gestapelter Kästen gibt es eine schmale Statuszeile.
+  Erfolgsmeldungen verschwinden nach 5 Sekunden, Fehler bleiben (mehrere als „und N
+  weitere“). Der Fortschritt belegt nur noch eine Zeile.
+
+### Behoben
+
+- Beenden während des Startens und Neustart unmittelbar nach dem Beenden verhalten sich
+  zuverlässig.
 
 ## [0.2.1] – 2026-12-01
 

@@ -44,8 +44,6 @@ pub(super) struct ShareState {
     pub specs: HashMap<String, ShareSpec>,
     /// Module, die mit `--base-path` gestartet wurden.
     pub with_base: HashSet<String>,
-    /// „Die Freigabe läuft“ wurde schon gemeldet (nicht bei jedem Neustart).
-    announced: bool,
     /// Eingabefelder der Einstellungen.
     port_input: String,
     code_input: String,
@@ -146,6 +144,10 @@ impl FunklochApp {
     }
 
     pub(super) fn share_start(&mut self) {
+        // Läuft noch das Ende der vorigen Freigabe, ist der Port noch belegt.
+        if matches!(self.runner.state(SHARE_MODULE), Some(ModState::Stopping)) {
+            return;
+        }
         let port = self.state.settings.freigabe.port;
         self.share.port_busy = None;
         if !share::port_available(port) {
@@ -161,16 +163,13 @@ impl FunklochApp {
     }
 
     /// „Freigabe beenden“.
-    pub(super) fn share_stop(&mut self, quiet: bool) {
+    pub(super) fn share_stop(&mut self) {
         self.share.on = false;
         self.share.args = None;
         self.share.addresses.clear();
         self.share.local = None;
+        // Die Zeile und der Kasten oben zeigen den Zustand; keine Meldung nötig.
         self.runner.stop(SHARE_MODULE);
-        if !quiet {
-            self.notices
-                .push(Notice::Info(self.loc.tr("share-stopped")));
-        }
     }
 
     /// „Freien Port nehmen“: einen freien Port suchen, merken, einschalten.
@@ -190,7 +189,7 @@ impl FunklochApp {
             return;
         }
         if self.share_module().is_none() {
-            self.share_stop(true);
+            self.share_stop();
             return;
         }
         if !matches!(self.runner.state(SHARE_MODULE), Some(ModState::Running(_))) {
@@ -224,17 +223,12 @@ impl FunklochApp {
             self.share.addresses = p.addresses().to_vec();
             self.share.local = Some(p.url().to_string());
         }
-        if !std::mem::replace(&mut self.share.announced, true) {
-            self.notices
-                .push(Notice::Success(self.loc.tr("share-started")));
-        }
     }
 
     pub(super) fn share_failed(&mut self, error: &Error) {
         self.share.on = false;
         self.share.args = None;
         self.share.addresses.clear();
-        self.share.announced = false;
         let log = match error {
             Error::ModuleExited { log, .. } | Error::ModuleNotReady { log, .. } => log.as_str(),
             _ => "",
@@ -263,9 +257,9 @@ impl FunklochApp {
         self.share.on = false;
         self.share.args = None;
         self.share.addresses.clear();
-        self.share.announced = false;
         if was_on {
-            self.notices.push(Notice::Info(self.loc.tr("share-exited")));
+            self.notices
+                .push(Notice::Error(Message::plain(self.loc.tr("share-exited"))));
         }
     }
 
@@ -280,6 +274,7 @@ impl FunklochApp {
                 self.loc.tr("share-row-restarting")
             }
             Some(ModState::Starting) => self.loc.tr("action-starting"),
+            Some(ModState::Stopping) => self.loc.tr("action-stopping"),
             _ => self.loc.tr("share-row-off"),
         }
     }

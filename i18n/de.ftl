@@ -102,6 +102,7 @@ action-unavailable = Nicht verfügbar
 action-busy = Bitte warten …
 action-start = Starten
 action-starting = Startet …
+action-stopping = Wird beendet …
 action-open-browser = Im Browser öffnen
 action-stop = Beenden
 action-remove = Entfernen
@@ -113,7 +114,7 @@ action-reload = Neu laden
 module-running = Läuft: { $url }
 module-needs-pack = Lade zuerst ein Inhaltspaket im Katalog.
 module-data-kept = Deine eigenen Daten bleiben beim Aktualisieren und Entfernen erhalten. Sie liegen hier: { $path }
-module-started = „{ $name }“ läuft. Die Seite öffnet sich in deinem Browser.
+module-started = „{ $name }“ läuft.
 module-stopped = „{ $name }“ wurde beendet.
 module-exited = „{ $name }“ hat sich beendet.
 module-browser-failed = Der Browser ließ sich nicht öffnen. Öffne diese Adresse selbst: { $url }
@@ -286,8 +287,8 @@ confirm-cancel = Abbrechen
 job-running = Arbeite an: { $name }
 job-progress = { $done } von { $total }
 job-queued = { $count ->
-        [one] Danach wartet noch ein Auftrag.
-       *[other] Danach warten noch { $count } Aufträge.
+        [one] 1 weiterer wartet
+       *[other] { $count } weitere warten
     }
 job-cancel = Abbrechen
 job-installed = „{ $name }“ ist jetzt installiert.
@@ -295,6 +296,7 @@ job-removed = „{ $name }“ wurde entfernt.
 job-cancelled = „{ $name }“ wurde abgebrochen. Es wurde nichts verändert.
 job-failed = „{ $name }“ hat nicht geklappt. { $reason }
 notice-dismiss = Schließen
+notice-more = und { $count } weitere
 notice-detail = Technische Einzelheiten: { $detail }
 
 ## Einstellungen

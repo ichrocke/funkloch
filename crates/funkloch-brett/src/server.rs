@@ -19,9 +19,10 @@ use funkloch_core::i18n::Arg;
 use funkloch_core::theme::{self, Palette};
 use serde_json::json;
 
+use crate::ablage::{self, UploadFehler};
 use crate::seiten::{self, Ctx};
 use crate::speicher::{Brett, Fehler};
-use crate::texte::{dekodieren, paare, Texts};
+use crate::texte::{dekodieren, kodieren, paare, Texts};
 
 /// Content-Security-Policy: nur eigene Dateien, Formulare nur an sich selbst.
 pub const CSP: &str = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; \
@@ -113,6 +114,8 @@ pub struct Antwort {
     pub kopf: Vec<(&'static str, String)>,
     /// Inhalt.
     pub inhalt: Vec<u8>,
+    /// Statt `inhalt`: eine Datei der Ablage (Datei, Größe), wird gestreamt.
+    pub datei: Option<(std::fs::File, u64)>,
 }
 
 impl Antwort {
@@ -121,6 +124,7 @@ impl Antwort {
             status,
             kopf: vec![("Content-Type", mime.to_string())],
             inhalt: inhalt.into(),
+            datei: None,
         }
     }
 
@@ -454,6 +458,25 @@ impl App {
             ["favicon.svg"] | ["favicon.ico"] => {
                 Antwort::neu(200, "image/svg+xml", self.favicon.as_bytes())
             }
+            ["ablage"] => {
+                let m = if let Some(n) = q("hochgeladen") {
+                    seiten::meldung(
+                        &t.tr_args("brett-hochgeladen", &[("name", Arg::from(n))]),
+                        false,
+                    )
+                } else if q("entfernt").is_some() {
+                    seiten::meldung(&t.tr("brett-entfernt"), false)
+                } else {
+                    String::new()
+                };
+                self.ablage_seite(t, z, 200, &m)
+            }
+            ["ablage", name] => match self.brett.datei_oeffnen(name) {
+                Ok((f, len)) => herunterladen(name, f, len),
+                Err(e) => {
+                    Antwort::html(status_fuer(&e), seiten::fehler(&c, &self.fehlertext(t, &e)))
+                }
+            },
             _ => self.fehlerseite(t, z, 404, "brett-fehler-seite"),
         }
     }
@@ -515,9 +538,135 @@ impl App {
                     }
                 }
             }
+            ["ablage", name, "entfernen"] => {
+                if !c.darf_entfernen() {
+                    return self.fehlerseite(t, z, 403, "brett-fehler-nur-lokal");
+                }
+                match self.brett.datei_entfernen(name) {
+                    Ok(()) => Antwort::weiter(c.url("/ablage?entfernt=1")),
+                    Err(e) => {
+                        Antwort::html(status_fuer(&e), seiten::fehler(&c, &self.fehlertext(t, &e)))
+                    }
+                }
+            }
             _ => self.fehlerseite(t, z, 404, "brett-fehler-seite"),
         }
     }
+}
+
+impl App {
+    fn ablage_seite(&self, t: &Texts, z: &Ziel, status: u16, meldung: &str) -> Antwort {
+        let d = self.brett.dateien();
+        Antwort::html(status, seiten::ablage(&self.ctx(t, z), &d, meldung))
+    }
+
+    /// Ist das der Upload (`POST …/ablage/hochladen`)? Der wird gestreamt.
+    pub fn ist_upload(&self, t: &Texts, methode: &str, url: &str, kopf: &dyn Headers) -> bool {
+        methode == "POST"
+            && self
+                .ziel(t, url, kopf)
+                .is_ok_and(|z| z.teile == ["ablage", "hochladen"])
+    }
+
+    /// Nimmt einen Upload entgegen. Der Körper wird nur gelesen, wenn alle
+    /// Prüfungen bestanden sind, und nie ganz in den Speicher geholt.
+    /// Das Token steht in der Adresse (`?token=…`), damit es vor dem Körper
+    /// geprüft werden kann.
+    pub fn hochladen(
+        &self,
+        t: &Texts,
+        url: &str,
+        kopf: &dyn Headers,
+        koerper: &mut dyn Read,
+        laenge: Option<usize>,
+    ) -> Antwort {
+        let z = match self.ziel(t, url, kopf) {
+            Ok(z) => z,
+            Err(a) => return sicherheitskoepfe(a),
+        };
+        let a = (|| {
+            if z.nur_lesen {
+                return self.fehlerseite(t, &z, 403, "brett-fehler-nur-lesen");
+            }
+            let Some(grenze) = kopf
+                .get("Content-Type")
+                .as_deref()
+                .and_then(ablage::boundary)
+            else {
+                return self.fehlerseite(t, &z, 415, "brett-fehler-anfrage");
+            };
+            if !self.schreiben_erlaubt(kopf, feld(&z.abfrage, "token")) {
+                return self.fehlerseite(t, &z, 403, "brett-fehler-sicherheit");
+            }
+            let max = self.brett.grenzen().max_datei;
+            // Formularrahmen und Dateiname brauchen einige hundert Byte.
+            if laenge.is_some_and(|l| l as u64 > max + 64 * 1024) {
+                let m = seiten::meldung(&self.upload_fehlertext(t, &UploadFehler::ZuGross), true);
+                return self.ablage_seite(t, &z, 413, &m);
+            }
+            match self.brett.hochladen(koerper, &grenze) {
+                Ok(name) => Antwort::weiter(
+                    self.ctx(t, &z)
+                        .url(&format!("/ablage?hochgeladen={}", kodieren(&name))),
+                ),
+                Err(e) => {
+                    let status = match &e {
+                        UploadFehler::KeineDatei | UploadFehler::Kaputt => 400,
+                        UploadFehler::ZuGross => 413,
+                        UploadFehler::Voll => 507,
+                        UploadFehler::Speichern(f) => status_fuer(f),
+                    };
+                    let m = seiten::meldung(&self.upload_fehlertext(t, &e), true);
+                    self.ablage_seite(t, &z, status, &m)
+                }
+            }
+        })();
+        sicherheitskoepfe(a)
+    }
+
+    fn upload_fehlertext(&self, t: &Texts, e: &UploadFehler) -> String {
+        let g = self.brett.grenzen();
+        match e {
+            UploadFehler::KeineDatei => t.tr("brett-fehler-keine-datei"),
+            UploadFehler::ZuGross => t.tr_args(
+                "brett-fehler-datei-zu-gross",
+                &[("groesse", Arg::from(ablage::groesse(g.max_datei)))],
+            ),
+            UploadFehler::Voll => t.tr_args(
+                "brett-fehler-ablage-voll",
+                &[("groesse", Arg::from(ablage::groesse(g.max_ablage)))],
+            ),
+            UploadFehler::Kaputt => t.tr("brett-fehler-abgebrochen"),
+            UploadFehler::Speichern(f) => self.fehlertext(t, f),
+        }
+    }
+}
+
+/// Antwort zum Herunterladen: immer als Anhang, nie im Browser dargestellt
+/// (fester Typ, `nosniff`, CSP mit `sandbox`) – auch nicht bei HTML oder SVG.
+fn herunterladen(name: &str, f: std::fs::File, len: u64) -> Antwort {
+    let ascii: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || " .-_()".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let mut a = Antwort::neu(200, "application/octet-stream", Vec::new())
+        .mit(
+            "Content-Disposition",
+            format!(
+                "attachment; filename=\"{ascii}\"; filename*=UTF-8''{}",
+                kodieren(name)
+            ),
+        )
+        .mit("Content-Security-Policy", "default-src 'none'; sandbox")
+        .mit("Cache-Control", "no-store");
+    a.datei = Some((f, len));
+    a
 }
 
 /// HTTP-Status zu einem Schreibfehler.
@@ -569,14 +718,15 @@ fn favicon(l: &Palette, d: &Palette) -> String {
 // ---------------------------------------------------------------------------
 // Anbindung an tiny_http
 
-struct TinyHeaders<'a>(&'a [tiny_http::Header]);
+/// Kopfzeilen einer Anfrage (kopiert, damit der Körper danach gelesen werden kann).
+struct KopfListe(Vec<(String, String)>);
 
-impl Headers for TinyHeaders<'_> {
+impl Headers for KopfListe {
     fn get(&self, name: &str) -> Option<String> {
         self.0
             .iter()
-            .find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name))
-            .map(|h| h.value.as_str().to_string())
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.clone())
     }
 }
 
@@ -592,6 +742,26 @@ pub fn serve(server: &tiny_http::Server, app: &App) {
     let t = app.texte();
     while let Ok(mut req) = server.recv() {
         let methode = req.method().as_str().to_ascii_uppercase();
+        let url = req.url().to_string();
+        let kopf = KopfListe(
+            req.headers()
+                .iter()
+                .map(|h| {
+                    (
+                        h.field.as_str().as_str().to_string(),
+                        h.value.as_str().to_string(),
+                    )
+                })
+                .collect(),
+        );
+        if app.ist_upload(&t, &methode, &url, &kopf) {
+            let laenge = req.body_length();
+            let antwort = app.hochladen(&t, &url, &kopf, req.as_reader(), laenge);
+            // Rest begrenzt lesen, damit der Browser die Antwort sieht.
+            verwerfen(&mut req, 32 * 1024 * 1024);
+            senden(req, antwort);
+            continue;
+        }
         let laenge = req.body_length().unwrap_or(0);
         let antwort = if laenge > MAX_FORMULAR {
             verwerfen(&mut req, MAX_FORMULAR as u64 * 4);
@@ -608,8 +778,7 @@ pub fn serve(server: &tiny_http::Server, app: &App) {
             if koerper.len() > MAX_FORMULAR {
                 Antwort::text(413, "Anfrage zu groß\n")
             } else {
-                let url = req.url().to_string();
-                app.handle(&t, &methode, &url, &TinyHeaders(req.headers()), &koerper)
+                app.handle(&t, &methode, &url, &kopf, &koerper)
             }
         };
         senden(req, antwort);
@@ -622,16 +791,27 @@ fn senden(req: tiny_http::Request, antwort: Antwort) {
         .iter()
         .filter_map(|(k, v)| tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).ok())
         .collect();
-    let len = antwort.inhalt.len();
-    let r = tiny_http::Response::new(
-        tiny_http::StatusCode(antwort.status),
-        kopf,
-        std::io::Cursor::new(antwort.inhalt),
-        Some(len),
-        None,
-    )
-    .with_chunked_threshold(usize::MAX);
-    if let Err(e) = req.respond(r) {
+    let status = tiny_http::StatusCode(antwort.status);
+    let ergebnis = match antwort.datei {
+        Some((f, len)) => req.respond(
+            tiny_http::Response::new(status, kopf, f, usize::try_from(len).ok(), None)
+                .with_chunked_threshold(usize::MAX),
+        ),
+        None => {
+            let len = antwort.inhalt.len();
+            req.respond(
+                tiny_http::Response::new(
+                    status,
+                    kopf,
+                    std::io::Cursor::new(antwort.inhalt),
+                    Some(len),
+                    None,
+                )
+                .with_chunked_threshold(usize::MAX),
+            )
+        }
+    };
+    if let Err(e) = ergebnis {
         if e.kind() != std::io::ErrorKind::BrokenPipe
             && e.kind() != std::io::ErrorKind::ConnectionReset
         {

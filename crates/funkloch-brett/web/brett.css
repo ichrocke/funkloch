@@ -206,6 +206,24 @@ button.link {
 button.link.warn { color: var(--warn); }
 .unten { margin-top: calc(var(--space) * 3); padding-top: var(--space); border-top: var(--line-width) solid var(--line); }
 
+/* Dateiablage */
+.hochladen { margin: calc(var(--space) * 2) 0 calc(var(--space) * 3); }
+.hochladen input[type=file] { flex: 1 1 16em; width: auto; padding: calc(var(--space) * 0.5); }
+.dateien { list-style: none; padding: 0; margin: 0; border-top: var(--line-width) solid var(--line); }
+.dateien li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: calc(var(--space) * 2);
+  padding: calc(var(--space) * 0.75) 0;
+  border-bottom: var(--line-width) solid var(--line);
+  min-width: 0;
+}
+.dateien a { flex: 1 1 12em; min-width: 0; font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
+.dateien a:hover { text-decoration: underline; }
+.dateien .groesse, .dateien time { flex: none; color: var(--muted); font-size: var(--size-small); font-family: var(--brett-mono); }
+.dateien form.inline { flex: none; font-size: var(--size-small); }
+
 .foot p { margin: 0 0 calc(var(--space) * 0.5); }
 .foot {
   max-width: calc(var(--content-max) + var(--space) * 4);

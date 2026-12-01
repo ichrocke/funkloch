@@ -422,3 +422,179 @@ fn module_toml_passt() {
         "[package.metadata.funkloch.freigabe]\npfad = \"brett\"\nname = \"Funkloch Brett\"\nschreibt = true"
     ));
 }
+
+// --- Dateiablage --------------------------------------------------------------
+
+fn multipart(dateiname: &str, inhalt: &[u8]) -> (String, Vec<u8>) {
+    let mut v = Vec::new();
+    v.extend_from_slice(
+        format!(
+            "--grenze7\r\nContent-Disposition: form-data; name=\"datei\"; filename=\"{dateiname}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    v.extend_from_slice(inhalt);
+    v.extend_from_slice(b"\r\n--grenze7--\r\n");
+    ("multipart/form-data; boundary=grenze7".into(), v)
+}
+
+impl Modul {
+    fn hochladen(&self, tok: &str, dateiname: &str, inhalt: &[u8], extra: &[(&str, &str)]) -> Resp {
+        let (typ, body) = multipart(dateiname, inhalt);
+        let mut h = vec![("Content-Type", typ.as_str())];
+        h.extend_from_slice(extra);
+        http(
+            self.port,
+            "POST",
+            &format!("/ablage/hochladen?token={tok}"),
+            &self.host(),
+            &h,
+            &body,
+        )
+    }
+}
+
+fn ablage_namen(ordner: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(ordner.join("ablage"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn dateien_hochladen_und_herunterladen() {
+    let d = tempfile::tempdir().unwrap();
+    let ordner = d.path().join("b");
+    let m = Modul::start(&ordner, &["--max-datei-mb", "1"]);
+    let tok = m.token();
+    // Böse HTML-Datei mit Pfad: landet bereinigt, wird nur als Anhang ausgeliefert.
+    let html = b"<html><script>alert(document.cookie)</script></html>";
+    let r = m.hochladen(&tok, "../../x.html", html, &[]);
+    assert_eq!(r.status, 303, "{}", r.text());
+    assert_eq!(r.header("location"), Some("/ablage?hochgeladen=x.html"));
+    let r = m.get("/ablage/x.html");
+    assert_eq!(r.status, 200);
+    assert_eq!(r.body, html);
+    assert_eq!(r.header("content-type"), Some("application/octet-stream"));
+    assert!(r
+        .header("content-disposition")
+        .unwrap()
+        .starts_with("attachment; filename=\"x.html\""));
+    assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
+    assert!(r
+        .header("content-security-policy")
+        .unwrap()
+        .contains("sandbox"));
+    // Doppelt, versteckt, sehr lang
+    assert_eq!(m.hochladen(&tok, "x.html", b"2", &[]).status, 303);
+    assert_eq!(m.hochladen(&tok, ".htaccess", b"Deny", &[]).status, 303);
+    let lang = format!("{}.txt", "n".repeat(400));
+    assert_eq!(m.hochladen(&tok, &lang, b"l", &[]).status, 303);
+    let namen = ablage_namen(&ordner);
+    assert!(namen.contains(&"x (2).html".to_string()), "{namen:?}");
+    assert!(namen.contains(&"htaccess".to_string()), "{namen:?}");
+    assert!(namen
+        .iter()
+        .all(|n| !n.starts_with('.') && n.chars().count() <= 120));
+    assert!(namen.iter().any(|n| n.ends_with(".txt")));
+    // Liste
+    let seite = m.get("/ablage").text();
+    assert!(seite.contains("x (2).html") && seite.contains("4 Dateien"));
+    assert!(seite.contains("enctype=\"multipart/form-data\""));
+    // Kein Ausbruch beim Herunterladen
+    for p in [
+        "/ablage/..%2Faushaenge",
+        "/ablage/.hochladen-x.part",
+        "/ablage/%2E%2E",
+    ] {
+        assert_eq!(m.get(p).status, 404, "{p}");
+    }
+    // Ohne Token / fremde Herkunft / nur lesen
+    assert_eq!(m.hochladen("falsch", "a.txt", b"a", &[]).status, 403);
+    assert_eq!(
+        m.hochladen(&tok, "a.txt", b"a", &[("Origin", "http://evil.example")])
+            .status,
+        403
+    );
+    let r = m.hochladen(&tok, "a.txt", b"a", &[("X-Funkloch-Nur-Lesen", "1")]);
+    assert_eq!(r.status, 403);
+    let r = http(
+        m.port,
+        "GET",
+        "/ablage",
+        &m.host(),
+        &[("X-Funkloch-Nur-Lesen", "1")],
+        b"",
+    );
+    assert!(!r.text().contains("<form"));
+    // Keine Datei gewählt
+    assert_eq!(m.hochladen(&tok, "", b"", &[]).status, 400);
+    assert_eq!(ablage_namen(&ordner).len(), 4);
+    // Entfernen nur direkt
+    let fwd = format!("funkloch.local:{}", m.port);
+    let r = m.post(
+        "/ablage/x.html/entfernen",
+        &[("X-Forwarded-Host", fwd.as_str())],
+        &form(&[("token", &tok)]),
+    );
+    assert_eq!(r.status, 403);
+    let r = m.post("/ablage/x.html/entfernen", &[], &form(&[("token", &tok)]));
+    assert_eq!(r.status, 303);
+    assert!(ordner.join("entfernt/x.html").is_file());
+}
+
+#[test]
+fn groessengrenze_beim_empfangen() {
+    let d = tempfile::tempdir().unwrap();
+    let ordner = d.path().join("b");
+    let m = Modul::start(&ordner, &["--max-datei-mb", "1"]);
+    let tok = m.token();
+    // Mit Content-Length: sofort abgelehnt.
+    let gross = vec![b'a'; 1_200_000];
+    let r = m.hochladen(&tok, "gross.bin", &gross, &[]);
+    assert_eq!(r.status, 413);
+    assert!(r.text().contains("zu groß"));
+    // Knapp über der Grenze (passt in den Spielraum für den Rahmen): beim Strömen.
+    let r = m.hochladen(&tok, "knapp.bin", &vec![b'a'; 1_000_001], &[]);
+    assert_eq!(r.status, 413);
+    // Ohne Längenangabe (chunked): beim Strömen abgebrochen.
+    let (typ, body) = multipart("chunk.bin", &gross);
+    let mut s = TcpStream::connect(("127.0.0.1", m.port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let kopf = format!(
+        "POST /ablage/hochladen?token={tok} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Type: {typ}\r\nTransfer-Encoding: chunked\r\n\r\n",
+        m.host()
+    );
+    s.write_all(kopf.as_bytes()).unwrap();
+    for stueck in body.chunks(64 * 1024) {
+        if s.write_all(format!("{:x}\r\n", stueck.len()).as_bytes())
+            .is_err()
+            || s.write_all(stueck).is_err()
+            || s.write_all(b"\r\n").is_err()
+        {
+            break;
+        }
+    }
+    let _ = s.write_all(b"0\r\n\r\n");
+    let mut raw = Vec::new();
+    let _ = s.read_to_end(&mut raw);
+    let antwort = String::from_utf8_lossy(&raw);
+    assert!(
+        antwort.starts_with("HTTP/1.1 413"),
+        "{}",
+        &antwort[..antwort.len().min(200)]
+    );
+    // Nichts liegen geblieben, auch keine Zwischendatei.
+    assert!(
+        ablage_namen(&ordner).is_empty(),
+        "{:?}",
+        ablage_namen(&ordner)
+    );
+    assert_eq!(
+        m.hochladen(&tok, "ok.bin", &vec![b'a'; 1_000_000], &[])
+            .status,
+        303
+    );
+}

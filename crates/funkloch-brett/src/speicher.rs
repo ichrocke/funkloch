@@ -105,7 +105,6 @@ impl Brett {
     }
 
     /// Der Datenordner.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn ordner(&self) -> &Path {
         &self.ordner
     }

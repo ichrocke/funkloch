@@ -9,6 +9,7 @@
 //! `ready`-Zeile auf stdout → Anfragen beantworten, bis ein Wächter
 //! ([`wache`]) das Ende meldet. Alle Meldungen gehen nach stderr.
 
+mod ablage;
 mod args;
 mod seiten;
 mod server;
@@ -84,6 +85,7 @@ fn main() {
             std::process::exit(1);
         }
     };
+    brett.aufraeumen();
     eprintln!(
         "funkloch-brett: Daten in {}{}",
         ordner.display(),

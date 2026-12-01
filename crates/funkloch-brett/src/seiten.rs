@@ -7,6 +7,7 @@ use std::time::SystemTime;
 
 use funkloch_core::i18n::Arg;
 
+use crate::ablage::{groesse, Datei};
 use crate::args::Grenzen;
 use crate::speicher::{Aushang, MAX_NAME};
 use crate::texte::{html, kodieren, Texts};
@@ -74,6 +75,8 @@ impl Ctx<'_> {
 pub enum Art {
     /// Schwarzes Brett.
     Brett,
+    /// Dateiablage.
+    Ablage,
     /// Fehler und Sonstiges.
     Sonst,
 }
@@ -85,21 +88,24 @@ pub fn rahmen(c: &Ctx<'_>, titel: &str, art: Art, haupt: &str) -> String {
     } else {
         c.t.tr_args("brett-seitentitel", &[("titel", Arg::from(titel))])
     };
-    let nav = [(Art::Brett, "/", "brett-nav-brett")]
-        .iter()
-        .map(|(a, ziel, k)| {
-            format!(
-                "<a href=\"{}\"{}>{}</a>",
-                html(&c.url(ziel)),
-                if *a == art {
-                    " aria-current=\"page\""
-                } else {
-                    ""
-                },
-                c.tr(k)
-            )
-        })
-        .collect::<String>();
+    let nav = [
+        (Art::Brett, "/", "brett-nav-brett"),
+        (Art::Ablage, "/ablage", "brett-nav-ablage"),
+    ]
+    .iter()
+    .map(|(a, ziel, k)| {
+        format!(
+            "<a href=\"{}\"{}>{}</a>",
+            html(&c.url(ziel)),
+            if *a == art {
+                " aria-current=\"page\""
+            } else {
+                ""
+            },
+            c.tr(k)
+        )
+    })
+    .collect::<String>();
     format!(
         "<!doctype html>\n<html lang=\"{lang}\"><head><meta charset=\"utf-8\">\
 <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
@@ -150,12 +156,17 @@ pub fn privat_hinweis(c: &Ctx<'_>) -> String {
     )
 }
 
-/// Hinweis für Geräte, die nur lesen dürfen.
+/// Hinweis, wenn nur gelesen werden darf: auf anderen Geräten (Freigabe ohne
+/// Zugangscode) mit Erklärung, am Rechner selbst (`--nur-lesen`) kurz.
 pub fn nur_lesen_hinweis(c: &Ctx<'_>) -> String {
     if c.nur_lesen {
         format!(
             "<p class=\"hinweis\">{}</p>",
-            c.tr("brett-nur-lesen-hinweis")
+            c.tr(if c.lokal {
+                "brett-nur-lesen-modus"
+            } else {
+                "brett-nur-lesen-hinweis"
+            })
         )
     } else {
         String::new()
@@ -258,6 +269,80 @@ pub fn brett(c: &Ctx<'_>, alle: &[Aushang], meldung_html: &str, entwurf: (&str, 
         h.push_str(&format!("<p class=\"neben unten\">{}</p>", unten.join(" ")));
     }
     rahmen(c, "", Art::Brett, &h)
+}
+
+/// Dateiablage: Hochladen und Liste.
+pub fn ablage(c: &Ctx<'_>, dateien: &[Datei], meldung_html: &str) -> String {
+    let belegt: u64 = dateien.iter().map(|d| d.groesse).sum();
+    let mut h = String::new();
+    h.push_str(&format!(
+        "<div class=\"kopfzeile\"><h1>{}</h1><span class=\"anzahl\">{}</span></div>",
+        c.tr("brett-ablage-titel"),
+        c.tr_args(
+            "brett-ablage-anzahl",
+            &[
+                ("anzahl", Arg::from(dateien.len())),
+                ("belegt", Arg::from(groesse(belegt))),
+                ("max", Arg::from(groesse(c.grenzen.max_ablage))),
+            ]
+        )
+    ));
+    h.push_str(&privat_hinweis(c));
+    h.push_str(&nur_lesen_hinweis(c));
+    h.push_str(meldung_html);
+    if !c.nur_lesen {
+        // Token in der Adresse: Der Server prüft es, bevor er den Körper liest.
+        h.push_str(&format!(
+            "<form class=\"hochladen\" method=\"post\" enctype=\"multipart/form-data\" action=\"{aktion}\">\
+<label for=\"datei\">{l_datei}</label>\
+<div class=\"knoepfe\"><input type=\"file\" id=\"datei\" name=\"datei\" required>\
+<button type=\"submit\" class=\"primary\">{knopf}</button></div>\
+<p class=\"neben hilfe\">{hilfe}</p></form>",
+            aktion = html(&c.url(&format!("/ablage/hochladen?token={}", kodieren(c.token)))),
+            l_datei = c.tr("brett-feld-datei"),
+            knopf = c.tr("brett-hochladen"),
+            hilfe = c.tr_args(
+                "brett-hilfe-datei",
+                &[("groesse", Arg::from(groesse(c.grenzen.max_datei)))]
+            ),
+        ));
+    }
+    if dateien.is_empty() {
+        h.push_str(&format!(
+            "<div class=\"leer\"><p><strong>{}</strong></p><p>{}</p></div>",
+            c.tr("brett-ablage-leer"),
+            c.tr("brett-ablage-leer-hinweis")
+        ));
+    } else {
+        h.push_str("<ul class=\"dateien\">");
+        for d in dateien {
+            let entfernen = if c.darf_entfernen() {
+                c.knopf_formular(
+                    &c.url(&format!("/ablage/{}/entfernen", kodieren(&d.name))),
+                    &c.tr("brett-entfernen"),
+                    "link warn",
+                )
+            } else {
+                String::new()
+            };
+            h.push_str(&format!(
+                "<li><a href=\"{url}\" download>{name}</a><span class=\"groesse\">{gr}</span>{zeit}{entfernen}</li>",
+                url = html(&c.url(&format!("/ablage/{}", kodieren(&d.name)))),
+                name = html(&d.name),
+                gr = html(&groesse(d.groesse)),
+                zeit = d.zeit.map(|t| zeit_html(c, t)).unwrap_or_default(),
+            ));
+        }
+        h.push_str("</ul>");
+    }
+    let mut unten = vec![c.tr("brett-ablage-nur-herunterladen")];
+    if c.darf_entfernen() {
+        unten.push(c.tr("brett-entfernen-hinweis"));
+    } else if !c.lokal {
+        unten.push(c.tr("brett-entfernen-nur-lokal"));
+    }
+    h.push_str(&format!("<p class=\"neben unten\">{}</p>", unten.join(" ")));
+    rahmen(c, &c.t.tr("brett-ablage-titel"), Art::Ablage, &h)
 }
 
 /// Fehlerseite.

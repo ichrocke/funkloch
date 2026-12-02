@@ -1297,11 +1297,13 @@ impl FunklochApp {
                         self.loc
                             .tr_args("module-started", &[("name", Arg::from(name))]),
                     ));
-                    // Für die Suche gestartet: kein Browserfenster.
+                    // Für die Suche oder als Helfer gestartet: kein Browserfenster.
                     let fuer_suche = self.suche_gestartet(&id);
-                    if !fuer_suche && !self.screenshot_mode() {
+                    let als_helfer = self.helper_started_silently(&id);
+                    if !fuer_suche && !als_helfer && !self.screenshot_mode() {
                         self.open_browser(&url);
                     }
+                    self.helper_settled(&id);
                 }
                 ModEvent::Failed { id, error } => {
                     self.suche_start_fehlgeschlagen(&id);
@@ -1326,8 +1328,12 @@ impl FunklochApp {
                         detail: Some(error.to_string()),
                         offline: false,
                     }));
+                    // Wartende Module starten dann ohne diesen Helfer.
+                    self.helper_started_silently(&id);
+                    self.helper_settled(&id);
                 }
                 ModEvent::Exited { id } => {
+                    self.helper_settled(&id);
                     let name = self.module_label(&id);
                     // Unerwartet: bleibt stehen, bis man es schließt.
                     self.notices.push(Notice::Error(Message::plain(

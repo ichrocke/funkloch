@@ -121,8 +121,29 @@ impl LaunchPlan {
 
 /// Eingebaute Vorgaben für ausgelieferte Module ohne `uses` in `module.toml`:
 /// (Modul-ID, Helfer-Modul, Option). `funkloch-ki` kann in `funkloch-wiki`
-/// nachschlagen (`--wiki-url`).
-const BUILTIN_HELPERS: &[(&str, &str, &str)] = &[("funkloch-ki", "funkloch-wiki", "--wiki-url")];
+/// nachschlagen (`--wiki-url`), `funkloch-uebersetzer` mit `funkloch-sprache`
+/// diktieren und vorlesen (`--sprache-url`).
+const BUILTIN_HELPERS: &[(&str, &str, &str)] = &[
+    ("funkloch-ki", "funkloch-wiki", "--wiki-url"),
+    ("funkloch-uebersetzer", "funkloch-sprache", "--sprache-url"),
+];
+
+/// Helfer, die der Launcher beim Start eines Moduls, das sie nutzt, ohne
+/// Browserfenster mitstartet (erst der Helfer, dann das Modul). Nur solche, die
+/// sofort bereit sind und Modelle erst bei Bedarf laden: Funkloch Sprache
+/// meldet sich in Sekundenbruchteilen. Das Wiki startet dagegen nur auf
+/// Knopfdruck (großes Archiv, Suchindex).
+const START_ALONGSIDE: &[&str] = &["funkloch-sprache"];
+
+/// Soll der Launcher diesen installierten Helfer mitstarten? Ja, wenn er in
+/// [`START_ALONGSIDE`] steht und Pakete hat (ohne Erkennungsmodell und Stimme
+/// könnte er nichts beitragen).
+pub fn start_alongside<'a>(
+    helper: &InstalledModule,
+    packs: impl IntoIterator<Item = &'a InstalledPack>,
+) -> bool {
+    START_ALONGSIDE.contains(&helper.id.as_str()) && !matching_packs(helper, packs).is_empty()
+}
 
 fn builtin_helpers(id: &str) -> Vec<Helper> {
     BUILTIN_HELPERS
@@ -625,6 +646,12 @@ mod tests {
             "uses = [{ module = \"funkloch-karte\", arg = \"--karte-url\" }]\n",
         ));
         assert_eq!(h[0].module, "funkloch-karte");
+        // Der Übersetzer nutzt Funkloch Sprache.
+        let h = helpers(&manifest("funkloch-uebersetzer", ""));
+        assert_eq!(
+            (h[0].module.as_str(), h[0].arg.as_str()),
+            ("funkloch-sprache", "--sprache-url")
+        );
         // Andere Module ohne Feld: keine Helfer.
         assert!(helpers(&manifest("funkloch-wiki", "")).is_empty());
         // Option samt Adresse anhängen.
@@ -638,6 +665,24 @@ mod tests {
         .with_helper("--wiki-url", "http://127.0.0.1:5/");
         assert_eq!(plan.args[2], "--wiki-url");
         assert_eq!(plan.args[3], "http://127.0.0.1:5/");
+    }
+
+    #[test]
+    fn helper_started_alongside_only_with_packs() {
+        let sprache = InstalledModule {
+            id: "funkloch-sprache".into(),
+            accepts_packs: Vec::new(),
+            needs_packs: false,
+            ..module(&[])
+        };
+        let stimme = pack("stimme-de-kerstin", "funkloch-sprache", &["de.onnx"]);
+        let fremd = pack("wikipedia", "funkloch-wiki", &["w.zim"]);
+        assert!(!start_alongside(&sprache, []));
+        assert!(!start_alongside(&sprache, [&fremd]));
+        assert!(start_alongside(&sprache, [&fremd, &stimme]));
+        // Das Wiki nie (startet nur auf Knopfdruck).
+        let wiki = module(&["zim"]);
+        assert!(!start_alongside(&wiki, [&fremd]));
     }
 
     #[test]

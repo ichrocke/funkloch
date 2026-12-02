@@ -1650,7 +1650,7 @@ impl FunklochApp {
 
     fn apply_library_actions(&mut self, acts: LibraryActions) {
         if let Some(id) = acts.start {
-            self.start_module(&id);
+            self.start_module_with_helpers(&id);
         }
         if let Some(id) = acts.restart {
             self.restart_module(&id);

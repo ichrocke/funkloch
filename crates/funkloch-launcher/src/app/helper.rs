@@ -6,8 +6,13 @@
 //! (ein Neustart der KI lädt das Sprachmodell neu und wäre teuer). Die
 //! Bibliothekszeile sagt, woran es ist; der Info-Bereich bietet bei Bedarf
 //! „Neu starten“ an.
+//!
+//! Leichte Helfer (`launch::start_alongside`, z. B. Funkloch Sprache für den
+//! Übersetzer) startet der Launcher beim Start des Moduls ohne Browserfenster
+//! mit, wenn sie installiert sind und Pakete haben: erst den Helfer, nach
+//! seiner `ready`-Zeile (oder seinem Scheitern) das Modul.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use eframe::egui;
 use funkloch_core::i18n::Arg;
@@ -29,6 +34,10 @@ pub(super) struct HelperState {
     declared: HashMap<String, Vec<Helper>>,
     /// Womit ein laufendes Modul gestartet wurde: Modul → (Helfer → Adresse).
     coupled: HashMap<String, HashMap<String, String>>,
+    /// Mitgestartete Helfer, auf die Module warten: Helfer → Module.
+    waiting: HashMap<String, Vec<String>>,
+    /// Ohne Browserfenster mitgestartete Helfer (bis zu ihrer ready-Zeile).
+    silent: HashSet<String>,
 }
 
 /// Wie ein laufendes Modul zu einem installierten Helfer steht.
@@ -56,6 +65,62 @@ impl FunklochApp {
             .map(|m| (m.id.clone(), launch::installed_helpers(installer.data(), m)))
             .filter(|(_, h)| !h.is_empty())
             .collect();
+    }
+
+    /// Startet ein Modul auf Knopfdruck: leichte Helfer, die es nutzt und die
+    /// noch nicht laufen, zuerst (ohne Browserfenster); das Modul folgt, sobald
+    /// sie bereit oder gescheitert sind ([`Self::helper_settled`]).
+    pub(super) fn start_module_with_helpers(&mut self, id: &str) {
+        let mut wait = false;
+        let declared = self.helpers.declared.get(id).cloned().unwrap_or_default();
+        for h in declared {
+            let Some(hm) = self.state.modules.get(&h.module) else {
+                continue;
+            };
+            if !launch::start_alongside(hm, self.state.packs.values()) {
+                continue;
+            }
+            match self.runner.state(&h.module) {
+                None => {
+                    self.helpers.silent.insert(h.module.clone());
+                    self.start_module(&h.module);
+                    if self.runner.state(&h.module).is_none() {
+                        self.helpers.silent.remove(&h.module);
+                        continue;
+                    }
+                }
+                // Startet schon für ein anderes Modul: mitwarten.
+                Some(ModState::Starting) if self.helpers.waiting.contains_key(&h.module) => {}
+                _ => continue,
+            }
+            let w = self.helpers.waiting.entry(h.module.clone()).or_default();
+            if !w.iter().any(|m| m == id) {
+                w.push(id.to_string());
+            }
+            wait = true;
+        }
+        if !wait {
+            self.start_module(id);
+        }
+    }
+
+    /// Ein Helfer ist bereit, gescheitert oder beendet: Module, die auf ihn
+    /// warten, jetzt starten (mit ihm, falls er läuft).
+    pub(super) fn helper_settled(&mut self, helper: &str) {
+        let Some(modules) = self.helpers.waiting.remove(helper) else {
+            return;
+        };
+        for m in modules {
+            let still_waiting = self.helpers.waiting.values().any(|v| v.contains(&m));
+            if !still_waiting && self.runner.state(&m).is_none() {
+                self.start_module(&m);
+            }
+        }
+    }
+
+    /// Wurde das Modul als Helfer ohne Browserfenster gestartet? (Einmalig.)
+    pub(super) fn helper_started_silently(&mut self, id: &str) -> bool {
+        self.helpers.silent.remove(id)
     }
 
     /// Hängt dem Plan die Adressen der gerade laufenden Helfer an und merkt sich,

@@ -11,10 +11,15 @@
 //! stdout → Anfragen beantworten, bis ein Wächter ([`wache`]) das Ende meldet →
 //! Worker beenden. Modelle werden erst beim ersten Übersetzen entpackt und
 //! geladen. Alle Meldungen gehen nach stderr. Nichts wird gespeichert.
+//!
+//! Mit `--sprache-url` (laufendes Funkloch Sprache) gibt es „Diktieren“ und
+//! „Vorlesen“; die Anfragen reicht der Übersetzer über Loopback weiter
+//! ([`sprache`]).
 
 mod args;
 mod pakete;
 mod server;
+mod sprache;
 mod stuecke;
 mod texte;
 mod wache;
@@ -61,6 +66,16 @@ fn main() {
         eprintln!("funkloch-uebersetzer: {e}");
         std::process::exit(2);
     });
+    let sprache_url = args.sprache_url.as_deref().map(|u| {
+        sprache::pruefe_url(u).unwrap_or_else(|e| {
+            eprintln!("funkloch-uebersetzer: {e}");
+            std::process::exit(2);
+        })
+    });
+    match &sprache_url {
+        Some(u) => eprintln!("funkloch-uebersetzer: Funkloch Sprache unter {u}"),
+        None => eprintln!("funkloch-uebersetzer: ohne Funkloch Sprache (kein --sprache-url)"),
+    }
     let (texts, warn) = texte::Texts::load(&args.lang);
     if let Some(w) = warn {
         eprintln!("funkloch-uebersetzer: {w}");
@@ -126,6 +141,7 @@ fn main() {
             port,
             lan,
             base,
+            sprache: sprache::Sprache::new(sprache_url),
         },
         &texts,
     ));

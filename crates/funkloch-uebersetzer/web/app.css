@@ -71,6 +71,20 @@ textarea:read-only{color:var(--muted)}
 .aktionen{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space);margin-top:var(--space)}
 .aktionen .tasten{margin-right:auto}
 
+/* Diktieren und Vorlesen (Funkloch Sprache) */
+.tonleiste{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--space) / 2) var(--space);margin-top:calc(var(--space) / 2)}
+.knopf.ton{display:inline-flex;align-items:center;gap:calc(var(--space) * 0.75)}
+.knopf.ton:disabled .icon{opacity:0.6}
+.mikro.laeuft,.knopf.ton.laeuft{background:var(--warn);border-color:var(--warn);color:var(--bg)}
+.mikro.laeuft .icon{animation:puls 1.2s ease-in-out infinite}
+@keyframes puls{50%{opacity:0.35}}
+@media (prefers-reduced-motion:reduce){.mikro.laeuft .icon{animation:none}}
+.uhr{font-family:var(--ue-mono);font-size:var(--size-small);color:var(--warn);font-weight:600}
+.tonzeile{font-size:var(--size-small);color:var(--accent);min-width:0}
+.tonhinweis{margin:calc(var(--space) / 2) 0 0;font-size:var(--size-small);color:var(--muted)}
+.tonhinweis.warn{padding-left:calc(var(--space) * 1.5);border-left:calc(var(--space) / 2) solid var(--warn);color:var(--text)}
+#sprache-hinweis{margin-top:var(--space)}
+
 /* Meldungen */
 .zustand{margin:0 0 var(--space);padding:var(--space) calc(var(--space) * 1.5);border:var(--line-width) solid var(--line);border-left:calc(var(--space) / 2) solid var(--text);border-radius:var(--radius);background:var(--surface);font-size:var(--size-small)}
 .zustand.warnung{border-left-color:var(--warn)}

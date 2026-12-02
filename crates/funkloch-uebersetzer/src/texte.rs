@@ -101,6 +101,7 @@ mod tests {
         // Jeder im Code oder in web/ benutzte Schlüssel existiert.
         let sources = [
             include_str!("server.rs"),
+            include_str!("sprache.rs"),
             include_str!("../web/app.js"),
             include_str!("../web/index.html"),
             include_str!("../web/lizenzen.html"),

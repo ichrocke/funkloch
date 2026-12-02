@@ -351,6 +351,9 @@ fn sprachen_direkt_und_ueber_englisch() {
         .contains("default-src 'none'"));
     assert_eq!(m.get("/lizenzen").status, 200);
     assert_eq!(m.get("/static/app.js").status, 200);
+    let ton = m.get("/static/ton.js");
+    assert_eq!(ton.status, 200);
+    assert!(ton.text().contains("window.FunklochTon"));
     assert_eq!(m.get("/static/schriften/barlow-400.woff2").status, 200);
 }
 
@@ -749,5 +752,546 @@ fn falsche_argumente_enden_mit_2() {
             .status()
             .unwrap();
         assert_eq!(s.code(), Some(2), "{args:?}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Diktieren und Vorlesen: Weiterleitung an Funkloch Sprache (Attrappe
+// `examples/sprache-attrappe.rs`).
+
+struct SpracheAttrappe {
+    child: Child,
+    _stdin: Option<ChildStdin>,
+    url: String,
+    dir: tempfile::TempDir,
+}
+
+impl SpracheAttrappe {
+    fn start(modus: &str) -> SpracheAttrappe {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = Path::new(EXE)
+            .parent()
+            .unwrap()
+            .join("examples")
+            .join(format!("sprache-attrappe{}", std::env::consts::EXE_SUFFIX));
+        assert!(
+            exe.is_file(),
+            "{} fehlt (cargo test baut die Beispiele mit)",
+            exe.display()
+        );
+        let mut child = Command::new(exe)
+            .env("ATTRAPPE_LOG", dir.path().join("log"))
+            .env("ATTRAPPE_MODUS", modus)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take();
+        let mut line = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        let v: Value = serde_json::from_str(line.trim()).unwrap();
+        SpracheAttrappe {
+            child,
+            _stdin: stdin,
+            url: v["url"].as_str().unwrap().to_string(),
+            dir,
+        }
+    }
+
+    fn log(&self) -> String {
+        std::fs::read_to_string(self.dir.path().join("log")).unwrap_or_default()
+    }
+}
+
+impl Drop for SpracheAttrappe {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Startet den Übersetzer mit `--sprache-url` (und weiteren Argumenten).
+fn mit_sprache(url: &str, extra: &[&str]) -> Modul {
+    let mut args = vec!["--sprache-url", url];
+    args.extend_from_slice(extra);
+    Modul::start(Start {
+        extra: &args,
+        ..Default::default()
+    })
+}
+
+const WAV_KOPF: &str = "audio/wav";
+
+/// Antwort als NDJSON-Strom: Status, Kopfzeilen und je Zeile (Zeitpunkt, JSON).
+struct Strom {
+    status: u16,
+    headers: Vec<(String, String)>,
+    zeilen: Vec<(Duration, Value)>,
+    body: Vec<u8>,
+}
+
+impl Strom {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+fn strom(port: u16, path: &str, extra: &[(&str, &str)], body: &[u8]) -> Strom {
+    let start = Instant::now();
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    let mut req = format!(
+        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    for (k, v) in extra {
+        req.push_str(&format!("{k}: {v}\r\n"));
+    }
+    req.push_str("\r\n");
+    s.write_all(req.as_bytes()).unwrap();
+    s.write_all(body).unwrap();
+    let mut r = BufReader::new(s);
+    let mut l = String::new();
+    r.read_line(&mut l).unwrap();
+    let status = l.split(' ').nth(1).unwrap().parse().unwrap();
+    let mut headers = Vec::new();
+    loop {
+        let mut l = String::new();
+        r.read_line(&mut l).unwrap();
+        if l == "\r\n" || l.is_empty() {
+            break;
+        }
+        if let Some((k, v)) = l.split_once(':') {
+            headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+        }
+    }
+    let chunked = headers
+        .iter()
+        .any(|(k, v)| k == "transfer-encoding" && v.contains("chunked"));
+    let mut zeilen = Vec::new();
+    let mut body = Vec::new();
+    if chunked {
+        loop {
+            let mut groesse = String::new();
+            if r.read_line(&mut groesse).unwrap_or(0) == 0 {
+                break;
+            }
+            let n = usize::from_str_radix(groesse.trim(), 16).unwrap();
+            if n == 0 {
+                break;
+            }
+            let mut teil = vec![0; n + 2];
+            r.read_exact(&mut teil).unwrap();
+            teil.truncate(n);
+            for z in teil.split(|b| *b == b'\n').filter(|z| !z.is_empty()) {
+                zeilen.push((start.elapsed(), serde_json::from_slice(z).unwrap()));
+            }
+        }
+    } else {
+        let _ = r.read_to_end(&mut body);
+    }
+    Strom {
+        status,
+        headers,
+        zeilen,
+        body,
+    }
+}
+
+fn post_sprache(m: &Modul, path: &str, body: &Value, extra: &[(&str, &str)]) -> Resp {
+    let mut k = vec![("Content-Type", "application/json"), (KOPF, "1")];
+    k.extend_from_slice(extra);
+    request(
+        m.port,
+        "POST",
+        path,
+        &m.host(),
+        &k,
+        &serde_json::to_vec(body).unwrap(),
+    )
+}
+
+#[test]
+fn sprache_faehigkeiten_vorlesen_und_diktieren() {
+    let a = SpracheAttrappe::start("");
+    let m = mit_sprache(&a.url, &[]);
+    // Fähigkeiten: eingepackt, mit den Angaben des Sprach-Moduls
+    let f = m.get("/api/sprache/faehigkeiten");
+    assert_eq!(f.status, 200);
+    let j = f.json();
+    assert_eq!(j["verbunden"], true);
+    assert_eq!(j["fern"], false);
+    let ar = j["faehigkeiten"]["vorlesen"]["sprachen"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["code"] == "ar")
+        .unwrap()
+        .clone();
+    assert!(ar["stimmen"][0]["hinweis"]
+        .as_str()
+        .unwrap()
+        .starts_with("Beta"));
+    assert!(f
+        .header("content-security-policy")
+        .unwrap()
+        .contains("media-src blob:"));
+
+    // Vorlesen: nur geprüfte Felder gehen weiter, WAV kommt zurück
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "Guten Tag", "sprache": "de", "tempo": 1.0, "boese": "x" }),
+        &[],
+    );
+    assert_eq!(r.status, 200, "{}", r.text());
+    assert_eq!(r.header("content-type"), Some(WAV_KOPF));
+    assert_eq!(&r.body[..4], b"RIFF");
+    assert_eq!(r.body.len(), 44 + 9 * 100 * 2);
+    assert_eq!(r.header("x-funkloch-stimme"), Some("de_DE-kerstin-low"));
+    assert_eq!(r.header("x-geheim"), None, "nur ausgewählte Köpfe");
+    assert!(r.header("content-security-policy").is_some());
+    let log = a.log();
+    let zeile = log
+        .lines()
+        .find(|l| l.starts_with("POST /api/tts"))
+        .unwrap();
+    assert!(zeile.contains("kopf=1"), "{zeile}");
+    assert!(
+        zeile.contains(&format!(
+            "host={}",
+            a.url.trim_start_matches("http://").trim_end_matches('/')
+        )),
+        "{zeile}"
+    );
+    assert!(!zeile.contains("boese"), "{zeile}");
+    assert!(zeile.contains("\"text\":\"Guten Tag\""), "{zeile}");
+
+    // Fehler des Sprach-Moduls kommen als JSON mit seinem Status durch
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "Hello", "sprache": "en" }),
+        &[],
+    );
+    assert_eq!(r.status, 409);
+    assert_eq!(r.json()["schluessel"], "fehler-keine-stimme");
+
+    // Schutz: eigener Kopf, Länge, Sprache, fremde Herkunft
+    let r = request(
+        m.port,
+        "POST",
+        "/api/sprache/tts",
+        &m.host(),
+        &[("Content-Type", "application/json")],
+        br#"{"text":"x","sprache":"de"}"#,
+    );
+    assert_eq!(r.status, 403);
+    let lang = "a".repeat(5001);
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": lang, "sprache": "de" }),
+        &[],
+    );
+    assert_eq!(r.status, 413);
+    assert_eq!(r.json()["schluessel"], "fehler-zu-lang");
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "x", "sprache": "../x" }),
+        &[],
+    );
+    assert_eq!(r.status, 400);
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "x", "sprache": "de" }),
+        &[("Origin", "http://evil.example")],
+    );
+    assert_eq!(r.status, 403);
+
+    // Diktieren: der Strom kommt Zeile für Zeile, die Abfrage ist neu gebaut
+    let audio = vec![7u8; 1000];
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de&modell=klein&x=%26y",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        &audio,
+    );
+    assert_eq!(s.status, 200, "{}", String::from_utf8_lossy(&s.body));
+    assert!(s
+        .header("content-type")
+        .unwrap()
+        .starts_with("application/x-ndjson"));
+    assert!(s.header("content-security-policy").is_some());
+    let (erste, _) = &s.zeilen[0];
+    let (letzte, ergebnis) = s.zeilen.last().unwrap();
+    assert_eq!(s.zeilen[0].1["art"], "status");
+    assert_eq!(ergebnis["art"], "ergebnis");
+    assert_eq!(
+        ergebnis["text"],
+        "erkannt 1000 Bytes (sprache=de&modell=klein)"
+    );
+    assert!(
+        *letzte > *erste + Duration::from_millis(1000),
+        "erste Zeile kam erst mit dem Ergebnis: {erste:?} / {letzte:?}"
+    );
+    assert!(a
+        .log()
+        .contains("POST /api/stt?sprache=de&modell=klein host="));
+
+    // Diktieren: falscher Typ, kaputte Abfrage, leer, zu groß
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "application/json"), (KOPF, "1")],
+        b"{}",
+    );
+    assert_eq!(s.status, 403);
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=..%2F",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        b"x",
+    );
+    assert_eq!(s.status, 400);
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        b"",
+    );
+    assert_eq!(s.status, 400);
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "audio/wav")],
+        b"x",
+    );
+    assert_eq!(s.status, 403);
+    // Zu groß: nur die Längenangabe, der Körper wird gar nicht erst gelesen.
+    let mut t = TcpStream::connect(("127.0.0.1", m.port)).unwrap();
+    t.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    write!(
+        t,
+        "POST /api/sprache/stt?sprache=de HTTP/1.1\r\nHost: {}\r\nContent-Type: audio/wav\r\n{KOPF}: 1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        m.host(),
+        20 * 1024 * 1024 + 1
+    )
+    .unwrap();
+    let mut antwort = String::new();
+    let _ = BufReader::new(t).read_line(&mut antwort);
+    assert!(antwort.contains(" 413 "), "{antwort}");
+    // Kein weiterer Aufruf beim Sprach-Modul durch die abgelehnten Anfragen.
+    assert_eq!(a.log().matches("POST /api/stt").count(), 1);
+}
+
+#[test]
+fn sprache_hinter_der_freigabe_mit_praefix() {
+    let a = SpracheAttrappe::start("");
+    let m = mit_sprache(&a.url, &["--base-path", "/uebersetzer"]);
+    let freigabe = [
+        ("Origin", "http://funkloch.local:8080"),
+        ("X-Forwarded-Host", "funkloch.local:8080"),
+        ("X-Forwarded-Proto", "http"),
+    ];
+    let f = request(
+        m.port,
+        "GET",
+        "/uebersetzer/api/sprache/faehigkeiten",
+        &m.host(),
+        &freigabe[1..],
+        b"",
+    );
+    assert_eq!(f.status, 200);
+    let j = f.json();
+    assert_eq!(
+        (j["verbunden"].clone(), j["fern"].clone()),
+        (json!(true), json!(true))
+    );
+    assert_eq!(
+        j["faehigkeiten"]["fern"], true,
+        "Sprache erfährt: über die Freigabe"
+    );
+    let r = post_sprache(
+        &m,
+        "/uebersetzer/api/sprache/tts",
+        &json!({ "text": "Bonjour", "sprache": "fr" }),
+        &freigabe,
+    );
+    assert_eq!(r.status, 200, "{}", r.text());
+    let mut k = vec![("Content-Type", "audio/mp4"), (KOPF, "1")];
+    k.extend_from_slice(&freigabe);
+    let s = strom(
+        m.port,
+        "/uebersetzer/api/sprache/stt?sprache=fr",
+        &k,
+        &[1u8; 300],
+    );
+    assert_eq!(s.status, 200);
+    assert_eq!(
+        s.zeilen.last().unwrap().1["text"],
+        "erkannt 300 Bytes (sprache=fr)"
+    );
+    let log = a.log();
+    let stt = log
+        .lines()
+        .find(|l| l.starts_with("POST /api/stt"))
+        .unwrap();
+    assert!(
+        stt.contains("fern=true") && stt.contains("typ=audio/mp4"),
+        "{stt}"
+    );
+    // Fremde Herkunft bleibt draußen, auch hinter der Freigabe.
+    let r = post_sprache(
+        &m,
+        "/uebersetzer/api/sprache/tts",
+        &json!({ "text": "x", "sprache": "fr" }),
+        &[
+            ("Origin", "http://evil.example"),
+            ("X-Forwarded-Host", "funkloch.local:8080"),
+        ],
+    );
+    assert_eq!(r.status, 403);
+}
+
+#[test]
+fn sprache_nicht_da() {
+    // Ohne --sprache-url (nicht installiert oder lief beim Start nicht)
+    let m = Modul::start(Start::default());
+    let j = m.get("/api/sprache/faehigkeiten").json();
+    assert_eq!(
+        j,
+        json!({ "verbunden": false, "fern": false, "grund": "fehlt" })
+    );
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "x", "sprache": "de" }),
+        &[],
+    );
+    assert_eq!(r.status, 503);
+    assert_eq!(r.json()["schluessel"], "fehler-sprache-fehlt");
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        b"x",
+    );
+    assert_eq!(s.status, 503);
+    drop(m);
+
+    // Adresse bekannt, aber Funkloch Sprache wurde beendet
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let m = mit_sprache(&format!("http://127.0.0.1:{port}/"), &[]);
+    let j = m.get("/api/sprache/faehigkeiten").json();
+    assert_eq!(j["grund"], "weg");
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "x", "sprache": "de" }),
+        &[],
+    );
+    assert_eq!(r.status, 502);
+    assert_eq!(r.json()["schluessel"], "fehler-sprache-weg");
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        b"x",
+    );
+    assert_eq!(s.status, 502);
+    // Übersetzen geht weiter.
+    assert_eq!(m.uebersetze("en", "de", "hello").json()["text"], "HELLO");
+}
+
+#[test]
+fn sprache_fehler_belegt_kaputt_abbruch() {
+    let a = SpracheAttrappe::start("belegt");
+    let m = mit_sprache(&a.url, &[]);
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "x", "sprache": "de" }),
+        &[],
+    );
+    assert_eq!(r.status, 503);
+    assert_eq!(r.header("retry-after"), Some("3"));
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        b"x",
+    );
+    assert_eq!(s.status, 503);
+    assert!(String::from_utf8_lossy(&s.body).contains("fehler-belegt"));
+    drop((m, a));
+
+    let a = SpracheAttrappe::start("kaputt");
+    let m = mit_sprache(&a.url, &[]);
+    assert_eq!(m.get("/api/sprache/faehigkeiten").json()["grund"], "weg");
+    let r = post_sprache(
+        &m,
+        "/api/sprache/tts",
+        &json!({ "text": "x", "sprache": "de" }),
+        &[],
+    );
+    assert_eq!(r.status, 502);
+    assert_eq!(r.json()["schluessel"], "fehler-sprache-antwort");
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        b"x",
+    );
+    assert_eq!(s.status, 200);
+    let arten: Vec<&str> = s
+        .zeilen
+        .iter()
+        .map(|(_, v)| v["art"].as_str().unwrap())
+        .collect();
+    assert_eq!(arten, ["status", "fehler"]);
+    assert_eq!(s.zeilen[1].1["schluessel"], "fehler-sprache-antwort");
+    drop((m, a));
+
+    let a = SpracheAttrappe::start("abbruch");
+    let m = mit_sprache(&a.url, &[]);
+    let s = strom(
+        m.port,
+        "/api/sprache/stt?sprache=de",
+        &[("Content-Type", "audio/wav"), (KOPF, "1")],
+        b"x",
+    );
+    assert_eq!(s.status, 200);
+    let letzte = &s.zeilen.last().unwrap().1;
+    assert_eq!(letzte["art"], "fehler", "{:?}", s.zeilen);
+}
+
+#[test]
+fn sprache_url_nur_dieser_rechner() {
+    for url in [
+        "http://192.168.1.5:5000/",
+        "https://127.0.0.1:5000/",
+        "http://user@127.0.0.1:1/",
+    ] {
+        let s = Command::new(EXE)
+            .args(["--sprache-url", url])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert_eq!(s.code(), Some(2), "{url}");
     }
 }

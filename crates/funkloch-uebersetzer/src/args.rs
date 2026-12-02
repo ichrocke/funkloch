@@ -27,6 +27,8 @@ pub struct Args {
     pub threads: Option<usize>,
     /// Zeitlimit je Worker-Anfrage.
     pub zeitlimit: Duration,
+    /// Laufendes Funkloch Sprache (Diktieren/Vorlesen), vom Launcher gesetzt.
+    pub sprache_url: Option<String>,
 }
 
 impl Default for Args {
@@ -41,6 +43,7 @@ impl Default for Args {
             worker: None,
             threads: None,
             zeitlimit: Duration::from_secs(60),
+            sprache_url: None,
         }
     }
 }
@@ -74,6 +77,8 @@ Aufruf:
   --worker <pfad>     Programm bergamot-worker (Standard: bergamot/ neben diesem Programm)
   --threads <n>       Rechenthreads (1–16, Standard: halbe Kernzahl, höchstens 2)
   --zeitlimit <s>     Zeitlimit je Textstück in Sekunden (1–600, Standard 60)
+  --sprache-url <url> Laufendes Funkloch Sprache für Diktieren und Vorlesen, z. B.
+                      http://127.0.0.1:5000/ (nur dieser Rechner)
   --version           Version anzeigen
 ";
 
@@ -133,6 +138,7 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
                     .ok_or_else(|| format!("--zeitlimit: 1 bis 600 Sekunden, nicht {s}"))?;
                 out.zeitlimit = Duration::from_secs(n);
             }
+            "--sprache-url" => out.sprache_url = Some(string("--sprache-url")?),
             other => return Err(format!("unbekanntes Argument: {other}")),
         }
     }
@@ -163,6 +169,8 @@ mod tests {
             "/d/moduldaten/funkloch-uebersetzer",
             "--base-path",
             "/uebersetzer",
+            "--sprache-url",
+            "http://127.0.0.1:5000/",
         ])
         .unwrap() else {
             panic!("erwartet Run")
@@ -175,6 +183,7 @@ mod tests {
         );
         assert_eq!(a.zeitlimit, Duration::from_secs(60));
         assert_eq!(a.threads, None);
+        assert_eq!(a.sprache_url.as_deref(), Some("http://127.0.0.1:5000/"));
     }
 
     #[test]

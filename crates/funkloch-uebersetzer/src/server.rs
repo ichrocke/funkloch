@@ -1,5 +1,6 @@
 //! Der HTTP-Teil: Seite, Lizenzen, `/health`, `GET /api/sprachen`,
-//! `POST /api/uebersetzen`, `POST /api/abbrechen`.
+//! `POST /api/uebersetzen`, `POST /api/abbrechen` und die Weiterleitung an
+//! Funkloch Sprache (`/api/sprache/…`, siehe [`crate::sprache`]).
 //!
 //! Sicherheit wie bei Funkloch KI: strenge Host-Prüfung (DNS-Rebinding), strenge
 //! CSP, und `POST` nur mit dem Kopf `X-Funkloch-Uebersetzer: 1`, JSON und gleicher
@@ -14,7 +15,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -24,15 +25,27 @@ use funkloch_core::theme::{self, Palette, Theme};
 use serde_json::{json, Value};
 
 use crate::pakete::{Paar, Pakete};
+use crate::sprache::{self, Sprache};
 use crate::stuecke;
 use crate::texte::{html, Texts};
 use crate::worker::{self, Fehler, Worker};
 use crate::zwischenspeicher::Speicher;
 
 /// Content-Security-Policy: nur eigene Dateien, keine fremden Verbindungen.
+/// Vorgelesenen Ton spielt die Seite aus `blob:`-Adressen (selbst erzeugt aus
+/// der Antwort).
 pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; \
-img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'; \
+img-src 'self' data:; media-src blob:; connect-src 'self'; base-uri 'self'; form-action 'none'; \
 frame-ancestors 'none'";
+
+/// Sicherheitskopfzeilen jeder Antwort (auch des NDJSON-Stroms).
+const SICHERHEIT: &[(&str, &str)] = &[
+    ("Content-Security-Policy", CSP),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("X-Frame-Options", "DENY"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+];
 
 /// Höchstens so viele Zeichen je Anfrage.
 pub const MAX_ZEICHEN: usize = 5000;
@@ -185,6 +198,8 @@ pub struct Setup {
     pub lan: bool,
     /// Pfadpräfix (normalisiert).
     pub base: String,
+    /// Verbindung zu Funkloch Sprache (ggf. ohne Adresse).
+    pub sprache: Sprache,
 }
 
 /// Alles, was zum Beantworten nötig ist.
@@ -207,6 +222,15 @@ pub struct App {
     lizenzen_html: String,
     theme_css: String,
     favicon: String,
+    sprache: Sprache,
+}
+
+/// Eine geprüfte Erkennung zum Weiterreichen an Funkloch Sprache.
+pub struct SttWeiter {
+    /// Neu gebaute Abfrage (`sprache=…&modell=…`).
+    pub abfrage: String,
+    /// Inhaltstyp der Aufnahme.
+    pub typ: String,
 }
 
 /// Belegter Auftragsplatz; gibt ihn beim Ende frei.
@@ -260,7 +284,13 @@ impl App {
             lizenzen_html,
             theme_css: theme_css(&theme),
             favicon: favicon(&theme.light, &theme.dark),
+            sprache: setup.sprache,
         }
+    }
+
+    /// Verbindung zu Funkloch Sprache.
+    pub fn sprache(&self) -> &Sprache {
+        &self.sprache
     }
 
     /// Richtungen, die im Zwischenspeicher bleiben dürfen.
@@ -326,17 +356,21 @@ impl App {
         }
     }
 
-    /// Prüft eine `POST`-Anfrage: eigener Kopf, JSON, gleiche Herkunft.
-    fn post_allowed(&self, headers: &dyn Headers) -> bool {
+    /// Prüft eine `POST`-Anfrage: eigener Kopf, JSON (bzw. bei `audio` ein
+    /// Audio-Typ), gleiche Herkunft.
+    fn post_allowed(&self, headers: &dyn Headers, audio: bool) -> bool {
         if headers.get(KOPF).as_deref() != Some("1") {
             return false;
         }
-        let json = headers.get("Content-Type").is_some_and(|c| {
-            c.trim()
+        let typ = headers.get("Content-Type").unwrap_or_default();
+        let typ_ok = if audio {
+            sprache::audio_typ(&typ).is_some()
+        } else {
+            typ.trim()
                 .to_ascii_lowercase()
                 .starts_with("application/json")
-        });
-        if !json {
+        };
+        if !typ_ok {
             return false;
         }
         if let Some(origin) = headers.get("Origin") {
@@ -373,12 +407,9 @@ impl App {
         true
     }
 
-    /// Beantwortet eine Anfrage.
-    pub fn route(&self, method: &str, url: &str, headers: &dyn Headers, body: &[u8]) -> Reply {
-        if !self.host_allowed(headers.get("Host").as_deref()) {
-            return Reply::text(403, &self.tr("fehler-host"));
-        }
-        let (path, _query) = url.split_once('?').unwrap_or((url, ""));
+    /// Pfad ohne Präfix und Abfrage.
+    fn pfad(&self, url: &str) -> (String, String) {
+        let (path, query) = url.split_once('?').unwrap_or((url, ""));
         let mut path = path.to_string();
         if self.base != "/" {
             if let Some(rest) = path.strip_prefix(self.base.as_str()) {
@@ -387,13 +418,160 @@ impl App {
                 path = "/".into();
             }
         }
+        (path, query.to_string())
+    }
+
+    /// Geht die Anfrage an die Erkennung (`POST /api/sprache/stt`)? Dann darf
+    /// der Körper groß sein, und die Antwort ist ein Strom ([`App::stt_pruefen`]).
+    pub fn ist_stt(&self, method: &str, url: &str) -> bool {
+        method == "POST" && self.pfad(url).0 == "/api/sprache/stt"
+    }
+
+    /// Prüft eine Erkennung (Host, Schutzköpfe, Abfrage, Größe), bevor sie an
+    /// Funkloch Sprache geht. `Err` ist die fertige Antwort.
+    pub fn stt_pruefen(
+        &self,
+        url: &str,
+        headers: &dyn Headers,
+        body: &[u8],
+    ) -> Result<SttWeiter, Reply> {
+        if !self.host_allowed(headers.get("Host").as_deref()) {
+            return Err(Reply::text(403, &self.tr("fehler-host")));
+        }
+        if !self.post_allowed(headers, true) {
+            return Err(Reply::text(403, "Anfrage abgelehnt"));
+        }
+        let (_, query) = self.pfad(url);
+        let abfrage =
+            sprache::stt_abfrage(&query).map_err(|d| self.fehler(400, "fehler-anfrage", d))?;
+        if body.is_empty() {
+            return Err(self.fehler(400, "fehler-audio-leer", ""));
+        }
+        if body.len() as u64 > sprache::MAX_AUDIO {
+            return Err(self.audio_zu_gross());
+        }
+        if !self.sprache.verbunden() {
+            return Err(self.sprache_fehler(&sprache::Fehler::NichtVerbunden));
+        }
+        let typ = sprache::audio_typ(&headers.get("Content-Type").unwrap_or_default())
+            .unwrap_or_else(|| "application/octet-stream".into());
+        Ok(SttWeiter { abfrage, typ })
+    }
+
+    /// 413 für zu große Aufnahmen.
+    pub fn audio_zu_gross(&self) -> Reply {
+        let max = (sprache::MAX_AUDIO / (1024 * 1024)).to_string();
+        Reply::json(
+            413,
+            &json!({
+                "fehler": self.tr_args("fehler-audio-gross", &[("max", max.as_str())]),
+                "schluessel": "fehler-audio-gross",
+            }),
+        )
+    }
+
+    /// Antwort, wenn Funkloch Sprache nicht hilft.
+    pub fn sprache_fehler(&self, f: &sprache::Fehler) -> Reply {
+        match f {
+            sprache::Fehler::NichtVerbunden => self.fehler(503, "fehler-sprache-fehlt", ""),
+            sprache::Fehler::NichtErreichbar(d) => self.fehler(502, "fehler-sprache-weg", d),
+            sprache::Fehler::Zeitlimit => self.fehler(504, "fehler-sprache-zeitlimit", ""),
+            sprache::Fehler::Antwort(d) => self.fehler(502, "fehler-sprache-antwort", d),
+            sprache::Fehler::Belegt => self
+                .fehler(503, "fehler-sprache-belegt", "")
+                .header("Retry-After", "3"),
+        }
+    }
+
+    /// Ereignis für den NDJSON-Strom, wenn Funkloch Sprache mittendrin ausfällt.
+    pub fn sprache_fehler_zeile(&self, f: &sprache::Fehler) -> Value {
+        let (key, detail) = match f {
+            sprache::Fehler::NichtVerbunden => ("fehler-sprache-fehlt", String::new()),
+            sprache::Fehler::NichtErreichbar(d) => ("fehler-sprache-weg", d.clone()),
+            sprache::Fehler::Zeitlimit => ("fehler-sprache-zeitlimit", String::new()),
+            sprache::Fehler::Antwort(d) => ("fehler-sprache-antwort", d.clone()),
+            sprache::Fehler::Belegt => ("fehler-sprache-belegt", String::new()),
+        };
+        json!({ "art": "fehler", "schluessel": key, "text": self.tr(key), "detail": detail })
+    }
+
+    /// `GET /api/sprache/faehigkeiten`: immer 200; `verbunden` sagt, ob
+    /// Funkloch Sprache antwortet, `grund` sonst warum nicht.
+    fn sprache_faehigkeiten(&self, fern: bool) -> Reply {
+        let v = match self.sprache.faehigkeiten(fern) {
+            Ok(f) => json!({ "verbunden": true, "fern": fern, "faehigkeiten": f }),
+            Err(f) => {
+                let grund = match &f {
+                    sprache::Fehler::NichtVerbunden => "fehlt",
+                    _ => "weg",
+                };
+                if grund == "weg" {
+                    eprintln!("funkloch-uebersetzer: Funkloch Sprache antwortet nicht: {f:?}");
+                }
+                json!({ "verbunden": false, "fern": fern, "grund": grund })
+            }
+        };
+        Reply::json(200, &v)
+    }
+
+    /// `POST /api/sprache/tts` → WAV von Funkloch Sprache.
+    fn sprache_tts(&self, body: &[u8]) -> Reply {
+        let anfrage = match sprache::tts_anfrage(body) {
+            Ok(a) => a,
+            Err((413, key, _)) => {
+                let max = sprache::MAX_ZEICHEN.to_string();
+                return Reply::json(
+                    413,
+                    &json!({
+                        "fehler": self.tr_args(key, &[("max", max.as_str())]),
+                        "schluessel": key,
+                    }),
+                );
+            }
+            Err((status, key, detail)) => return self.fehler(status, key, &detail),
+        };
+        match self.sprache.tts(&anfrage) {
+            Ok(a) => {
+                let mut r =
+                    Reply::bytes(a.status, a.typ, a.inhalt).header("Cache-Control", "no-store");
+                for (k, v) in a.koepfe {
+                    r = r.header(k, v);
+                }
+                r
+            }
+            Err(f) => self.sprache_fehler(&f),
+        }
+    }
+
+    /// Beantwortet eine Anfrage. `fern`: kommt nicht vom eigenen Rechner
+    /// (über die Freigabe oder aus dem Netz).
+    pub fn route(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &dyn Headers,
+        body: &[u8],
+        fern: bool,
+    ) -> Reply {
+        if !self.host_allowed(headers.get("Host").as_deref()) {
+            return Reply::text(403, &self.tr("fehler-host"));
+        }
+        let (path, _query) = self.pfad(url);
         if method == "POST" {
-            if !self.post_allowed(headers) {
+            if path == "/api/sprache/stt" {
+                // Normalerweise schon in `serve` als Strom behandelt.
+                return match self.stt_pruefen(url, headers, body) {
+                    Err(r) => r,
+                    Ok(_) => Reply::text(400, "Erkennung nur als Strom"),
+                };
+            }
+            if !self.post_allowed(headers, false) {
                 return Reply::text(403, "Anfrage abgelehnt");
             }
             return match path.as_str() {
                 "/api/uebersetzen" => self.uebersetzen(body),
                 "/api/abbrechen" => self.abbrechen(body),
+                "/api/sprache/tts" => self.sprache_tts(body),
                 _ => Reply::text(404, &self.tr("fehler-nicht-gefunden")),
             };
         }
@@ -418,6 +596,7 @@ impl App {
                 )
             }
             "/api/sprachen" => Reply::json(200, &self.sprachen),
+            "/api/sprache/faehigkeiten" => self.sprache_faehigkeiten(fern),
             "/theme.css" => Reply::bytes(
                 200,
                 "text/css; charset=utf-8",
@@ -429,6 +608,11 @@ impl App {
             "/static/app.js" => {
                 Reply::bytes(200, "text/javascript; charset=utf-8", APP_JS.as_bytes())
             }
+            "/static/ton.js" => Reply::bytes(
+                200,
+                "text/javascript; charset=utf-8",
+                funkloch_core::web::TON_JS.as_bytes(),
+            ),
             "/static/app.css" => Reply::bytes(200, "text/css; charset=utf-8", APP_CSS.as_bytes()),
             p => match p
                 .strip_prefix("/static/schriften/")
@@ -442,12 +626,10 @@ impl App {
 
     /// Ergänzt die Sicherheitskopfzeilen.
     pub fn finish(reply: Reply) -> Reply {
-        let mut r = reply
-            .header("Content-Security-Policy", CSP)
-            .header("X-Content-Type-Options", "nosniff")
-            .header("Referrer-Policy", "no-referrer")
-            .header("X-Frame-Options", "DENY")
-            .header("Cross-Origin-Resource-Policy", "same-origin");
+        let mut r = reply;
+        for (k, v) in SICHERHEIT {
+            r = r.header(k, *v);
+        }
         if !r.headers.iter().any(|(k, _)| *k == "Cache-Control") {
             r.headers.push(("Cache-Control", "no-cache".into()));
         }
@@ -756,40 +938,112 @@ impl Headers for TinyHeaders<'_> {
     }
 }
 
+fn antworten(req: tiny_http::Request, reply: Reply, head: bool) {
+    let reply = App::finish(reply);
+    let status = tiny_http::StatusCode(reply.status);
+    let len = reply.body.len();
+    let headers: Vec<tiny_http::Header> = reply
+        .headers
+        .iter()
+        .filter_map(|(k, v)| tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).ok())
+        .collect();
+    let body: &[u8] = if head { &[] } else { &reply.body };
+    let resp = tiny_http::Response::new(status, headers, body, Some(len), None)
+        .with_chunked_threshold(usize::MAX);
+    if let Err(e) = req.respond(resp) {
+        if e.kind() != std::io::ErrorKind::BrokenPipe
+            && e.kind() != std::io::ErrorKind::ConnectionReset
+        {
+            eprintln!("funkloch-uebersetzer: Antwort fehlgeschlagen: {e}");
+        }
+    }
+}
+
+/// Reicht eine Erkennung an Funkloch Sprache weiter und den NDJSON-Strom
+/// Zeile für Zeile zurück.
+fn stt_weiter(app: &App, req: tiny_http::Request, url: &str, body: &[u8], fern: bool) {
+    let auftrag = match app.stt_pruefen(url, &TinyHeaders(req.headers()), body) {
+        Ok(a) => a,
+        Err(r) => return antworten(req, r, false),
+    };
+    let mut req = Some(req);
+    let mut strom: Option<sprache::Strom<Box<dyn Write + Send>>> = None;
+    let ergebnis =
+        app.sprache().stt(
+            &auftrag.abfrage,
+            &auftrag.typ,
+            body,
+            fern,
+            &mut |zeile| match zeile {
+                None => {
+                    let Some(r) = req.take() else { return false };
+                    strom = Some(sprache::Strom::start(r.into_writer(), SICHERHEIT));
+                    true
+                }
+                Some(v) => strom.as_mut().is_some_and(|s| s.send(v)),
+            },
+        );
+    match (ergebnis, req, strom) {
+        (Ok(Some(a)), Some(req), _) => {
+            let mut r = Reply::bytes(a.status, a.typ, a.inhalt);
+            for (k, v) in a.koepfe {
+                r = r.header(k, v);
+            }
+            antworten(req, r, false);
+        }
+        (Err(f), Some(req), _) => antworten(req, app.sprache_fehler(&f), false),
+        (Err(f), None, Some(mut s)) => {
+            eprintln!("funkloch-uebersetzer: Erkennung abgebrochen: {f:?}");
+            s.send(&app.sprache_fehler_zeile(&f));
+            s.finish();
+        }
+        (_, _, Some(s)) => s.finish(),
+        (_, _, None) => {}
+    }
+}
+
 /// Beantwortet Anfragen, bis der Server beendet wird (`unblock`).
 pub fn serve(server: &tiny_http::Server, app: &App) {
     while let Ok(mut req) = server.recv() {
         let method = req.method().as_str().to_ascii_uppercase();
-        let mut body = Vec::new();
-        let mut zu_gross = false;
-        if method == "POST" {
-            let _ = req.as_reader().take(MAX_BODY + 1).read_to_end(&mut body);
-            zu_gross = body.len() as u64 > MAX_BODY;
-        }
         let url = req.url().to_string();
-        let reply = if zu_gross {
-            Reply::text(413, "Anfrage zu groß")
-        } else {
-            app.route(&method, &url, &TinyHeaders(req.headers()), &body)
-        };
-        let reply = App::finish(reply);
-        let status = tiny_http::StatusCode(reply.status);
-        let len = reply.body.len();
-        let headers: Vec<tiny_http::Header> = reply
-            .headers
-            .iter()
-            .filter_map(|(k, v)| tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).ok())
-            .collect();
-        let body: &[u8] = if method == "HEAD" { &[] } else { &reply.body };
-        let resp = tiny_http::Response::new(status, headers, body, Some(len), None)
-            .with_chunked_threshold(usize::MAX);
-        if let Err(e) = req.respond(resp) {
-            if e.kind() != std::io::ErrorKind::BrokenPipe
-                && e.kind() != std::io::ErrorKind::ConnectionReset
-            {
-                eprintln!("funkloch-uebersetzer: Antwort fehlgeschlagen: {e}");
+        // Über die Freigabe (X-Forwarded-Host) oder aus dem Netz?
+        let fern = TinyHeaders(req.headers()).get("X-Forwarded-Host").is_some()
+            || req.remote_addr().is_none_or(|a| !a.ip().is_loopback());
+        let stt = app.ist_stt(&method, &url);
+        let grenze = if stt { sprache::MAX_AUDIO } else { MAX_BODY };
+        let mut body = Vec::new();
+        if method == "POST" {
+            let zu_gross = |n: u64| n > grenze;
+            let antwort_zu_gross = || {
+                if stt {
+                    app.audio_zu_gross()
+                } else {
+                    Reply::text(413, "Anfrage zu groß")
+                }
+            };
+            if req.body_length().is_some_and(|n| zu_gross(n as u64)) {
+                antworten(req, antwort_zu_gross(), false);
+                continue;
+            }
+            match req.as_reader().take(grenze + 1).read_to_end(&mut body) {
+                Ok(_) if zu_gross(body.len() as u64) => {
+                    antworten(req, antwort_zu_gross(), false);
+                    continue;
+                }
+                Ok(_) => {}
+                Err(_) => {
+                    antworten(req, Reply::text(400, "Anfrage unvollständig"), false);
+                    continue;
+                }
             }
         }
+        if stt {
+            stt_weiter(app, req, &url, &body, fern);
+            continue;
+        }
+        let reply = app.route(&method, &url, &TinyHeaders(req.headers()), &body, fern);
+        antworten(req, reply, method == "HEAD");
     }
 }
 
@@ -816,6 +1070,7 @@ mod tests {
                 port: 4321,
                 lan,
                 base: "/uebersetzer/".into(),
+                sprache: Sprache::new(None),
             },
             &texts,
         )
@@ -839,25 +1094,25 @@ mod tests {
             ("Content-Type", "application/json"),
             ("Origin", "http://127.0.0.1:4321"),
         ];
-        assert!(a.post_allowed(&gut));
+        assert!(a.post_allowed(&gut, false));
         let ohne_kopf = [
             ("Host", "127.0.0.1:4321"),
             ("Content-Type", "application/json"),
         ];
-        assert!(!a.post_allowed(&ohne_kopf));
+        assert!(!a.post_allowed(&ohne_kopf, false));
         let formular = [
             ("Host", "127.0.0.1:4321"),
             (KOPF, "1"),
             ("Content-Type", "text/plain"),
         ];
-        assert!(!a.post_allowed(&formular));
+        assert!(!a.post_allowed(&formular, false));
         let fremd = [
             ("Host", "127.0.0.1:4321"),
             (KOPF, "1"),
             ("Content-Type", "application/json"),
             ("Origin", "http://evil.example"),
         ];
-        assert!(!a.post_allowed(&fremd));
+        assert!(!a.post_allowed(&fremd, false));
         // Hinter der Freigabe: Origin passt zu X-Forwarded-Host.
         let freigabe = [
             ("Host", "127.0.0.1:4321"),
@@ -866,16 +1121,16 @@ mod tests {
             ("Origin", "http://funkloch.local:8080"),
             ("X-Forwarded-Host", "funkloch.local:8080"),
         ];
-        assert!(a.post_allowed(&freigabe));
+        assert!(a.post_allowed(&freigabe, false));
         // … aber nicht, wenn das Modul selbst im Netz lauscht.
-        assert!(!app(true).post_allowed(&freigabe));
+        assert!(!app(true).post_allowed(&freigabe, false));
         let site = [
             ("Host", "127.0.0.1:4321"),
             (KOPF, "1"),
             ("Content-Type", "application/json"),
             ("Sec-Fetch-Site", "cross-site"),
         ];
-        assert!(!a.post_allowed(&site));
+        assert!(!a.post_allowed(&site, false));
     }
 
     #[test]
@@ -883,15 +1138,15 @@ mod tests {
         let a = app(false);
         let h = [("Host", "127.0.0.1:4321")];
         for p in ["/uebersetzer/", "/uebersetzer", "/", "/uebersetzer/health"] {
-            assert_eq!(a.route("GET", p, &h, b"").status, 200, "{p}");
+            assert_eq!(a.route("GET", p, &h, b"", false).status, 200, "{p}");
         }
-        let r = a.route("GET", "/uebersetzer/", &h, b"");
+        let r = a.route("GET", "/uebersetzer/", &h, b"", false);
         let s = String::from_utf8_lossy(&r.body);
         assert!(s.contains("<base href=\"/uebersetzer/\">"));
         assert!(s.contains("\"_sprachen\""));
-        assert_eq!(a.route("DELETE", "/", &h, b"").status, 405);
-        assert_eq!(a.route("GET", "/gibtsnicht", &h, b"").status, 404);
-        let r = App::finish(a.route("GET", "/", &h, b""));
+        assert_eq!(a.route("DELETE", "/", &h, b"", false).status, 405);
+        assert_eq!(a.route("GET", "/gibtsnicht", &h, b"", false).status, 404);
+        let r = App::finish(a.route("GET", "/", &h, b"", false));
         assert!(r
             .headers
             .iter()
@@ -906,7 +1161,10 @@ mod tests {
             (KOPF, "1"),
             ("Content-Type", "application/json"),
         ];
-        let post = |b: &str| a.route("POST", "/api/uebersetzen", &h, b.as_bytes()).status;
+        let post = |b: &str| {
+            a.route("POST", "/api/uebersetzen", &h, b.as_bytes(), false)
+                .status
+        };
         assert_eq!(post("kein json"), 400);
         assert_eq!(post("{\"von\":\"de\"}"), 400);
         assert_eq!(post("{\"von\":\"de\",\"nach\":\"en\",\"text\":\"x\"}"), 400);
@@ -920,8 +1178,14 @@ mod tests {
             400
         );
         assert_eq!(
-            a.route("POST", "/api/abbrechen", &h, b"{\"auftrag\":\"abc\"}")
-                .status,
+            a.route(
+                "POST",
+                "/api/abbrechen",
+                &h,
+                b"{\"auftrag\":\"abc\"}",
+                false
+            )
+            .status,
             200
         );
     }

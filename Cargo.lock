@@ -1614,6 +1614,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tiny_http",
+ "ureq 3.5.2",
  "windows-sys 0.61.2",
 ]
 

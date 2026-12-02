@@ -30,6 +30,8 @@ serde_json.workspace = true
 tiny_http.workspace = true
 ctrlc.workspace = true
 ruzstd.workspace = true
+# Nur für Funkloch Sprache über Loopback (http://127.0.0.1): ohne TLS, ohne gzip.
+ureq = { version = "3.5.2", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

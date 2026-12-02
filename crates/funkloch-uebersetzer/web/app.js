@@ -1,7 +1,8 @@
 // Funkloch Übersetzer – Oberfläche. Lädt nichts aus dem Internet; alle Adressen
 // sind relativ (<base href>). Die Übersetzung wird nur als Text (textContent)
 // angezeigt, nie als HTML. Nichts wird gespeichert; gemerkt werden nur die
-// gewählten Sprachen (localStorage).
+// gewählten Sprachen (localStorage). Diktieren/Vorlesen: Ton-Bausteine aus
+// static/ton.js (FunklochTon, mit Funkloch Sprache geteilt).
 'use strict';
 
 const T = JSON.parse(document.getElementById('texte').textContent);
@@ -91,7 +92,9 @@ function pruefeSprachen() {
   quelle.lang = vonWahl.value;
   merken.set('von', vonWahl.value);
   merken.set('nach', nachWahl.value);
+  if (vorleseLauf) { vorleser.stopp(); vorleseEnde(); }
   pruefeEingabe();
+  tonZustand();
 }
 
 function tauschen() {
@@ -132,6 +135,8 @@ function setzeErgebnis(text) {
   ergebnis = text;
   ziel.textContent = text;
   kopieren.disabled = !text;
+  if (vorleseLauf) { vorleser.stopp(); vorleseEnde(); }
+  tonZustand();
 }
 
 async function kopiere(text) {
@@ -235,9 +240,228 @@ function start() {
     if (q.get('quelle')) quelle.value = q.get('quelle');
   }
   pruefeSprachen();
+  ladeSprache();
   if (T._debug && q.get('los')) uebersetzen();
   else quelle.focus();
 }
+
+// ---------------------------------------------------------------------------
+// Diktieren und Vorlesen über Funkloch Sprache. Der Browser spricht nur mit dem
+// Übersetzer (api/sprache/…); der reicht an Funkloch Sprache weiter. Ohne
+// Funkloch Sprache sind die Knöpfe ausgegraut, und ein Hinweis sagt, warum.
+
+const Ton = window.FunklochTon;
+const diktieren = $('diktieren');
+const vorlesen = $('vorlesen');
+const diktatStatus = $('diktat-status');
+const vorleseStatus = $('vorlese-status');
+const uhr = $('uhr');
+let SP = null; // Antwort von api/sprache/faehigkeiten
+let aufnahme = null; // laufende Mikrofon-Aufnahme
+let diktatLaeuft = false; // Umwandeln/Hochladen/Erkennen
+let vorleseLauf = 0; // Nummer des laufenden Vorlesens (0 = keins)
+const vorleser = Ton.vorleser();
+
+function hinweis(id, text, warn) {
+  const h = $(id);
+  h.textContent = text || '';
+  h.hidden = !text;
+  h.classList.toggle('warn', !!warn);
+}
+
+async function ladeSprache() {
+  try {
+    const r = await fetch('api/sprache/faehigkeiten', { cache: 'no-store' });
+    SP = r.ok ? await r.json() : { verbunden: false, grund: 'weg' };
+  } catch (_) {
+    SP = { verbunden: false, grund: 'weg' };
+  }
+  tonZustand();
+}
+
+// Kann für die Sprache diktiert werden? → null oder Grund (Text)
+function diktatGrund() {
+  const se = SP.faehigkeiten.spracheingabe;
+  if (!se.programm) return T['ue-diktat-programm-fehlt'];
+  if (!se.bereit) return T['ue-diktat-kein-modell'];
+  if (!se.sprachen.some((s) => s.code === vonWahl.value)) return tx('ue-diktat-sprache', { sprache: namen.get(vonWahl.value) || vonWahl.value });
+  return null;
+}
+
+// Vorlesen in der Zielsprache? → {grund, warn, stimme}
+function vorleseZustand() {
+  const v = SP.faehigkeiten.vorlesen;
+  const code = nachWahl.value;
+  const name = namen.get(code) || code;
+  if (!v.eingebaut) return { grund: T['ue-vorlesen-nicht-eingebaut'] };
+  const s = v.sprachen.find((x) => x.code === code);
+  if (!s) return { grund: tx('ue-vorlesen-gibt-keine', { sprache: name }) };
+  if (s.status === 'nicht-verfuegbar') return { grund: s.grund || tx('ue-vorlesen-gibt-keine', { sprache: name }) };
+  if (s.status !== 'bereit' || !s.stimmen.length) return { grund: tx('ue-vorlesen-keine-stimme', { sprache: name }) };
+  const stimme = s.stimmen[0];
+  if (stimme.braucht_espeak && !v.espeak) return { grund: T['ue-vorlesen-espeak'] };
+  // Qualitätshinweis der Stimme (z. B. Arabisch „Beta“) übernehmen.
+  return { grund: null, warn: stimme.hinweis || '', stimme: stimme.stimme };
+}
+
+function tonZustand() {
+  if (!SP || !D.paare.length) return;
+  $('diktat-leiste').hidden = false;
+  $('vorlese-leiste').hidden = false;
+  if (!SP.verbunden) {
+    const text = (SP.grund === 'fehlt' ? T['ue-sprache-fehlt'] : T['ue-sprache-weg']) + (SP.fern ? ' ' + T['ue-sprache-fern'] : '');
+    hinweis('sprache-hinweis', text);
+    hinweis('diktat-hinweis', '');
+    hinweis('vorlese-hinweis', '');
+    diktieren.disabled = vorlesen.disabled = true;
+    diktieren.title = vorlesen.title = text;
+    return;
+  }
+  hinweis('sprache-hinweis', '');
+  const dg = diktatGrund();
+  diktieren.disabled = !aufnahme && (!!dg || !!laufend || diktatLaeuft);
+  diktieren.title = dg || (Ton.mikrofon() ? '' : T['ue-diktat-datei']);
+  hinweis('diktat-hinweis', dg);
+  const vz = vorleseZustand();
+  vorlesen.disabled = !vorleseLauf && (!!vz.grund || !ergebnis || !!laufend);
+  vorlesen.title = vz.grund || '';
+  hinweis('vorlese-hinweis', vz.grund || vz.warn, !vz.grund && !!vz.warn);
+}
+
+// ---- Diktieren
+
+async function diktatStarten() {
+  if (aufnahme) { aufnahme.stop(); return; }
+  if (diktieren.disabled || diktatLaeuft) return;
+  zeigeZustand(null);
+  if (!Ton.mikrofon()) { $('diktat-datei').click(); return; }
+  diktieren.disabled = true;
+  const se = SP.faehigkeiten.spracheingabe;
+  const rec = await Ton.aufnehmen({
+    maxSekunden: se.max_sekunden,
+    tick: (s) => { uhr.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
+    fehler: (k, meldung) => zeigeFehler(k === 'verweigert' ? T['ue-mikro-verweigert'] : T['ue-mikro-fehlt'], meldung),
+    fertig: (blob) => {
+      aufnahme = null;
+      diktieren.classList.remove('laeuft');
+      $('diktieren-text').textContent = T['ue-diktieren'];
+      uhr.hidden = true;
+      diktatStatus.textContent = '';
+      if (blob.size) diktat(blob);
+      else tonZustand();
+    },
+  });
+  diktieren.disabled = false;
+  if (!rec) { tonZustand(); return; }
+  aufnahme = rec;
+  uhr.hidden = false;
+  diktieren.classList.add('laeuft');
+  $('diktieren-text').textContent = T['ue-diktat-stopp'];
+  diktatStatus.textContent = T['ue-nimmt-auf'];
+}
+
+async function diktat(blob) {
+  const se = SP.faehigkeiten.spracheingabe;
+  diktatLaeuft = true;
+  tonZustand();
+  quelle.readOnly = true;
+  diktatStatus.textContent = T['ue-stt-umwandeln'];
+  let erkannt = null;
+  try {
+    const v = await Ton.vorbereiten(blob, se.max_sekunden);
+    if (v.zuLang) { zeigeFehler(tx('fehler-audio-lang', { min: Math.round(se.max_sekunden / 60) })); return; }
+    if (v.body.size > se.max_mb * 1024 * 1024) { zeigeFehler(tx('fehler-audio-gross', { max: se.max_mb })); return; }
+    diktatStatus.textContent = T['ue-stt-hochladen'];
+    const r = await fetch('api/sprache/stt?' + new URLSearchParams({ sprache: vonWahl.value }), {
+      method: 'POST',
+      headers: { 'Content-Type': v.typ, 'X-Funkloch-Uebersetzer': '1' },
+      body: v.body,
+    });
+    if (!r.ok) {
+      let j = null;
+      try { j = await r.json(); } catch (_) { /* kein JSON */ }
+      zeigeFehler((j && j.fehler) || T['fehler-anfrage'], (j && j.detail) || 'HTTP ' + r.status);
+      return;
+    }
+    let fertig = false;
+    await Ton.ndjson(r, (e) => {
+      if (e.art === 'status') diktatStatus.textContent = T['ue-stt-' + e.status] || '';
+      else if (e.art === 'fehler') { fertig = true; zeigeFehler(e.text || T['fehler-anfrage'], e.detail); }
+      else if (e.art === 'ergebnis') { fertig = true; erkannt = e; }
+    });
+    if (!fertig) zeigeFehler(T['fehler-sprache-antwort']);
+  } catch (e) {
+    zeigeFehler(T['fehler-netz'], String(e));
+  } finally {
+    diktatLaeuft = false;
+    quelle.readOnly = false;
+    diktatStatus.textContent = '';
+    tonZustand();
+  }
+  if (!erkannt) return;
+  if (erkannt.stille || !erkannt.text.trim()) { zeigeZustand([el('p', null, T['ue-stille'])], true); return; }
+  const text = erkannt.text.trim();
+  quelle.value = quelle.value.trim() ? quelle.value.replace(/\s+$/, '') + '\n' + text : text;
+  pruefeEingabe();
+  diktatStatus.textContent = tx('ue-erkannt', {
+    sekunden: erkannt.sekunden.toLocaleString('de-DE', { maximumFractionDigits: 1 }),
+    dauer: (erkannt.ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }),
+  });
+  await uebersetzen();
+}
+
+// ---- Vorlesen
+
+function vorleseEnde() {
+  vorleseLauf = 0;
+  vorlesen.classList.remove('laeuft');
+  $('vorlesen-text').textContent = T['ue-vorlesen'];
+  vorleseStatus.textContent = '';
+  tonZustand();
+}
+
+async function holeTon(text, sprache, stimme) {
+  const r = await post('api/sprache/tts', { text, sprache, stimme });
+  if (!r.ok) {
+    let j = null;
+    try { j = await r.json(); } catch (_) { /* kein JSON */ }
+    throw { text: (j && j.fehler) || T['fehler-anfrage'], detail: (j && j.detail) || 'HTTP ' + r.status };
+  }
+  return r.blob();
+}
+
+// Liest `text` in der Zielsprache vor; endet nach dem letzten Stück oder bei Stopp.
+async function vorlesenStarten(text) {
+  if (vorleseLauf) { vorleser.stopp(); vorleseEnde(); return; }
+  const vz = vorleseZustand();
+  if (vz.grund || !text.trim()) return;
+  const teile = Ton.stuecke(text);
+  if (!teile.length) return;
+  zeigeZustand(null);
+  const mein = vorleseLauf = Date.now();
+  vorlesen.classList.add('laeuft');
+  $('vorlesen-text').textContent = T['ue-vorlesen-stopp'];
+  vorlesen.disabled = false;
+  vorleseStatus.textContent = T['ue-bereitet-vor'];
+  const sprache = nachWahl.value;
+  try {
+    await vorleser.lesen(teile, (x) => holeTon(x, sprache, vz.stimme), (i, n) => {
+      if (vorleseLauf === mein) vorleseStatus.textContent = n > 1 ? tx('ue-liest-teil', { i: i + 1, n }) : T['ue-liest'];
+    });
+  } catch (e) {
+    if (vorleseLauf === mein) zeigeFehler(e.kennung === 'abspielen' ? T['fehler-abspielen'] : (e.text || T['fehler-netz']), e.detail || (e.message ? String(e.message) : ''));
+  } finally {
+    if (vorleseLauf === mein) vorleseEnde();
+  }
+}
+
+diktieren.addEventListener('click', diktatStarten);
+$('diktat-datei').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (f) diktat(f);
+});
+vorlesen.addEventListener('click', () => vorlesenStarten(ergebnis));
 
 senden.addEventListener('click', uebersetzen);
 abbrechen.addEventListener('click', stopp);

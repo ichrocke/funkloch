@@ -1,5 +1,7 @@
 # Routenplanung offline (Machbarkeit und Entwurf)
 
+> **Stand 2026-12-02: nicht weiterverfolgt.** Die Routenplanung wird nicht gebaut (Entscheidung des Projektinhabers), ebenso wenig Adresspakete je Bundesland. Dieses Dokument hält nur das Ergebnis des Machbarkeitstests fest.
+
 Stand 2026-12-02. Nur Untersuchung und Wegwerf-Prototyp, **kein Feature im Workspace**.
 Versuchsdateien liegen außerhalb des Repositorys (Scratchpad `…/scratchpad/routing/`).
 

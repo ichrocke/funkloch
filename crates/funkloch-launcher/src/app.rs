@@ -1,5 +1,6 @@
 //! Hauptfenster: Bibliothek, Katalog, Quellen und Einstellungen.
 
+mod aufraeumen;
 mod bereit;
 mod browse;
 mod helper;
@@ -211,6 +212,11 @@ enum Confirm {
         pfad: PathBuf,
         inhalt: Box<funkloch_core::sicherung::Zusammenfassung>,
     },
+    /// Gewählte Gruppen von „Aufräumen“ löschen.
+    Aufraeumen {
+        bytes: u64,
+        anzahl: usize,
+    },
 }
 
 /// Aktionen aus der Bibliothek, die nach dem Zeichnen ausgeführt werden.
@@ -325,6 +331,8 @@ pub struct FunklochApp {
     info_open: Option<(String, String)>,
     /// Bereitschafts-Check: zuletzt gemessene Werte.
     bereit: bereit::BereitState,
+    /// Aufräumen in den Einstellungen.
+    aufraeumen: aufraeumen::AufraeumenState,
     #[cfg(feature = "screenshot")]
     shot: Option<crate::shot::Shot>,
     #[cfg(feature = "screenshot")]
@@ -390,6 +398,7 @@ impl FunklochApp {
             browse: browse::BrowseState::default(),
             info_open: None,
             bereit: bereit::BereitState::default(),
+            aufraeumen: aufraeumen::AufraeumenState::default(),
             #[cfg(feature = "screenshot")]
             shot: None,
             #[cfg(feature = "screenshot")]
@@ -490,6 +499,7 @@ impl FunklochApp {
         };
         self.shot_stick(&state);
         self.shot_backup(&state);
+        self.shot_aufraeumen(&state);
         match state.as_str() {
             // Echt: Wiki und Karte starten, dann die Freigabe (ohne Rückfrage).
             "freigabe" => {
@@ -1844,6 +1854,7 @@ impl FunklochApp {
                 }
             });
         }
+        self.aufraeumen_settings(ui);
         style::card(ui, |ui| {
             style::section_label(ui, &self.loc.tr("settings-fonts-title"));
             ui.add(egui::Label::new(style::note(self.loc.tr("settings-fonts-hint"))).wrap());
@@ -2017,6 +2028,10 @@ impl FunklochApp {
                 Confirm::Restore { inhalt, .. } => {
                     ("backup-confirm-yes", self.backup_confirm_body(ui, inhalt))
                 }
+                Confirm::Aufraeumen { bytes, anzahl } => {
+                    self.aufraeumen_confirm_body(ui, *bytes, *anzahl);
+                    ("aufraeumen-confirm-yes", true)
+                }
             };
             ui.add_space(style::space(2.0));
             ui.horizontal(|ui| {
@@ -2041,6 +2056,7 @@ impl FunklochApp {
                     let ids: Vec<String> = inhalt.module.iter().map(|m| m.id.clone()).collect();
                     self.backup_restore(pfad, &ids);
                 }
+                Some(Confirm::Aufraeumen { .. }) => self.aufraeumen_starten(),
                 None => {}
             },
             Some(false) => self.confirm = None,
@@ -2138,6 +2154,7 @@ impl eframe::App for FunklochApp {
         self.poll_picker();
         self.poll_stick();
         self.poll_backup();
+        self.poll_aufraeumen();
         #[cfg(feature = "screenshot")]
         self.shot_stage();
         if self.runner.any_active() {

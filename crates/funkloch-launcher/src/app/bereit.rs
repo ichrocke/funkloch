@@ -28,6 +28,7 @@ pub(super) struct BereitState {
 #[derive(Clone, Default)]
 struct Messung {
     frei: Option<u64>,
+    frei_machbar: u64,
     reste: u64,
     unvollstaendig: Vec<String>,
     katalog_geladen: Option<u64>,
@@ -55,6 +56,13 @@ const GRUPPEN: [(&str, &[Punkt]); 3] = [
     ),
 ];
 
+impl BereitState {
+    /// Beim nächsten Zeichnen neu messen (z. B. nach dem Aufräumen).
+    pub(super) fn vergessen(&mut self) {
+        self.messung = None;
+    }
+}
+
 impl FunklochApp {
     fn bereit_messen(&mut self, now: f64) -> Messung {
         if let Some((t, m)) = &self.bereit.messung {
@@ -62,9 +70,11 @@ impl FunklochApp {
                 return m.clone();
             }
         }
+        let frei_machbar = self.aufraeumen_frei_machbar(now);
         let m = match &self.installer {
             Some(i) => Messung {
                 frei: available_space(i.data().root()),
+                frei_machbar,
                 reste: i.download_part_size() + i.split_temp_size(),
                 unvollstaendig: bereitschaft::unvollstaendig(i.data(), &self.state),
                 katalog_geladen: bereitschaft::katalog_geladen_um(i.data()),
@@ -96,6 +106,7 @@ impl FunklochApp {
             jetzt: now_unix(),
             frei: m.frei,
             reste: m.reste,
+            frei_machbar: m.frei_machbar,
             paket_groessen,
             katalog_geladen: m.katalog_geladen,
             launcher_update: self.update.as_ref().map(|u| u.version.clone()),
@@ -215,6 +226,7 @@ impl FunklochApp {
                 }
                 Ziel::Bibliothek => self.view = View::Library,
                 Ziel::Einstellungen => self.view = View::Settings,
+                Ziel::Aufraeumen => self.aufraeumen_oeffnen(),
             }
         }
     }
@@ -237,6 +249,7 @@ impl FunklochApp {
                 Ziel::Katalog(_) => "bereit-ziel-katalog",
                 Ziel::Bibliothek => "bereit-ziel-bibliothek",
                 Ziel::Einstellungen => "bereit-ziel-einstellungen",
+                Ziel::Aufraeumen => "bereit-ziel-aufraeumen",
             })
         });
         style::row(

@@ -1500,6 +1500,7 @@ impl FunklochApp {
             );
         }
         ui.add_space(style::space(2.0));
+        self.aufraeumen_hinweis(ui);
         // Steht der Speicher schon im Kopf, nicht noch einmal in der Suchzeile.
         let note = match free_text {
             _ if bar_shown => String::new(),

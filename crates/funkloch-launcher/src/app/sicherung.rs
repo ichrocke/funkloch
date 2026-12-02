@@ -56,6 +56,13 @@ pub(super) struct SicherungState {
     letzte: Option<PathBuf>,
 }
 
+impl SicherungState {
+    /// Läuft gerade Sichern, Prüfen oder Wiederherstellen?
+    pub(super) fn beschaeftigt(&self) -> bool {
+        self.job.is_some()
+    }
+}
+
 impl FunklochApp {
     /// Abschnitt „Eigene Daten“ der Einstellungen.
     pub(super) fn backup_settings(&mut self, ui: &mut egui::Ui) {

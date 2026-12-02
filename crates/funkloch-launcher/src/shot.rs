@@ -4,7 +4,7 @@
 //! [--suche <text>] [--aufklappen|--zuklappen] [--info <kennung>]
 //! [--groesse BxH] [--programm <modul-id>|alle|weitere] [--gruppe <name>] [--zustand bestaetigen|laden|meldung|fehler|fehler-mehrere|fehler-offen|laden-meldung|laden-fehler|update|modul|freigabe|freigabe-erklaerung|helfer|fat32|
 //! stick-auswahl|stick-laeuft|stick-fertig|stick-gefunden|ueberfluessig|
-//! sicherung-wiederherstellen|sicherung-gesichert]`
+//! sicherung-wiederherstellen|sicherung-gesichert|aufraeumen|aufraeumen-offen|aufraeumen-fragen|aufraeumen-fertig]`
 //!
 //! Rendert einige Bilder, holt das Bild über `ViewportCommand::Screenshot`,
 //! speichert es und beendet das Programm. Das PNG schreiben wir selbst

@@ -53,6 +53,13 @@ pub(super) struct StickState {
     found_dismissed: bool,
 }
 
+impl StickState {
+    /// Wird gerade ein Stick geschrieben?
+    pub(super) fn beschaeftigt(&self) -> bool {
+        self.job.is_some()
+    }
+}
+
 struct Checked {
     plan: Plan,
     /// Prüfung des Ziels (nur mit gewähltem Ordner).

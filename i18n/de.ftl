@@ -312,6 +312,7 @@ bereit-punkt-ohne-internet = Ohne Internet startbar
 bereit-ziel-katalog = Im Katalog zeigen
 bereit-ziel-bibliothek = Zur Bibliothek
 bereit-ziel-einstellungen = Zu den Einstellungen
+bereit-ziel-aufraeumen = Aufräumen
 bereit-wiki-fehlt = Funkloch Wiki ist nicht installiert. Installiere es und dazu ein Wikipedia-Paket.
 bereit-wiki-ohne-paket = Funkloch Wiki ist da, aber noch kein Inhalt zum Nachschlagen. Installiere ein Wikipedia-Paket.
 bereit-wiki-nur-probe = Nur die Probe „{ $name }“ ist da. Sie reicht zum Ausprobieren, nicht für den Ernstfall – installiere ein größeres Paket.
@@ -349,6 +350,7 @@ bereit-speicher-ok = Noch frei: { $frei }.
 bereit-speicher-wenig = Nur noch { $frei } frei. Für große Pakete reicht das nicht – entferne in der Bibliothek, was du nicht brauchst.
 bereit-speicher-unbekannt = Wie viel Platz frei ist, ließ sich nicht ermitteln.
 bereit-speicher-reste = Angefangene Downloads und Zwischendateien belegen { $groesse }. Ein neuer Versuch macht dort weiter; sonst räumt Funkloch sie nach einiger Zeit selbst weg.
+bereit-speicher-aufraeumen = Alte Versionen und Reste belegen { $groesse }, die du frei machen kannst (Einstellungen → Aufräumen).
 bereit-katalog-fehlt = Es ist kein Katalog geladen – ob es Neues gibt, ist unbekannt. Mit Internet: in den Einstellungen nach Updates suchen.
 bereit-katalog-da = Der Katalog ist geladen.
 bereit-katalog-stand = { $tage ->
@@ -447,6 +449,51 @@ settings-privacy = Funkloch lädt dabei nur den Katalog. Es werden keine Daten �
 settings-storage-title = Speicherort
 settings-storage-path = Deine Daten liegen hier: { $path }
 settings-storage-parts = Angefangene Downloads: { $size } – werden nach 30 Tagen ohne Fortsetzen gelöscht.
+aufraeumen-title = Aufräumen
+aufraeumen-text = Nach Updates und abgebrochenen Downloads bleibt manchmal etwas liegen. Hier siehst du, was gefahrlos weg kann. Was gerade benutzt wird, deine eigenen Daten und deine Sicherungen bleiben immer.
+aufraeumen-leer = Nichts aufzuräumen.
+aufraeumen-gruppe-alte-versionen = Alte Versionen
+aufraeumen-gruppe-alte-versionen-text = Ältere Versionen von Programmen und Inhalten, die schon durch eine neuere ersetzt sind.
+aufraeumen-gruppe-reste = Reste
+aufraeumen-gruppe-reste-text = Angefangene Downloads und Zwischendateien, die seit mindestens einem Tag liegen.
+aufraeumen-gruppe-zwischenspeicher = Zwischenspeicher
+aufraeumen-gruppe-zwischenspeicher-text = Baut sich beim nächsten Start von selbst neu auf (das dauert dann etwas länger).
+aufraeumen-gruppe-unbekannt = Unbekannte Ordner
+aufraeumen-gruppe-unbekannt-text = Gehören zu nichts Installiertem – vielleicht von Hand abgelegt. Erst nachsehen.
+aufraeumen-posten = { $count ->
+    [one] Einen Eintrag zeigen
+   *[other] { $count } Einträge zeigen
+}
+aufraeumen-version = { $name } { $version }
+aufraeumen-cache = Zwischenspeicher von { $name }
+aufraeumen-grund-alt = Installiert ist Version { $version }.
+aufraeumen-grund-download = Angefangener Download; danach lädt ein neuer Versuch von vorn.
+aufraeumen-grund-stick = Zwischendatei vom Schreiben auf einen Stick.
+aufraeumen-grund-installation = Rest einer abgebrochenen Installation.
+aufraeumen-grund-wiederherstellen = Rest eines abgebrochenen Wiederherstellens (Kopie aus der Sicherung).
+aufraeumen-grund-cache = Ortsverzeichnis für die Suche in der Karte.
+aufraeumen-grund-unbekannt = Gehört zu keinem installierten Programm oder Inhalt.
+aufraeumen-grund-unbekannt-version = Keine installierte Version (vielleicht von Hand abgelegt).
+aufraeumen-grund-link = Verknüpfung – nur sie wird entfernt, nicht ihr Ziel.
+aufraeumen-summe = Gewählt: { $size } werden frei.
+aufraeumen-los = Aufräumen …
+aufraeumen-laeuft = Wird aufgeräumt …
+aufraeumen-gesperrt = Gerade läuft ein Download, eine Sicherung oder das Schreiben auf einen Stick. Danach kannst du aufräumen.
+aufraeumen-sicherungen = Ältere Sicherungen im Datenordner (Ordner „sicherungen“) belegen { $size }. Sie werden hier nicht gelöscht.
+aufraeumen-fertig = { $size } frei gemacht.
+aufraeumen-uebersprungen = { $count ->
+    [one] Ein Eintrag hatte sich inzwischen geändert und wurde nicht angefasst.
+   *[other] { $count } Einträge hatten sich inzwischen geändert und wurden nicht angefasst.
+}
+aufraeumen-fehler = Ließ sich nicht (ganz) löschen: { $name }. Vielleicht ist es gerade in Benutzung – später noch einmal versuchen.
+aufraeumen-confirm-title = Jetzt aufräumen?
+aufraeumen-confirm-text = { $count ->
+    [one] Ein Eintrag mit { $size } wird von diesem Gerät gelöscht.
+   *[other] { $count } Einträge mit zusammen { $size } werden von diesem Gerät gelöscht.
+} Das lässt sich nicht rückgängig machen.
+aufraeumen-confirm-yes = Ja, aufräumen
+aufraeumen-hinweis = { $size } lassen sich frei machen (alte Versionen und Reste).
+aufraeumen-hinweis-los = Aufräumen
 backup-title = Eigene Daten
 backup-text = Sichert, was du selbst angelegt hast – Notizen, Vorsorge-Listen, eigene Orte der Karte, Aushänge am Brett – und deine Einstellungen in eine ZIP-Datei. Programme und Inhalte (Wikipedia, Karten, Sprachmodelle) gehören nicht dazu, die lädst du einfach neu.
 backup-plain = Die Sicherung ist nicht verschlüsselt: Wer die Datei hat, kann alles darin lesen. Der Zugangscode der Freigabe kommt nicht hinein.

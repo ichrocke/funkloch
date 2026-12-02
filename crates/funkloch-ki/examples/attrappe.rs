@@ -18,6 +18,8 @@
 //!
 //! Die Antwort hängt von der Frage ab: enthält sie „lang“, kommen 200 Token
 //! im Abstand von 20 ms; enthält sie „html“, kommt Text mit HTML-Zeichen.
+//! Mit der Übersetzungsanweisung als Systemnachricht steht diese als Zeile
+//! `system …` im Protokoll, und die Antwort beginnt mit „Übersetzt: “.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -147,13 +149,31 @@ fn handle(mut s: TcpStream, ready: bool, mode: &str) -> std::io::Result<()> {
         return reply(&mut s, "404 Not Found", "{}");
     }
     let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
-    let question = v["messages"]
+    let mut question = v["messages"]
         .as_array()
         .and_then(|m| m.last())
         .and_then(|m| m["content"].as_str())
         .unwrap_or("")
         .to_string();
+    if let Some((_, rest)) = question.split_once("Text:\n\"\"\"\n") {
+        // Übersetzungsanfrage: der Text steht zwischen den Markierungen.
+        question = rest
+            .rsplit_once("\n\"\"\"\n\nTranslate")
+            .map_or(rest, |(t, _)| t)
+            .to_string();
+    }
     log("anfrage");
+    let system = v["messages"]
+        .as_array()
+        .and_then(|m| m.first())
+        .filter(|m| m["role"] == "system")
+        .and_then(|m| m["content"].as_str())
+        .unwrap_or("")
+        .to_string();
+    let translating = system.contains("translation engine");
+    if translating {
+        log(&format!("system {}", system.replace('\n', " | ")));
+    }
     log(&format!(
         "nachrichten {}",
         v["messages"].as_array().map_or(0, Vec::len)
@@ -167,10 +187,17 @@ fn handle(mut s: TcpStream, ready: bool, mode: &str) -> std::io::Result<()> {
             "&amp;".into(),
         ]
     } else {
-        format!("Antwort auf: {question}")
-            .split_inclusive(' ')
-            .map(str::to_string)
-            .collect()
+        format!(
+            "{}{question}",
+            if translating {
+                "Übersetzt: "
+            } else {
+                "Antwort auf: "
+            }
+        )
+        .split_inclusive(' ')
+        .map(str::to_string)
+        .collect()
     };
     let delay = if question.contains("lang") { 20 } else { 5 };
     write!(

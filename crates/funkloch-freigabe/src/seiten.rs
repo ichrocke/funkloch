@@ -112,6 +112,7 @@ fn dienst_symbol(pfad: &str) -> &'static str {
         "vorsorge" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 9h18v11H3z M3 9l3-5h12l3 5 M10 13h4\"/></svg>",
         "ki" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16v11H10l-6 4z M8 9h8 M8 12h5\"/></svg>",
         "uebersetzer" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 5h9 M7.5 3v2 M5 5c1 4 4 7 7 8 M10 5c-1 4-4 7-6 8 M12 21l4.5-10 4.5 10 M13.5 18h6\"/></svg>",
+        "sprache" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 3.5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M6 11a6 6 0 0 0 12 0 M12 17v3.5 M9 20.5h6 M3.5 8a5 5 0 0 0 0 6 M20.5 8a5 5 0 0 1 0 6\"/></svg>",
         _ => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 5h14v14H5z\"/></svg>",
     }
 }
@@ -406,6 +407,7 @@ mod tests {
             "vorsorge",
             "ki",
             "uebersetzer",
+            "sprache",
         ] {
             assert_ne!(dienst_symbol(pfad), quadrat, "{pfad}");
         }

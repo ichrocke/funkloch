@@ -1,4 +1,4 @@
-//! Strich-Symbole des Designs „Topografie“ (Wiki, Karte, KI, Notizen, Brett, Vorsorge, Übersetzer, Freigabe,
+//! Strich-Symbole des Designs „Topografie“ (Wiki, Karte, KI, Notizen, Brett, Vorsorge, Übersetzer, Sprache, Freigabe,
 //! Bibliothek, Katalog, Bereitschaft, Stick, Einstellungen, Suche, Logo).
 //!
 //! Die Symbole stehen als SVG-Pfade (wie in der Designvorlage) im Code. Ein
@@ -39,6 +39,9 @@ pub const VORSORGE: Icon = icon("M3 9h18v11H3z M3 9l3-5h12l3 5 M10 13h4");
 /// gleicher Pfad im Kopf der Übersetzer-Seite und auf der Freigabe-Startseite).
 pub const UEBERSETZER: Icon =
     icon("M3 5h9 M7.5 3v2 M5 5c1 4 4 7 7 8 M10 5c-1 4-4 7-6 8 M12 21l4.5-10 4.5 10 M13.5 18h6");
+/// Sprache: Mikrofon (Kapsel, Bügel, Fuß) zwischen Schallwellen für Spracheingabe und Vorlesen
+/// (gleicher Pfad auf der Freigabe-Startseite).
+pub const SPRACHE: Icon = icon("M9 3.5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M6 11a6 6 0 0 0 12 0 M12 17v3.5 M9 20.5h6 M3.5 8a5 5 0 0 0 0 6 M20.5 8a5 5 0 0 1 0 6");
 pub const FREIGABE: Icon = icon("M3 10a13 13 0 0 1 18 0 M6.5 13.5a8 8 0 0 1 11 0 M12 18h.01");
 pub const BIBLIOTHEK: Icon = icon("M4 4h5v16H4z M10 4h5v16h-5z M16.5 6l3.5-1 3 14-3.5 1z");
 pub const KATALOG: Icon = icon("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z");
@@ -74,6 +77,7 @@ pub fn for_module(id: &str) -> Icon {
         "funkloch-brett" => BRETT,
         "funkloch-vorsorge" => VORSORGE,
         "funkloch-uebersetzer" => UEBERSETZER,
+        "funkloch-sprache" => SPRACHE,
         "funkloch-freigabe" => FREIGABE,
         _ => KATALOG,
     }
@@ -339,6 +343,7 @@ mod tests {
             BRETT,
             VORSORGE,
             UEBERSETZER,
+            SPRACHE,
             FREIGABE,
             BIBLIOTHEK,
             KATALOG,

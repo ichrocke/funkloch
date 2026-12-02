@@ -1,0 +1,33 @@
+{
+  "_hinweis": "Stimmen für Funkloch Sprache (docs/sprache.md, Abschnitt „Modul“, Stimmen-Paket). Eingaben aus rhasspy/piper-voices mit fester Revision und SHA-256; stimme-umwandeln.py prüft sie und erzeugt daraus die vier Paketdateien. Felder: sprache = Funkloch-Sprachcode wie beim Übersetzer; name = Anzeigename; lizenz = SPDX-Ausdruck des Ergebnisses (rhasspy/piper-voices steht unter MIT, dazu die Kette der Trainingsdaten aus der MODEL_CARD); nennung = Text, den Modul und Katalog zeigen müssen.",
+  "revision": "670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05",
+  "basis": "https://huggingface.co/rhasspy/piper-voices/resolve",
+  "stimmen": [
+    {
+      "stimme": "de_DE-kerstin-medium",
+      "pfad": "de/de_DE/kerstin/medium",
+      "sprache": "de",
+      "name": "Kerstin",
+      "lizenz": "MIT AND CC-BY-4.0",
+      "nennung": "Stimme „Kerstin“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "c56d70475fb99248a20e60dafbcd107475e60d7e01deec18ba65201d288d015d",
+        "json": "cf620f4fa16400f7e49d16b08fda3979d50f12d245870c0657e3b2e7ebf05081",
+        "model_card": "839e83403012b52b1507510f28da2e782654b25d618aa99cabae5ae1a5e1a3b3"
+      }
+    },
+    {
+      "stimme": "en_US-ljspeech-medium",
+      "pfad": "en/en_US/ljspeech/medium",
+      "sprache": "en",
+      "name": "LJ Speech",
+      "lizenz": "MIT",
+      "nennung": "Stimme „LJ Speech“ (Piper, rhasspy/piper-voices): Datensatz LJ Speech (gemeinfrei), von Grund auf trainiert. Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
+        "json": "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860",
+        "model_card": "fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d"
+      }
+    }
+  ]
+}

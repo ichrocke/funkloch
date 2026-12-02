@@ -1705,13 +1705,35 @@ impl FunklochApp {
         let total = lib.items.iter().filter(|it| it.module == m.id).count();
         if total == 0 {
             if !m.needs_packs || m.accepts_packs.is_empty() {
-                ui.add(
-                    egui::Label::new(style::note(
-                        self.loc
-                            .tr_args("browse-no-packs-library", &[("name", Arg::from(&name))]),
-                    ))
-                    .wrap(),
-                );
+                // Programme wie Übersetzer und Sprache melden `accepts_packs = []`, haben
+                // aber eigene Pakete im Katalog (Feld `module`): dorthin weisen.
+                let offered: usize = lib
+                    .data
+                    .group_totals
+                    .iter()
+                    .filter(|((module, _), _)| *module == m.id)
+                    .map(|(_, n)| *n)
+                    .sum();
+                if offered == 0 {
+                    ui.add(
+                        egui::Label::new(style::note(
+                            self.loc
+                                .tr_args("browse-no-packs-library", &[("name", Arg::from(&name))]),
+                        ))
+                        .wrap(),
+                    );
+                } else {
+                    ui.add(
+                        egui::Label::new(style::note(self.loc.tr_args(
+                            "browse-packs-in-catalog",
+                            &[("name", Arg::from(&name)), ("count", Arg::from(offered))],
+                        )))
+                        .wrap(),
+                    );
+                    if ui.link(self.loc.tr("browse-show-in-catalog")).clicked() {
+                        acts.catalog_pick = Some(m.id.clone());
+                    }
+                }
             } else {
                 ui.add(
                     egui::Label::new(style::note(

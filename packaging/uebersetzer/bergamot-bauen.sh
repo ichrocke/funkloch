@@ -132,7 +132,7 @@ echo "Baue bergamot-worker mit $jobs Prozessen"
 weiter=()
 # Ninja (Windows): bei Fehlern weiterbauen, damit ein CI-Lauf alle Fehler zeigt
 if [ "$plattform" = windows-x86_64 ]; then weiter=(-- -k 0); fi
-cmake --build "$bau" --target bergamot-worker --parallel "$jobs" "${weiter[@]}"
+cmake --build "$bau" --target bergamot-worker --parallel "$jobs" ${weiter[@]+"${weiter[@]}"}
 
 programm="$(find "$bau" -name "bergamot-worker$exe" -type f | head -n 1)"
 test -n "$programm"

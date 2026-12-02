@@ -14,6 +14,8 @@ import sys
 import time
 
 programm, modelle = sys.argv[1], sys.argv[2]
+# Windows-Konsole ist sonst cp1252 (Emoji in der Ausgabe → Absturz)
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 fehler = []
 
 

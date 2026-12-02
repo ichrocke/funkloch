@@ -720,7 +720,7 @@ jobs:
           . packaging/sprache/pins.sh
           py=python3; "$py" -c 'import sys' 2>/dev/null || py=python
           D="$(pwd)/target/sprache/dl"
-          read -r url soll < <("$py" -c 'import json; e = json.load(open("packaging/sprache/erkennung.json")); m = [m for m in e["modelle"] if m["stufe"] == "klein"][0]; print(e["basis"] + "/" + e["revision"] + "/" + m["datei"], m["sha256"])')
+          read -r url soll < <("$py" -c 'import json; e = json.load(open("packaging/sprache/erkennung.json")); m = [m for m in e["modelle"] if m["stufe"] == "klein"][0]; print(e["basis"] + "/" + e["revision"] + "/" + m["datei"], m["sha256"])' | tr -d '\r')
           modell="$D/${url##*/}"
           laden "$url" "$modell" "$soll"
           pruefen() { # <archiv>

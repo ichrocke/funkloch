@@ -1,0 +1,20 @@
+# Winziges Testprogramm für den Bau von Funkloch Sprache (packaging/sprache/).
+# Bewusst NICHT Teil des Rust-Workspaces: prüft nur, dass die gepinnten
+# statischen sherpa-onnx-Bibliotheken mit dem Crate sherpa-onnx-sys linken und
+# aus Phonemen eine WAV erzeugen. Bauen nur mit gesetztem SHERPA_ONNX_LIB_DIR
+# (sherpa-holen.sh) und --locked, sonst lädt build.rs ungeprüft nach.
+[package]
+name = "sprache-selbsttest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[dependencies]
+sherpa-onnx-sys = { version = "=2.0.3", default-features = false, features = ["static"] }
+
+# Eigener Workspace, damit Cargo nicht den Funkloch-Workspace darüber benutzt.
+[workspace]
+
+[profile.release]
+strip = true

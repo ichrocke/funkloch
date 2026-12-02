@@ -1,0 +1,33 @@
+diff --git a/examples/server/server.cpp b/examples/server/server.cpp
+index 9ef0205..54e78ef 100644
+--- a/examples/server/server.cpp
++++ b/examples/server/server.cpp
+@@ -253,7 +253,11 @@ bool whisper_params_parse(int argc, char ** argv, whisper_params & params, serve
+         else if (                   arg == "--public")          { sparams.public_path = argv[++i]; }
+         else if (                   arg == "--request-path")    { sparams.request_path = argv[++i]; }
+         else if (                   arg == "--inference-path")  { sparams.inference_path = argv[++i]; }
+-        else if (                   arg == "--convert")         { sparams.ffmpeg_converter     = true; }
++        else if (                   arg == "--convert")         {
++            // Funkloch: kein Aufruf externer Programme (ffmpeg über system()).
++            fprintf(stderr, "error: --convert ist in diesem Bau abgeschaltet\n");
++            exit(1);
++        }
+         else if (                   arg == "--tmp-dir")         { sparams.tmp_dir     = argv[++i]; }
+ 
+         // Voice Activity Detection (VAD)
+@@ -1184,6 +1188,15 @@ int main(int argc, char ** argv) {
+         }
+     });
+     svr->Post(sparams.request_path + "/load", [&](const Request &req, Response &res){
++        // Funkloch: Modellwechsel über HTTP abgeschaltet. Der Pfad käme vom
++        // Aufrufer, und eine unbrauchbare Datei beendet den Server (exit).
++        // Funkloch startet für ein anderes Modell einen neuen Prozess.
++        if (true) {
++            (void) req;
++            res.status = 403;
++            res.set_content("{\"error\":\"/load ist in diesem Bau abgeschaltet\"}", "application/json");
++            return;
++        }
+         std::lock_guard<std::mutex> lock(whisper_mutex);
+         state.store(SERVER_STATE_LOADING_MODEL);
+         if (!req.has_file("model"))

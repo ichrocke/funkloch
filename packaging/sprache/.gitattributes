@@ -1,0 +1,3 @@
+# Patches und Testaudio unverändert lassen (Windows-Runner: core.autocrlf)
+*.patch -text
+*.wav binary

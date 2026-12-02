@@ -1,0 +1,14 @@
+probe-de.wav – Testaufnahme für den Selbsttest der Spracheingabe
+===============================================================
+
+Inhalt (gesprochen): „Guten Morgen. Der Wasserspeicher im Keller reicht für drei Tage.“
+Format: WAV, 16 kHz, mono, 16 bit, 3,1 s, 104 054 Byte.
+
+Selbst erzeugt (2026-12-02) mit Funkloch-Mitteln: Text -> eSpeak NG 1.53.0
+(Phoneme) -> sherpa-onnx 2.0.3 mit der Piper-Stimme de_DE thorsten medium aus
+rhasspy/piper-voices (Datensatz Thorsten-Voice, CC0; Ausgangsmodell rdh, CC0),
+danach auf 16 kHz heruntergerechnet. Keine fremde Aufnahme, keine Person.
+Weitergabe frei (CC0, wie die Stimme).
+
+Erwartung im Selbsttest (Whisper tiny q5_1): Text enthält „Morgen“ und „Keller“.
+Gemessen auf dem Mac: „Guten Morgen, der Wasserspeicher in Keller reicht für Deitage.“

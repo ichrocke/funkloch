@@ -516,6 +516,12 @@ mod tests {
                     b"HTTP/1.1 503 X\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"
                 };
                 s.write_all(antwort).unwrap();
+                // Sauber schließen: erst die eigene Richtung beenden, dann den Rest der Anfrage
+                // abholen. Schließt die Attrappe mit ungelesenen Daten, bricht Windows die
+                // Verbindung ab (10053), bevor der Klient die Antwort gelesen hat.
+                let _ = s.shutdown(std::net::Shutdown::Write);
+                let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+                while matches!(s.read(&mut buf), Ok(n) if n > 0) {}
             }
         });
         let a = http(port, "GET", "/", None, b"", Duration::from_secs(5)).unwrap();

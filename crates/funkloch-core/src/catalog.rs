@@ -160,9 +160,27 @@ pub struct FileRef {
     pub size: u64,
 }
 
+/// Fragment, das den Dateinamen auf der Platte festlegt: `…/abc.zst#datei=<name>`.
+///
+/// Für Dateien aus fremden Speichern, deren Adresse keinen brauchbaren Namen
+/// trägt (Mozilla-Übersetzungsmodelle liegen als `<uuid>.zst`). Das Fragment
+/// geht nie an den Server (siehe `net`). Launcher bis 0.3.7 kennen es nicht und
+/// nehmen den letzten Pfadteil.
+pub const FILE_NAME_FRAGMENT: &str = "datei=";
+
 impl FileRef {
-    /// Dateiname (letzter Pfadteil der Adresse, ohne `?…`/`#…`), geprüft.
+    /// Dateiname, geprüft: der Wert aus `#datei=<name>` (prozentkodiert erlaubt),
+    /// sonst der letzte Pfadteil der Adresse (ohne `?…`/`#…`).
     pub fn file_name(&self) -> Result<String> {
+        if let Some(name) = self
+            .url
+            .split_once('#')
+            .and_then(|(_, frag)| frag.strip_prefix(FILE_NAME_FRAGMENT))
+        {
+            let decoded = percent_decode(name);
+            validate_file_name(&decoded)?;
+            return Ok(decoded);
+        }
         let without_query = self
             .url
             .split(['?', '#'])
@@ -563,6 +581,35 @@ mod tests {
             ..f
         };
         assert!(enc.file_name().is_err());
+    }
+
+    #[test]
+    fn file_name_from_fragment() {
+        let f = |url: &str| FileRef {
+            url: url.into(),
+            sha256: "0".repeat(64),
+            size: 1,
+        };
+        // Übersetzer-Modelle: Name aus dem Fragment, nicht aus der UUID.
+        let m = f("https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/87ba9213-f69e-4e31-9251-aa2e297d1f26.zst#datei=de-en.lex.50.50.deen.s2t.bin.zst");
+        assert_eq!(m.file_name().unwrap(), "de-en.lex.50.50.deen.s2t.bin.zst");
+        assert_eq!(
+            f("a/x.zst#datei=en-zh-Hans.model%2Eenzh.bin.zst")
+                .file_name()
+                .unwrap(),
+            "en-zh-Hans.model.enzh.bin.zst"
+        );
+        // Andere Fragmente ändern nichts (Archive dürfen `#…` tragen).
+        assert_eq!(f("m/x.zip#abc").file_name().unwrap(), "x.zip");
+        // Pfade im Fragment sind so verboten wie in der Adresse.
+        for bad in [
+            "a/x.zst#datei=../x",
+            "a/x.zst#datei=a%2Fb",
+            "a/x.zst#datei=",
+            "a/x.zst#datei=.versteckt",
+        ] {
+            assert!(f(bad).file_name().is_err(), "{bad}");
+        }
     }
 
     #[test]

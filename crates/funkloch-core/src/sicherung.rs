@@ -72,8 +72,12 @@ pub const MAX_BYTES: u64 = 16 << 30;
 const MAX_KOPF: u64 = 1 << 20;
 
 /// Zwischenspeicher, die nicht in die Sicherung gehören (Modul, Ordner darin):
-/// Das Orts- und Straßenverzeichnis der Karte baut sich aus dem Kartenpaket neu.
-pub const AUSGELASSEN: &[(&str, &str)] = &[("funkloch-karte", "orte")];
+/// Das Orts- und Straßenverzeichnis der Karte baut sich aus dem Kartenpaket neu,
+/// die entpackten Sprachmodelle des Übersetzers aus seinen Sprachpaketen.
+pub const AUSGELASSEN: &[(&str, &str)] = &[
+    ("funkloch-karte", "orte"),
+    ("funkloch-uebersetzer", "modelle"),
+];
 
 /// Kopfdatei `funkloch-sicherung.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

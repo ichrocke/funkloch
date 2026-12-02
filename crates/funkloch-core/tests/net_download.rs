@@ -248,6 +248,39 @@ fn download_ok_and_wrong_hash() {
 }
 
 #[test]
+fn file_name_fragment_is_not_sent() {
+    let srv = Server::start();
+    let data = payload(1000);
+    srv.set(
+        "/m.zst",
+        Route {
+            body: data.clone(),
+            ..Default::default()
+        },
+    );
+    let tmp = tempfile::tempdir().unwrap();
+    let part = tmp.path().join("m.part");
+    let u = srv.url("/m.zst#datei=de-en.model.deen.intgemm.alphas.bin.zst");
+    let expected = file_ref(&u, &data);
+    assert_eq!(
+        expected.file_name().unwrap(),
+        "de-en.model.deen.intgemm.alphas.bin.zst"
+    );
+    net()
+        .download(&url(&u), &expected, "m", &part, &mut NoProgress)
+        .unwrap();
+    assert_eq!(std::fs::read(&part).unwrap(), data);
+    let paths: Vec<String> = srv
+        .log
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(p, _)| p.clone())
+        .collect();
+    assert_eq!(paths, ["/m.zst"]);
+}
+
+#[test]
 fn too_large_is_rejected() {
     let srv = Server::start();
     let data = payload(10_000);

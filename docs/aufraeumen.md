@@ -30,7 +30,7 @@ Update entfernt die alte Version schon heute. Was dabei liegen bleibt, findet
 |---|---|---|
 | Alte Versionen | `modules/<id>/<version>`, `packs/<id>/<version>` eines installierten Programms/Pakets mit einer **älteren** Version als in `state.json` | an |
 | Reste | alles in `downloads/` und Entpack-Ordner `moduldaten-neu-*` eines abgebrochenen Wiederherstellens – nur, wenn sich darin seit mindestens **einem Tag** nichts geändert hat (jüngste Änderung irgendwo darunter) | an |
-| Zwischenspeicher | `moduldaten/funkloch-karte/orte/` (Orts- und Straßenverzeichnis, baut sich neu; Liste `sicherung::AUSGELASSEN`) | aus |
+| Zwischenspeicher | `moduldaten/funkloch-karte/orte/` (Orts- und Straßenverzeichnis, baut sich neu), `moduldaten/funkloch-uebersetzer/modelle/` (entpackte Sprachmodelle, entstehen beim nächsten Übersetzen neu); Liste `sicherung::AUSGELASSEN` | aus |
 | Unbekannte Ordner | Einträge in `modules/`/`packs/`, die `state.json` nicht kennt, und Versionen, die **neuer** als die eingetragene sind (so sieht eine gerade laufende Installation aus) | aus |
 
 Jede Gruppe zeigt ihre Größe, lässt sich an- und abhaken und aufklappen

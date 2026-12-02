@@ -249,6 +249,12 @@ Unbekannte IDs in `contains` werden übergangen, Selbst- und Kreisbezüge machen
 Katalog ungültig. Gröbere Karten „enthalten“ genauere nicht (dafür `group_note`).
 Ältere Launcher ignorieren die Felder (der Parser lehnt unbekannte Felder nicht ab).
 
+**Dateiname aus dem Fragment (ab Launcher 0.3.8):** Eine Datei wird unter dem letzten
+Pfadteil ihrer Adresse abgelegt (`packs/<id>/<version>/<name>`). Trägt die Adresse keinen
+brauchbaren Namen (fremder Speicher, z. B. Mozillas `<uuid>.zst`), legt ein Fragment
+`#datei=<name>` ihn fest; es geht nicht an den Server. Ältere Launcher nehmen den
+Pfadteil. Genutzt von den Sprachpaketen des Übersetzers (`docs/uebersetzer.md`, „Modul“).
+
 Bitte dazu ein **JSON-Schema** (`catalog/schema.json`) und Tests anlegen, die das Beispiel validieren.
 Lizenz- und Namensnennungsangaben werden im Launcher und in den Modulen angezeigt (Pflicht bei CC BY-SA, CC BY-NC-SA und ODbL).
 

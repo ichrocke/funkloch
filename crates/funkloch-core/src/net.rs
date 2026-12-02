@@ -146,7 +146,11 @@ impl Net {
 
     fn get(&self, url: &Url, range_from: Option<u64>) -> Result<ureq::http::Response<ureq::Body>> {
         self.check_url(url)?;
-        let mut req = self.agent.get(url.as_str());
+        // Ein Fragment (z. B. `#datei=…`, siehe `catalog::FILE_NAME_FRAGMENT`) gehört
+        // nicht in die Anfrage.
+        let mut ohne_fragment = url.clone();
+        ohne_fragment.set_fragment(None);
+        let mut req = self.agent.get(ohne_fragment.as_str());
         if let Some(from) = range_from {
             req = req.header("Range", format!("bytes={from}-"));
         }

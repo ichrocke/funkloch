@@ -15,7 +15,8 @@
 //!   [`MIN_ALTER`] nichts geändert hat (so bleibt alles, was gerade entsteht).
 //! - **Zwischenspeicher** ([`Gruppe::Zwischenspeicher`]): Ordner, die ein
 //!   Programm selbst neu baut ([`crate::sicherung::AUSGELASSEN`], heute das
-//!   Orts- und Straßenverzeichnis der Karte). Standardmäßig nicht gewählt.
+//!   Orts- und Straßenverzeichnis der Karte und die entpackten Sprachmodelle
+//!   des Übersetzers). Standardmäßig nicht gewählt.
 //! - **Unbekannt** ([`Gruppe::Unbekannt`]): Einträge in `modules/` und
 //!   `packs/`, die `state.json` nicht kennt, und Versionen, die *neuer* als die
 //!   eingetragene sind (so sieht eine gerade laufende Installation aus).

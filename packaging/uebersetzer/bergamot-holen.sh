@@ -63,6 +63,13 @@ fi
 
 rm -rf "$ziel/git" "$ziel/inference" "$ziel/LICENSE" "$ziel/.stempel"
 git_dir="$ziel/git"
+# Kein automatisches Aufräumen im Hintergrund: Nach einem Fetch startet git sonst
+# "gc --auto"/"maintenance" als abgelösten Prozess, der noch in .git schreibt, während
+# unten schon gelöscht wird ("rm: … Directory not empty", so im Release-Lauf v0.4.0 zweimal).
+export GIT_CONFIG_COUNT=3
+export GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0
+export GIT_CONFIG_KEY_1=maintenance.auto GIT_CONFIG_VALUE_1=false
+export GIT_CONFIG_KEY_2=gc.autoDetach GIT_CONFIG_VALUE_2=false
 git init -q "$git_dir"
 cd "$git_dir"
 git remote add origin "$TRANSLATIONS_REPO"
@@ -90,6 +97,11 @@ test "$(git -C "$ruy/third_party/cpuinfo" rev-parse HEAD)" = "$CPUINFO_COMMIT"
 # selbst "git submodule update --init --recursive" auf und holt alles nach.
 cd "$ziel"
 tar -C "$git_dir" --exclude=.git -cf - inference LICENSE | tar -xf -
+# Zur Sicherheit mit Wiederholung löschen.
+for versuch in 1 2 3 4 5; do
+  rm -rf "$git_dir" 2>/dev/null && break
+  sleep 2
+done
 rm -rf "$git_dir"
 
 # PCRE2 dorthin, wo ssplit es sucht (dann lädt CMake nichts selbst)

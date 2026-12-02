@@ -114,6 +114,40 @@ karte-messen-summe = Gesamt: { $entfernung }
 karte-messen-ein-punkt = Erster Punkt gesetzt. Tippe auf den nächsten.
 karte-messen-nord = Die Richtung ist rechtweisend: 0° ist geografisch Nord. Ein Magnetkompass zeigt nach magnetisch Nord und weicht je nach Ort und Jahr davon ab (Missweisung). Die Entfernung ist die kürzeste Linie über die Erdoberfläche (Luftlinie), nicht der Weg.
 
+## Eigene Orte (gespeichert im Datenordner)
+
+karte-eigene = Eigene Orte
+karte-eigene-leer = Noch keine eigenen Orte. Tippe auf die Karte und wähle „Als eigenen Ort speichern“.
+karte-eigene-speichern-als = Als eigenen Ort speichern
+karte-eigene-name = Name
+karte-eigene-notiz = Notiz (freiwillig)
+karte-eigene-speichern = Speichern
+karte-eigene-abbrechen = Abbrechen
+karte-eigene-aendern = Ändern
+karte-eigene-entfernen = Entfernen
+karte-eigene-entfernen-frage = „{ $name }“ wirklich entfernen?
+karte-eigene-gespeichert = Gespeichert.
+karte-eigene-entfernt = Entfernt.
+karte-eigene-export = Als GPX herunterladen
+karte-eigene-import = GPX-Datei übernehmen …
+karte-eigene-importiert = { $neu } übernommen, { $weg } übersprungen (schon vorhanden oder ungültig).
+karte-eigene-nur-lesen-hinweis = Hier kannst du eigene Orte nur ansehen. Ändern geht am Rechner, auf dem Funkloch läuft, oder mit dem Zugangscode der Freigabe.
+karte-eigene-hinweis = Gespeichert als { $datei } im Datenordner der Karte. Wasserstellen, Treffpunkte und Sammelpunkte trägst du selbst ein – die Karte kennt keine offiziellen Sammelpunkte.
+# Zusatz in der Trefferliste
+karte-art-eigen = Eigener Ort
+# Fehlermeldungen
+karte-eigene-kaputt = Die Datei { $datei } im Datenordner lässt sich nicht lesen. Sie bleibt unverändert; Speichern ist gesperrt, bis sie repariert oder entfernt ist.
+karte-eigene-nur-lesen = Über das Heimnetz ohne Zugangscode kannst du nichts ändern.
+karte-eigene-sicherheit = Abgelehnt: Die Anfrage kam nicht von dieser Seite oder die Seite ist veraltet. Lade die Seite neu.
+karte-eigene-kein-ordner = Eigene Orte gehen nur mit Datenordner (im Launcher immer vorhanden).
+karte-eigene-gpx-zu-gross = Die Datei ist zu groß (höchstens 1 MB).
+karte-eigene-zu-viele = Zu viele Orte (höchstens 2000).
+karte-eigene-gpx-ungueltig = Das ist keine lesbare GPX-Datei.
+karte-eigene-anfrage = Ungültige Anfrage.
+karte-eigene-name-fehlt = Bitte gib einen Namen ein.
+karte-eigene-nicht-gefunden = Diesen Ort gibt es nicht mehr. Lade die Seite neu.
+karte-eigene-schreibfehler = Speichern ging nicht (Datenordner voll oder schreibgeschützt?).
+
 ## Namensnennung (Pflicht, immer sichtbar)
 
 karte-osm = © OpenStreetMap-Mitwirkende

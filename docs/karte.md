@@ -605,6 +605,51 @@ und löscht die Linie. `?messen=lat,lon;lat,lon` öffnet eine Messung mit diesen
   Cambridge→Paris (404 279 m bei R = 6371 km, 156,2°, zurück 337,9°), Sonderfälle
   (Datumsgrenze, Gegenpunkt, Himmelsrichtungen).
 
+## Eigene Orte (seit 0.2.3, `src/eigene_orte.rs`)
+
+Punkte mit Name (höchstens 80 Zeichen) und Notiz (höchstens 500 Zeichen), z. B.
+Treffpunkt, Wasserstelle, Lager. Anlegen über die Tafel „Punkt“ („Als eigenen Ort
+speichern“), Liste über den Knopf mit der Stecknadel (Springen, Ändern, Entfernen),
+Anzeige als Punkte mit Namen auf der Karte, in der Suche vorn (Art `eigen`, höchstens
+fünf). Offizielle Sammelpunkte kennt die Karte nicht; dafür sind die eigenen Orte da.
+
+- **Ablage:** `<daten>/eigene-orte.geojson` – eine GeoJSON-FeatureCollection, eingerückt,
+  je Ort `properties` mit `id`, `name`, `notiz`; von Hand änderbar (Einträge ohne `id`
+  bekommen eine). Gespeichert wird sofort und atomar (Temp-Datei, dann Umbenennen).
+  Lässt sich die Datei nicht lesen (kein JSON, Punkt ohne Koordinate oder Namen), bleibt
+  sie **unverändert**, die Oberfläche meldet es und Speichern ist gesperrt (409).
+  Ohne `--daten` gibt es keine eigenen Orte (Knopf ausgeblendet).
+- **Schnittstelle:** `GET /api/eigene-orte` → `{"verfuegbar","schreiben","orte":[…]}`
+  (ggf. `kaputt`); `GET /api/eigene-orte.gpx` (Download); `POST /api/eigene-orte` mit
+  JSON `{"aktion":"neu"|"aendern"|"entfernen", …}`; `POST /api/eigene-orte/gpx` mit
+  der GPX-Datei als Inhalt.
+- **Schutz der Schreibwege** (wie Funkloch Notizen): `Host`-Prüfung wie bisher;
+  `Origin` muss zu `Host` bzw. `X-Forwarded-Host` passen (ohne `Origin`:
+  `Sec-Fetch-Site` same-origin); dazu das Sitzungs-Token aus der Seite im Kopf
+  `X-Funkloch-Token` (eigener Kopf: fremde Seiten bräuchten dafür eine CORS-Freigabe,
+  die es nicht gibt). Die Seite schickt POST mit `referrerPolicy: same-origin`, sonst
+  käme wegen `Referrer-Policy: no-referrer` `Origin: null`. JSON nur mit
+  `Content-Type: application/json` (415 sonst). Anfrage-Inhalt höchstens 1 MiB + 64 KiB
+  (413). Kopf `X-Funkloch-Nur-Lesen: 1` der Freigabe → alle Schreibwege 403, Liste mit
+  `schreiben: false`, Bedienelemente zum Ändern ausgeblendet.
+- **Freigabe:** `[freigabe] schreibt = true` (vorher `false`). Folge: Über das Heimnetz
+  ohne Zugangscode lässt die Freigabe nur GET/HEAD/OPTIONS durch – die Karte selbst
+  braucht sonst kein POST, Kartenbild, Suche, Koordinaten und Messen gehen weiter;
+  eigene Orte sind dort nur lesbar. Die Startseite der Freigabe kennzeichnet die Karte
+  dann wie Notizen als „ohne Code nur lesen“.
+- **GPX:** Export als GPX 1.1 mit `wpt`, `name`, `desc` (maskiert). Import: höchstens
+  1 MiB und 2000 Wegpunkte; einfacher eigener Leser ohne XML-Bibliothek – nur `<wpt
+  lat lon>` mit `<name>` und `<desc>` (ersatzweise `<cmt>`), Routen/Spuren werden
+  übergangen. Dateien mit `<!DOCTYPE` oder `<!ENTITY` werden abgelehnt (keine externen
+  Entitäten, kein „Billion Laughs“); nur die fünf XML-Entitäten und Zeichenreferenzen
+  werden ersetzt, eingebettete Tags fallen weg. Gleicher Name an gleicher Stelle wird
+  beim Import übersprungen.
+- **Fremde Eingaben:** Steuer- und Richtungszeichen fallen weg, Längen begrenzt; die
+  Oberfläche setzt Namen und Notizen nur als Text (`textContent`, Kartenbeschriftung).
+- **Tests:** `eigene_orte::tests` (Datei, kaputte Datei, GPX hin und zurück, fremde und
+  bösartige GPX) und `tests/eigene_orte.rs` (echtes Programm: Token, Herkunft, Nur-Lesen,
+  415/413/409/404, Import, Export).
+
 
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt
 

@@ -10,6 +10,7 @@ use funkloch_core::theme::{self, Palette, Theme};
 use serde_json::json;
 
 use crate::assets::{self, Asset};
+use crate::eigene_orte::{self, EigeneOrte};
 use crate::hausnummern::{self, AdressTreffer, Adressbestand, Zeile};
 use crate::koordinaten;
 use crate::messen;
@@ -34,6 +35,28 @@ base-uri 'self'; form-action 'none'; frame-ancestors 'none'";
 pub const VERSION: &str = funkloch_core::programm_version!("FUNKLOCH_KARTE_VERSION_OVERRIDE");
 
 const EMPTY_PBF: &[u8] = b"";
+
+/// Kopf, mit dem die Freigabe meldet: andere Geräte, ohne Zugangscode nur lesen.
+pub const NUR_LESEN_KOPF: &str = "X-Funkloch-Nur-Lesen";
+
+/// Größter angenommener Anfrage-Inhalt (GPX-Import plus Luft).
+pub const MAX_KOERPER: usize = eigene_orte::MAX_GPX + 64 * 1024;
+
+/// Zufälliges Sitzungs-Token (48 Hex-Zeichen).
+fn neues_token() -> String {
+    let mut b = [0u8; 24];
+    getrandom::fill(&mut b).expect("Zufallszahlen des Betriebssystems");
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// Vergleich ohne frühen Abbruch (Token).
+fn gleich(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
+}
 
 const INDEX_TEMPLATE: &str = include_str!("../web/index.html");
 const LIZENZEN_TEMPLATE: &str = include_str!("../web/lizenzen.html");
@@ -61,6 +84,10 @@ pub struct App {
     pub strassen: Strassen,
     /// Adresspakete für die Hausnummernsuche (im Hintergrund geöffnet).
     pub adressen: Adressbestand,
+    /// Eigene Orte (im Datenordner; ohne Ordner nicht verfügbar).
+    pub eigene: EigeneOrte,
+    /// Sitzungs-Token für schreibende Anfragen (steht in der Seite).
+    token: String,
     /// Bezeichnungen der Ortsarten (Reihenfolge wie [`Kind::ALL`]).
     kind_labels: Vec<String>,
     /// Vorlagen „{$art} bei {$ort}“ und „{$art} von {$ort}“.
@@ -82,6 +109,8 @@ pub struct App {
     /// Koordinaten: Zusatz in der Trefferliste je Form (Dezimal, GMS, UTM, MGRS)
     /// und Hinweis für Polargebiete.
     koord_texte: [String; 5],
+    /// Eigene Orte: Meldungen (siehe `App::new`).
+    eigene_texte: Vec<String>,
 }
 
 /// So viele Plätze in der Trefferliste bleiben für Straßen frei, wenn es
@@ -125,6 +154,11 @@ impl Reply {
             "application/json",
             serde_json::to_vec(v).expect("JSON"),
         )
+    }
+
+    fn with_status(mut self, status: u16) -> Self {
+        self.status = status;
+        self
     }
 
     fn header(mut self, name: &'static str, value: impl Into<String>) -> Self {
@@ -201,7 +235,10 @@ impl App {
         let texte_json = serde_json::to_string(&texts.json())
             .expect("JSON")
             .replace('<', "\\u003c");
-        let index_html = fill(INDEX_TEMPLATE, texts, base).replace("{{texte}}", &texte_json);
+        let token = neues_token();
+        let index_html = fill(INDEX_TEMPLATE, texts, base)
+            .replace("{{texte}}", &texte_json)
+            .replace("{{token}}", &token);
         let lizenzen_html = lizenzen(texts, base, &packs);
         let theme_css = theme_css(&theme);
         let favicon = favicon(&theme.light, &theme.dark);
@@ -210,6 +247,8 @@ impl App {
             orte: Orte::default(),
             strassen: Strassen::default(),
             adressen: Adressbestand::default(),
+            eigene: EigeneOrte::oeffnen(None),
+            token,
             kind_labels,
             near_template: texts.tr("karte-ort-bei"),
             part_template: texts.tr("karte-ort-von"),
@@ -227,6 +266,23 @@ impl App {
                 texts.tr("lizenzen-adressen-text"),
                 texts.tr("lizenzen-adressen-angabe"),
             ],
+            eigene_texte: [
+                "karte-eigene-kaputt",
+                "karte-eigene-nur-lesen",
+                "karte-eigene-sicherheit",
+                "karte-eigene-kein-ordner",
+                "karte-eigene-gpx-zu-gross",
+                "karte-eigene-zu-viele",
+                "karte-eigene-gpx-ungueltig",
+                "karte-eigene-anfrage",
+                "karte-eigene-name-fehlt",
+                "karte-eigene-nicht-gefunden",
+                "karte-eigene-schreibfehler",
+                "karte-art-eigen",
+            ]
+            .iter()
+            .map(|k| texts.tr(k))
+            .collect(),
             koord_texte: [
                 texts.tr("karte-koord-form-dezimal"),
                 texts.tr("karte-koord-form-gms"),
@@ -287,7 +343,18 @@ impl App {
 
     /// Beantwortet eine Anfrage.
     pub fn handle(&self, method: &str, url: &str, headers: &dyn Headers) -> Reply {
-        let reply = self.route(method, url, headers);
+        self.handle_body(method, url, headers, &[])
+    }
+
+    /// Beantwortet eine Anfrage mit Inhalt (POST).
+    pub fn handle_body(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &dyn Headers,
+        body: &[u8],
+    ) -> Reply {
+        let reply = self.route(method, url, headers, body);
         let mut reply = reply
             .header("Content-Security-Policy", CSP)
             .header("X-Content-Type-Options", "nosniff")
@@ -300,12 +367,9 @@ impl App {
         reply
     }
 
-    fn route(&self, method: &str, url: &str, headers: &dyn Headers) -> Reply {
+    fn route(&self, method: &str, url: &str, headers: &dyn Headers, body: &[u8]) -> Reply {
         if !self.host_allowed(headers.get("Host").as_deref()) {
             return Reply::text(403, "Host nicht erlaubt / host not allowed\n".into());
-        }
-        if method != "GET" && method != "HEAD" {
-            return Reply::text(405, "Nur GET und HEAD\n".into()).header("Allow", "GET, HEAD");
         }
         let path = url.split(['?', '#']).next().unwrap_or("/");
         let Some(mut path) = percent_decode(path) else {
@@ -320,6 +384,13 @@ impl App {
             } else if path == self.base.trim_end_matches('/') {
                 path = "/".into();
             }
+        }
+        if method == "POST" {
+            return self.schreiben(&path, headers, body);
+        }
+        if method != "GET" && method != "HEAD" {
+            return Reply::text(405, "Nur GET, HEAD und POST\n".into())
+                .header("Allow", "GET, HEAD, POST");
         }
         match path.as_str() {
             "/" | "/index.html" => Reply::bytes(
@@ -346,6 +417,8 @@ impl App {
             "/api/orte" => self.search(url, false),
             "/api/koordinaten" => self.koordinaten(url),
             "/api/messen" => messen_antwort(url),
+            "/api/eigene-orte" => self.eigene_liste(headers),
+            "/api/eigene-orte.gpx" => self.eigene_gpx(),
             "/theme.css" => Reply::bytes(
                 200,
                 "text/css; charset=utf-8",
@@ -582,6 +655,23 @@ impl App {
             strassen::Status::Building => "aufbau",
             strassen::Status::Partial => "teilweise",
         };
+        // Eigene Orte stehen vorn (höchstens fünf), der Rest wie bisher.
+        let eigene = self.eigene.suchen(&q, 5);
+        let eigen_url = |o: &eigene_orte::Ort| {
+            format!(
+                "{}?ziel={:.5},{:.5}#16/{:.5}/{:.5}",
+                self.base, o.lat, o.lon, o.lat, o.lon
+            )
+        };
+        let eigen_zusatz = |o: &eigene_orte::Ort| {
+            let art = &self.eigene_texte[11];
+            if o.notiz.is_empty() {
+                art.clone()
+            } else {
+                let n: String = o.notiz.chars().take(60).collect();
+                format!("{art} · {}", n.replace('\n', " "))
+            }
+        };
         let body = if unified {
             let v: Vec<serde_json::Value> = zeilen
                 .iter()
@@ -603,6 +693,14 @@ impl App {
                     }),
                 })
                 .collect();
+            let mut v: Vec<serde_json::Value> = eigene
+                .iter()
+                .map(
+                    |o| json!({ "title": o.name, "snippet": eigen_zusatz(o), "url": eigen_url(o) }),
+                )
+                .chain(v)
+                .collect();
+            v.truncate(limit);
             json!(v)
         } else {
             let r5 = |x: f64| (x * 1e5).round() / 1e5;
@@ -652,9 +750,185 @@ impl App {
                     }
                 })
                 .collect();
+            let mut v: Vec<serde_json::Value> = eigene
+                .iter()
+                .map(|o| {
+                    json!({
+                        "art": "eigen",
+                        "id": o.id,
+                        "name": o.name,
+                        "zusatz": eigen_zusatz(o),
+                        "lat": o.lat,
+                        "lon": o.lon,
+                        "zoom": 16,
+                        "url": eigen_url(o),
+                    })
+                })
+                .chain(v)
+                .collect();
+            v.truncate(limit);
             json!({ "bereit": true, "strassen": ready, "treffer": v })
         };
         Reply::json(&body).header("Cache-Control", "no-store")
+    }
+
+    /// Nur lesen? Die Freigabe setzt den Kopf bei schreibenden Modulen ohne
+    /// Zugangscode für andere Geräte (sie verwirft ihn vom Browser). Auf Loopback
+    /// kann ihn jeder setzen – er sperrt nur, das ist kein Risiko.
+    fn nur_lesen(headers: &dyn Headers) -> bool {
+        headers.get(NUR_LESEN_KOPF).is_some_and(|v| v.trim() == "1")
+    }
+
+    /// Kommt eine schreibende Anfrage von dieser Seite? `Origin` gegen `Host`
+    /// bzw. `X-Forwarded-Host` (Freigabe); ohne `Origin` muss `Sec-Fetch-Site`
+    /// (falls vorhanden) „same-origin“ sein. Wie in Funkloch Notizen.
+    fn herkunft_ok(headers: &dyn Headers) -> bool {
+        if let Some(origin) = headers.get("Origin") {
+            let origin = origin.trim();
+            let passt = |h: &str| {
+                let h = h.trim();
+                !h.is_empty()
+                    && (origin.eq_ignore_ascii_case(&format!("http://{h}"))
+                        || origin.eq_ignore_ascii_case(&format!("https://{h}")))
+            };
+            let host = headers.get("Host");
+            let weiter = headers
+                .get("X-Forwarded-Host")
+                .map(|v| v.split(',').next().unwrap_or("").to_string());
+            return host.as_deref().is_some_and(passt) || weiter.as_deref().is_some_and(passt);
+        }
+        match headers.get("Sec-Fetch-Site") {
+            Some(s) => matches!(s.trim(), "same-origin" | "none"),
+            None => true,
+        }
+    }
+
+    /// `GET /api/eigene-orte`: alle eigenen Orte und ob hier geschrieben werden darf.
+    fn eigene_liste(&self, headers: &dyn Headers) -> Reply {
+        let (orte, kaputt) = self.eigene.alle();
+        let v: Vec<serde_json::Value> = orte
+            .iter()
+            .map(|o| json!({ "id": o.id, "name": o.name, "notiz": o.notiz, "lat": o.lat, "lon": o.lon }))
+            .collect();
+        let mut body = json!({
+            "verfuegbar": self.eigene.verfuegbar(),
+            "schreiben": self.eigene.verfuegbar() && kaputt.is_none() && !Self::nur_lesen(headers),
+            "orte": v,
+        });
+        if kaputt.is_some() {
+            body["kaputt"] = self.eigene_texte[0]
+                .replace("{$datei}", eigene_orte::DATEI)
+                .into();
+        }
+        Reply::json(&body).header("Cache-Control", "no-store")
+    }
+
+    /// `GET /api/eigene-orte.gpx`: Export als Download.
+    fn eigene_gpx(&self) -> Reply {
+        let (orte, _) = self.eigene.alle();
+        Reply::bytes(
+            200,
+            "application/gpx+xml; charset=utf-8",
+            eigene_orte::gpx(&orte).into_bytes(),
+        )
+        .header(
+            "Content-Disposition",
+            "attachment; filename=\"eigene-orte.gpx\"",
+        )
+        .header("Cache-Control", "no-store")
+    }
+
+    /// Schreibende Anfragen (nur eigene Orte). Schutz: Nur-Lesen-Kopf der
+    /// Freigabe → 403; `Origin`/`Sec-Fetch-Site` und Sitzungs-Token im Kopf
+    /// `X-Funkloch-Token` (fremde Seiten können es weder lesen noch – ohne
+    /// CORS-Freigabe – als eigenen Kopf mitschicken).
+    fn schreiben(&self, path: &str, headers: &dyn Headers, body: &[u8]) -> Reply {
+        if path != "/api/eigene-orte" && path != "/api/eigene-orte/gpx" {
+            return Reply::text(405, "Nur GET, HEAD und POST\n".into())
+                .header("Allow", "GET, HEAD");
+        }
+        let fehler = |status: u16, text: &str| {
+            Reply::json(&json!({ "fehler": text }))
+                .with_status(status)
+                .header("Cache-Control", "no-store")
+        };
+        if Self::nur_lesen(headers) {
+            return fehler(403, &self.eigene_texte[1]);
+        }
+        let token_ok = headers
+            .get("X-Funkloch-Token")
+            .is_some_and(|t| gleich(t.trim(), &self.token));
+        if !Self::herkunft_ok(headers) || !token_ok {
+            return fehler(403, &self.eigene_texte[2]);
+        }
+        if !self.eigene.verfuegbar() {
+            return fehler(404, &self.eigene_texte[3]);
+        }
+        let ergebnis = if path == "/api/eigene-orte/gpx" {
+            match eigene_orte::gpx_lesen(body) {
+                Ok(w) => self
+                    .eigene
+                    .importieren(&w)
+                    .map(|(neu, weg)| json!({ "neu": neu, "uebersprungen": weg })),
+                Err(e) => {
+                    let (status, i) = match e {
+                        eigene_orte::GpxFehler::ZuGross => (413, 4),
+                        eigene_orte::GpxFehler::ZuViele => (413, 5),
+                        _ => (400, 6),
+                    };
+                    return fehler(status, &self.eigene_texte[i]);
+                }
+            }
+        } else {
+            let typ = headers
+                .get("Content-Type")
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if !typ.trim().starts_with("application/json") {
+                return fehler(415, &self.eigene_texte[7]);
+            }
+            let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+                return fehler(400, &self.eigene_texte[7]);
+            };
+            let s = |k: &str| v[k].as_str().unwrap_or("");
+            let id = v["id"].as_u64().unwrap_or(0);
+            match s("aktion") {
+                "neu" => {
+                    let (Some(lat), Some(lon)) = (v["lat"].as_f64(), v["lon"].as_f64()) else {
+                        return fehler(400, &self.eigene_texte[7]);
+                    };
+                    self.eigene
+                        .neu(s("name"), s("notiz"), lat, lon)
+                        .map(|o| json!({ "id": o.id }))
+                }
+                "aendern" => self
+                    .eigene
+                    .aendern(id, s("name"), s("notiz"))
+                    .map(|o| json!({ "id": o.id })),
+                "entfernen" => self.eigene.entfernen(id).map(|()| json!({ "id": id })),
+                _ => return fehler(400, &self.eigene_texte[7]),
+            }
+        };
+        match ergebnis {
+            Ok(v) => Reply::json(&v).header("Cache-Control", "no-store"),
+            Err(e) => {
+                let (status, i) = match e {
+                    eigene_orte::Fehler::KeinOrdner => (404, 3),
+                    eigene_orte::Fehler::DateiKaputt(_) => (409, 0),
+                    eigene_orte::Fehler::Ungueltig(_) => (400, 8),
+                    eigene_orte::Fehler::NichtGefunden => (404, 9),
+                    eigene_orte::Fehler::ZuViele => (413, 5),
+                    eigene_orte::Fehler::Schreiben(ref m) => {
+                        eprintln!("funkloch-karte: eigene Orte nicht gespeichert: {m}");
+                        (500, 10)
+                    }
+                };
+                fehler(
+                    status,
+                    &self.eigene_texte[i].replace("{$datei}", eigene_orte::DATEI),
+                )
+            }
+        }
     }
 
     /// Suchtreffer für eine eingegebene Koordinate.
@@ -923,6 +1197,7 @@ fn fill(template: &str, texts: &Texts, base: &str) -> String {
             "base" => out.push_str(&html(base)),
             "lang" => out.push_str(texts.lang()),
             "texte" => out.push_str("{{texte}}"),
+            "token" => out.push_str("{{token}}"),
             k => out.push_str(&html(&texts.tr(k))),
         }
         rest = &after[end + 2..];
@@ -1089,9 +1364,35 @@ impl Headers for TinyHeaders<'_> {
 
 /// Beantwortet Anfragen, bis der Server beendet wird (`unblock`).
 pub fn serve(server: &tiny_http::Server, app: &App) {
-    while let Ok(req) = server.recv() {
+    while let Ok(mut req) = server.recv() {
         let method = req.method().as_str().to_ascii_uppercase();
-        let reply = app.handle(&method, req.url(), &TinyHeaders(req.headers()));
+        // Inhalt nur bei POST und begrenzt lesen (GPX-Import); zu Großes wird
+        // begrenzt verworfen, damit der Browser keinen Verbindungsabbruch sieht.
+        let mut body = Vec::new();
+        let mut zu_gross = false;
+        if method == "POST" {
+            let mut r = std::io::Read::take(req.as_reader(), MAX_KOERPER as u64 + 1);
+            if std::io::Read::read_to_end(&mut r, &mut body).is_err() {
+                continue;
+            }
+            if body.len() > MAX_KOERPER {
+                zu_gross = true;
+                let _ = std::io::copy(
+                    &mut std::io::Read::take(req.as_reader(), MAX_KOERPER as u64 * 2),
+                    &mut std::io::sink(),
+                );
+            }
+        }
+        let reply = if zu_gross {
+            Reply::json(&json!({ "fehler": app.eigene_texte[4] }))
+                .with_status(413)
+                .header("Content-Security-Policy", CSP)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Cache-Control", "no-store")
+        } else {
+            let url = req.url().to_string();
+            app.handle_body(&method, &url, &TinyHeaders(req.headers()), &body)
+        };
         let status = tiny_http::StatusCode(reply.status);
         let len = reply.len();
         let headers: Vec<tiny_http::Header> = reply

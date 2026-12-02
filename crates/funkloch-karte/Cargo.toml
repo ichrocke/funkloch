@@ -19,7 +19,7 @@ data_dir = true
 [package.metadata.funkloch.freigabe]
 pfad = "karte"
 name = "Funkloch Karte"
-schreibt = false
+schreibt = true
 
 [dependencies]
 funkloch-core.workspace = true
@@ -29,6 +29,7 @@ toml.workspace = true
 flate2.workspace = true
 tiny_http.workspace = true
 ctrlc.workspace = true
+getrandom.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

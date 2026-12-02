@@ -10,6 +10,7 @@
 pub mod adressen;
 pub mod args;
 pub mod assets;
+pub mod eigene_orte;
 pub mod hausnummern;
 pub mod koordinaten;
 pub mod messen;

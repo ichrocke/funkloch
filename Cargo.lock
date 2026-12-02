@@ -1465,6 +1465,7 @@ dependencies = [
  "ctrlc",
  "flate2",
  "funkloch-core",
+ "getrandom 0.4.3",
  "hex",
  "serde",
  "serde_json",

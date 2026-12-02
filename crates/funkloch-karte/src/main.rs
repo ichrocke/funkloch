@@ -82,7 +82,13 @@ fn main() {
         .map(|a| a.port())
         .unwrap_or(args.port);
     let lan = !args.bind.is_loopback();
-    let app = Arc::new(server::App::new(packs, &texts, port, lan, &base));
+    let mut app = server::App::new(packs, &texts, port, lan, &base);
+    // Eigene Orte aus dem Datenordner (kaputte Datei: melden, nicht überschreiben).
+    app.eigene = funkloch_karte::eigene_orte::EigeneOrte::oeffnen(args.daten.as_deref());
+    if let (_, Some(k)) = app.eigene.alle() {
+        eprintln!("funkloch-karte: eigene Orte nicht lesbar ({k}); die Datei bleibt unverändert, Speichern ist gesperrt");
+    }
+    let app = Arc::new(app);
 
     // Orts- und danach Straßenverzeichnis im Hintergrund aufbauen; bis dahin
     // meldet die Suche „wird vorbereitet“. Die Karte selbst ist sofort bedienbar.
@@ -159,6 +165,6 @@ fn main() {
     let reason = rx.recv().unwrap_or("Wächter beendet");
     eprintln!("funkloch-karte: beende ({reason})");
     server.unblock();
-    // Nur Lesezugriffe: Es gibt nichts zu speichern.
+    // Eigene Orte werden bei jeder Änderung sofort gespeichert.
     std::process::exit(0);
 }

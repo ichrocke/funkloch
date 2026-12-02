@@ -485,8 +485,7 @@ async function zeigePunkt(lon, lat) {
   punktDaten = await r.json();
   punktFuellen();
   if (!$('mess').hidden) return;  // Beim Messen keine Punkt-Tafel.
-  $('punkt').hidden = false;
-  document.body.classList.add('tafel-offen');
+  tafelZeigen('punkt');
 }
 
 function punktSchliessen() {
@@ -542,6 +541,7 @@ function punktEinrichten() {
   });
   map.on('click', (e) => {
     if (werkzeugKlick && werkzeugKlick(e)) return;
+    if (!$('ortform').hidden) return;  // Formular nicht durch einen Fehltipp verlieren.
     zeigePunkt(e.lngLat.lng, e.lngLat.lat);
   });
 }
@@ -619,7 +619,7 @@ function messenAn(an) {
   document.body.classList.toggle('messen-an', an);
   document.body.classList.toggle('tafel-offen', an);
   if (an) {
-    punktSchliessen();
+    tafelZeigen('mess');
     document.body.classList.add('tafel-offen');
     werkzeugKlick = (e) => { messPunkt(e.lngLat.lng, e.lngLat.lat); return true; };
     map.getCanvas().style.cursor = 'crosshair';
@@ -646,6 +646,176 @@ function messenEinrichten() {
   });
   // Neuer Stil (hell/dunkel, anderes Paket): Ebenen neu anlegen.
   map.on('style.load', () => { if (messPunkte.length) messZeichnen(); });
+}
+
+// ---------------------------------------------------------------------------
+// Eigene Orte: Liste, Marken auf der Karte, Speichern/Ändern/Entfernen, GPX.
+// Namen und Notizen sind fremde Eingaben: nur über textContent / als Daten
+// in die Karte, nie als HTML.
+
+const TOKEN = (document.querySelector('meta[name="funkloch-token"]') || {}).content || '';
+let eigene = { verfuegbar: false, schreiben: false, orte: [] };
+let ortformZiel = null;   // { id } beim Ändern, { lat, lon } beim Neuanlegen
+
+function tafelZeigen(id) {
+  if (id !== 'mess' && !$('mess').hidden) messenAn(false);
+  for (const t of ['punkt', 'eigene', 'ortform']) if (t !== id) $(t).hidden = true;
+  if (id !== 'punkt' && punktMarke) punktMarke.remove();
+  $('eigene-knopf').setAttribute('aria-pressed', id === 'eigene' ? 'true' : 'false');
+  if (id) $(id).hidden = false;
+  document.body.classList.toggle('tafel-offen', !!id);
+}
+
+async function schreibe(pfad, inhalt, typ) {
+  const r = await fetch(pfad, {
+    method: 'POST',
+    // Ohne „same-origin“ schickt der Browser wegen der Referrer-Policy
+    // `no-referrer` bei POST `Origin: null`, und der Server lehnt ab.
+    referrerPolicy: 'same-origin',
+    headers: { 'Content-Type': typ, 'X-Funkloch-Token': TOKEN },
+    body: inhalt,
+  });
+  let d = {};
+  try { d = await r.json(); } catch (e) { d = {}; }
+  if (!r.ok) throw new Error(d.fehler || T['karte-eigene-anfrage']);
+  return d;
+}
+
+function eigeneEbenen() {
+  if (!map || !map.isStyleLoaded() || map.getSource('eigene')) return;
+  map.addSource('eigene', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'eigene-punkte', type: 'circle', source: 'eigene',
+    paint: { 'circle-radius': 6, 'circle-color': akzent(), 'circle-stroke-color': grund(), 'circle-stroke-width': 2 } });
+  map.addLayer({ id: 'eigene-namen', type: 'symbol', source: 'eigene',
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 13,
+      'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
+    paint: { 'text-color': akzent(), 'text-halo-color': grund(), 'text-halo-width': 1.5 } });
+}
+
+function eigeneZeichnen() {
+  eigeneEbenen();
+  const src = map && map.getSource('eigene');
+  if (!src) return;
+  src.setData({ type: 'FeatureCollection', features: eigene.orte.map((o) => ({
+    type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: { id: o.id, name: o.name },
+  })) });
+}
+
+function eigeneListe() {
+  const ul = $('eigene-liste');
+  ul.textContent = '';
+  for (const o of eigene.orte) {
+    const li = document.createElement('li');
+    const hin = document.createElement('button');
+    hin.type = 'button';
+    hin.className = 'ort-name';
+    const n = document.createElement('span');
+    n.className = 'name';
+    n.textContent = o.name;
+    hin.append(n);
+    if (o.notiz) {
+      const z = document.createElement('span');
+      z.className = 'notiz';
+      z.textContent = o.notiz;
+      hin.append(z);
+    }
+    hin.addEventListener('click', () => springe({ art: 'eigen', lon: o.lon, lat: o.lat, zoom: 16, name: o.name }));
+    li.append(hin);
+    if (eigene.schreiben) {
+      const k = document.createElement('span');
+      k.className = 'ort-knoepfe';
+      const aendern = document.createElement('button');
+      aendern.type = 'button';
+      aendern.className = 'knopf klein';
+      aendern.textContent = T['karte-eigene-aendern'];
+      aendern.addEventListener('click', () => ortformOeffnen({ id: o.id }, o.name, o.notiz, o.lat, o.lon));
+      const weg = document.createElement('button');
+      weg.type = 'button';
+      weg.className = 'knopf klein';
+      weg.textContent = T['karte-eigene-entfernen'];
+      weg.addEventListener('click', async () => {
+        if (!confirm(T['karte-eigene-entfernen-frage'].replace('{$name}', o.name))) return;
+        try {
+          await schreibe('api/eigene-orte', JSON.stringify({ aktion: 'entfernen', id: o.id }), 'application/json');
+          await eigeneLaden();
+          $('eigene-meldung').textContent = T['karte-eigene-entfernt'];
+        } catch (e) { $('eigene-meldung').textContent = e.message; }
+      });
+      k.append(aendern, weg);
+      li.append(k);
+    }
+    ul.append(li);
+  }
+  $('eigene-leer').hidden = eigene.orte.length > 0;
+}
+
+async function eigeneLaden() {
+  const r = await fetch('api/eigene-orte');
+  if (!r.ok) return;
+  eigene = await r.json();
+  $('eigene-knopf').hidden = !eigene.verfuegbar;
+  for (const el of document.querySelectorAll('.nur-schreiben')) el.hidden = !eigene.schreiben;
+  $('eigene-nurlesen').hidden = eigene.schreiben || !!eigene.kaputt;
+  $('eigene-kaputt').hidden = !eigene.kaputt;
+  $('eigene-kaputt').textContent = eigene.kaputt || '';
+  $('eigene-hinweis').textContent = T['karte-eigene-hinweis'].replace('{$datei}', 'eigene-orte.geojson');
+  eigeneListe();
+  eigeneZeichnen();
+}
+
+function ortformOeffnen(ziel, name, notiz, lat, lon) {
+  ortformZiel = ziel;
+  $('ortform-name').value = name || '';
+  $('ortform-notiz').value = notiz || '';
+  $('ortform-pos').textContent = `${komma(Math.abs(lat), 5)}° ${lat >= 0 ? T['karte-nord'] : T['karte-sued']}  ${komma(Math.abs(lon), 5)}° ${lon >= 0 ? T['karte-ost'] : T['karte-west']}`;
+  $('ortform-meldung').textContent = '';
+  tafelZeigen('ortform');
+  $('ortform-name').focus();
+}
+
+function eigeneEinrichten() {
+  $('eigene-knopf').addEventListener('click', () => {
+    if ($('eigene').hidden) { tafelZeigen('eigene'); eigeneLaden(); } else tafelZeigen(null);
+  });
+  $('eigene-zu').addEventListener('click', () => tafelZeigen(null));
+  $('punkt-speichern').addEventListener('click', () => {
+    if (punktDaten) ortformOeffnen({ lat: punktDaten.lat, lon: punktDaten.lon }, '', '', punktDaten.lat, punktDaten.lon);
+  });
+  $('ortform-abbrechen').addEventListener('click', () => tafelZeigen(ortformZiel && ortformZiel.id ? 'eigene' : null));
+  $('ortform-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('ortform-name').value.trim();
+    if (!name) { $('ortform-meldung').textContent = T['karte-eigene-name-fehlt']; return; }
+    const notiz = $('ortform-notiz').value;
+    const anfrage = ortformZiel.id
+      ? { aktion: 'aendern', id: ortformZiel.id, name, notiz }
+      : { aktion: 'neu', name, notiz, lat: ortformZiel.lat, lon: ortformZiel.lon };
+    try {
+      await schreibe('api/eigene-orte', JSON.stringify(anfrage), 'application/json');
+      tafelZeigen('eigene');
+      await eigeneLaden();
+      $('eigene-meldung').textContent = T['karte-eigene-gespeichert'];
+    } catch (err) { $('ortform-meldung').textContent = err.message; }
+  });
+  $('gpx-datei').addEventListener('change', async () => {
+    const f = $('gpx-datei').files[0];
+    $('gpx-datei').value = '';
+    if (!f) return;
+    if (f.size > 1024 * 1024) { $('eigene-meldung').textContent = T['karte-eigene-gpx-zu-gross']; return; }
+    try {
+      const d = await schreibe('api/eigene-orte/gpx', f, 'application/gpx+xml');
+      await eigeneLaden();
+      $('eigene-meldung').textContent = T['karte-eigene-importiert'].replace('{$neu}', d.neu).replace('{$weg}', d.uebersprungen);
+    } catch (err) { $('eigene-meldung').textContent = err.message; }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.target.closest('.suche')) return;
+    if (!$('ortform').hidden) tafelZeigen(ortformZiel && ortformZiel.id ? 'eigene' : null);
+    else if (!$('eigene').hidden) tafelZeigen(null);
+  });
+  map.on('style.load', eigeneZeichnen);
+  map.on('load', eigeneZeichnen);
+  eigeneLaden();
 }
 
 // Adresse mit ?ziel=lat,lon (Links aus /api/search): Ziel kurz markieren,
@@ -683,7 +853,7 @@ function zielAusAdresse() {
 
 start().then(() => {
   sucheEinrichten();
-  if (map) { punktEinrichten(); messenEinrichten(); zielAusAdresse(); }
+  if (map) { punktEinrichten(); messenEinrichten(); eigeneEinrichten(); zielAusAdresse(); }
 }).catch((e) => {
   console.error(e);
   zeige(T['karte-fehler']);

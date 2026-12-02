@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="static/maplibre-gl.css">
 <link rel="stylesheet" href="static/app.css">
+<meta name="funkloch-token" content="{{token}}">
 <script id="texte" type="application/json">{{texte}}</script>
 <script src="static/pmtiles.js"></script>
 <script type="module" src="static/app.js"></script>
@@ -36,8 +37,32 @@
 <div class="werkzeuge" role="toolbar" aria-label="{{karte-werkzeuge}}" aria-orientation="vertical">
 <button type="button" class="knopf quadrat" id="mitte" title="{{karte-koord-mitte}}" aria-label="{{karte-koord-mitte}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v4 M10 14.5v4 M1.5 10h4 M14.5 10h4"/></svg></button>
 <button type="button" class="knopf quadrat" id="messen" title="{{karte-messen}}" aria-label="{{karte-messen}}" aria-pressed="false" aria-controls="mess"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2.5 13.5 13.5 2.5l4 4-11 11z M6 10l1.5 1.5 M8.5 7.5l2 2 M11 5l1.5 1.5"/></svg></button>
+<button type="button" class="knopf quadrat" id="eigene-knopf" title="{{karte-eigene}}" aria-label="{{karte-eigene}}" aria-pressed="false" aria-controls="eigene" hidden><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 18.5s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z"/><circle cx="10" cy="8.5" r="2.2"/></svg></button>
 </div>
-<section class="tafel" id="mess" aria-labelledby="mess-titel" hidden>
+<section class="tafel" id="eigene" aria-labelledby="eigene-titel" hidden>
+<div class="tafel-kopf"><h2 id="eigene-titel">{{karte-eigene}}</h2><button type="button" class="knopf klein zu" id="eigene-zu" aria-label="{{karte-schliessen}}" title="{{karte-schliessen}}">&times;</button></div>
+<p class="neben" id="eigene-kaputt" hidden></p>
+<p class="neben" id="eigene-leer" hidden>{{karte-eigene-leer}}</p>
+<ul class="eigene-liste" id="eigene-liste"></ul>
+<p class="neben" id="eigene-meldung" role="status" aria-live="polite"></p>
+<div class="tafel-knoepfe">
+<a class="knopf" href="api/eigene-orte.gpx" download="eigene-orte.gpx">{{karte-eigene-export}}</a>
+<label class="knopf nur-schreiben" hidden>{{karte-eigene-import}}<input type="file" id="gpx-datei" accept=".gpx,application/gpx+xml,application/xml,text/xml" class="unsichtbar"></label>
+</div>
+<p class="neben" id="eigene-nurlesen" hidden>{{karte-eigene-nur-lesen-hinweis}}</p>
+<p class="neben" id="eigene-hinweis"></p>
+</section>
+<section class="tafel" id="ortform" aria-labelledby="ortform-titel" hidden>
+<div class="tafel-kopf"><h2 id="ortform-titel">{{karte-eigene}}</h2></div>
+<form id="ortform-form" class="formular" autocomplete="off">
+<p class="wert" id="ortform-pos"></p>
+<label>{{karte-eigene-name}}<input type="text" id="ortform-name" maxlength="80" required></label>
+<label>{{karte-eigene-notiz}}<textarea id="ortform-notiz" maxlength="500" rows="3"></textarea></label>
+<p class="neben" id="ortform-meldung" role="alert"></p>
+<div class="tafel-knoepfe"><button type="submit" class="knopf haupt">{{karte-eigene-speichern}}</button><button type="button" class="knopf" id="ortform-abbrechen">{{karte-eigene-abbrechen}}</button></div>
+</form>
+</section>
+<section class="tafel" id="mess") aria-labelledby="mess-titel" hidden>
 <div class="tafel-kopf"><h2 id="mess-titel">{{karte-messen}}</h2></div>
 <p class="neben" id="mess-anleitung">{{karte-messen-anleitung}}</p>
 <ol class="strecken" id="strecken"></ol>
@@ -58,6 +83,7 @@
 <div class="nur-utm"><dt>{{karte-koord-mgrs}} <span class="umschalter" role="group" aria-label="{{karte-koord-mgrs}}"><button type="button" class="knopf klein" id="mgrs-10" aria-pressed="true">{{karte-koord-mgrs-10}}</button><button type="button" class="knopf klein" id="mgrs-1" aria-pressed="false">{{karte-koord-mgrs-1}}</button></span></dt><dd><output class="wert" data-feld="mgrs"></output><button type="button" class="knopf klein kopie" data-feld="mgrs">{{karte-koord-kopieren}}</button></dd></div>
 </dl>
 <p class="neben" id="koord-polar" hidden></p>
+<p class="nur-schreiben" hidden><button type="button" class="knopf haupt" id="punkt-speichern">{{karte-eigene-speichern-als}}</button></p>
 <p class="neben" id="koord-meldung" role="status" aria-live="polite"></p>
 <p class="neben">{{karte-koord-hinweis}}</p>
 </section>

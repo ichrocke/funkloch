@@ -607,3 +607,82 @@ fn verified_catalog_is_cached() {
     let other = signature::generate_signing_key().unwrap();
     assert!(cache::load(&stick.data, &vc.location, &[other.verifying_key()]).is_err());
 }
+
+/// Sprachpakete des Übersetzers: Dateien mit UUID-Namen im fremden Speicher,
+/// Name auf der Platte aus `#datei=`; das Modul nennt keine Endungen
+/// (`accepts_packs = []`) und bekommt alle Dateien seiner Pakete als `--pack`.
+#[test]
+fn pack_file_names_from_fragment_reach_the_module() {
+    let stick = Stick::new();
+    let rel = format!("modules/{MODULE_ID}-0.1.0.tar.gz");
+    let exe = executable_file_name("demo");
+    let manifest = format!(
+        "id = \"{MODULE_ID}\"\nversion = \"0.1.0\"\nexecutable = \"demo\"\naccepts_packs = []\nneeds_packs = false\ndata_dir = true\n"
+    );
+    write_tar_gz(
+        &stick.dir.join(&rel),
+        &[
+            ("module.toml", manifest.as_bytes(), 0o644),
+            (&exe, b"#!/bin/sh\n", 0o755),
+        ],
+    );
+    let module = stick.module_entry("0.1.0", &rel);
+    let mut pack = stick.pack(
+        "uebersetzer-de",
+        "3.0",
+        &[
+            ("87ba9213-f69e-4e31-9251-aa2e297d1f26.zst", b"lex"),
+            ("172680a0-ffd1-4c00-8b35-216898c4f462.zst", b"modell"),
+        ],
+    );
+    pack.files[0].url += "#datei=de-en.lex.50.50.deen.s2t.bin.zst";
+    pack.files[1].url += "#datei=de-en.model.deen.intgemm.alphas.bin.zst";
+    stick.publish(vec![module], vec![pack]);
+
+    let vc = stick.load();
+    let inst = stick.installer();
+    inst.install_module(&vc.location, &vc.catalog.modules[0], &mut NoProgress)
+        .unwrap();
+    let p = inst
+        .install_pack(&vc.location, &vc.catalog.packs[0], &mut NoProgress)
+        .unwrap();
+    assert_eq!(
+        p.files,
+        [
+            "de-en.lex.50.50.deen.s2t.bin.zst",
+            "de-en.model.deen.intgemm.alphas.bin.zst"
+        ]
+    );
+    let pdir = stick.data.pack_dir("uebersetzer-de", "3.0").unwrap();
+    assert_eq!(
+        std::fs::read(pdir.join("de-en.model.deen.intgemm.alphas.bin.zst")).unwrap(),
+        b"modell"
+    );
+
+    let state = stick.state();
+    let m = &state.modules[MODULE_ID];
+    let packs: Vec<_> = state.packs.values().collect();
+    assert!(funkloch_core::launch::can_start(m, packs.iter().copied()));
+    let plan = funkloch_core::launch::plan(
+        &stick.data,
+        m,
+        &packs,
+        "de",
+        funkloch_core::launch::Bind::Localhost,
+    )
+    .unwrap();
+    let args: Vec<String> = plan
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let pack_args: Vec<&String> = args
+        .iter()
+        .zip(args.iter().skip(1))
+        .filter(|(a, _)| *a == "--pack")
+        .map(|(_, v)| v)
+        .collect();
+    assert_eq!(pack_args.len(), 2);
+    assert!(pack_args[1].ends_with("de-en.model.deen.intgemm.alphas.bin.zst"));
+    assert!(args.contains(&"--daten".to_string()));
+}

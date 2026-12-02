@@ -662,7 +662,9 @@ pub mod tests {
             let p = kat.pack(&format!("sprache-erkennung-{stufe}")).unwrap();
             assert_eq!(p.files.len(), 1);
             let f = &p.files[0];
-            assert!(f.url.starts_with("https://huggingface.co/ggerganov/whisper.cpp/resolve/"));
+            assert!(f
+                .url
+                .starts_with("https://huggingface.co/ggerganov/whisper.cpp/resolve/"));
             assert_eq!(f.sha256, m["sha256"].as_str().unwrap());
             assert_eq!(f.size, m["size"].as_u64().unwrap());
             let name = f.file_name().unwrap();
@@ -683,7 +685,9 @@ pub mod tests {
                 .iter()
                 .find(|p| p.files[0].url == format!("{stamm}.onnx"))
                 .unwrap_or_else(|| panic!("{stamm} fehlt im Katalog"));
-            assert!(p.id.starts_with(&format!("stimme-{}-", sprache.to_lowercase())));
+            assert!(p
+                .id
+                .starts_with(&format!("stimme-{}-", sprache.to_lowercase())));
             assert_eq!(p.language.as_deref(), Some(sprache));
             assert_eq!(p.license, s["lizenz"].as_str().unwrap());
             assert_eq!(p.attribution.as_deref(), s["nennung"].as_str());

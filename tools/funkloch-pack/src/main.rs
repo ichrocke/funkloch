@@ -1299,7 +1299,10 @@ mod tests {
             absolut("https://example.org/v1", "de.onnx"),
             "https://example.org/v1/de.onnx"
         );
-        assert_eq!(absolut("https://example.org/v1/", "https://x/y"), "https://x/y");
+        assert_eq!(
+            absolut("https://example.org/v1/", "https://x/y"),
+            "https://x/y"
+        );
     }
 
     #[test]

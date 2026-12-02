@@ -15,6 +15,7 @@ publish.workspace = true
 min_launcher = "0.2.0"
 needs_packs = false
 data_dir = true
+suche = true
 
 # Schreibendes Modul: der Launcher gibt es nur mit Zugangscode im Heimnetz frei.
 [package.metadata.funkloch.freigabe]

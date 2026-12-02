@@ -9,6 +9,7 @@ executable = "funkloch-vorsorge"
 accepts_packs = []
 needs_packs = false
 data_dir = true
+suche = true
 
 [freigabe]
 pfad = "vorsorge"

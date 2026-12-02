@@ -971,15 +971,15 @@
         "de": "Funkloch Notfall-Paket – Entwurf"
       },
       "description": {
-        "de": "Kurze Anleitungen für Notfälle ohne Netz: Erste Hilfe, Stromausfall, Hochwasser, Hitze, Checklisten zum Ausdrucken. Entwurf – noch nicht fachlich geprüft, ersetzt keinen Erste-Hilfe-Kurs. Im Notfall: 112."
+        "de": "Kurze Anleitungen für Notfälle ohne Netz: Erste Hilfe, Stromausfall, Hochwasser, Hitze, Brand, Gefahrstoffe, draußen zurechtkommen, Checklisten zum Ausdrucken. Entwurf – noch nicht fachlich geprüft, ersetzt keinen Erste-Hilfe-Kurs. Im Notfall: 112."
       },
-      "version": "2026-12",
+      "version": "2026-12b",
       "language": "de",
       "files": [
         {
-          "url": "https://funkloch.chaosinstitut.de/inhalte/notfall-de-2026-12.zim",
-          "sha256": "0f8bfc384036ce79d7d9057c5e26e3b521c5462fae476e5929ea8aaf7d535556",
-          "size": 60374
+          "url": "https://funkloch.chaosinstitut.de/inhalte/notfall-de-2026-12b.zim",
+          "sha256": "1847bafab5ea51cb8c9bd12a1cae6ee86fcea88e18bc5e3e383b1c8dddbbd47a",
+          "size": 85312
         }
       ],
       "license": "CC BY 4.0",

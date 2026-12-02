@@ -2,7 +2,7 @@
 
 Diese Sammlung hilft dir, in einem Notfall ruhig das Richtige zu tun – auch wenn Telefon und Internet nicht gehen. Sie ist ein **Entwurf** und noch **nicht fachlich geprüft**. Sie ersetzt **keinen Erste-Hilfe-Kurs** und **keine ärztliche Hilfe**.
 
-Mach einen Kurs. Frisch ihn alle paar Jahre auf. Angaben ohne Gewähr. Stand: 01.12.2026.
+Mach einen Kurs. Frisch ihn alle paar Jahre auf. Angaben ohne Gewähr. Stand: 02.12.2026.
 
 ## Immer zuerst
 
@@ -80,4 +80,4 @@ Druck dieses Paket aus. Leg es zur Hausapotheke. Ein Rechner oder Handy kann im 
 
 ---
 
-*Hinweis: Diese Sammlung ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Angaben ohne Gewähr. Stand: 01.12.2026. ENTWURF – fachlich noch nicht geprüft.*
+*Hinweis: Diese Sammlung ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Angaben ohne Gewähr. Stand: 02.12.2026. ENTWURF – fachlich noch nicht geprüft.*

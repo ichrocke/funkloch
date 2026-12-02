@@ -45,4 +45,4 @@ Zum Beispiel für eine Leine oder eine Plane.
 
 ---
 
-*Hinweis: Diese Seite ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Angaben ohne Gewähr. Stand: 01.12.2026. ENTWURF – fachlich noch nicht geprüft. Die Schrittfolgen sind nur gegen zwei schriftliche Beschreibungen geprüft, noch nicht praktisch nachgebunden.*
+*Hinweis: Diese Seite ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Angaben ohne Gewähr. Stand: 02.12.2026. ENTWURF – fachlich noch nicht geprüft. Die Schrittfolgen sind nur gegen zwei schriftliche Beschreibungen geprüft, noch nicht praktisch nachgebunden.*

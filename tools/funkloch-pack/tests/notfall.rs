@@ -77,7 +77,7 @@ fn notfall_paket() {
             d.path
         );
         assert!(body.find("class=\"entwurf\"").unwrap() < body.find("<h1>").unwrap());
-        assert!(h.contains("Stand: 01.12.2026"), "{}", d.path);
+        assert!(h.contains("Stand: 02.12.2026"), "{}", d.path);
         assert!(h.contains("Im Notfall: 112."), "{}", d.path);
         assert!(h.contains("Lizenz: CC BY 4.0"), "{}", d.path);
         assert!(h.contains("Funkloch / Chaosinstitut"), "{}", d.path);

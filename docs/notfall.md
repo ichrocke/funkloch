@@ -107,7 +107,9 @@ Version 131). Schwarz auf weiß, Schrittlisten werden nicht zerteilt, wenn sie
 auf eine Seite passen. Das PDF ist nicht bytegleich reproduzierbar (Chrome
 schreibt ein Erstellungsdatum hinein).
 
-## Unveröffentlichte Erweiterung
+## Erweiterung vom Dezember 2026 (veröffentlicht als 2026-12b)
+
+**Stand 02.12.2026:** Die Erweiterung ist veröffentlicht: `datum` = 2026-12-02, Datei `notfall-de-2026-12b.zim` (der Bau heißt `notfall-de-2026-12.zim` und wurde umbenannt, weil unter diesem Namen die erste Fassung für ältere Kataloge liegen bleibt), Katalogversion `2026-12b`. Bei der nächsten Fassung im selben Monat entsprechend `c` anhängen. Der folgende Text beschreibt den Weg dorthin.
 
 Im Repository liegen neun neue Seiten, die **noch nicht veröffentlicht** sind:
 „Weitere Lagen“ (`lage-brand-im-haus.md`, `lage-gefahrstoffe.md`,

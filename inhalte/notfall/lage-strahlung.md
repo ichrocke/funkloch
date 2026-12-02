@@ -34,4 +34,4 @@ Diese Seite beschreibt nur das Grundverhalten. In einer solchen Lage zählen die
 
 ---
 
-*Hinweis: Diese Seite ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Angaben ohne Gewähr. Stand: 01.12.2026. ENTWURF – fachlich noch nicht geprüft.*
+*Hinweis: Diese Seite ersetzt keinen Erste-Hilfe-Kurs und keine ärztliche Hilfe. Angaben ohne Gewähr. Stand: 02.12.2026. ENTWURF – fachlich noch nicht geprüft.*

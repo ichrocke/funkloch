@@ -369,6 +369,16 @@ fn bedienen(
         kopf,
         inhalt: Vec::new(),
     };
+    if g.ziel.starts_with("/frueh") {
+        // Antwortet, ohne den Körper zu lesen (wie ein Modul, das eine zu große
+        // Datei schon an den Kopfzeilen ablehnt).
+        protokoll
+            .lock()
+            .unwrap()
+            .push(format!("{} {} früh", g.methode, g.ziel));
+        w.write_all(b"HTTP/1.1 413 Zu gross\r\nContent-Length: 3\r\n\r\nnee")?;
+        return w.flush();
+    }
     let gelesen = if g
         .wert("transfer-encoding")
         .is_some_and(|v| v.eq_ignore_ascii_case("chunked"))

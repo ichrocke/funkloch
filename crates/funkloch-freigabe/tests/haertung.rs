@@ -114,6 +114,27 @@ fn stockender_empfaenger_wird_getrennt() {
     assert_eq!(gelesen - (kopf_ende.unwrap() as u64 + 4), GROSS);
 }
 
+/// Dasselbe für Dateien aus dem freigegebenen Ordner.
+#[test]
+fn stockender_empfaenger_einer_datei_wird_getrennt() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("gross.bin"), muster(0, GROSS)).unwrap();
+    let ordner = dir.path().to_str().unwrap();
+    let f = Freigabe::start_env(
+        &["--bind", "127.0.0.1", "--port", "0"],
+        &["--ordner", ordner],
+        &[(GRENZEN, "schreiben_ms=300")],
+    );
+    let mut s = f.verbinden();
+    senden(&mut s, "GET", "/dateien/gross.bin", f.port, &[], b"");
+    std::thread::sleep(Duration::from_millis(1500));
+    let (raw, zu) = bis_ende(&mut s, Duration::from_secs(10));
+    assert!(zu, "Verbindung blieb offen");
+    assert!((raw.len() as u64) < GROSS, "ganze Datei kam an");
+    let r = f.get("/dateien/gross.bin");
+    assert_eq!((r.status, r.body.len() as u64), (200, GROSS));
+}
+
 /// Kopfzeilen, die nicht fertig werden (Slowloris), und Verbindungen, über die
 /// gar nichts kommt: vorher unbegrenzt offen.
 #[test]
@@ -390,6 +411,31 @@ fn obergrenze_fuer_koerper() {
     assert!(String::from_utf8_lossy(&aus.stderr).contains("--max-anfrage-mb"));
 }
 
+/// Antwortet das Modul, ohne den durchgereichten Körper zu lesen (Datei zu
+/// groß), kommt seine Antwort beim Browser an – kein 502.
+#[test]
+fn fruehe_antwort_des_moduls_kommt_an() {
+    let d = TestDienst::start();
+    let f = start(&d, "", &[]);
+    let mut s = f.verbinden();
+    let gross = vec![b'x'; 3 * 1024 * 1024];
+    s.write_all(
+        format!(
+            "POST /t/frueh HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+            gross.len()
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    // Das Senden darf scheitern: Die Antwort ist dann schon unterwegs.
+    let _ = s.write_all(&gross);
+    let (raw, zu) = bis_ende(&mut s, Duration::from_secs(5));
+    assert!(zu);
+    assert_eq!(status(&raw), 413, "{}", String::from_utf8_lossy(&raw));
+    assert!(raw.ends_with(b"nee"));
+    assert_eq!(d.gesehen("/frueh"), ["POST /frueh früh"]);
+}
+
 /// Körper in Chunks vom Browser: Die Freigabe liest sie selbst und rahmt neu.
 #[test]
 fn koerper_in_chunks() {
@@ -580,9 +626,10 @@ fn herkunftskoepfe_vom_browser_werden_verworfen() {
         ("True-Client-IP", "127.0.0.1"),
         ("X-Original-Host", "localhost"),
         ("X-Funkloch-Nur-Lesen", "0"),
-        ("X-Funkloch-Neu", "1"),
     ];
-    let r = f.anfrage("GET", "/t/echo", &falsch, b"");
+    let mut alle = falsch.to_vec();
+    alle.push(("X-Funkloch-KI", "1"));
+    let r = f.anfrage("GET", "/t/echo", &alle, b"");
     assert_eq!(r.status, 200);
     let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
     for (name, wert) in falsch {
@@ -596,6 +643,8 @@ fn herkunftskoepfe_vom_browser_werden_verworfen() {
     );
     assert_eq!(kopf_wert(&v, "X-Forwarded-Proto").as_deref(), Some("http"));
     assert_eq!(kopf_wert(&v, "X-Real-IP"), None);
+    // Köpfe der Module selbst bleiben (die KI verlangt diesen bei jeder Änderung).
+    assert_eq!(kopf_wert(&v, "X-Funkloch-KI").as_deref(), Some("1"));
     assert_eq!(kopf_wert(&v, "X-Funkloch-Nur-Lesen"), None);
 }
 

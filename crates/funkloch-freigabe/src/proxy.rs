@@ -256,10 +256,9 @@ pub fn anfragen(
     } else {
         g.modul_pause
     };
-    leser
-        .get_ref()
-        .set_read_timeout(Some(pause))
-        .map_err(Fehler::Unerreichbar)?;
+    // Fehler hier nicht werten: Hat das Modul schon geantwortet und geschlossen,
+    // lehnt macOS das Setzen ab (EINVAL), die Antwort liegt aber vollständig vor.
+    let _ = leser.get_ref().set_read_timeout(Some(pause));
     Ok(Antwort {
         kopf,
         rahmen,
@@ -295,10 +294,14 @@ const HERKUNFT: &[&str] = &[
 ];
 
 /// Darf diese Kopfzeile des Browsers (Name in Kleinbuchstaben) nicht ans Modul?
-/// Herkunftsangaben ([`HERKUNFT`], alles mit `x-forwarded-`) und alles mit
-/// `x-funkloch-` (eigene Köpfe der Freigabe wie [`NUR_LESEN_KOPF`]).
+/// Herkunftsangaben ([`HERKUNFT`], alles mit `x-forwarded-`) und der eigene Kopf
+/// der Freigabe ([`NUR_LESEN_KOPF`]). Andere `X-Funkloch-…`-Köpfe gehören den
+/// Modulen und bleiben (die KI verlangt `X-Funkloch-KI` als Schutz vor
+/// fremden Webseiten).
 fn nur_von_der_freigabe(name: &str) -> bool {
-    HERKUNFT.contains(&name) || name.starts_with("x-forwarded-") || name.starts_with("x-funkloch-")
+    HERKUNFT.contains(&name)
+        || name.starts_with("x-forwarded-")
+        || name == NUR_LESEN_KOPF.to_ascii_lowercase()
 }
 
 /// Kopfzeilen des Browsers, die ans Modul gehen (ohne Hop-by-hop, `Host`,
@@ -706,7 +709,7 @@ mod tests {
             ("X-Forwarded-For", "1.2.3.4"),
             ("Forwarded", "host=evil.example"),
             ("x-funkloch-nur-lesen", "0"),
-            ("X-Funkloch-Sonstwas", "1"),
+            ("X-Funkloch-KI", "1"),
             ("X-Real-IP", "127.0.0.1"),
             ("x-real-ip", "127.0.0.1"),
             ("X-Client-IP", "127.0.0.1"),
@@ -726,11 +729,12 @@ mod tests {
                 "If-None-Match",
                 "Accept-Encoding",
                 "Cookie",
+                "X-Funkloch-KI",
                 "Origin"
             ]
         );
         assert_eq!(aus[3].1, "andere=1");
-        assert_eq!(aus[4].1, "http://192.168.1.2:8080");
+        assert_eq!(aus[5].1, "http://192.168.1.2:8080");
         let nur = f(&[("Cookie", "funkloch_freigabe=x")]);
         assert!(anfrage_kopfzeilen(&nur, "funkloch_freigabe").is_empty());
     }

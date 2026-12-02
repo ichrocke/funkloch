@@ -41,18 +41,25 @@ const MODULE: &[&str] = &[
     "funkloch-notizen",
     "funkloch-brett",
     "funkloch-vorsorge",
+    "funkloch-uebersetzer",
     "funkloch-ki",
     "funkloch-freigabe",
 ];
 /// Module, die der veröffentlichte Katalog (noch) nicht anbieten muss: Fehlen sie
-/// dort, wird der Schritt als „noch nicht im Katalog“ übersprungen statt zu
-/// scheitern (Brett und Vorsorge sind erst mit dem nächsten Release im Katalog).
-const NOCH_NICHT_IM_KATALOG_ERLAUBT: &[&str] = &["funkloch-brett", "funkloch-vorsorge"];
-/// Je Modul das kleine Paket (KI: noch keines im Katalog).
+/// dort, werden Installation, Paket und Start als „noch nicht im Katalog“
+/// übersprungen statt zu scheitern (ältere Kataloge kennen sie noch nicht).
+const NOCH_NICHT_IM_KATALOG_ERLAUBT: &[&str] = &[
+    "funkloch-brett",
+    "funkloch-vorsorge",
+    "funkloch-uebersetzer",
+];
+/// Je Modul das kleine Paket (KI: zu groß, nur mit `--mit-ki-modell`;
+/// Übersetzer: das Grundpaket Deutsch ⇄ Englisch, 48 MB).
 const PAKETE: &[(&str, &str)] = &[
     ("funkloch-wiki", "wikipedia-de-probe"),
     ("funkloch-karte", "karte-bielefeld"),
     ("funkloch-karte", "karte-welt"),
+    ("funkloch-uebersetzer", "uebersetzer-de"),
 ];
 const SPRACHE: &str = "de";
 const ZUGANGSCODE: &str = "abnahme-test-code";
@@ -484,6 +491,12 @@ fn main() -> ExitCode {
     // 4. Pakete installieren ----------------------------------------------
     for (modul, paket) in PAKETE {
         let name = format!("Paket installieren: {paket}");
+        if vc.catalog.module(modul).is_none() && NOCH_NICHT_IM_KATALOG_ERLAUBT.contains(modul) {
+            b.schritt(&name, || {
+                Ok(((), format!("{modul} noch nicht im Katalog (übersprungen)")))
+            });
+            continue;
+        }
         if !installiert.iter().any(|i| i == modul) {
             b.uebersprungen(&name, &format!("{modul} nicht installiert"));
             continue;
@@ -717,14 +730,15 @@ fn main() -> ExitCode {
                 Ok(((), format!("Version {v} = Katalog")))
             });
             b.schritt(
-                "Probe: Freigabe über Loopback (/, /wiki/, /karte/, /notizen/, /brett/, /vorsorge/)",
+                "Probe: Freigabe über Loopback (/, /wiki/, /karte/, /notizen/, /brett/, /vorsorge/, /uebersetzer/)",
                 || {
                     let mut ok = Vec::new();
                     let mut pfade = vec!["/", "/wiki/", "/karte/", "/notizen/"];
-                    // Brett und Vorsorge nur, wenn sie liefen (Katalog bietet sie an).
+                    // Brett, Vorsorge und Übersetzer nur, wenn sie liefen (Katalog bietet sie an).
                     for (id, pfad) in [
                         ("funkloch-brett", "/brett/"),
                         ("funkloch-vorsorge", "/vorsorge/"),
+                        ("funkloch-uebersetzer", "/uebersetzer/"),
                     ] {
                         if laeuft.iter().any(|l| l.id == id) {
                             pfade.push(pfad);
@@ -1096,6 +1110,51 @@ fn probe(
             Ok((
                 (),
                 format!("Startseite 200, Checkliste „{titel}“ aus der Vorlage „auto“ angelegt (Location {ziel})"),
+            ))
+        }
+        "funkloch-uebersetzer" => {
+            let a = http.get(&voll(url, "/"), &[])?;
+            erwarte(&a, 200, "/")?;
+            let s = http.get(&voll(url, "/api/sprachen"), &[])?;
+            erwarte(&s, 200, "/api/sprachen")?;
+            let j = s.json()?;
+            let paare = j["paare"].as_array().cloned().unwrap_or_default();
+            if !paare.iter().any(|p| p["von"] == "de" && p["nach"] == "en") {
+                return Err(format!(
+                    "kein Paar de→en (Grundpaket geladen?): {}",
+                    kurz(&j.to_string())
+                ));
+            }
+            if let Some(u) = j["unbrauchbar"].as_array().filter(|u| !u.is_empty()) {
+                return Err(format!("unbrauchbare Dateien: {}", kurz(&format!("{u:?}"))));
+            }
+            let satz = "Der Zug fällt heute wegen des Sturms aus.";
+            let u = voll(url, "/api/uebersetzen");
+            let r = http
+                .0
+                .post(&u)
+                .header("Content-Type", "application/json")
+                // Das Modul nimmt POST nur mit diesem Kopf und gleicher Herkunft an.
+                .header("X-Funkloch-Uebersetzer", "1")
+                .header("Origin", url.trim_end_matches('/'))
+                .send(serde_json::json!({"von": "de", "nach": "en", "text": satz}).to_string());
+            let t = Http::lesen(r, &u)?;
+            erwarte(&t, 200, "/api/uebersetzen")?;
+            let t = t.json()?;
+            let text = t["text"].as_str().unwrap_or_default();
+            if !text.to_lowercase().contains("storm") {
+                return Err(format!(
+                    "Übersetzung ohne „storm“: {}",
+                    kurz(&t.to_string())
+                ));
+            }
+            Ok((
+                (),
+                format!(
+                    "Startseite 200, {} Paare, de→en „{satz}“ → „{text}“ ({} ms)",
+                    paare.len(),
+                    t["ms"]
+                ),
             ))
         }
         "funkloch-ki" => {

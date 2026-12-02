@@ -125,6 +125,10 @@ fn main() {
         "127.0.0.1"
     };
     let url = format!("http://{host}:{port}/");
+    // Signalwache vor der Bereitmeldung: Wer auf „ready“ hin sofort SIGTERM schickt,
+    // trifft sonst noch die Standardbehandlung (Abbruch statt sauberem Ende).
+    let (tx, rx) = std::sync::mpsc::channel();
+    wache::start(tx);
     {
         let mut out = std::io::stdout().lock();
         let line = serde_json::json!({ "event": "ready", "url": url });
@@ -134,8 +138,6 @@ fn main() {
     eprintln!("funkloch-brett: bereit unter {url}");
 
     annahme_ueberwachen(SocketAddr::new(args.bind, port), Arc::clone(&app));
-    let (tx, rx) = std::sync::mpsc::channel();
-    wache::start(tx);
     let reason = rx.recv().unwrap_or("Wächter beendet");
     eprintln!("funkloch-brett: beende ({reason})");
     app.beenden();

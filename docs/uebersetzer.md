@@ -387,9 +387,13 @@ eigener OpenBLAS-Bau (Fortran/MSVC-Risiko, +Bauzeit) vollständig.
 | macOS arm64 | macos-latest, Apple clang 21 | ruy + Accelerate | 8,0 MB | Accelerate, libc++, libiconv, libSystem | zusammen ~9 min | bestanden |
 | macOS x86_64 | (quer auf arm64) | intgemm + Accelerate | 8,8 MB | wie arm64 | | unter Rosetta: Satz übersetzt |
 | macOS universal | `lipo` | | 16,9 MB | | | |
-| Windows x86_64 | windows-latest, MSVC (VS 18) | intgemm + ruy | WINDOWS_GROESSE | WINDOWS_DEPS | WINDOWS_ZEIT | WINDOWS_TEST |
+| Windows x86_64 | windows-latest, MSVC 14.52 (VS 18), Ninja | intgemm + ruy | 10,9 MB | nur System-DLLs: KERNEL32, SHLWAPI, SHELL32, dbghelp (CRT statisch) | ~5,5 min | bestanden |
 
-Selbsttest-Ausgabe (auf allen Plattformen bisher wörtlich gleich):
+Windows brauchte nach den ersten Läufen vier Korrekturen: Patch 04 binär anwenden, Patch 07
+(`/WX`), im Worker kein `using namespace marian::bergamot` (MSVC: „Logger“ mehrdeutig) und
+kein `check-bytearray` (s. u.). Danach Bau und Selbsttest grün.
+
+Selbsttest-Ausgabe (auf allen Plattformen wörtlich gleich):
 `{"id":1,"text":"The train is dropping out today because of the storm."}`.
 Die glibc-Untergrenze von Linux aarch64 (2.38) kommt vom Runner `ubuntu-24.04-arm`, wie beim
 übrigen Funkloch-Bau; Mindest-macOS ist **11.0** (die libc++ der aktuellen SDKs lehnt

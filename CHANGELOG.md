@@ -78,6 +78,11 @@ das ganze Projekt.
   Beschreibung in `docs/vorsorge.md`. Paketierung, Katalog, Launcher-Symbol und Freigabe-Symbol
   folgen in einem eigenen Schritt.
 
+### Geändert
+
+- Funkloch KI 0.1.5: Nur die mitgelieferte Lizenzliste des Archivs ist ergänzt (Schriften der
+  Oberfläche unter der SIL OFL 1.1); das Programm verhält sich wie 0.1.4.
+
 ## [0.3.4] – 2026-12-01
 
 Neues Aussehen „Topografie“ für den Launcher und alle Module: dunkles Petrol bzw. helles

@@ -34,7 +34,7 @@ Eine plattformübergreifende Offline-Wissensstation, inspiriert von Project NOMA
 | Schwarzes Brett und Dateiablage im Heimnetz (noch nicht im Katalog) | Funkloch Brett | `funkloch-brett` |
 | Checklisten, Vorräte, Rechner (noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
 | Offline-Übersetzer, Bergamot/Mozilla-Modelle (Modulliste und Release-Workflow, im Katalog ab dem nächsten Release; `docs/uebersetzer.md`) | Funkloch Übersetzer | `funkloch-uebersetzer` |
-| Spracheingabe (whisper.cpp) und Vorlesen (sherpa-onnx, Piper-Stimmen, eSpeak NG als getrenntes GPL-Programm), noch nicht im Katalog, `docs/sprache.md` | Funkloch Sprache | `funkloch-sprache` |
+| Spracheingabe (whisper.cpp) und Vorlesen (sherpa-onnx, Piper-Stimmen, eSpeak NG als getrenntes GPL-Programm; Modulliste und Release-Workflow, im Katalog ab dem nächsten Release; `docs/sprache.md`) | Funkloch Sprache | `funkloch-sprache` |
 | Paket-Werkzeug (CLI) | – | `funkloch-pack` |
 
 Im Stil der anderen Chaosinstitut-Projekte: kostenlos, werbefrei, ohne Account, offline-fähig.

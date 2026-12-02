@@ -1,7 +1,8 @@
 # Funkloch Sprache – Machbarkeit und Entwurf (Stand 2026-12-02)
 
-Das Modul (Arbeitspakete 3–6) ist gebaut, aber **noch nicht in Modulliste, Release und
-Katalog** – siehe Abschnitt **„Modul“** am Ende. Diese Seite hält fest, was geprüft wurde, was auf einem Mac
+Das Modul (Arbeitspakete 3–6) ist gebaut und **eingebunden**: Modulliste, Release-Workflow
+und Katalog (ab dem nächsten Release) – siehe Abschnitte **„Modul“** und **„Einbindung“** am
+Ende. Noch offen: Anbindung an den Übersetzer (Arbeitspaket 7). Diese Seite hält fest, was geprüft wurde, was auf einem Mac
 (Apple M3 Pro, 18 GB) tatsächlich lief, und wie das Modul „Funkloch Sprache“
 (`funkloch-sprache`) gebaut werden sollte: **Spracheingabe** (Sprache → Text, STT) und
 **Vorlesen** (Text → Sprache, TTS), offline, auch als Dienst für andere Module (zuerst den
@@ -260,7 +261,7 @@ Browser / anderes Modul ──HTTP──▶ funkloch-sprache (Rust, MIT)
 | `sprache-erkennung-klein` | whisper base q5_1 | 57 MiB – schnell, für echte Sprache schwach (WER 28 %) |
 | `sprache-erkennung-mittel` (Standard) | whisper small q5_1 | 181 MiB – WER 14 %, ~0,8 GB RAM |
 | `sprache-erkennung-gross` | whisper large-v3-turbo q5_0 | 547 MiB – WER 8,5 %, ~1,3 GB RAM |
-| `stimme-de-thorsten`, `stimme-en-ljspeech`, `stimme-fr-siwis`, `stimme-es-davefx`, `stimme-it-paola`, `stimme-pl-darkman`, `stimme-ru-denis`, `stimme-uk-ukrainian-tts`, `stimme-ar-clartts`, `stimme-zh-chaowen` | umgewandelte Piper-Stimme (`model.onnx`, `tokens.txt`, `cluster.json`, MODEL_CARD; zh + Lexikon/FST) | je ~60 MiB (medium fp32), zh ~63 MiB |
+| Stimmen (ursprünglicher Vorschlag; **umgesetzt** ist die Auswahl im Abschnitt „Einbindung“) | umgewandelte Piper-Stimme | je ~60 MiB (medium fp32) |
 
 Stimmen: unser Paketierskript lädt `rhasspy/piper-voices` mit fester Revision, prüft
 MD5/SHA-256, wandelt um (Metadaten, Cluster-Tokens) und veröffentlicht die Ergebnisse als
@@ -407,7 +408,7 @@ nachgebaut; Quelltextangebot für eSpeak muss bei jeder Veröffentlichung mitlau
 
 `crates/funkloch-sprache` (Kürzel `sprache`, Version 0.1.0, MIT OR Apache-2.0), Texte in
 `i18n/sprache.de.ftl`, Paketierskript `packaging/sprache/make-sprache-module.sh`. Noch
-**nicht** in `packaging/module.list`, `release.yml` und im Katalog (Einbindung unten).
+eingebunden in `packaging/module.list`, `release.yml` und den Katalog (Abschnitt „Einbindung“).
 
 ```
 Browser ──HTTP──▶ funkloch-sprache (127.0.0.1, Freigabe-Pfad /sprache, schreibt = false)
@@ -483,8 +484,9 @@ Katalogeintrag einer Stimme: `id` `stimme-<sprache>-<name>` (`stimme-de-kerstin`
 `source` `rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)`,
 `group` `{"de": "Stimmen zum Vorlesen"}`, `files` = die vier Dateien in obiger Reihenfolge als
 eigene Release-Dateien (Namen schon eindeutig, kein `#datei=` nötig) mit SHA-256 und Größe.
-Türkisch: keine Stimme; Chinesisch: erst, wenn die Herkunft des Pinyin-Lexikons geklärt ist
-(dann neues `phoneme`-Format).
+Türkisch: keine Stimme; Chinesisch: nicht umgesetzt (Begründung im Abschnitt „Einbindung“).
+Umgesetzt wurde `version` = `670c4b3` (bei geänderter Umwandlung `-u<n>`), Adressen relativ,
+siehe „Einbindung“.
 
 ### Bau ohne sherpa-onnx und mit
 
@@ -617,22 +619,91 @@ Tee und Suppe. Wer Hilfe braucht, meldet sich bei der Feuerwehr unter der Nummer
 - Fehlerbild wie in der Machbarkeit: „Trinkwasser“, „Gemeindehaus“, „bringen“ spricht die
   Stimme undeutlich; Zahlen kommen als Ziffern.
 
-### Einbindung (offen)
+### Einbindung (Stand 2026-12-02)
 
-- `packaging/module.list`:
-  `funkloch-sprache|sprache|Funkloch Sprache|Spracheingabe und Vorlesen, offline auf diesem Rechner.|-|packaging/licenses/schriften-modul.txt|packaging/sprache/make-sprache-module.sh|je-architektur`
-- `release.yml`, je Plattform vor dem Paketieren: `quellen-holen.sh` → `whisper-bauen.sh` und
-  `espeak-bauen.sh` (macOS je Architektur; eSpeak-Daten für x86_64 aus dem arm64-Bau über
-  `FUNKLOCH_SPRACHE_ESPEAK_DATEN`), die Ordner als `FUNKLOCH_SPRACHE_WHISPER`/`_ESPEAK`
-  übergeben; `sherpa-holen.sh`, das Programm mit `--features tts` und `SHERPA_ONNX_LIB_DIR`
-  bauen (Windows `+crt-static` und Linker wie oben; macOS je Architektur mit `--target`);
-  Prüfung „kein `sherpa-onnx-prebuilt`“; `espeak-quellarchiv.sh` →
-  `espeak-ng-<commit>.tar.gz` als Release-Datei (GPL-Quelltextangebot); `lizenzen-sammeln.sh`
-  für `LIZENZEN-onnxruntime-Drittteile.txt`. Stimmen: `stimme-umwandeln.py --holen` je Eintrag
-  in `stimmen.json`, die vier Dateien als Release-Dateien; Katalogeinträge wie oben.
-- Ungeprüft: Windows und Linux (nur CI-Job `sprache-tts` mit Attrappen), echtes Mikrofon
-  (`MediaRecorder` → `decodeAudioData`), echte Handys über die Freigabe (iOS m4a, Android
-  WebM/Opus), schwache x86-Rechner, Stimmen mit `phoneme = zeichen` (Ukrainisch).
+**Modulliste:** `funkloch-sprache|sprache|Funkloch Sprache|Spracheingabe und Vorlesen, offline auf diesem Rechner.|-|packaging/licenses/schriften-modul.txt|packaging/sprache/make-sprache-module.sh|je-architektur`,
+`min_launcher = "0.4.0"` (Symbol, Bereitschafts-Punkt und Paketanzeige der Bibliothek; die
+Paketübergabe allein ginge früher). Archiv: Programm, `module.toml`, `LICENSE-*`,
+`THIRD-PARTY-LICENSES.txt` (Rust + Schriften), `LIZENZEN.txt`, `LIZENZEN-onnxruntime-Drittteile.txt`
+(jetzt Pflicht, `FUNKLOCH_SPRACHE_LIZENZEN`), `whisper/`, `espeak/` (mit `COPYING` und `QUELLE.txt`
+getrennt ausgewiesen).
+
+**Release-Workflow** (`.github/workflows/release.yml`):
+
+- Job `sprache-dateien` (einmal, Ubuntu 22.04): `quellen-holen.sh`, `lizenzen-sammeln.sh` (mit
+  `LIZENZEN.txt` im Repository verglichen), `espeak-quellarchiv.sh`, alle Stimmen mit
+  `stimme-umwandeln.py --holen` (Eingaben im Zwischenspeicher, SHA-256 immer geprüft). Release-Dateien:
+  `espeak-ng-<commit>.tar.gz`, `funkloch-sprache-LIZENZEN.txt`,
+  `funkloch-sprache-LIZENZEN-onnxruntime-Drittteile.txt`, 36 Stimmen-Dateien (582 865 561 Byte).
+  Für die Bau-Jobs: Stimme Kerstin und die Drittteile (Artefakt `sprache-bau`).
+- Je Plattform im Job `build`: `whisper-bauen.sh` und `espeak-bauen.sh` (macOS je Architektur,
+  eSpeak-Daten für x86_64 aus dem arm64-Bau), `sherpa-holen.sh`, dann
+  `cargo build -p funkloch-sprache --features tts --locked` mit `CARGO_TARGET_DIR=target/sprache-tts`
+  (Windows `RUSTFLAGS=+crt-static` und MSVC-Linker nur für diesen Bau, macOS `MACOSX_DEPLOYMENT_TARGET`
+  11.0/10.15); das Programm ersetzt das aus dem normalen Bau. Abbruch bei `sherpa-onnx-prebuilt`,
+  bei Bibliotheken außerhalb des Systems (macOS) bzw. VC++-Laufzeit (Windows); Linux meldet
+  GLIBC/GLIBCXX. Zwischenspeicher nur mit exaktem Schlüssel.
+- Nach dem Packen: **Prüfung des ausgepackten Archivs** mit `packaging/sprache/modul-pruefen.py`
+  (Start wie der Launcher, `/health`, `/api/faehigkeiten` ohne unbrauchbare Dateien, Satz „Guten
+  Morgen. Das Wasser im Keller ist sauber.“ mit Kerstin vorlesen, mit `ggml-base-q5_1` wiedererkennen,
+  „morgen“ und „wasser“ müssen vorkommen); macOS x86_64 unter Rosetta.
+- Katalog: `packaging/sprache/release-dateien.py --pruefen dist` (jede Stimmen-Datei liegt vor und
+  passt zu SHA-256/Größe der Vorlage), dann `funkloch-pack packs --base-url
+  https://github.com/<repo>/releases/download/<tag>/` – genau wie die Modul-Archive. Im Probelauf
+  steht dort der Platzhalter-Tag `probelauf`.
+
+**Stimmen-Adressen und -Versionen.** In `catalog/catalog.base.json` steht je Stimmen-Datei nur der
+Dateiname (relativ). SHA-256 und Größe stehen fest im Repository (`stimmen.json`, `ausgabe`), weil
+die Umwandlung bytegleich ist (zweimal erzeugt und verglichen; der Workflow bricht bei Abweichung
+ab). `version` = erste 7 Zeichen der piper-voices-Revision (`670c4b3`), bei geänderter Umwandlung
+`670c4b3-u<n>` (`umwandlung` in `stimmen.json` anheben) – der Launcher lädt eine Stimme also nur
+neu, wenn sich Quelle oder Umwandlung ändern. **Nachteil:** Jedes Release lädt die ~583 MB Stimmen
+erneut hoch, und die Adressen wechseln mit dem Tag (ältere Kataloge zeigen auf die Dateien ihres
+eigenen Releases, die bestehen bleiben). **Bessere Alternative (nicht umgesetzt):** ein eigenes,
+selten erneuertes Release `stimmen-<datum>` mit festen Adressen, erzeugt von einem Workflow
+`stimmen.yml` per `workflow_dispatch` (Umwandlung + Upload); die Vorlage trüge dann absolute
+Adressen, `release.yml` müsste die Stimmen nicht mehr anfassen. Nachteil dort: ein zweites Release
+in der Liste, das nicht „latest“ werden darf (`--latest=false`), und ein manueller Schritt bei neuen
+Stimmen.
+
+**Katalog** (`packaging/sprache/katalog-erzeugen.py`, Quellen `erkennung.json` und `stimmen.json`;
+`--pruefen` vergleicht, Test `pakete::tests::katalog_passt_zu_listen_und_modul` im Modul und
+`base_template_is_valid` in `funkloch-core`): `sprache-erkennung-mittel` (empfohlen, `order` 0,
+190 MB, ~0,8 GB RAM), `-klein` (59,7 MB, ~0,5 GB), `-gross` (574 MB, ~1,3 GB, nur am Rechner selbst),
+Gruppe „Spracherkennung“; neun Stimmen in der Gruppe „Stimmen zum Vorlesen“ (Deutsch zuerst).
+
+**Stimmen** (alle `rhasspy/piper-voices` @ `670c4b3`, medium, 22,05 kHz; Eingaben gegen den
+Vorschlag `vorarbeit/stimmen-vorschlag.json` und die Hugging-Face-Köpfe geprüft: LFS-SHA-256 der
+`.onnx`, Git-Blob-SHA-1 von `.onnx.json` und `MODEL_CARD`). Rundlauf = vorgelesen vom Modul,
+erkannt mit „mittel“ (Satz „Bitte bringen Sie warme Decken und Trinkwasser zum Gemeindehaus.“ bzw.
+Übersetzung), Wortfehler grob (Groß/Klein und Satzzeichen ignoriert):
+
+| Sprache | Stimme | Paket | Lizenz | Rundlauf | Hinweis |
+|---|---|---|---|---|---|
+| de | `de_DE-kerstin-medium` | 63,2 MB | MIT AND CC-BY-4.0 | 6/9 („be ihnen“, „in Quaster“, „Gemeinde aus“); „Guten Morgen. Das Wasser im Keller ist sauber.“ fehlerfrei (auch „klein“) | |
+| en | `en_US-ljspeech-medium` | 63,5 MB | MIT | 0/11 | |
+| fr | `fr_FR-siwis-medium` | 63,2 MB | MIT AND CC-BY-4.0 | 1/13 | |
+| es | `es_ES-sharvard-medium` | 76,8 MB | MIT AND CC-BY-3.0 AND CC-BY-4.0 | 0/10 | Sprecherin 1 („F“): F0 210 Hz, Sprecher 0 zum Vergleich 126 Hz |
+| it | `it_IT-paola-medium` | 63,2 MB | MIT AND CC-BY-4.0 | 1/10 | |
+| pl | `pl_PL-gosia-medium` | 63,2 MB | MIT AND CC-BY-4.0 | 4/10 (Endungen) | |
+| uk | `uk_UA-lada-medium` | 63,2 MB | MIT AND Apache-2.0 AND CC-BY-4.0 | 4/11 („тепліков дритапитну“) | **arbeitet mit eSpeak (`uk`), nicht mit Zeichen** |
+| ru | `ru_RU-denis-medium` | 63,2 MB | MIT | 6/10 (ё/е, Endungen, „пить его в“) | |
+| ar | `ar_JO-clartts-medium` | 63,2 MB | MIT AND CC-BY-4.0 | 4/10 | **Beta**: Hinweis in Katalog und Oberfläche |
+
+Hörproben (WAV, nicht im Repository): `…/scratchpad/hoerproben/modul/<sprache>.wav`. Der Klang ist
+weiterhin ungehört. Der Weg `phoneme = zeichen` bleibt ungeprüft: Keine der gewählten Stimmen
+nutzt ihn (auch `lada` hat `phoneme_type` eSpeak).
+
+**Chinesisch: nicht umgesetzt.** Der saubere Weg (eigenes Lexikon nur aus pypinyin, MIT) bräuchte
+im Modul einen zweiten Eingabeweg (Text + Lexikon über das Frontend von sherpa-onnx statt
+Phonem-Codepunkten, Token als Klartext statt Codepunkten), in der Umwandlung eine gepinnte
+Fremdbibliothek (pypinyin; bisher nur Standardbibliothek, bytegleiche Ausgabe) und für Zahlen
+eine eigene Umsetzung, weil die Regeldateien (`number.fst` usw.) unklarer Herkunft ausscheiden;
+der Rundlauf war zudem mäßig (CER 12–19 %). Das ist kein überschaubarer Aufwand in diesem
+Arbeitspaket. Türkisch: weiterhin keine Stimme.
+
+Ungeprüft: echte Windows-/Linux-Rechner außerhalb der CI, echtes Mikrofon, Handys über die
+Freigabe, schwache x86-Rechner.
 
 ## Versuchsdateien
 

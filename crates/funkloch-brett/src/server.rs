@@ -27,6 +27,7 @@ use serde_json::json;
 use crate::ablage::{self, UploadFehler};
 use crate::seiten::{self, Ctx};
 use crate::speicher::{Brett, Fehler};
+use crate::suche;
 use crate::texte::{dekodieren, kodieren, paare, Texts};
 
 /// Content-Security-Policy: nur eigene Dateien, Formulare nur an sich selbst.
@@ -473,8 +474,23 @@ impl App {
             }
             ["health"] => Antwort::json(
                 200,
-                &json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }),
+                &json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION"), "suche": 1 }),
             ),
+            ["api", "search"] => {
+                let max = funkloch_core::suche::limit(q("limit"));
+                let v: Vec<_> = suche::suchen(&self.brett, t, q("q").unwrap_or(""), max)
+                    .into_iter()
+                    .map(|h| {
+                        json!({
+                            "title": h.title,
+                            "snippet": h.snippet,
+                            "url": c.url(h.pfad),
+                            "art": h.art,
+                        })
+                    })
+                    .collect();
+                Antwort::json(200, &serde_json::Value::Array(v))
+            }
             ["static", "theme.css"] => {
                 Antwort::neu(200, "text/css; charset=utf-8", self.theme_css.as_bytes())
             }
@@ -1130,5 +1146,144 @@ mod tests {
                 .status,
             400
         );
+    }
+
+    fn suche(a: &App, url: &str) -> (u16, serde_json::Value) {
+        let r = a.handle(&a.texte(), "GET", url, &[HOST], b"");
+        let v = serde_json::from_slice(&r.inhalt).unwrap_or(serde_json::Value::Null);
+        (r.status, v)
+    }
+
+    fn mit_inhalt(basis: &str) -> (tempfile::TempDir, App) {
+        let (d, a) = app(false, basis);
+        a.brett
+            .aushaengen("Jürgen", "Treffpunkt Feuerwehrhaus, Wasser mitbringen")
+            .unwrap();
+        a.brett.aushaengen("", "<b>Suppe</b> um 18 Uhr").unwrap();
+        std::fs::write(
+            a.brett.ordner().join("ablage").join("Müller Plan.pdf"),
+            b"x",
+        )
+        .unwrap();
+        (d, a)
+    }
+
+    #[test]
+    fn suche_findet_aushaenge_und_dateien() {
+        let (_d, a) = mit_inhalt("");
+        let (status, v) = suche(&a, "/api/search?q=wasser");
+        assert_eq!(status, 200);
+        assert_eq!(
+            v,
+            serde_json::json!([{
+                "title": "Aushang von Jürgen",
+                "snippet": "Treffpunkt Feuerwehrhaus, Wasser mitbringen",
+                "url": "/",
+                "art": "aushang",
+            }])
+        );
+        // Name des Verfassers zählt mit; Umlaute werden toleriert.
+        assert_eq!(
+            suche(&a, "/api/search?q=juergen")
+                .1
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        // Mehrere Wörter: alle müssen vorkommen.
+        assert_eq!(
+            suche(&a, "/api/search?q=feuerwehrhaus+wasser")
+                .1
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(suche(&a, "/api/search?q=feuerwehrhaus+suppe")
+            .1
+            .as_array()
+            .unwrap()
+            .is_empty());
+        // Dateiname, mit Art und Ablage-Adresse.
+        let (_, v) = suche(&a, "/api/search?q=mueller");
+        assert_eq!(v[0]["title"], "Müller Plan.pdf");
+        assert_eq!(v[0]["art"], "datei");
+        assert_eq!(v[0]["url"], "/ablage");
+        assert_eq!(v[0]["snippet"], "");
+        // Nutzertext bleibt Klartext im JSON (keine HTML-Maskierung nötig, kein Umbau).
+        let (_, v) = suche(&a, "/api/search?q=suppe");
+        assert_eq!(v[0]["title"], "Aushang");
+        assert_eq!(v[0]["snippet"], "<b>Suppe</b> um 18 Uhr");
+    }
+
+    #[test]
+    fn suche_grenzen() {
+        let (_d, a) = mit_inhalt("");
+        for url in [
+            "/api/search",
+            "/api/search?q=",
+            "/api/search?q=+++",
+            "/api/search?q=nirgends",
+        ] {
+            let (status, v) = suche(&a, url);
+            assert_eq!((status, v), (200, serde_json::json!([])), "{url}");
+        }
+        // limit: 1 begrenzt, 0 und Unsinn werden nie zum Fehler.
+        assert_eq!(
+            suche(&a, "/api/search?q=u&limit=1")
+                .1
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            suche(&a, "/api/search?q=u&limit=0")
+                .1
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(suche(&a, "/api/search?q=u&limit=abc").0, 200);
+        assert_eq!(suche(&a, "/api/search?q=u&limit=99999").0, 200);
+        // Sehr lange Anfrage wird gekürzt, nicht abgelehnt.
+        let lang = "a".repeat(5000);
+        assert_eq!(suche(&a, &format!("/api/search?q={lang}")).0, 200);
+        // Gleiche Host-Regel wie überall; nur lesen (POST nicht erlaubt).
+        let t = a.texte();
+        let r = a.handle(
+            &t,
+            "GET",
+            "/api/search?q=suppe",
+            &[("Host", "evil.example")],
+            b"",
+        );
+        assert_eq!(r.status, 403);
+        let k = format!("token={}", a.token);
+        assert_ne!(
+            a.handle(
+                &t,
+                "POST",
+                "/api/search?q=suppe",
+                &[HOST, FORM],
+                k.as_bytes()
+            )
+            .status,
+            200
+        );
+    }
+
+    #[test]
+    fn suche_mit_praefix_und_health() {
+        let (_d, a) = mit_inhalt("/brett");
+        let (_, v) = suche(&a, "/api/search?q=suppe");
+        assert_eq!(v[0]["url"], "/brett/");
+        let (_, v) = suche(&a, "/brett/api/search?q=plan");
+        assert_eq!(v[0]["url"], "/brett/ablage");
+        let (_, h) = suche(&a, "/health");
+        assert_eq!(h["suche"], 1);
+        assert_eq!(h["status"], "ok");
     }
 }

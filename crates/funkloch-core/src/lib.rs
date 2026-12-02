@@ -16,6 +16,7 @@
 //! - [`sicherung`] – eigene Daten sichern und wiederherstellen
 //! - [`stick`] – Spiegel schreiben (Funkloch auf einen USB-Stick)
 //! - [`split`] – große Dateien für FAT32-Sticks in Teile aufteilen und zusammensetzen
+//! - [`suche`] – gemeinsame Bausteine für `GET /api/search`
 //! - [`manifest`] – `module.toml`
 //! - [`share`] – Freigabe im Heimnetz (`funkloch-freigabe`)
 //! - [`i18n`] – Übersetzungen (Fluent)
@@ -47,6 +48,7 @@ pub mod signature;
 pub mod split;
 pub mod state;
 pub mod stick;
+pub mod suche;
 pub mod theme;
 pub mod trusted_keys;
 

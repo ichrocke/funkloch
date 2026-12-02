@@ -113,6 +113,7 @@ Version `0.1.0`, `min_launcher = "0.2.0"`; `module.toml` mit `data_dir = true` u
 | `src/args.rs` | Befehlszeile samt Grenzen |
 | `src/speicher.rs` | Aushänge: lesen, aushängen, entfernen, Grenzen, Altern |
 | `src/ablage.rs` | Dateiablage: Namen bereinigen, Upload strömend (multipart), Liste, Entfernen |
+| `src/suche.rs` | Suche für `GET /api/search` (Aushänge, Dateinamen) |
 | `src/server.rs` | Routen, Host-/Herkunfts-/Token-Prüfung, Nur-Lesen, „direkt vom Rechner“, CSP, Download |
 | `src/seiten.rs` | HTML (ohne Skript, ohne Inline-CSS) |
 | `src/texte.rs` | Texte aus `i18n/brett.de.ftl` (eingebettet) |
@@ -122,6 +123,26 @@ Version `0.1.0`, `min_launcher = "0.2.0"`; `module.toml` mit `data_dir = true` u
 
 Kein JavaScript: Alles geht mit Links und Formularen (auch das Hochladen). Zeiten
 stehen in UTC.
+
+## Suche (`GET /api/search`, ab 0.2.0)
+
+`GET /api/search?q=…&limit=…` liefert das einheitliche Suchformat Version 1
+(`docs/suche.md`): `[{"title","snippet","url","art"}]`, `/health` meldet `"suche": 1`.
+
+- Durchsucht werden die **Aushänge** (Name des Verfassers und Text; `art` `aushang`,
+  Titel „Aushang von <Name>“ bzw. „Aushang“, `snippet` = Auszug um die Fundstelle,
+  `url` = `/`) und die **Dateinamen** der Ablage (`art` `datei`, `url` = `/ablage`,
+  `snippet` leer). Aushänge zuerst (neueste zuerst), dann Dateien (neueste zuerst);
+  abgelaufene Aushänge (`--tage`) fehlen wie auf der Seite.
+- Umlauttolerant (`Müller` = `Mueller`), alle Wörter müssen vorkommen
+  (`funkloch_core::suche`). `q` leer → `[]`, über 200 Zeichen gekürzt; `limit`
+  Standard 20, auf 1 bis 50 begrenzt (nie ein Fehler).
+- Nur GET, schreibt nichts, kein Token; gleiche `Host`-Prüfung wie alle Seiten. Die
+  Antwort ist JSON (`application/json`, `no-store`), der Text steht unverändert darin.
+- Zugriff: Die Suche zeigt nur, was `/` und `/ablage` ohnehin jedem zeigen, der das
+  Brett lesen darf. Das Brett kennt nichts, was nur mit Zugangscode sichtbar wäre (der
+  Code wird von der Freigabe vor dem Modul geprüft; ohne Code sind GET/HEAD erlaubt).
+  Dateiinhalte werden nicht durchsucht, nur Namen.
 
 ## Aufruf
 

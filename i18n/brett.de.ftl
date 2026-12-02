@@ -75,3 +75,7 @@ brett-fehler-keine-datei = Bitte wähle zuerst eine Datei aus.
 brett-fehler-datei-zu-gross = Die Datei ist zu groß (höchstens { $groesse }).
 brett-fehler-ablage-voll = Die Ablage ist voll (höchstens { $groesse } zusammen). Am Rechner mit Funkloch können Dateien entfernt werden.
 brett-fehler-abgebrochen = Das Hochladen wurde abgebrochen. Bitte versuch es noch einmal.
+
+# Suche (GET /api/search, Titel der Treffer)
+brett-suche-aushang = Aushang
+brett-suche-aushang-von = Aushang von { $name }

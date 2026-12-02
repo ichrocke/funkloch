@@ -14,6 +14,7 @@ mod args;
 mod seiten;
 mod server;
 mod speicher;
+mod suche;
 mod texte;
 mod wache;
 mod zeit;

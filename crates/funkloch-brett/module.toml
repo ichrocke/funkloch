@@ -4,7 +4,7 @@
 # Vorlage und wird in den Tests gegen funkloch_core::manifest, die Crate-Version
 # und die Metadaten geprüft.
 id = "funkloch-brett"
-version = "0.1.1"
+version = "0.2.0"
 executable = "funkloch-brett"
 accepts_packs = []
 needs_packs = false

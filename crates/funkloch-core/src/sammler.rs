@@ -646,7 +646,16 @@ mod tests {
         drop(l);
         let g =
             Klient::default().abfragen(&ziel("x", &format!("http://127.0.0.1:{port}/")), "a", 5);
-        assert_eq!(g.ergebnis, Ergebnis::Fehler(Fehler::Verbindung));
+        // Unter Windows wird ein geschlossener Port nicht sofort abgewiesen; dort läuft der
+        // Verbindungsversuch ins Zeitlimit. Beides ist für die Oberfläche ein Fehler der Gruppe.
+        assert!(
+            matches!(
+                g.ergebnis,
+                Ergebnis::Fehler(Fehler::Verbindung) | Ergebnis::Fehler(Fehler::Zeitlimit)
+            ),
+            "{:?}",
+            g.ergebnis
+        );
     }
 
     #[test]

@@ -31,10 +31,10 @@ Eine plattformübergreifende Offline-Wissensstation, inspiriert von Project NOMA
 | Kartenviewer | Funkloch Karte | `funkloch-karte` |
 | später: KI-Chat | Funkloch KI | `funkloch-ki` |
 | später: Notizen | Funkloch Notizen | `funkloch-notizen` |
-| Schwarzes Brett und Dateiablage im Heimnetz (noch nicht im Katalog) | Funkloch Brett | `funkloch-brett` |
-| Checklisten, Vorräte, Rechner (noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
-| Offline-Übersetzer, Bergamot/Mozilla-Modelle (Modulliste und Release-Workflow, im Katalog ab dem nächsten Release; `docs/uebersetzer.md`) | Funkloch Übersetzer | `funkloch-uebersetzer` |
-| Spracheingabe (whisper.cpp) und Vorlesen (sherpa-onnx, Piper-Stimmen, eSpeak NG als getrenntes GPL-Programm; Modulliste und Release-Workflow, im Katalog ab dem nächsten Release; `docs/sprache.md`) | Funkloch Sprache | `funkloch-sprache` |
+| Schwarzes Brett und Dateiablage im Heimnetz | Funkloch Brett | `funkloch-brett` |
+| Checklisten, Vorräte, Rechner | Funkloch Vorsorge | `funkloch-vorsorge` |
+| Offline-Übersetzer, Bergamot/Mozilla-Modelle (im Katalog seit 0.4.0; `docs/uebersetzer.md`) | Funkloch Übersetzer | `funkloch-uebersetzer` |
+| Spracheingabe (whisper.cpp) und Vorlesen (sherpa-onnx, Piper-Stimmen, eSpeak NG als getrenntes GPL-Programm; im Katalog seit 0.4.0; `docs/sprache.md`) | Funkloch Sprache | `funkloch-sprache` |
 | Paket-Werkzeug (CLI) | – | `funkloch-pack` |
 
 Im Stil der anderen Chaosinstitut-Projekte: kostenlos, werbefrei, ohne Account, offline-fähig.
@@ -394,10 +394,10 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
 - `funkloch-notizen`: einfache Markdown-Notizen, lokal gespeichert.
 - `funkloch-brett`: schwarzes Brett und Dateiablage für das Heimnetz (über die Freigabe, siehe docs/brett.md).
   In `packaging/module.list` eingetragen (Pfad `brett`, schreibend), mit Launcher-Symbol und in der
-  Abnahme; noch nicht im Katalog.
+  Abnahme; im Katalog seit 0.3.5.
 - `funkloch-vorsorge`: Checklisten, Vorräte, Wasser- und Energie-Rechner (docs/vorsorge.md). Wie das
   Brett in der Modulliste (Pfad `vorsorge`, schreibend), mit Launcher-Symbol und in der Abnahme;
-  noch nicht im Katalog.
+  im Katalog seit 0.3.5.
 - Paket `notfallvorsorge-de`: deutschsprachige Notfall- und Erste-Hilfe-Infos
   (Lizenzen vorher prüfen!).
 

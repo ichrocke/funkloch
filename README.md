@@ -53,10 +53,10 @@ Unter Linux öffnet „Ordner wählen …“ (bei den Quellen) das Auswahlfenste
 | Heimnetz-Freigabe | Funkloch Freigabe | `funkloch-freigabe` |
 | KI-Chat | Funkloch KI | `funkloch-ki` |
 | Notizen | Funkloch Notizen | `funkloch-notizen` |
-| Schwarzes Brett und Dateiablage im Heimnetz (noch nicht im Katalog) | Funkloch Brett | `funkloch-brett` |
-| Vorsorge: Checklisten, Vorräte, Rechner (noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
-| Offline-Übersetzer, Mozilla-Modelle (ab dem nächsten Release im Katalog; macOS ab 11) | Funkloch Übersetzer | `funkloch-uebersetzer` |
-| Spracheingabe und Vorlesen, offline (ab dem nächsten Release im Katalog; Stimmen für de, en, fr, es, it, pl, uk, ru, ar – Arabisch als Beta) | Funkloch Sprache | `funkloch-sprache` |
+| Schwarzes Brett und Dateiablage im Heimnetz | Funkloch Brett | `funkloch-brett` |
+| Vorsorge: Checklisten, Vorräte, Rechner | Funkloch Vorsorge | `funkloch-vorsorge` |
+| Offline-Übersetzer, Mozilla-Modelle (seit 0.4.0 im Katalog; macOS ab 11) | Funkloch Übersetzer | `funkloch-uebersetzer` |
+| Spracheingabe und Vorlesen, offline (seit 0.4.0 im Katalog; Stimmen für de, en, fr, es, it, pl, uk, ru, ar – Arabisch als Beta) | Funkloch Sprache | `funkloch-sprache` |
 | Paket-Werkzeug (Kommandozeile) | – | `funkloch-pack` |
 
 ## Aus dem Quellcode bauen

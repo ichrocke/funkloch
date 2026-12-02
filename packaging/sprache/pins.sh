@@ -50,8 +50,9 @@ PIPER_ONNX_SHA256="fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e0
 PIPER_JSON_SHA256="e5bb7410dcbbcc0be6f4544f6bc66612b315ab5cb3099ec44bb46d860bc7cca9"
 
 sha256() {
-  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
-  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+  # über stdin: sha256sum setzt sonst bei Windows-Pfaden (Backslash) ein "\" davor
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1" | cut -d' ' -f1
+  else shasum -a 256 < "$1" | cut -d' ' -f1; fi
 }
 
 # laden <url> <datei> <sha256>: lädt (falls nötig) und prüft die Prüfsumme.

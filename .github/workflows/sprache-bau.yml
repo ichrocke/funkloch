@@ -180,9 +180,12 @@ jobs:
             Linux)
               ldd whisper/whisper-server espeak/espeak-ng selbsttest/sprache-selbsttest
               echo "Höchste GLIBC/GLIBCXX-Versionen:"
-              objdump -T whisper/* espeak/espeak-ng selbsttest/sprache-selbsttest 2>/dev/null \
-                | grep -o 'GLIBC_[0-9.]*\|GLIBCXX_[0-9.]*' | sort -uV | grep GLIBC_ | tail -n 1
-              objdump -T whisper/* selbsttest/sprache-selbsttest 2>/dev/null | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -n 1 ;;
+              bins="whisper/whisper-server $(ls whisper/*.so*) espeak/espeak-ng selbsttest/sprache-selbsttest"
+              # shellcheck disable=SC2086
+              objdump -T $bins > symbole.txt
+              grep -o 'GLIBC_[0-9.]*' symbole.txt | sort -uV | tail -n 1 || true
+              grep -o 'GLIBCXX_[0-9.]*' symbole.txt | sort -uV | tail -n 1 || true
+              rm -f symbole.txt ;;
             macOS)
               otool -L whisper/whisper-server espeak/espeak-ng selbsttest/sprache-selbsttest
               for f in whisper/whisper-server espeak/espeak-ng selbsttest/sprache-selbsttest; do

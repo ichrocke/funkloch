@@ -171,7 +171,7 @@ $h $name"
       printf '%s\n' "$t"
     fi
   done
-} > "$aus/LIZENZEN.txt"
+} | tr -d '\r' > "$aus/LIZENZEN.txt"
 
 {
   echo "ONNX Runtime – Hinweise zu Drittsoftware (ThirdPartyNotices.txt)"
@@ -180,6 +180,6 @@ $h $name"
   echo "$linie"
   echo
   cat "$x/onnxruntime/ThirdPartyNotices.txt"
-} > "$aus/LIZENZEN-onnxruntime-Drittteile.txt"
+} | tr -d '\r' > "$aus/LIZENZEN-onnxruntime-Drittteile.txt"
 rm -rf "$x"
 ls -l "$aus"/LIZENZEN*.txt

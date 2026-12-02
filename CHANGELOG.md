@@ -77,6 +77,15 @@ das ganze Projekt.
   Prüfung (01.12.2026). Alles ohne Speichern, daher auch im Nur-Lesen-Modus nutzbar; Tafeln
   und Morsetabelle sind auf je einer A4-Seite druckbar (der Druck des Moduls ist jetzt auf
   A4 eingestellt).
+- **Funkloch Vorsorge: Bereich „Garten“ (Entwurf, fachlich noch nicht geprüft).** Sechster Bereich:
+  Aussaat- und Erntekalender für 24 gängige Gemüse- und Kräuterarten (Bohnen, Erbsen, Möhren,
+  Kartoffeln, Zwiebeln, Knoblauch, Salat, Spinat, Radieschen, Kohlrabi, Grünkohl, Brokkoli, Tomaten,
+  Zucchini, Kürbis, Gurken, Rote Bete, Mangold, Lauch, Feldsalat, Pastinake, Petersilie, Schnittlauch).
+  „Was steht diesen Monat an?“ (Monat wählbar) und Tabelle Monate × Kultur mit Zeichen und Legende,
+  am schmalen Bildschirm als Liste, druckbar im Querformat. Zeiträume aus BZL/aid und der Bayerischen
+  Gartenakademie (LWG), Quellen mit Abrufdatum in der Oberfläche; Daten in `daten/garten.toml` mit
+  Test auf Vollständigkeit. Rein lesend, auch im Nur-Lesen-Modus nutzbar. Keine Anleitung zum
+  Haltbarmachen. Beschreibung: `docs/vorsorge.md`.
 - Funkloch Vorsorge, Feinschliff: Rückfrage „Wirklich entfernen?“ (ohne JavaScript) vor dem
   Entfernen eines Listenpunkts, dem Löschen eines Vorratseintrags und dem Entfernen eines
   Geräts; Einzahl und Mehrzahl in den Rechnungen („1 Tag“, „1 Stunde“, „1 Person“, „1,5 Tage“)

@@ -1,0 +1,215 @@
+# Funkloch Vorsorge: Aussaat- und Erntekalender (ENTWURF, fachlich nicht geprüft).
+#
+# Richtwerte für mildes bis mittleres Klima in Mitteleuropa. Die Monatsangaben sind
+# Fakten aus den unten genannten Quellen (Abruf 02.12.2026), in eigener Schreibweise und auf
+# ganze Monate gerundet: Ein Monat zählt, wenn der Zeitraum seine Mitte (11. bis 20.) erfasst.
+# Texte und Tabellen der Quellen sind nicht übernommen.
+#
+# Regeln beim Zusammenführen:
+# - Aussaat, Pflanzen, Vorziehen: spätester Beginn aller Quellen (vorsichtiger: kein Start
+#   vor dem Frost), Ende nach der längsten Angabe.
+# - Ernte: alle Monate, in denen eine Quelle Ernte nennt.
+# - Was keine Quelle belegt, steht hier nicht. Jede Phase nennt ihre Quellen.
+#
+# Monate: "3-5,9-10" heißt März bis Mai und September bis Oktober; "11-12,1-3" geht über den
+# Jahreswechsel. Eine fehlende Phase gibt es für die Kultur nicht oder sie ist nicht belegt.
+
+[[quelle]]
+id = "bzl"
+name = "BZL/aid infodienst: „Von Apfel bis Zucchini – Das Jahr im Garten“, Tabelle Aussaat- und Pflanzzeiten (Heft 1559, Stand 2016/2017)"
+url = "https://www.landwirtschaft.de/fileadmin/SITE_MASTER/content/Downloads/Tabelle_Aussaat_und_Pflanzzeiten.pdf"
+abruf = "02.12.2026"
+
+[[quelle]]
+id = "lwg"
+name = "Bayerische Landesanstalt für Weinbau und Gartenbau (LWG), Gartenakademie: „Sä- und Pflanztermine auf einen Blick“ (2018; Balkengrafik, die Monate sind aus der Grafik abgelesen)"
+url = "https://www.lwg.bayern.de/mam/cms06/gartenakademie/dateien/sae_und_pflanztermine.pdf"
+abruf = "02.12.2026"
+
+[[quelle]]
+id = "lwg-gk"
+name = "LWG, Gartenakademie: Broschüre „Gemüse und Kräuter – täglich frisch genießen“ (3. Auflage 2020)"
+url = "https://www.lwg.bayern.de/mam/cms06/landespflege/dateien/merkblatt_gemuese_in.pdf"
+abruf = "02.12.2026"
+
+[[quelle]]
+id = "lwg-2102"
+name = "LWG, Gartenakademie: Infoschrift 2102 „Gemüsearten zur Nachkultur“ (März 2016)"
+url = "https://www.lwg.bayern.de/mam/cms06/gartenakademie/dateien/2012-2016.pdf"
+abruf = "02.12.2026"
+
+[[quelle]]
+id = "lwg-knoblauch"
+name = "LWG: Flyer „Knoblauch: Die Wunderzehe“ (Mai 2025)"
+url = "https://www.lwg.bayern.de/mam/cms06/landespflege/dateien/lwg_kwg_knoblauch_flyer_bf.pdf"
+abruf = "02.12.2026"
+
+[[quelle]]
+id = "bzl-kuerbis"
+name = "BZL (Bundesanstalt für Landwirtschaft und Ernährung): „Kürbisse aus dem eigenen Garten“ (Seite, Stand 21.05.2026)"
+url = "https://www.landwirtschaft.de/garten/selbst-anbauen/kuerbisse-aus-dem-eigenen-garten"
+abruf = "02.12.2026"
+
+[[quelle]]
+id = "rlp"
+name = "Gartenakademie Rheinland-Pfalz (DLR Rheinpfalz): „Übersicht: Kultur verschiedener Gemüsearten im Hausgarten“ (PDF von 2006)"
+url = "https://www.dlr-rnh.rlp.de/Internet/global/themen.nsf/857f32bab23bcd4cc1258195002d7ee3/63ddf8fb46aba087c12572f8004eab8e/$FILE/Gem%C3%BCsearten%20f%C3%BCr%20den%20Hausgarten.pdf"
+abruf = "02.12.2026"
+
+# ---------------------------------------------------------------------------
+
+[[kultur]]
+name = "Buschbohnen"
+aussaat = { monate = "5-7", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "7-9", quellen = ["lwg", "lwg-gk"] }
+hinweis = "Nicht frostverträglich: erst nach den letzten Frösten ins Freie."
+
+[[kultur]]
+name = "Stangenbohnen"
+aussaat = { monate = "5-6", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "7-10", quellen = ["lwg", "lwg-gk"] }
+hinweis = "Nicht frostverträglich: erst nach den letzten Frösten ins Freie."
+
+[[kultur]]
+name = "Erbsen (Zucker- und Markerbsen)"
+aussaat = { monate = "4-6", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "6-8", quellen = ["lwg", "lwg-gk"] }
+hinweis = "Quellen weichen ab: BZL nennt Aussaat ab Mitte März, LWG ab April. Hier gilt der spätere Beginn."
+
+[[kultur]]
+name = "Möhren"
+aussaat = { monate = "3-7", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "6-10", quellen = ["lwg", "lwg-gk"] }
+hinweis = "Frühe Sorten säen sich bis Mai/Juni, späte Saaten bis Juli (BZL); die Ernte folgt nach etwa 3 bis 4 Monaten."
+
+[[kultur]]
+name = "Kartoffeln"
+pflanzen = { monate = "4-5", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "6-9", quellen = ["bzl", "lwg"] }
+hinweis = "Frühkartoffeln ab Juni/Juli, Lagerkartoffeln im August und September. Als „Pflanzen“ ist das Legen der Knollen gemeint."
+
+[[kultur]]
+name = "Zwiebeln (Steckzwiebeln)"
+pflanzen = { monate = "3-4", quellen = ["bzl", "lwg"] }
+ernte = { monate = "7-9", quellen = ["bzl", "lwg"] }
+hinweis = "Gemeint sind Steckzwiebeln; Säzwiebeln und Winterzwiebeln haben andere Zeiten."
+
+[[kultur]]
+name = "Knoblauch"
+pflanzen = { monate = "3-4", quellen = ["bzl", "lwg-knoblauch"] }
+ernte = { monate = "7-8", quellen = ["lwg-knoblauch"] }
+hinweis = "Die Zehen lassen sich auch im Herbst stecken (LWG nennt weißen Knoblauch im Herbst, farbigen im Frühjahr). Die Erntezeit der BZL-Tabelle (Oktober bis Januar) wirkt nicht stimmig und ist nicht übernommen; es gilt die LWG-Angabe."
+
+[[kultur]]
+name = "Kopfsalat"
+vorziehen = { monate = "3-7", quellen = ["bzl"] }
+aussaat = { monate = "5-7", quellen = ["bzl", "lwg"] }
+pflanzen = { monate = "4-9", quellen = ["bzl", "lwg", "lwg-2102"] }
+ernte = { monate = "6-9", quellen = ["lwg"] }
+hinweis = "Quellen weichen ab: LWG zeigt Pflanzung schon ab März, BZL ab April; Aussaat BZL ab Ende März, LWG im Freiland ab Mai. Hier gilt der spätere Beginn. Unter Folie früher."
+
+[[kultur]]
+name = "Spinat"
+aussaat = { monate = "3-4,8-10", quellen = ["bzl", "lwg", "lwg-2102"] }
+hinweis = "Die Herbstaussaat reicht nach LWG-Infoschrift 2102 bis Mitte Oktober, nach LWG-Grafik und BZL bis September; es gilt die längste Angabe."
+ernte = { monate = "3-5,9-11", quellen = ["bzl", "lwg", "lwg-2102"] }
+
+[[kultur]]
+name = "Radieschen"
+aussaat = { monate = "3-9", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "4-10", quellen = ["bzl", "lwg"] }
+hinweis = "BZL nennt die Aussaat schon ab Mitte Februar; hier gilt der spätere Beginn (März)."
+
+[[kultur]]
+name = "Kohlrabi"
+vorziehen = { monate = "3-6", quellen = ["bzl"] }
+aussaat = { monate = "6-7", quellen = ["lwg", "lwg-2102"] }
+pflanzen = { monate = "5-9", quellen = ["bzl", "lwg", "lwg-2102"] }
+ernte = { monate = "6-9", quellen = ["bzl", "lwg"] }
+hinweis = "Die Ernte folgt etwa 2 bis 3 Monate nach der Pflanzung (BZL). Quellen weichen bei der Pflanzung ab (BZL ab April, LWG ab Mai im Freiland); hier gilt der spätere Beginn."
+
+[[kultur]]
+name = "Grünkohl"
+vorziehen = { monate = "5-6", quellen = ["bzl", "lwg"] }
+pflanzen = { monate = "6-7", quellen = ["bzl", "lwg", "lwg-2102"] }
+ernte = { monate = "10-12,1-2", quellen = ["bzl", "lwg", "lwg-2102"] }
+hinweis = "Wird nach den ersten Frösten milder; kann den ganzen Winter über stehen bleiben."
+
+[[kultur]]
+name = "Brokkoli"
+vorziehen = { monate = "5-6", quellen = ["bzl", "lwg"] }
+aussaat = { monate = "6", quellen = ["lwg", "lwg-2102"] }
+pflanzen = { monate = "5-7", quellen = ["bzl", "lwg"] }
+ernte = { monate = "7-10", quellen = ["lwg", "lwg-2102"] }
+
+[[kultur]]
+name = "Tomaten"
+vorziehen = { monate = "3-4", quellen = ["bzl"] }
+pflanzen = { monate = "5-6", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "7-10", quellen = ["bzl", "lwg", "lwg-gk"] }
+hinweis = "Nicht frostverträglich: erst nach den Eisheiligen (Mitte Mai) ins Freie."
+
+[[kultur]]
+name = "Zucchini"
+vorziehen = { monate = "4-5", quellen = ["bzl", "rlp"] }
+aussaat = { monate = "5-6", quellen = ["bzl"] }
+pflanzen = { monate = "5-6", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "7-10", quellen = ["bzl", "lwg", "lwg-gk", "rlp"] }
+hinweis = "Nicht frostverträglich: erst nach den Eisheiligen ins Freie. Quellen nennen nur „ab Mitte Mai“; das Ende Juni ist hier angenommen."
+
+[[kultur]]
+name = "Kürbis"
+vorziehen = { monate = "4-5", quellen = ["bzl", "bzl-kuerbis"] }
+aussaat = { monate = "5-6", quellen = ["bzl", "bzl-kuerbis"] }
+pflanzen = { monate = "5-6", quellen = ["bzl", "bzl-kuerbis"] }
+ernte = { monate = "9-10", quellen = ["bzl", "bzl-kuerbis"] }
+hinweis = "Nicht frostverträglich: erst nach den Eisheiligen ins Freie; vor dem ersten Frost ernten. Quellen nennen nur „ab …“ oder „im Herbst“; die Enden (Juni, Oktober) sind hier angenommen."
+
+[[kultur]]
+name = "Gurken (Salatgurken)"
+aussaat = { monate = "5-6", quellen = ["bzl", "lwg"] }
+pflanzen = { monate = "5-6", quellen = ["lwg", "lwg-gk"] }
+ernte = { monate = "7-9", quellen = ["bzl", "lwg", "lwg-gk"] }
+hinweis = "Quellen weichen bei der Ernte ab: BZL nennt Juni bis September (eher geschützter Anbau), LWG und die LWG-Broschüre Juli bis August. Für das Freiland gilt Juli bis September."
+
+[[kultur]]
+name = "Rote Bete"
+aussaat = { monate = "5-6", quellen = ["bzl", "lwg", "lwg-2102"] }
+ernte = { monate = "6-11", quellen = ["bzl", "lwg"] }
+hinweis = "Quellen weichen ab: BZL nennt Aussaat ab Mitte März, LWG ab Mai. Hier gilt der spätere Beginn."
+
+[[kultur]]
+name = "Mangold"
+aussaat = { monate = "4-6", quellen = ["bzl", "lwg", "rlp"] }
+ernte = { monate = "6-9", quellen = ["bzl", "lwg", "rlp"] }
+
+[[kultur]]
+name = "Lauch (Porree)"
+vorziehen = { monate = "3-4", quellen = ["bzl", "lwg"] }
+pflanzen = { monate = "5-7", quellen = ["bzl", "lwg"] }
+ernte = { monate = "9-12,1-2", quellen = ["bzl", "lwg"] }
+hinweis = "Gemeint ist Herbst- und Winterlauch. Sommerlauch wird schon im Januar/Februar unter Glas vorgezogen und ab Juni geerntet (BZL), ist hier nicht abgebildet."
+
+[[kultur]]
+name = "Feldsalat"
+aussaat = { monate = "8-9", quellen = ["bzl", "lwg", "lwg-2102"] }
+ernte = { monate = "11-12,1-3", quellen = ["bzl", "lwg", "lwg-2102"] }
+
+[[kultur]]
+name = "Pastinake"
+aussaat = { monate = "3-5", quellen = ["bzl", "lwg", "lwg-gk"] }
+ernte = { monate = "9-12,1-3", quellen = ["bzl", "lwg"] }
+
+[[kultur]]
+name = "Petersilie"
+aussaat = { monate = "3-5", quellen = ["bzl"] }
+ernte = { monate = "5-12", quellen = ["bzl"] }
+hinweis = "Nur eine Quelle (BZL)."
+
+[[kultur]]
+name = "Schnittlauch"
+vorziehen = { monate = "3-4", quellen = ["bzl"] }
+aussaat = { monate = "4,8", quellen = ["bzl"] }
+pflanzen = { monate = "5,9-10", quellen = ["bzl"] }
+ernte = { monate = "5-11", quellen = ["bzl"] }
+hinweis = "Nur eine Quelle (BZL). Die Pflanzzeit steht dort als „März/Mai oder September/Oktober“; hier gilt vorsichtig der spätere Termin, Mai."

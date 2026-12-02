@@ -347,6 +347,44 @@ h3 {
 .unternav a:hover { color: var(--accent); }
 .unternav a[aria-current] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent-fill); }
 .unternav + h1 { margin-top: calc(var(--space) * 2); }
+
+/* Garten: Zeichen je Phase (Buchstabe + Form, nicht nur Farbe), Tabelle und Liste. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ph {
+  display: inline-block; min-width: 1.5em; text-align: center; line-height: 1.4;
+  font-family: var(--vorsorge-mono); font-size: var(--size-small); font-weight: 600;
+  border: calc(var(--line-width) * 1.5) solid var(--text); margin: 0 1px;
+}
+.ph-vorziehen { border-style: dashed; border-radius: var(--radius); }
+.ph-aussaat { border-radius: 50%; }
+.ph-pflanzen { border-radius: 0; }
+.ph-ernte { background: var(--text); color: var(--bg); border-radius: 0; }
+.legende { list-style: none; padding: 0; margin: var(--space) 0 0; display: grid; gap: calc(var(--space) * 0.75); }
+.legende .ph { margin-right: var(--space); }
+.phase h3 { margin-bottom: calc(var(--space) * 0.5); }
+.phase .ph { margin-right: var(--space); }
+ul.namen { margin: 0 0 calc(var(--space) * 2); padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: calc(var(--space) * 0.5) calc(var(--space) * 2); }
+.garten-tabelle { width: 100%; border-collapse: collapse; margin: calc(var(--space) * 2) 0 0; table-layout: fixed; }
+.garten-tabelle th, .garten-tabelle td { border: var(--line-width) solid var(--line); padding: calc(var(--space) * 0.25); text-align: center; font-size: var(--size-small); font-weight: 400; vertical-align: middle; }
+.garten-tabelle th.kultur { text-align: left; width: 14em; font-weight: 500; font-size: var(--size-body); }
+.garten-tabelle thead th { font-family: var(--vorsorge-mono); font-weight: 600; }
+.garten-tabelle thead th.aktuell { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+.garten-tabelle td.aktuell { background: color-mix(in srgb, var(--accent-fill) 12%, transparent); }
+.garten-tabelle td .ph { margin: 1px; }
+.garten-liste { display: none; }
+.garten-kultur h3 { margin: calc(var(--space) * 2) 0 0; }
+.garten-kultur dl { margin: calc(var(--space) * 0.5) 0 0; display: grid; grid-template-columns: max-content 1fr; gap: calc(var(--space) * 0.25) calc(var(--space) * 2); }
+.garten-kultur dt { font-weight: 500; }
+.garten-kultur dd { margin: 0; }
+.quellen { padding-left: 0; list-style: none; }
+.quellen .nr { font-family: var(--vorsorge-mono); }
+.quellen li { margin-bottom: var(--space); overflow-wrap: anywhere; }
+.hinweise .name { flex: 0 0 14em; font-weight: 500; }
+@media (max-width: 760px) {
+  .garten-tabelle { display: none; }
+  .garten-liste { display: block; }
+  .hinweise .name { flex-basis: auto; }
+}
 .karten-drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .quelle { margin-top: var(--space); overflow-wrap: anywhere; }
 .vorlesen { font-size: calc(var(--size-body) * 1.15); margin: 0 0 var(--space); overflow-wrap: anywhere; }
@@ -429,6 +467,16 @@ h3 {
   .foot { border-top: 0.75pt solid #000; padding: 6pt 0 0; margin-top: 14pt; max-width: none; }
   /* Tafeln und Morsetabelle: je eine Seite, dichter gesetzt. */
   .unternav, .trainer { display: none !important; }
+  /* Garten: Tabelle im Querformat auf einer Seite, die Liste je Kultur nur am Bildschirm. */
+  .garten-seite { page: garten; }
+  .garten-tabelle { display: table !important; margin-top: 4pt; }
+  .garten-liste { display: none !important; }
+  .garten-tabelle th, .garten-tabelle td { border: 0.5pt solid #000; padding: 0.5pt 1pt; font-size: 8pt; }
+  .garten-tabelle th.kultur { font-size: 9pt; width: 11em; }
+  .garten-tabelle td.aktuell { background: none; }
+  .ph { border-color: #000; font-size: 8pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ph-ernte { background: #000; color: #fff; }
+  .garten-tabelle tr { break-inside: avoid; }
   .freq { break-inside: avoid; }
   .tafel-seite { font-size: 8.5pt; line-height: 1.1; }
   .tafel-seite .neben, .morse-seite .neben { font-size: 8pt; }
@@ -446,4 +494,5 @@ h3 {
   .freq { margin-top: 12pt; }
   .freq .tabelle td { padding: 2pt 6pt 2pt 0; }
   @page { size: A4; margin: 12mm 14mm; }
+  @page garten { size: A4 landscape; margin: 9mm 10mm; }
 }

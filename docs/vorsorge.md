@@ -1,6 +1,6 @@
 # Funkloch Vorsorge
 
-Modul `funkloch-vorsorge` (0.1.0): fünf nüchterne Werkzeuge für die private
+Modul `funkloch-vorsorge` (0.1.0): sechs nüchterne Werkzeuge für die private
 Vorsorge. Es läuft wie die Notizen als kleines lokales Web-Programm
 (FUNKLOCH.md §6), lädt nichts aus dem Internet und schreibt nur in seinen
 Datenordner. **Stand:** fertig gebaut und getestet, aber noch nicht im Katalog
@@ -9,7 +9,7 @@ Checklisten sind ein Entwurf und fachlich noch nicht geprüft.
 
 Aufruf von Hand:
 `funkloch-vorsorge --bind 127.0.0.1 --port 0 --lang de --daten <ordner> [--base-path /vorsorge] [--nur-lesen]`
-– Seiten: `/` (Start), `/checklisten`, `/vorrat`, `/wasser`, `/energie`, `/funk`, dazu `/health`.
+– Seiten: `/` (Start), `/checklisten`, `/vorrat`, `/wasser`, `/energie`, `/funk`, `/garten`, dazu `/health`.
 
 ## Umfang
 
@@ -20,6 +20,20 @@ Aufruf von Hand:
 | **Wasser-Rechner** | Personen × Tage × Liter je Person und Tag, getrennt „Trinken und Kochen“ und „Hygiene“. Vergleich mit dem Vorrat der Kategorie „Wasser“ (nur Einträge in Litern oder Millilitern; andere Einheiten werden genannt, aber nicht mitgerechnet). |
 | **Energie-Rechner** | Geräteliste (Watt × Stunden je Tag → Wattstunden je Tag); Akku/Powerbank (Wh oder mAh × Volt) → Reichweite in Tagen; Stromerzeuger (Tankinhalt ÷ Verbrauch) → Laufzeit. Jede Rechnung wird Schritt für Schritt gezeigt („So wurde gerechnet“); ein einstellbarer Abschlag steht für Verluste. |
 | **Funk** (Entwurf) | Seiten `/funk`, `/funk/buchstabieren`, `/funk/morse`, `/funk/frequenzen`. Buchstabiertafeln ICAO, DIN 5009:2022 und ältere postalische Tafel (Daten in `src/tafeln.rs`) mit Werkzeug „Text → buchstabiert“. Morsetabelle und Umsetzer Text ⇄ Morse (`src/morse.rs`; Eingabe `<SOS>` u. a. für Betriebszeichen; Morse → Text: Zeichen durch Leerzeichen, Wörter durch `/`). Trainer (nur mit JavaScript, `web/vorsorge.js`): Ton über die Web Audio API (600 Hz, Tempo 5/8/12 Wörter je Minute, Strich = 3 Punkte) und Blinklicht; die Content-Security-Policy erlaubt das unverändert, weil Web Audio keine Quelle lädt. Frequenzen und Regeln (PMR446, CB-Funk, Freenet, LPD/SRD 433 MHz, Hinweise zu Amateurfunk und Radio) zum Nachschlagen, jede Tabelle mit Quelle und Prüfdatum. |
+| **Garten** (Entwurf) | Aussaat- und Erntekalender für 24 gängige Gemüse- und Kräuterarten in Mitteleuropa. Seite `/garten` („Was steht diesen Monat an?“, Monat wählbar mit `?monat=1…12`, Vorgabe der heutige Monat, serverseitig wie die Rechner) und `/garten/kalender` (Tabelle Kulturen × Monate mit den Phasen Vorziehen, Aussaat ins Freiland, Pflanzen, Ernte; jedes Zeichen ist Buchstabe **und** Form mit Text in der Legende, nicht nur Farbe). Am schmalen Bildschirm steht eine Liste je Kultur statt der Tabelle; gedruckt wird die Tabelle auf einer A4-Seite im Querformat. Immer mit dem Hinweis „Richtwerte für mildes bis mittleres Klima …; maßgeblich sind die Angaben auf der Saatguttüte“, Quellenliste mit Abrufdatum und dem Satz, dass man zum Haltbarmachen geprüfte Anleitungen braucht (keine Anleitung im Modul). |
+
+**Garten – Daten und Pflege.** Die Zeiträume stehen in `crates/funkloch-vorsorge/daten/garten.toml`
+(in das Programm eingebettet): je Kultur und Phase die Monate (`"3-5,9-10"`) und die Quellen
+(`[[quelle]]` mit Titel, Adresse und Abrufdatum). Es sind Fakten aus den Quellen in eigener Schreibweise,
+auf ganze Monate gerundet (ein Monat zählt, wenn der Zeitraum seine Mitte erfasst); Texte und Tabellen
+der Quellen sind nicht übernommen. Beim Zusammenführen gilt für Vorziehen, Aussaat und Pflanzen der
+**späteste Beginn** und die längste Endangabe, für die Ernte die Vereinigung; Abweichungen und Annahmen
+stehen als `hinweis` je Kultur und erscheinen im Kalender. Was keine Quelle belegt, fehlt. Der Test
+`datendatei_ist_vollstaendig_und_plausibel` prüft Monate 1–12, dass jede Phase Quellen hat und jede Quelle
+vorkommt, sowie einfache Plausibilität (nichts Frostempfindliches vor Mai im Freien, keine Aussaat im
+Winter). Der Kalender ist rein lesend (nur GET, kein Speichern) und geht daher auch im Nur-Lesen-Modus.
+Vor einer Veröffentlichung gegen die Quellen prüfen und das Abrufdatum erneuern. Bewusst fehlt: eine
+eigene Notiz je Kultur, Mischkultur/Fruchtfolge, regionale Anpassung, Anleitungen zum Haltbarmachen.
 
 Funk schreibt nichts: alle Seiten sind GET-Seiten und gehen daher auch im
 Nur-Lesen-Modus. Die Zahlen der Frequenztabellen stehen als Texte in

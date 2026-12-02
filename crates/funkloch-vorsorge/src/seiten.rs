@@ -61,7 +61,7 @@ impl Ctx<'_> {
     }
 }
 
-/// Die fünf Bereiche.
+/// Die Bereiche.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Bereich {
     /// Startseite.
@@ -76,6 +76,8 @@ pub enum Bereich {
     Energie,
     /// Funk: Buchstabieren, Morsezeichen, Frequenzen.
     Funk,
+    /// Garten: Aussaat- und Erntekalender.
+    Garten,
 }
 
 /// (Bereich, Pfad, Schlüssel-Stamm, Symbolpfad)
@@ -109,6 +111,12 @@ const BEREICHE: &[(Bereich, &str, &str, &str)] = &[
         "/funk",
         "funk",
         "M12 11.2v10 M8 21.5h8 M8.2 7.2a5.4 5.4 0 0 0 0 7.6 M15.8 7.2a5.4 5.4 0 0 1 0 7.6 M5.2 4.2a9.6 9.6 0 0 0 0 13.6 M18.8 4.2a9.6 9.6 0 0 1 0 13.6",
+    ),
+    (
+        Bereich::Garten,
+        "/garten",
+        "garten",
+        "M12 21.5v-10 M12 13c0-4.5 3-7.5 8-7.5 0 5-3 8-8 7.5 M12 15.5c0-3.4-2.2-5.5-6.5-5.5 0 4 2.2 6 6.5 5.5",
     ),
 ];
 

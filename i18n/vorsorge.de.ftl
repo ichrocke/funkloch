@@ -17,6 +17,7 @@ vorsorge-nav-vorrat = Vorräte
 vorsorge-nav-wasser = Wasser
 vorsorge-nav-energie = Energie
 vorsorge-nav-funk = Funk
+vorsorge-nav-garten = Garten
 vorsorge-nur-lesen = Du kannst hier alles nur ansehen. Ändern geht am Gerät selbst oder mit dem Zugangscode.
 vorsorge-stand = Stand: { $datum }
 vorsorge-drucken = Drucken
@@ -29,7 +30,7 @@ vorsorge-ordner = Datenordner:
 ## Startseite
 
 vorsorge-start-titel = Vorsorge
-vorsorge-start-text = Fünf einfache Werkzeuge, um in Ruhe vorzubereiten, was man im Ernstfall braucht. Papier hilft, wenn der Akku leer ist: Listen lassen sich drucken.
+vorsorge-start-text = Sechs einfache Werkzeuge, um in Ruhe vorzubereiten, was man im Ernstfall braucht. Papier hilft, wenn der Akku leer ist: Listen lassen sich drucken.
 vorsorge-start-daten = Deine Daten liegen als einfache Textdateien im Datenordner. Du kannst sie mit jedem Editor lesen, ändern und sichern.
 vorsorge-bereich-checklisten = Checklisten
 vorsorge-bereich-checklisten-text = Listen zum Abhaken – aus Vorlagen oder ganz eigene.
@@ -41,6 +42,9 @@ vorsorge-bereich-energie = Energie-Rechner
 vorsorge-bereich-energie-text = Wie lange reichen Akku, Powerbank oder Stromerzeuger?
 vorsorge-bereich-funk = Funk
 vorsorge-bereich-funk-text = Buchstabieren, Morsezeichen und Frequenzen zum Nachschlagen – für den Fall, dass das Netz ausfällt.
+
+vorsorge-bereich-garten = Garten
+vorsorge-bereich-garten-text = Aussaat- und Erntekalender für gängige Gemüsearten: Was steht diesen Monat an?
 
 ## Checklisten
 
@@ -456,3 +460,43 @@ vorsorge-freq-ama-quelle = Wikipedia „Amateurfunk“, https://de.wikipedia.org
 
 vorsorge-freq-radio-titel = Radio im Notfall
 vorsorge-freq-radio-text = Ein Radio mit UKW-Empfang, das ohne Steckdose läuft (Batterien, Kurbel oder Akku), ist oft der einfachste Weg, Durchsagen zu hören. Lege Ersatzbatterien dazu. Welche Sender bei dir Durchsagen bringen, erfährst du bei deiner Gemeinde oder beim Katastrophenschutz; schreib sie dir auf. Frequenzen nennt dieses Modul nicht.
+
+## Garten
+# Alles in diesem Abschnitt ist ein ENTWURF und fachlich noch nicht geprüft.
+# Die Zeiträume stehen in crates/funkloch-vorsorge/daten/garten.toml, jede Phase mit ihren Quellen.
+
+vorsorge-monate = Januar, Februar, März, April, Mai, Juni, Juli, August, September, Oktober, November, Dezember
+vorsorge-monate-kurz = Jan, Feb, Mär, Apr, Mai, Jun, Jul, Aug, Sep, Okt, Nov, Dez
+vorsorge-garten-titel = Garten
+vorsorge-garten-text = Ein Kalender für den Gemüsegarten: Wann man vorzieht, aussät, pflanzt und erntet. Der Kalender zeigt nur an und speichert nichts. Alles hier ist ein Entwurf und noch nicht fachlich geprüft.
+vorsorge-garten-richtwert = Richtwerte für mildes bis mittleres Klima in Mitteleuropa; in rauen Lagen und Höhenlagen später, Spätfröste beachten; maßgeblich sind die Angaben auf der Saatguttüte.
+vorsorge-garten-nav-label = Garten
+vorsorge-garten-nav-monat = Dieser Monat
+vorsorge-garten-nav-kalender = Kalender
+vorsorge-garten-monat-feld = Monat
+vorsorge-garten-anzeigen = Anzeigen
+vorsorge-garten-im-monat = Im { $monat } steht an
+vorsorge-garten-nichts = In diesem Monat nichts.
+vorsorge-garten-bis = bis
+vorsorge-garten-ganzjaehrig = das ganze Jahr
+vorsorge-garten-legende = Zeichen
+vorsorge-garten-kalender-text = Alle Kulturen und Monate auf einen Blick. Jedes Zeichen steht für eine Phase; die Legende erklärt sie. Auf einem schmalen Bildschirm steht stattdessen eine Liste je Kultur, gedruckt wird die Tabelle im Querformat.
+vorsorge-garten-spalte-kultur = Kultur
+vorsorge-garten-hinweise = Hinweise und Quellen je Kultur
+vorsorge-garten-quellen-kurz = Quellen:
+vorsorge-garten-quellen = Quellen
+vorsorge-garten-quellen-text = Die Zeiträume stammen aus diesen Quellen. Wo sie sich widersprechen, gilt für Vorziehen, Aussaat und Pflanzen der spätere Beginn, für die Ernte jeder Monat, den eine Quelle nennt. Angaben in Halbmonaten oder als Grafik sind auf ganze Monate gerundet.
+vorsorge-garten-abruf = Abruf: { $datum }
+vorsorge-garten-haltbar = Zum Haltbarmachen (Einkochen, Einmachen, Fermentieren) brauchst du geprüfte Anleitungen: Dabei gibt es echte Gesundheitsrisiken, zum Beispiel Botulismus. Dieses Modul erklärt das nicht.
+vorsorge-phase-vorziehen = Vorziehen
+vorsorge-phase-aussaat = Aussaat ins Freiland
+vorsorge-phase-pflanzen = Pflanzen
+vorsorge-phase-ernte = Ernte
+vorsorge-phase-kurz-vorziehen = Vorziehen
+vorsorge-phase-kurz-aussaat = Aussaat
+vorsorge-phase-kurz-pflanzen = Pflanzen
+vorsorge-phase-kurz-ernte = Ernte
+vorsorge-phase-vorziehen-text = Jungpflanzen vor dem Pflanzen anziehen (Fensterbank, Frühbeet oder Anzuchtbeet)
+vorsorge-phase-aussaat-text = Samen direkt ins Beet säen
+vorsorge-phase-pflanzen-text = Jungpflanzen, Knollen oder Zehen ins Beet setzen
+vorsorge-phase-ernte-text = Ernten

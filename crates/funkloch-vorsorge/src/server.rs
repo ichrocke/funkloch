@@ -24,6 +24,7 @@ use crate::listen::{saeubern, Checkliste, Teil};
 use crate::rechnen;
 use crate::seiten::{self, Ctx};
 use crate::seiten_funk;
+use crate::seiten_garten;
 use crate::seiten_rechner::{self, Eingabe, EnergieFelder, Geraete, WasserFelder, WasserVorrat};
 use crate::seiten_vorrat::{self, Ansicht, Werte, WOCHEN_MAX, WOCHEN_STANDARD};
 use crate::texte::{dekodieren, paare, Texts};
@@ -450,6 +451,12 @@ impl App {
                 seiten_funk::morse(c, q("text").unwrap_or(""), q("richtung").unwrap_or("text")),
             ),
             ["funk", "frequenzen"] => Antwort::html(200, seiten_funk::frequenzen(c)),
+            // Garten: nur Nachschlagen; nichts wird gespeichert (auch im Nur-Lesen-Modus).
+            ["garten"] => {
+                let monat = q("monat").and_then(|m| m.trim().parse::<u32>().ok());
+                Antwort::html(200, seiten_garten::monat(c, monat))
+            }
+            ["garten", "kalender"] => Antwort::html(200, seiten_garten::kalender_seite(c)),
             ["energie"] => {
                 let hinweis = if q("gespeichert").is_some() {
                     Some(c.t.tr("vorsorge-gespeichert"))
@@ -1639,6 +1646,83 @@ mod tests {
     }
 
     #[test]
+    fn garten_monatsansicht_kalender_und_kein_schreibweg() {
+        let (_d, a) = app(false, "");
+        // Vorgabe: der aktuelle Monat (die App rechnet in den Tests mit festem „heute“).
+        let s = body(&get(&a, "/garten"));
+        assert!(s.contains("Entwurf") && s.contains("Richtwerte für mildes bis mittleres Klima"));
+        assert!(s.contains("maßgeblich sind die Angaben auf der Saatguttüte"));
+        assert!(s.contains("Abruf: 02.12.2026") && s.contains("https://www.landwirtschaft.de/"));
+        assert!(s.contains("Botulismus"));
+        assert!(!s.contains("Einkochen, Einmachen, Fermentieren) geht so"));
+        // Mai: Tomaten werden gepflanzt, Möhren gesät; Zeichen und Text stehen da.
+        let s = body(&get(&a, "/garten?monat=5"));
+        assert!(s.contains("Im Mai steht an"));
+        let pflanzen = s
+            .split("Pflanzen</h3>")
+            .nth(1)
+            .unwrap()
+            .split("</section>")
+            .next()
+            .unwrap();
+        assert!(pflanzen.contains("Tomaten") && pflanzen.contains("Kürbis"));
+        assert!(!pflanzen.contains("Feldsalat"));
+        let ernte = s
+            .split("Ernte</h3>")
+            .nth(1)
+            .unwrap()
+            .split("</section>")
+            .next()
+            .unwrap();
+        assert!(ernte.contains("Spinat") && !ernte.contains("Tomaten"));
+        assert!(
+            s.contains("class=\"ph ph-aussaat\"") && s.contains(">A<span class=\"sr\"> Aussaat")
+        );
+        // Dezember: Feldsalat wird geerntet; nichts wird gesät.
+        let s = body(&get(&a, "/garten?monat=12"));
+        assert!(s.contains("Im Dezember steht an") && s.contains("Feldsalat"));
+        assert!(s.contains("In diesem Monat nichts."));
+        // Ungültiger Monat: heutiger Monat (Dezember im Test), kein Absturz.
+        for m in ["0", "13", "x", "", "-1"] {
+            let s = body(&get(&a, &format!("/garten?monat={m}")));
+            assert!(s.contains("Im Dezember steht an"), "{m}");
+        }
+        // Kalender: Tabelle (Monate × Kulturen) und Liste, Legende, Quellen, Hinweis.
+        let s = body(&get(&a, "/garten/kalender"));
+        assert!(s.contains("<table class=\"garten-tabelle\">") && s.contains("garten-liste"));
+        assert!(s.contains("Kürbis") && s.contains("Schnittlauch") && s.contains("Zeichen"));
+        assert!(s.contains("März bis Mai") && s.contains("November bis März"));
+        assert!(s.contains("Quellen") && s.contains("Hinweise und Quellen je Kultur"));
+        assert!(s.contains("Spätfröste beachten") && s.contains("data-drucken"));
+        assert!(s.contains("aria-current=\"date\""));
+        // Rein lesend: auch im Nur-Lesen-Modus unverändert, ohne Formular zum Speichern.
+        let t = a.texte();
+        let kopf = [HOST, FORM, (NUR_LESEN_KOPF, "1")];
+        for pfad in ["/garten", "/garten?monat=7", "/garten/kalender"] {
+            let r = a.handle(&t, "GET", pfad, &kopf, b"");
+            assert_eq!(r.status, 200, "{pfad}");
+            let s = body(&r);
+            assert!(
+                !s.contains("method=\"post\"") && !s.contains("token"),
+                "{pfad}"
+            );
+        }
+        // Kein Schreibweg: POST auf die Seiten gibt es nicht, und es entsteht keine Datei.
+        for pfad in ["/garten", "/garten/kalender", "/garten/neu"] {
+            let r = post(&a, pfad, "monat=5");
+            assert_eq!(r.status, 404, "{pfad}");
+        }
+        let namen: Vec<String> = std::fs::read_dir(a.ablage.ordner())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        assert!(namen.iter().all(|n| !n.contains("garten")), "{namen:?}");
+        // Startseite und Kopfleiste kennen den Bereich.
+        let s = body(&get(&a, "/"));
+        assert!(s.contains("href=\"/garten\"") && s.contains("Sechs einfache Werkzeuge"));
+    }
+
+    #[test]
     fn einzahl_und_mehrzahl() {
         let (_d, a) = app(false, "");
         let s = body(&get(&a, "/wasser?personen=1&tage=1&trinken=2&hygiene=1"));
@@ -1679,7 +1763,7 @@ mod tests {
         }
         // Startseite und Kopfleiste kennen den neuen Bereich.
         let s = body(&get(&a, "/vorsorge/"));
-        assert!(s.contains("href=\"/vorsorge/funk\"") && s.contains("Fünf einfache Werkzeuge"));
+        assert!(s.contains("href=\"/vorsorge/funk\"") && s.contains("Sechs einfache Werkzeuge"));
 
         // Buchstabiertafeln: alle Wörter stehen auf der Seite.
         let s = body(&get(&a, "/vorsorge/funk/buchstabieren"));

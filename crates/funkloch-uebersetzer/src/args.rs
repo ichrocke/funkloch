@@ -50,6 +50,9 @@ impl Default for Args {
 
 /// Was das Programm tun soll.
 #[derive(Debug, PartialEq, Eq)]
+// Wird einmal beim Start gebaut; die Größe spielt keine Rolle (Clippy meldet sie nur
+// unter Windows, wo Pfade breiter sind).
+#[allow(clippy::large_enum_variant)]
 pub enum Command {
     /// Server starten.
     Run(Args),

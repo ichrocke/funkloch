@@ -18,10 +18,17 @@ scripts/abnahme.sh   # wie oben, danach (macOS) codesign/xattr und module.toml d
   „auto“ über `/checklisten/neu` angelegt und unter der `Location` abgerufen; die Freigabe-Probe nimmt `/brett/` und
   `/vorsorge/` dazu. Diese Proben sind gegen den echten Katalog noch nicht gelaufen (Stand: Lauf gegen den
   Katalog ohne die beiden Module, 35 von 35 Schritten ok); der Ablauf der Proben wurde von Hand mit curl durch die Freigabe geprüft.
+- `funkloch-uebersetzer` (seit Dezember 2026 in der Abnahme) ebenso: fehlt es im Katalog, werden Installation, das
+  Paket `uebersetzer-de` und der Start übersprungen. Sonst: Modul und Grundpaket „Deutsch ⇄ Englisch“ (48 MB)
+  installieren, starten (`--daten`, alle Paketdateien als `--pack`), `/health`, Startseite, `/api/sprachen` mit
+  Paar de→en und ohne unbrauchbare Dateien, `POST /api/uebersetzen` „Der Zug fällt heute wegen des Sturms aus.“
+  → Antwort muss „storm“ enthalten; die Freigabe-Probe nimmt `/uebersetzer/` dazu. Gegen einen echten Katalog
+  noch nicht gelaufen (es gibt noch keinen mit dem Modul).
 - Frischer Datenordner je Lauf (ein nicht leerer wird abgelehnt), Gesamtzeitlimit 40 Minuten, Zeitlimits für
   Netz (15/30 s), `ready`-Zeile (20 s) und jede HTTP-Anfrage (60 s). Downloads zeigen eine Fortschrittszeile.
 - Ablauf: Katalog laden und Signatur prüfen → je Modul installieren (`funkloch-wiki`, `-karte`, `-notizen`,
-  `-brett`, `-vorsorge`, `-ki`, `-freigabe`) → Pakete `wikipedia-de-probe`, `karte-bielefeld`, `karte-welt` → Module starten wie der
+  `-brett`, `-vorsorge`, `-uebersetzer`, `-ki`, `-freigabe`) → Pakete `wikipedia-de-probe`, `karte-bielefeld`, `karte-welt`,
+  `uebersetzer-de` → Module starten wie der
   Launcher (`--bind 127.0.0.1 --port 0 --pack … --lang de`, `--daten` bei `data_dir`, `--base-path /<pfad>`
   bei `[freigabe]`, `--wiki-url` für die KI, stdin-Pipe offen) → `ready`-Zeile, `/health` (Version = Katalog),
   inhaltliche Probe → Freigabe mit den laufenden Modulen als Diensten, Abruf über Loopback → alles beenden

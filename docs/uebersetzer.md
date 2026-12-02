@@ -3,8 +3,9 @@
 Diese Seite hält fest, was geprüft wurde, was auf einem Mac (Apple M3 Pro) tatsächlich
 lief, und wie das Modul „Funkloch Übersetzer“ (`funkloch-uebersetzer`) gebaut ist.
 Abschnitte 1–4 sind der Entwurf (Stand vor dem Bau), Abschnitt 5 der Bau des Hilfsprogramms,
-**Abschnitt 6 das Modul** (Paketformat, Schnittstellen, Freigabe, Grenzen). Noch nicht im
-Katalog und nicht im Release-Workflow. „Belegt“ heißt: selbst ausgeführt oder in der
+**Abschnitt 6 das Modul** (Paketformat, Schnittstellen, Freigabe, Grenzen) samt **Einbindung**
+(Modulliste, Release-Workflow, Katalog, Symbole, Abnahme – erledigt, veröffentlicht mit dem nächsten
+Release). „Belegt“ heißt: selbst ausgeführt oder in der
 Quelle nachgelesen (Fundstelle steht dabei); „nicht belegt“ ist ausdrücklich markiert.
 
 ## Ergebnis in einem Absatz
@@ -315,11 +316,11 @@ MPL-2.0 (Bergamot, Modelle – Quelltext-Ort nennen, eigene Patches offenlegen),
    stdin/stdout, laden/entladen/übersetzen/pivot, Tests mit de-en-Modell.
 3. **Modell-Pakete**: Holskript mit gepinnter Liste (SHA-256), Paketformat, Lizenzdatei,
    Katalogeinträge für de-en, en-de, und 4–6 häufige Sprachen (en, fr, es, it, pl, uk, ar, tr).
-   *Format erledigt (Abschnitt 6), Katalogeinträge offen.*
+   *Erledigt (Abschnitt 6): Format und zehn Katalogpakete.*
 4. **Rust-Modul `funkloch-uebersetzer`** (erledigt, Abschnitt 6): Modul-Schnittstelle, Kindprozess-Verwaltung
    (wie KI), API, Lastgrenzen, Tests mit Attrappen-Worker.
 5. **Oberfläche** (erledigt, Abschnitt 6) (an die KI-Seite „Übersetzen“ angelehnt), i18n, Freigabe-Eintrag.
-6. **Einbindung**: `module.list`, `release.yml`, Lizenzanhänge, Doku, Abnahme.
+6. **Einbindung** (erledigt, Abschnitt 6 „Einbindung“): `module.list`, `release.yml`, Lizenzanhänge, Doku, Abnahme.
    Später: WASM-Variante für die Freigabe prüfen (emsdk aus Quellen oder bewusst akzeptiert).
 
 ## 5. Bau (Arbeitspakete 1 und 2, Stand 2026-12-02)
@@ -485,8 +486,8 @@ a besoin d’au moins 6 litres d’eau.“, fr→de „Hallo, wo ist die Station
 
 `crates/funkloch-uebersetzer` (Kürzel `uebersetzer`, Version 0.1.0, MIT OR Apache-2.0),
 Texte in `i18n/uebersetzer.de.ftl`, Paketierskript
-`packaging/uebersetzer/make-uebersetzer-module.sh`. Noch **nicht** in `packaging/module.list`,
-im Release-Workflow und im Katalog (Einbindung unten).
+`packaging/uebersetzer/make-uebersetzer-module.sh`. Eingebunden in `packaging/module.list`, den
+Release-Workflow und `catalog/catalog.base.json` (Abschnitt „Einbindung“ unten).
 
 ```
 Browser ──HTTP──▶ funkloch-uebersetzer (Rust, 127.0.0.1)
@@ -681,27 +682,58 @@ Der Worker-Speicher wächst beim Wechseln der Richtungen auch mit `--max-modelle
 ~590 MB (der Allokator gibt Freigegebenes nicht sofort zurück); nach 10 min Leerlauf ist er
 ganz weg. Das Modul selbst braucht ~24 MB.
 
-### Einbindung (noch zu tun, Koordinator)
+### Einbindung (Arbeitspaket 6, erledigt)
 
-- Zeile für `packaging/module.list`:
+- **`packaging/module.list`:**
   `funkloch-uebersetzer|uebersetzer|Funkloch Übersetzer|Übersetzt Texte offline auf deinem Rechner – Deutsch, Englisch und weitere Sprachen über Englisch.|-|packaging/licenses/schriften-modul.txt|packaging/uebersetzer/make-uebersetzer-module.sh|je-architektur`
-- `release.yml`: je Plattform vor `modul_packen` den Worker bauen –
-  `packaging/uebersetzer/bergamot-bauen.sh <plattform> <ordner>` mit den Plattformnamen
-  `linux-x86_64`, `linux-aarch64`, `macos-arm64` (für `macos-aarch64`), `macos-x86_64`,
-  `windows-x86_64` (unter Windows in der Git-Bash mit aktiver MSVC-Umgebung,
-  `ilammy/msvc-dev-cmd`), Bauzeit 4,5–9 min, Cache für `target/uebersetzer/quelle` und
-  `bau` lohnt sich (wie in `uebersetzer-bau.yml`) – und `FUNKLOCH_BERGAMOT_WORKER` auf das
-  Ergebnis setzen. Sonst baut das Paketierskript selbst (langsamer, gleiche Bedingungen).
-  macOS: `je-architektur` (zwei Archive mit je 8–9 MB Worker statt eines mit 17 MB).
-  Mindest-macOS des Workers 11.0 (Abschnitt 5).
-- Katalog: Modul-Eintrag mit `min_launcher` 0.3.8 (kommt aus den Crate-Metadaten); der
-  Launcher muss in dieser Version veröffentlicht werden (Fragment `#datei=`). Paketeinträge
-  nach „Paketformat“.
-- Launcher-Symbol (Vorschlag, nicht eingebaut; 24er-Raster wie die anderen, Strichstärke
-  1,8): Schriftzeichen links, „A“ rechts –
-  `M3 5h9 M7.5 3v2 M5 5c1 4 4 7 7 8 M10 5c-1 4-4 7-6 8 M12 21l4.5-10 4.5 10 M13.5 18h6`
-  (dasselbe steht im Kopf der Seite). Ebenso für die Freigabe-Startseite (`dienst_symbol`,
-  Pfad `uebersetzer`); dort fällt das Modul bis dahin auf das Quadrat zurück.
+  – keine Pakettypen (Sprachpakete gehen über `"module"`), Spalte 6 die Schriften der Seite.
+- **Lizenzen:** Spalte 6 erlaubt nur eine Datei. Das Paketierskript hängt deshalb an
+  `THIRD-PARTY-LICENSES.txt` (Rust-Bibliotheken + Schriften) einen Abschnitt mit Verweis auf
+  `bergamot/LIZENZEN.txt` an; dort stehen Übersicht und Volltexte von Bergamot, Marian & Co.
+  (die Seite `/lizenzen` zeigt sie).
+- **macOS je Architektur:** zwei Archive (`macos-aarch64`, `macos-x86_64`) mit je einem
+  einfachen Worker (8,0 bzw. 8,8 MB) statt eines universellen mit 16,9 MB; der Launcher sucht
+  erst die eigene Architektur. Kein `lipo`, die Programme behalten die Ad-hoc-Signatur des Linkers.
+- **Altes macOS:** Der Worker braucht macOS 11, das Modul (wie der Launcher) läuft ab 10.13. Auf
+  10.13–10.15 antwortet das Modul beim Übersetzen mit `fehler-macos-alt` („braucht macOS 11
+  (Big Sur) oder neuer; dieser Mac hat macOS …“) statt „abgestürzt“, und schreibt beim Start
+  einen Hinweis nach stderr (Version aus `SystemVersion.plist`).
+- **`release.yml`:** im Job „Bauen (<plattform>)“ nach dem Rust-Bau: Zwischenspeicher
+  `target/uebersetzer/{quelle,bau-*}` mit exaktem Schlüssel (Plattform + Hash von
+  `bergamot-holen.sh`, `bergamot-bauen.sh`, `patches/`, `worker/`, keine restore-keys) →
+  `bergamot-bauen.sh` je Plattform (macOS beide Architekturen, Windows in der MSVC-Umgebung
+  des Jobs) nach `uebersetzer-worker/<archivplattform>/`, Prüfung der Abhängigkeiten (nur
+  System, kein `libstdc++.so`, keine VC-Laufzeit-DLL) → Modelle de-en (gepinnt, Cache) →
+  Selbsttest je Worker mit „Der Zug fällt heute wegen des Sturms aus.“ (macOS x86_64 unter
+  Rosetta, falls vorhanden) → `FUNKLOCH_BERGAMOT_WORKER_DIR` für `modul_packen`.
+  Schlägt Bau oder Selbsttest fehl, bricht der Lauf mit einer `::error::`-Meldung ab.
+- **Probelauf:** jeder Lauf ohne Tag `v*` (Zweig `release-probe`, „Run workflow“) – kein
+  Signieren, kein Release, Artefakte (README, „Release erstellen“).
+- **Katalog:** zehn Pakete, erzeugt von `packaging/uebersetzer/katalog-erzeugen.py` aus
+  `vorarbeit/modelle.json` (Test `katalog_passt_zu_modelle_json_und_modul` in `pakete.rs`):
+
+  | Paket | Version | Dateien | Download |
+  |---|---|---|---|
+  | `uebersetzer-de` (Grundpaket, order 0) | 3.0 | 6 | 48,4 MB |
+  | `uebersetzer-ar` | 3.0 | 6 | 48,6 MB |
+  | `uebersetzer-zh-hans` | 3.0 | 7 | 83,7 MB |
+  | `uebersetzer-fr` | 3.0 | 6 | 49,6 MB |
+  | `uebersetzer-it` | 3.0 | 6 | 50,7 MB |
+  | `uebersetzer-pl` | 3.0 | 6 | 47,8 MB |
+  | `uebersetzer-ru` | 3.0-3.1 | 6 | 55,2 MB |
+  | `uebersetzer-es` | 3.0 | 6 | 49,2 MB |
+  | `uebersetzer-tr` | 3.0 | 6 | 28,7 MB |
+  | `uebersetzer-uk` | 3.0 | 6 | 37,9 MB |
+
+  Modul-Eintrag mit `min_launcher` 0.3.8 (Fragment `#datei=`); der Vergleich ist numerisch
+  je Block (`compare_versions`), ein Launcher 0.4.0 erfüllt das.
+- **Symbole:** Launcher `icons::UEBERSETZER` (der Pfadleser kennt dafür jetzt `c`/`C`),
+  Freigabe `dienst_symbol("uebersetzer")` (Freigabe 0.1.7), Pfad
+  `M3 5h9 M7.5 3v2 M5 5c1 4 4 7 7 8 M10 5c-1 4-4 7-6 8 M12 21l4.5-10 4.5 10 M13.5 18h6`.
+- **Bereitschaft:** Punkt „Übersetzen“ unter „Zusätzlich“ (nur installiert oder im Katalog;
+  ohne Sprachpaket Hinweis mit Knopf zum Katalog).
+- **Abnahme:** Modul + `uebersetzer-de`, `/health`, `/api/sprachen`, Übersetzung de→en,
+  `/uebersetzer/` über die Freigabe (`docs/abnahme.md`).
 
 ### Ungeprüft
 

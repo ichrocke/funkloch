@@ -33,7 +33,7 @@ Eine plattformübergreifende Offline-Wissensstation, inspiriert von Project NOMA
 | später: Notizen | Funkloch Notizen | `funkloch-notizen` |
 | Schwarzes Brett und Dateiablage im Heimnetz (noch nicht im Katalog) | Funkloch Brett | `funkloch-brett` |
 | Checklisten, Vorräte, Rechner (noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
-| Offline-Übersetzer, Bergamot/Mozilla-Modelle (noch nicht im Katalog, `docs/uebersetzer.md`) | Funkloch Übersetzer | `funkloch-uebersetzer` |
+| Offline-Übersetzer, Bergamot/Mozilla-Modelle (Modulliste und Release-Workflow, im Katalog ab dem nächsten Release; `docs/uebersetzer.md`) | Funkloch Übersetzer | `funkloch-uebersetzer` |
 | Paket-Werkzeug (CLI) | – | `funkloch-pack` |
 
 Im Stil der anderen Chaosinstitut-Projekte: kostenlos, werbefrei, ohne Account, offline-fähig.
@@ -448,7 +448,7 @@ Karte führen die Schriften in ihrer eigenen Anhangdatei, Wiki hinten in
 Abschnittstitel stehen überall in Festbreite und Großbuchstaben (`style::section_label`).
 
 Bereitschaft: Seite „Käme ich offline zurecht?“ – ein Satz als Gesamtaussage, darunter
-Nachschlagen, Karten, Notfall-Paket, KI, Notizen, Schwarzes Brett und Vorsorge (zusätzlich; Brett und Vorsorge nur, wenn installiert oder wenn der geladene Katalog sie anbietet, sonst fehlt der Punkt; beim Brett steht dabei, dass es für andere Geräte die Freigabe und einen Zugangscode braucht), Weitergeben, Speicher,
+Nachschlagen, Karten, Notfall-Paket, KI, Notizen, Schwarzes Brett, Vorsorge und Übersetzen (zusätzlich; Brett, Vorsorge und Übersetzer nur, wenn installiert oder wenn der geladene Katalog sie anbietet, sonst fehlt der Punkt; beim Brett steht dabei, dass es für andere Geräte die Freigabe und einen Zugangscode braucht, der Übersetzer ohne Sprachpaket ist ein Hinweis), Weitergeben, Speicher,
 Aktualität und „Ohne Internet startbar“, jeweils mit Zustand (in Ordnung / Hinweis / fehlt /
 zusätzlich als Zeichen und Wort) und Knopf zur passenden Stelle. Berechnet von
 `funkloch_core::bereitschaft::pruefen` aus `state.json`, dem geladenen Katalog (darf

@@ -1,0 +1,216 @@
+# Probebau für Funkloch Sprache (Arbeitspaket 1, docs/sprache.md „Bau“):
+# baut whisper-server (whisper.cpp) und eSpeak NG aus gepinnten Quellen, holt
+# die statischen sherpa-onnx-Bibliotheken mit fester SHA-256, linkt damit ein
+# kleines Rust-Testprogramm und prüft alles im Selbsttest (Spracheingabe,
+# Aussprache, Vorlesen, Rundlauf). Läuft nur auf dem Zweig sprache-bau und von
+# Hand; ci.yml/release.yml bleiben davon unberührt.
+name: Sprache-Bau
+
+on:
+  push:
+    branches: [sprache-bau]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sprache-bau-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bauen:
+    name: Sprache (${{ matrix.plattform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - plattform: linux-x86_64
+            os: ubuntu-22.04
+          - plattform: linux-aarch64
+            os: ubuntu-22.04-arm
+          - plattform: macos-universal
+            os: macos-latest
+          - plattform: windows-x86_64
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      Q: ${{ github.workspace }}/target/sprache/quelle
+      D: ${{ github.workspace }}/target/sprache/dl
+      A: ${{ github.workspace }}/aus
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: MSVC-Umgebung (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Werkzeuge anzeigen
+        run: |
+          cmake --version | head -n 1
+          command -v ninja && ninja --version || true
+          if [ "${{ runner.os }}" = Windows ]; then cl 2>&1 | head -n 1; else c++ --version | head -n 1; fi
+          cargo --version
+          if [ "${{ runner.os }}" = macOS ]; then rustup target add x86_64-apple-darwin; fi
+
+      - name: Zwischenspeicher Bauordner
+        uses: actions/cache@v4
+        with:
+          path: target/sprache/quelle
+          key: sprache-bau-${{ matrix.plattform }}-${{ hashFiles('packaging/sprache/*.sh', 'packaging/sprache/patches/**') }}
+          restore-keys: sprache-bau-${{ matrix.plattform }}-
+
+      - name: Zwischenspeicher Downloads (SHA-256 gepinnt)
+        uses: actions/cache@v4
+        with:
+          path: target/sprache/dl
+          key: sprache-dl-${{ matrix.plattform }}-${{ hashFiles('packaging/sprache/pins.sh', 'packaging/sprache/lizenzen-sammeln.sh') }}
+
+      - name: Quellen holen
+        run: packaging/sprache/quellen-holen.sh "$Q"
+
+      - name: whisper-server bauen
+        run: |
+          case "${{ matrix.plattform }}" in
+            macos-universal)
+              packaging/sprache/whisper-bauen.sh macos-arm64 "$Q" "$A/arm64/whisper"
+              packaging/sprache/whisper-bauen.sh macos-x86_64 "$Q" "$A/x86_64/whisper"
+              mkdir -p "$A/programm/whisper"
+              lipo -create -output "$A/programm/whisper/whisper-server" \
+                "$A/arm64/whisper/whisper-server" "$A/x86_64/whisper/whisper-server"
+              cp "$A/arm64/whisper/LICENSE-whisper.cpp.txt" "$A/programm/whisper/"
+              lipo -info "$A/programm/whisper/whisper-server"
+              codesign --verify --strict "$A/arm64/whisper/whisper-server"
+              ;;
+            *) packaging/sprache/whisper-bauen.sh "${{ matrix.plattform }}" "$Q" "$A/programm/whisper" ;;
+          esac
+
+      - name: eSpeak NG bauen
+        run: |
+          case "${{ matrix.plattform }}" in
+            macos-universal)
+              packaging/sprache/espeak-bauen.sh macos-arm64 "$Q" "$A/arm64/espeak"
+              packaging/sprache/espeak-bauen.sh macos-x86_64 "$Q" "$A/x86_64/espeak"
+              cp -R "$A/arm64/espeak" "$A/programm/espeak"
+              lipo -create -output "$A/programm/espeak/espeak-ng" \
+                "$A/arm64/espeak/espeak-ng" "$A/x86_64/espeak/espeak-ng"
+              lipo -info "$A/programm/espeak/espeak-ng"
+              ;;
+            *) packaging/sprache/espeak-bauen.sh "${{ matrix.plattform }}" "$Q" "$A/programm/espeak" ;;
+          esac
+          # Die Daten sollen auf allen Plattformen gleich sein
+          ( cd "$A/programm/espeak/espeak-ng-data" && for f in phondata phontab de_dict en_dict; do
+              printf '%s  %s\n' "$( (sha256sum "$f" 2>/dev/null || shasum -a 256 "$f") | cut -d' ' -f1)" "$f"; done )
+
+      - name: sherpa-onnx holen und Testprogramm linken
+        run: |
+          st="${{ github.workspace }}/target/sprache/selbsttest"
+          cd packaging/sprache/selbsttest
+          case "${{ matrix.plattform }}" in
+            macos-universal)
+              for a in arm64:aarch64 x86_64:x86_64; do
+                p="${a%%:*}"; r="${a#*:}"
+                ../sherpa-holen.sh "macos-$p" "$A/sherpa-$p" "$D"
+                SHERPA_ONNX_LIB_DIR="$A/sherpa-$p/lib" CARGO_TARGET_DIR="$st" \
+                  cargo build --release --locked --target "$r-apple-darwin"
+              done
+              mkdir -p "$A/programm/selbsttest"
+              lipo -create -output "$A/programm/selbsttest/sprache-selbsttest" \
+                "$st/aarch64-apple-darwin/release/sprache-selbsttest" "$st/x86_64-apple-darwin/release/sprache-selbsttest"
+              ls -l "$st"/*-apple-darwin/release/sprache-selbsttest
+              ;;
+            windows-x86_64)
+              ../sherpa-holen.sh windows-x86_64 "$A/sherpa" "$D"
+              # Bibliotheken mit statischer CRT (/MT)
+              SHERPA_ONNX_LIB_DIR="$A/sherpa/lib" CARGO_TARGET_DIR="$st" RUSTFLAGS="-C target-feature=+crt-static" \
+                cargo build --release --locked
+              mkdir -p "$A/programm/selbsttest"; cp "$st/release/sprache-selbsttest.exe" "$A/programm/selbsttest/"
+              ;;
+            *)
+              ../sherpa-holen.sh "${{ matrix.plattform }}" "$A/sherpa" "$D"
+              SHERPA_ONNX_LIB_DIR="$A/sherpa/lib" CARGO_TARGET_DIR="$st" cargo build --release --locked
+              mkdir -p "$A/programm/selbsttest"; cp "$st/release/sprache-selbsttest" "$A/programm/selbsttest/"
+              ;;
+          esac
+          # build.rs darf nichts geladen haben
+          if find "$st" -type d -name sherpa-onnx-prebuilt | grep -q .; then
+            echo "sherpa-onnx-sys hat selbst Bibliotheken geladen" >&2; exit 1
+          fi
+
+      - name: Testdaten holen (SHA-256 gepinnt)
+        run: packaging/sprache/testdaten-holen.sh "$D/testdaten"
+
+      - name: Selbsttest
+        run: |
+          exe=""; [ "${{ runner.os }}" = Windows ] && exe=".exe"
+          packaging/sprache/selbsttest.sh "$A/programm" "$D/testdaten" "$A/programm/selbsttest/sprache-selbsttest$exe" 2>&1 | tee selbsttest.txt
+          { echo "### Selbsttest ${{ matrix.plattform }}"; echo '```'; cat selbsttest.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Selbsttest macOS x86_64 (Rosetta)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Rosetta fehlt auf dem Runner – x86_64-Test übersprungen"; exit 0
+          fi
+          arch -x86_64 /bin/bash packaging/sprache/selbsttest.sh "$A/programm" "$D/testdaten" "$A/programm/selbsttest/sprache-selbsttest"
+
+      - name: Größen und Abhängigkeiten
+        run: |
+          cd "$A/programm"
+          {
+            echo "### Größen ${{ matrix.plattform }}"
+            echo '```'
+            ls -l whisper espeak selbsttest
+            echo "whisper/ gesamt:        $(du -sk whisper | cut -f1) KiB"
+            echo "espeak/ gesamt:         $(du -sk espeak | cut -f1) KiB (Daten $(du -sk espeak/espeak-ng-data | cut -f1) KiB)"
+            echo "Testprogramm mit sherpa-onnx: $(du -sk selbsttest | cut -f1) KiB"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          case "${{ runner.os }}" in
+            Linux)
+              ldd whisper/whisper-server espeak/espeak-ng selbsttest/sprache-selbsttest
+              echo "Höchste GLIBC/GLIBCXX-Versionen:"
+              objdump -T whisper/* espeak/espeak-ng selbsttest/sprache-selbsttest 2>/dev/null \
+                | grep -o 'GLIBC_[0-9.]*\|GLIBCXX_[0-9.]*' | sort -uV | grep GLIBC_ | tail -n 1
+              objdump -T whisper/* selbsttest/sprache-selbsttest 2>/dev/null | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -n 1 ;;
+            macOS)
+              otool -L whisper/whisper-server espeak/espeak-ng selbsttest/sprache-selbsttest
+              for f in whisper/whisper-server espeak/espeak-ng selbsttest/sprache-selbsttest; do
+                vtool -show-build "$f" | grep -E 'architecture|minos' | paste - - ; done ;;
+            Windows)
+              for f in whisper/whisper-server.exe whisper/whisper.dll espeak/espeak-ng.exe selbsttest/sprache-selbsttest.exe; do
+                echo "== $f"; dumpbin //dependents "$f" | sed -n '/has the following dependencies/,/Summary/p'
+              done ;;
+          esac
+
+      - name: Lizenzen und eSpeak-Quellarchiv
+        if: matrix.plattform == 'linux-x86_64'
+        run: |
+          packaging/sprache/lizenzen-sammeln.sh "$Q" "$D" "$A/lizenzen"
+          diff -u packaging/sprache/LIZENZEN.txt "$A/lizenzen/LIZENZEN.txt"
+          packaging/sprache/espeak-quellarchiv.sh "$Q" "$A/lizenzen"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sprache-${{ matrix.plattform }}
+          path: aus/programm/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.plattform == 'linux-x86_64'
+        with:
+          name: sprache-lizenzen-und-espeak-quelle
+          path: aus/lizenzen/
+          if-no-files-found: error
+          retention-days: 14

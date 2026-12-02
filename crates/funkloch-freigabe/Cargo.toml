@@ -17,7 +17,6 @@ min_launcher = "0.2.0"
 [dependencies]
 funkloch-core.workspace = true
 serde_json.workspace = true
-tiny_http.workspace = true
 ctrlc.workspace = true
 getrandom.workspace = true
 sha2.workspace = true

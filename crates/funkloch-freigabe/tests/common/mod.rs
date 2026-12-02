@@ -7,10 +7,17 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const EXE: &str = env!("CARGO_BIN_EXE_funkloch-freigabe");
+
+/// Das Programm, das die Tests starten. Mit `FUNKLOCH_FREIGABE_EXE` lässt sich
+/// ein anderer Stand prüfen (z. B. ein älteres Programm, um zu zeigen, dass ein
+/// Test den Fehler dort findet).
+pub fn exe() -> String {
+    std::env::var("FUNKLOCH_FREIGABE_EXE").unwrap_or_else(|_| EXE.to_string())
+}
 
 /// Das laufende Programm.
 pub struct Freigabe {
@@ -32,7 +39,7 @@ impl Freigabe {
 
     /// Wie `start_mit`, mit zusätzlichen Umgebungsvariablen.
     pub fn start_env(basis: &[&str], args: &[&str], env: &[(&str, &str)]) -> Self {
-        Self::start_befehl(Command::new(EXE), basis, args, env)
+        Self::start_befehl(Command::new(exe()), basis, args, env)
     }
 
     /// Wie `start_env`, aber mit vorbereitetem Aufruf (z. B. über `sh` mit
@@ -244,6 +251,9 @@ pub struct TestDienst {
     pub port: u16,
     /// Gibt die angehaltenen Antworten (`/halb`, `/sse`) frei.
     pub weiter: Arc<AtomicBool>,
+    /// Was der Dienst an Anfragen gesehen hat: `"<Methode> <Ziel> vollständig <n>"`
+    /// oder `"<Methode> <Ziel> unvollständig"` (Körper brach ab).
+    pub protokoll: Arc<Mutex<Vec<String>>>,
 }
 
 pub const GROSS: u64 = 24 * 1024 * 1024;
@@ -255,19 +265,32 @@ impl TestDienst {
         let port = l.local_addr().unwrap().port();
         let weiter = Arc::new(AtomicBool::new(false));
         let w = Arc::clone(&weiter);
+        let protokoll = Arc::new(Mutex::new(Vec::new()));
+        let p = Arc::clone(&protokoll);
         std::thread::spawn(move || {
             for s in l.incoming().flatten() {
                 let w = Arc::clone(&w);
+                let p = Arc::clone(&p);
                 std::thread::spawn(move || {
                     let rest = s.try_clone();
-                    let _ = bedienen(s, port, &w);
+                    let _ = bedienen(s, port, &w, &p);
                     if let Ok(s) = rest {
                         sauber_schliessen(s);
                     }
                 });
             }
         });
-        TestDienst { port, weiter }
+        TestDienst {
+            port,
+            weiter,
+            protokoll,
+        }
+    }
+
+    /// Einträge des Protokolls, die `teil` enthalten.
+    pub fn gesehen(&self, teil: &str) -> Vec<String> {
+        let p = self.protokoll.lock().unwrap();
+        p.iter().filter(|e| e.contains(teil)).cloned().collect()
     }
 
     pub fn arg(&self, pfad: &str) -> String {
@@ -294,7 +317,34 @@ fn warten(w: &AtomicBool) {
     }
 }
 
-fn bedienen(s: TcpStream, port: u16, weiter: &AtomicBool) -> std::io::Result<()> {
+/// Liest einen Körper mit `Transfer-Encoding: chunked`; ohne Schluss-Chunk ein Fehler.
+fn chunked_lesen(r: &mut impl BufRead) -> std::io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    loop {
+        let mut z = String::new();
+        r.read_line(&mut z)?;
+        let n = usize::from_str_radix(z.trim(), 16)
+            .map_err(|_| std::io::Error::other(format!("Chunk-Größe: {z:?}")))?;
+        let alt = out.len();
+        out.resize(alt + n, 0);
+        r.read_exact(&mut out[alt..])?;
+        let mut crlf = [0u8; 2];
+        r.read_exact(&mut crlf)?;
+        if &crlf != b"\r\n" {
+            return Err(std::io::Error::other("Chunk ohne Zeilenende"));
+        }
+        if n == 0 {
+            return Ok(out);
+        }
+    }
+}
+
+fn bedienen(
+    s: TcpStream,
+    port: u16,
+    weiter: &AtomicBool,
+    protokoll: &Mutex<Vec<String>>,
+) -> std::io::Result<()> {
     let mut r = BufReader::new(s.try_clone()?);
     let mut w = s;
     let mut zeile = String::new();
@@ -319,13 +369,26 @@ fn bedienen(s: TcpStream, port: u16, weiter: &AtomicBool) -> std::io::Result<()>
         kopf,
         inhalt: Vec::new(),
     };
-    if let Some(n) = g
+    let gelesen = if g
+        .wert("transfer-encoding")
+        .is_some_and(|v| v.eq_ignore_ascii_case("chunked"))
+    {
+        chunked_lesen(&mut r).map(|k| g.inhalt = k)
+    } else if let Some(n) = g
         .wert("content-length")
         .and_then(|v| v.parse::<usize>().ok())
     {
         g.inhalt = vec![0; n];
-        r.read_exact(&mut g.inhalt)?;
-    }
+        r.read_exact(&mut g.inhalt)
+    } else {
+        Ok(())
+    };
+    let eintrag = match &gelesen {
+        Ok(()) => format!("{} {} vollständig {}", g.methode, g.ziel, g.inhalt.len()),
+        Err(_) => format!("{} {} unvollständig", g.methode, g.ziel),
+    };
+    protokoll.lock().unwrap().push(eintrag);
+    gelesen?;
     let pfad = g.ziel.split('?').next().unwrap_or("").to_string();
     let head = g.methode == "HEAD";
     match pfad.as_str() {
@@ -415,6 +478,21 @@ fn bedienen(s: TcpStream, port: u16, weiter: &AtomicBool) -> std::io::Result<()>
         )?,
         "/304" => w.write_all(b"HTTP/1.1 304 Not Modified\r\nETag: \"e1\"\r\n\r\n")?,
         "/kaputt" => w.write_all(b"das ist kein HTTP\r\n\r\n")?,
+        "/zaehlen" => {
+            // Wie Echo, aber ohne den Inhalt zurückzuschicken (große Körper).
+            let summe: u64 = g.inhalt.iter().map(|&b| u64::from(b)).sum();
+            let j = serde_json::json!({
+                "kopf": g.kopf,
+                "laenge": g.inhalt.len(),
+                "summe": summe,
+            });
+            let b = j.to_string();
+            write!(
+                w,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{b}",
+                b.len()
+            )?;
+        }
         _ => {
             // Echo: Was kam an?
             let j = serde_json::json!({

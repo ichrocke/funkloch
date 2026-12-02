@@ -1,23 +1,30 @@
 //! Anfragen beantworten: Prüfungen (Quelle, Host), eigene Seiten,
 //! Weitergabe an die Module.
 
-use std::io::Read;
+use std::io::{self, Read, Write};
 use std::net::IpAddr;
 use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
 
 use funkloch_core::i18n::{Arg, Localizer};
 use funkloch_core::theme;
 
 use crate::args::Dienst;
 use crate::dateien::{self, Fund, Ordner};
+use crate::grenzen::{Grenzen, Voll, Zaehler};
+use crate::http::{self, Verbindung};
 use crate::netz;
-use crate::proxy::{self, Anfrage, Fehler};
+use crate::proxy::{self, Anfrage, Fehler, Koerper};
 use crate::range::{self, Range};
 use crate::seiten;
 use crate::zugang::{self, Pruefung, Zugang};
 
-/// Größter Inhalt einer Anfrage, die an ein Modul geht (z. B. Formulare).
-pub const MAX_KOERPER: usize = 16 * 1024 * 1024;
+/// So viel eines Körpers, den niemand braucht (abgelehnte Anfrage), wird noch
+/// gelesen und verworfen, damit die Antwort ankommt und die Verbindung
+/// weiterverwendbar bleibt – und höchstens so lange.
+const VERWERFEN: u64 = 1024 * 1024;
+const VERWERFEN_ZEIT: Duration = Duration::from_secs(3);
 
 /// Name des Sitzungs-Cookies.
 pub const COOKIE: &str = "funkloch_freigabe";
@@ -46,6 +53,10 @@ pub struct App {
     pub zugang: Option<Zugang>,
     /// Zugangscode auch von diesem Rechner (Loopback) verlangen.
     pub code_auch_lokal: bool,
+    /// Zeitlimits und Grenzen je Gerät.
+    pub grenzen: Grenzen,
+    /// Belegte Plätze (Verbindungen, Anfragen) je Quelladresse.
+    pub zaehler: Arc<Zaehler>,
     sprache: String,
     css: String,
 }
@@ -156,6 +167,8 @@ impl App {
             ordner: None,
             zugang: None,
             code_auch_lokal: false,
+            grenzen: Grenzen::default(),
+            zaehler: Arc::new(Zaehler::default()),
             sprache: sprache.to_string(),
             css,
         }
@@ -460,78 +473,128 @@ impl App {
         }
     }
 
-    /// Antwort, wenn zu viele Anfragen gleichzeitig offen sind.
-    pub fn ausgelastet(&self) -> Antwort {
+    /// Antwort, wenn zu viele Anfragen gleichzeitig offen sind: 429, wenn
+    /// dieses Gerät seine Plätze ausgeschöpft hat, sonst 503.
+    pub fn ausgelastet(&self, voll: Voll) -> Antwort {
+        let status = match voll {
+            Voll::Geraet => 429,
+            Voll::Gesamt => 503,
+        };
         self.fehlerseite(
-            503,
+            status,
             &self.texte().tr("fehler-ausgelastet"),
             &self.texte().tr("fehler-ausgelastet"),
         )
         .mit("Retry-After", "2")
     }
+
+    fn zu_gross(&self) -> Antwort {
+        let t = self.texte();
+        self.fehlerseite(413, &t.tr("fehler-zu-gross"), &t.tr("fehler-zu-gross"))
+    }
 }
 
 // ---------------------------------------------------------------------------
-// Anbindung an tiny_http
+// Anbindung an den eigenen HTTP-Server (`http.rs`)
 
-fn tiny_kopf(kopf: &[(&'static str, String)]) -> Vec<tiny_http::Header> {
-    let mut out: Vec<tiny_http::Header> = kopf
-        .iter()
-        .filter_map(|(k, v)| tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).ok())
-        .collect();
-    for (k, v) in [
-        ("X-Content-Type-Options", "nosniff"),
-        ("Referrer-Policy", "no-referrer"),
-    ] {
-        if let Ok(h) = tiny_http::Header::from_bytes(k, v) {
-            out.push(h);
-        }
-    }
-    out
+/// Kopfzeilen, die jede eigene Antwort bekommt.
+const IMMER: [(&str, &str); 2] = [
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+];
+
+fn eigener_kopf(status: u16, kopf: &[(&'static str, String)], laenge: u64, zu: bool) -> Vec<u8> {
+    let mut alle: Vec<(&str, String)> = kopf.iter().map(|(k, v)| (*k, v.clone())).collect();
+    alle.extend(IMMER.iter().map(|(k, v)| (*k, v.to_string())));
+    http::antwort_kopf(status, &alle, laenge, zu)
 }
 
-/// Schickt eine eigene Antwort (immer mit Content-Length).
-pub fn senden(req: tiny_http::Request, a: Antwort) {
-    let len = a.inhalt.len();
-    let antwort = tiny_http::Response::new(
-        tiny_http::StatusCode(a.status),
-        tiny_kopf(&a.kopf),
-        std::io::Cursor::new(a.inhalt),
-        Some(len),
-        None,
-    )
-    .with_chunked_threshold(usize::MAX);
-    let _ = req.respond(antwort);
+/// Eine laufende Anfrage: Verbindung, Kopf und was sich daraus für die Antwort ergibt.
+struct Lauf<'v, 'a> {
+    v: &'v mut Verbindung<'a>,
+    anfrage: &'v http::Anfrage,
+}
+
+impl Lauf<'_, '_> {
+    fn head(&self) -> bool {
+        self.anfrage.methode == "HEAD"
+    }
+
+    /// Schickt eine eigene Antwort (immer mit Content-Length). `false`: Die
+    /// Verbindung ist danach zu schließen.
+    fn senden(&mut self, a: Antwort) -> bool {
+        let sauber = self.koerper_los();
+        let weiter = sauber && !self.anfrage.schliessen;
+        let mut daten = eigener_kopf(a.status, &a.kopf, a.inhalt.len() as u64, !weiter);
+        if !self.head() {
+            daten.extend_from_slice(&a.inhalt);
+        }
+        self.v.strom().write_all(&daten).is_ok() && weiter
+    }
+
+    /// Ein Körper, den niemand braucht: begrenzt lesen und verwerfen. `false`:
+    /// Es ist noch etwas ungelesen, die Verbindung endet nach der Antwort.
+    /// Gar nicht erst gelesen wird, wenn die Gegenstelle noch auf „100 Continue“
+    /// wartet (dann kommt er nicht) oder er ohnehin zu groß zum Verwerfen ist.
+    fn koerper_los(&mut self) -> bool {
+        if !self.v.koerper_offen() {
+            return true;
+        }
+        if self.anfrage.erwartet_100 || self.v.koerper_rest().is_some_and(|n| n > VERWERFEN) {
+            return false;
+        }
+        self.v.verwerfen(VERWERFEN, VERWERFEN_ZEIT)
+    }
+
+    /// „100 Continue“, falls die Gegenstelle darauf wartet – erst wenn feststeht,
+    /// dass der Körper gebraucht wird (nach Zugangsprüfung und Größenprüfung).
+    fn weiter_bitte(&mut self) -> bool {
+        !self.anfrage.erwartet_100
+            || self
+                .v
+                .strom()
+                .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
+                .is_ok()
+    }
 }
 
 /// Schickt eine Datei (gestreamt, mit Content-Length).
-fn datei_senden(req: tiny_http::Request, mut d: DateiAntwort) {
+fn datei_senden(lauf: &mut Lauf<'_, '_>, mut d: DateiAntwort) -> bool {
     use std::io::{Seek, SeekFrom};
+    let sauber = lauf.koerper_los();
     if d.datei.seek(SeekFrom::Start(d.start)).is_err() {
-        return;
+        return false;
     }
-    let Ok(len) = usize::try_from(d.laenge) else {
-        return;
-    };
-    let antwort = tiny_http::Response::new(
-        tiny_http::StatusCode(d.status),
-        tiny_kopf(&d.kopf),
-        d.datei.take(d.laenge),
-        Some(len),
-        None,
-    )
-    .with_chunked_threshold(usize::MAX);
-    let _ = req.respond(antwort);
+    let weiter = sauber && !lauf.anfrage.schliessen;
+    let mut w = lauf.v.strom();
+    if w.write_all(&eigener_kopf(d.status, &d.kopf, d.laenge, !weiter))
+        .is_err()
+    {
+        return false;
+    }
+    if lauf.head() {
+        return weiter;
+    }
+    // Bricht das Lesen oder Schreiben ab (auch: Leerlauf-Limit beim Schreiben),
+    // endet die Verbindung; der Browser erkennt die zu kurze Antwort.
+    matches!(io::copy(&mut d.datei.take(d.laenge), &mut w), Ok(n) if n == d.laenge) && weiter
 }
 
 /// Formular der Anmeldeseite auswerten.
-fn anmelden(app: &App, mut req: tiny_http::Request, quelle: Option<IpAddr>) {
+fn anmelden(app: &App, lauf: &mut Lauf<'_, '_>, quelle: IpAddr) -> bool {
     let Some(z) = &app.zugang else {
-        return senden(req, Antwort::weiter(303, "/"));
+        return lauf.senden(Antwort::weiter(303, "/"));
     };
+    if lauf.anfrage.laenge.is_some_and(|l| l > VERWERFEN) {
+        return lauf.senden(app.zu_gross());
+    }
+    if !lauf.weiter_bitte() {
+        return false;
+    }
+    lauf.v.lese_zeit(app.grenzen.koerper);
     let mut inhalt = Vec::new();
-    if req.as_reader().take(4096).read_to_end(&mut inhalt).is_err() {
-        return;
+    if (&mut *lauf.v).take(4096).read_to_end(&mut inhalt).is_err() {
+        return false;
     }
     let felder = zugang::formular(&String::from_utf8_lossy(&inhalt));
     let feld = |n: &str| {
@@ -542,7 +605,6 @@ fn anmelden(app: &App, mut req: tiny_http::Request, quelle: Option<IpAddr>) {
             .unwrap_or("")
     };
     let weiter = zugang::weiter_ziel(feld("weiter"));
-    let quelle = quelle.unwrap_or(IpAddr::from([0, 0, 0, 0]));
     let t = app.texte();
     let antwort = match z.pruefen(quelle, feld("code")) {
         Pruefung::Richtig(wert) => {
@@ -565,122 +627,194 @@ fn anmelden(app: &App, mut req: tiny_http::Request, quelle: Option<IpAddr>) {
                 .mit("Retry-After", sek.to_string())
         }
     };
-    senden(req, antwort);
+    lauf.senden(antwort)
 }
 
-/// Liest einen noch ungelesenen Anfragekörper begrenzt und verwirft ihn. Wird
-/// eine Anfrage beantwortet (403, 401, 405 …) und danach die Verbindung mit
-/// ungelesenen Bytes geschlossen, quittiert Windows das mit einem RST: Der
-/// Browser sieht dann einen Verbindungsabbruch statt der Antwort.
-fn koerper_verwerfen(req: &mut tiny_http::Request) {
-    if req.body_length() != Some(0) {
-        let _ = std::io::copy(&mut req.as_reader().take(1024 * 1024), &mut std::io::sink());
+/// Lässt höchstens `rest` Bytes durch; mehr ist ein Fehler (`zu_gross`).
+struct Begrenzt<'r, R: Read> {
+    innen: &'r mut R,
+    rest: u64,
+    zu_gross: bool,
+}
+
+impl<R: Read> Read for Begrenzt<'_, R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let n = self.innen.read(out)?;
+        if n as u64 > self.rest {
+            self.zu_gross = true;
+            return Err(io::Error::other("Anfrage zu groß"));
+        }
+        self.rest -= n as u64;
+        Ok(n)
     }
 }
 
-/// Beantwortet eine Anfrage vollständig.
-pub fn bearbeiten(app: &App, mut req: tiny_http::Request) {
-    let methode = req.method().as_str().to_ascii_uppercase();
-    let url = req.url().to_string();
-    let kopfzeilen: Vec<(String, String)> = req
-        .headers()
-        .iter()
-        .map(|h| (h.field.as_str().to_string(), h.value.as_str().to_string()))
-        .collect();
-    let host = kopfzeilen
-        .iter()
-        .find(|(k, _)| k.eq_ignore_ascii_case("host"))
-        .map(|(_, v)| v.clone());
-    let quelle = req.remote_addr().map(|a| a.ip());
-    let info = Info {
-        methode: &methode,
-        url: &url,
-        quelle,
-        host: host.as_deref(),
-        kopf: &kopfzeilen,
+fn ist_zeit(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+    )
+}
+
+/// Reicht eine Anfrage an ein Modul weiter. Die Zugangsprüfung ist hier schon
+/// gelaufen ([`App::route`]); erst jetzt wird der Körper gelesen.
+fn weitergeben(
+    app: &App,
+    lauf: &mut Lauf<'_, '_>,
+    quelle: IpAddr,
+    (i, ziel, nur_lesen): (usize, &str, bool),
+) -> bool {
+    let d = &app.dienste[i];
+    let g = &app.grenzen;
+    let anfrage = lauf.anfrage;
+    // Platz je Gerät: Wer schon viele Anfragen offen hat, bekommt sofort eine
+    // Antwort, statt weitere Plätze zu belegen.
+    let _platz = match app.zaehler.anfrage(quelle, g) {
+        Ok(p) => p,
+        Err(voll) => return lauf.senden(app.ausgelastet(voll)),
     };
+    if anfrage.laenge.is_some_and(|l| l > g.max_anfrage) {
+        return lauf.senden(app.zu_gross());
+    }
+    // Körper: bis `puffer` ganz lesen (dann geht nichts ans Modul, wenn die
+    // Gegenstelle mittendrin abbricht), Größeres durchreichen.
+    let mut anfang = Vec::new();
+    let mut sauber = true;
+    if matches!(anfrage.methode.as_str(), "GET" | "HEAD") {
+        // Wie bisher geht bei GET/HEAD kein Körper ans Modul.
+        sauber = lauf.koerper_los();
+    } else if lauf.v.koerper_offen() {
+        if !lauf.weiter_bitte() {
+            return false;
+        }
+        lauf.v.lese_zeit(g.koerper);
+        let gelesen = (&mut *lauf.v)
+            .take(g.puffer as u64 + 1)
+            .read_to_end(&mut anfang);
+        match gelesen {
+            Ok(_) if anfang.len() as u64 > g.max_anfrage => return lauf.senden(app.zu_gross()),
+            Ok(_) => {}
+            Err(e) => return koerper_fehler(app, lauf, &e, false),
+        }
+    }
+    let kopf = Anfrage {
+        methode: &anfrage.methode,
+        ziel,
+        kopfzeilen: &anfrage.felder,
+        cookie: COOKIE,
+        host: info_wert(&anfrage.felder, "host").unwrap_or(""),
+        nur_lesen,
+    };
+    let ergebnis = if lauf.v.koerper_offen() && sauber {
+        let mut rest = Begrenzt {
+            rest: g.max_anfrage.saturating_sub(anfang.len() as u64),
+            innen: &mut *lauf.v,
+            zu_gross: false,
+        };
+        let r = proxy::anfragen(
+            d,
+            &kopf,
+            Koerper::Strom {
+                anfang: &anfang,
+                rest: &mut rest,
+            },
+            g,
+        );
+        if let (Err(Fehler::Gegenstelle(e)), zu_gross) = (&r, rest.zu_gross) {
+            return koerper_fehler(app, lauf, e, zu_gross);
+        }
+        r
+    } else {
+        proxy::anfragen(d, &kopf, Koerper::Ganz(&anfang), g)
+    };
+    match ergebnis {
+        Err(f) => {
+            eprintln!("funkloch-freigabe: {} ({}): {f}", d.name, d.host);
+            lauf.senden(app.dienst_fehler(d, &f)) && sauber
+        }
+        Ok(antwort) => {
+            let mut w = lauf.v.strom();
+            match antwort.weitergeben(&format!("/{}", d.pfad), d, anfrage.http10, &mut w) {
+                Ok(nutzbar) => nutzbar && sauber && !anfrage.schliessen && !lauf.v.koerper_offen(),
+                Err(e) => {
+                    // Meist hat der Browser abgebrochen (Kachel nicht mehr gebraucht).
+                    if !matches!(
+                        e.kind(),
+                        io::ErrorKind::BrokenPipe
+                            | io::ErrorKind::ConnectionReset
+                            | io::ErrorKind::ConnectionAborted
+                    ) {
+                        eprintln!("funkloch-freigabe: {}: Antwort abgebrochen: {e}", d.name);
+                    }
+                    false
+                }
+            }
+        }
+    }
+}
+
+/// Der Körper ließ sich nicht lesen: zu groß (413), zu langsam (408), sonst
+/// abgebrochen oder ungültig gerahmt (400). Die Verbindung endet danach.
+fn koerper_fehler(app: &App, lauf: &mut Lauf<'_, '_>, e: &io::Error, zu_gross: bool) -> bool {
+    let a = if zu_gross {
+        app.zu_gross()
+    } else {
+        let t = app.texte();
+        let status = if ist_zeit(e) { 408 } else { 400 };
+        app.fehlerseite(status, &t.tr("fehler-anfrage"), &t.tr("fehler-anfrage"))
+    };
+    let mut daten = eigener_kopf(a.status, &a.kopf, a.inhalt.len() as u64, true);
+    daten.extend_from_slice(&a.inhalt);
+    let _ = lauf.v.strom().write_all(&daten);
+    false
+}
+
+fn info_wert<'a>(felder: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    felder
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(name))
+        .map(|(_, v)| v.as_str())
+}
+
+/// Beantwortet eine Anfrage vollständig. `true`: Die Verbindung taugt für die
+/// nächste Anfrage; `false`: Sie ist zu schließen.
+pub fn bearbeiten(
+    app: &App,
+    v: &mut Verbindung<'_>,
+    anfrage: &http::Anfrage,
+    quelle: IpAddr,
+) -> bool {
+    let host = info_wert(&anfrage.felder, "host");
+    let info = Info {
+        methode: &anfrage.methode,
+        url: &anfrage.ziel,
+        quelle: Some(quelle),
+        host,
+        kopf: &anfrage.felder,
+    };
+    let mut lauf = Lauf { v, anfrage };
     match app.route(&info) {
         Ergebnis::Fertig(a) => {
             if a.status == 403 {
-                eprintln!(
-                    "funkloch-freigabe: abgelehnt: {} (Host {:?})",
-                    quelle.map_or("?".into(), |q| q.to_string()),
-                    host
-                );
+                eprintln!("funkloch-freigabe: abgelehnt: {quelle} (Host {host:?})");
             }
-            koerper_verwerfen(&mut req);
-            senden(req, a)
+            lauf.senden(a)
         }
-        Ergebnis::Datei(d) => datei_senden(req, d),
-        Ergebnis::Anmelden => anmelden(app, req, quelle),
+        Ergebnis::Datei(d) => match app.zaehler.anfrage(quelle, &app.grenzen) {
+            Ok(_platz) => datei_senden(&mut lauf, d),
+            Err(voll) => lauf.senden(app.ausgelastet(voll)),
+        },
+        Ergebnis::Anmelden => anmelden(app, &mut lauf, quelle),
         Ergebnis::Abmelden => {
-            koerper_verwerfen(&mut req);
-            let cookie = info.wert("Cookie").map(str::to_string);
             let mut a = Antwort::weiter(303, "/");
             if let Some(z) = &app.zugang {
-                z.abmelden(cookie.as_deref());
+                z.abmelden(info.wert("Cookie"));
                 a = a.mit("Set-Cookie", z.cookie_loeschen());
             }
-            senden(req, a.mit("Cache-Control", "no-store"));
+            lauf.senden(a.mit("Cache-Control", "no-store"))
         }
         Ergebnis::Weitergeben(i, ziel, nur_lesen) => {
-            let d = &app.dienste[i];
-            if req.body_length().is_some_and(|l| l > MAX_KOERPER) {
-                let t = app.texte();
-                koerper_verwerfen(&mut req);
-                return senden(
-                    req,
-                    app.fehlerseite(413, &t.tr("fehler-zu-gross"), &t.tr("fehler-zu-gross")),
-                );
-            }
-            let mut koerper = Vec::new();
-            if req.body_length() != Some(0) && !matches!(methode.as_str(), "GET" | "HEAD") {
-                let gelesen = req
-                    .as_reader()
-                    .take(MAX_KOERPER as u64 + 1)
-                    .read_to_end(&mut koerper);
-                if gelesen.is_err() {
-                    return;
-                }
-                if koerper.len() > MAX_KOERPER {
-                    let t = app.texte();
-                    return senden(
-                        req,
-                        app.fehlerseite(413, &t.tr("fehler-zu-gross"), &t.tr("fehler-zu-gross")),
-                    );
-                }
-            }
-            let anfrage = Anfrage {
-                methode: &methode,
-                ziel: &ziel,
-                kopfzeilen: &kopfzeilen,
-                koerper: &koerper,
-                cookie: COOKIE,
-                host: host.as_deref().unwrap_or(""),
-                nur_lesen,
-            };
-            match proxy::anfragen(d, &anfrage) {
-                Err(f) => {
-                    eprintln!("funkloch-freigabe: {} ({}): {f}", d.name, d.host);
-                    senden(req, app.dienst_fehler(d, &f));
-                }
-                Ok(antwort) => {
-                    let http10 = *req.http_version() == (1, 0);
-                    let mut w = req.into_writer();
-                    if let Err(e) = antwort.weitergeben(&format!("/{}", d.pfad), d, http10, &mut w)
-                    {
-                        // Meist hat der Browser abgebrochen (Kachel nicht mehr gebraucht).
-                        if !matches!(
-                            e.kind(),
-                            std::io::ErrorKind::BrokenPipe
-                                | std::io::ErrorKind::ConnectionReset
-                                | std::io::ErrorKind::ConnectionAborted
-                        ) {
-                            eprintln!("funkloch-freigabe: {}: Antwort abgebrochen: {e}", d.name);
-                        }
-                    }
-                }
-            }
+            weitergeben(app, &mut lauf, quelle, (i, &ziel, nur_lesen))
         }
     }
 }

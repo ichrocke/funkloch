@@ -46,6 +46,9 @@ pub struct Args {
     pub mdns: bool,
     /// Name im Netz ohne `.local` (Standard `funkloch`).
     pub name: String,
+    /// Größter Anfragekörper (z. B. Upload) in MiB, der an ein Modul geht
+    /// (ohne Angabe: Standard aus [`crate::grenzen::Grenzen`]).
+    pub max_anfrage_mb: Option<u64>,
 }
 
 impl Default for Args {
@@ -60,6 +63,7 @@ impl Default for Args {
             alle_quellen: false,
             code_auch_lokal: false,
             mdns: true,
+            max_anfrage_mb: None,
             name: crate::mdns::STANDARD_NAME.into(),
         }
     }
@@ -87,6 +91,7 @@ Aufruf:
   funkloch-freigabe [--bind <adresse>] [--port <port>]
                     [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]
                     [--schreibend <pfad>]… [--code-auch-lokal] [--alle-quellen] [--name <name>] [--kein-mdns]
+                    [--max-anfrage-mb <n>]
 
 Zugangscode: bevorzugt über die Umgebungsvariable FUNKLOCH_FREIGABE_CODE
 (--code steht in der Prozessliste und ist für andere Benutzer sichtbar).
@@ -113,6 +118,9 @@ Zugangscode: bevorzugt über die Umgebungsvariable FUNKLOCH_FREIGABE_CODE
                     funkloch.local; nur a-z, 0-9 und Bindestrich). Ist er schon
                     vergeben, wird funkloch-2 usw. genommen.
   --kein-mdns       Den Namen nicht im Netz anmelden (nur die IP-Adresse)
+  --max-anfrage-mb <n>
+                    Größte Anfrage (z. B. hochgeladene Datei) in MB, die an ein
+                    Modul weitergereicht wird (Standard 256)
   --lang <sprache>  Sprache der Oberfläche (Standard de)
   --version         Version anzeigen
 ";
@@ -209,6 +217,16 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
                 let n = value("--name")?.to_string_lossy().into_owned();
                 crate::mdns::name_pruefen(&n).map_err(|e| format!("--name: {e}"))?;
                 out.name = n;
+            }
+            "--max-anfrage-mb" => {
+                let v = value("--max-anfrage-mb")?;
+                let s = v.to_string_lossy();
+                out.max_anfrage_mb = Some(
+                    s.parse()
+                        .ok()
+                        .filter(|n| (1..=1024 * 1024).contains(n))
+                        .ok_or_else(|| format!("--max-anfrage-mb: keine Zahl ab 1: {s}"))?,
+                );
             }
             "--kein-mdns" => out.mdns = false,
             "--alle-quellen" => out.alle_quellen = true,

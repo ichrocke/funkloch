@@ -540,26 +540,46 @@ fn viele_verbindungen_ueberlebt() {
     assert_eq!(f.get("/health").status, 200);
 }
 
-/// Reicht auch die angehobene Grenze nicht, beendet sich das Programm mit einer
-/// Meldung, statt ohne lauschenden Server weiterzulaufen.
+/// Reicht auch die angehobene Grenze nicht für alle Plätze, nimmt die Freigabe
+/// entsprechend weniger Verbindungen an und weist die übrigen ab, statt taub zu
+/// werden: Sie läuft weiter und ist wieder da, sobald die Verbindungen enden.
 #[cfg(unix)]
 #[test]
-fn ohne_annahme_beendet_es_sich() {
+fn kleine_dateigrenze_macht_nicht_taub() {
     let mut f = mit_grenze("ulimit -n 40");
     let offen: Vec<std::net::TcpStream> = (0..60)
         .filter_map(|_| std::net::TcpStream::connect(("127.0.0.1", f.port)).ok())
         .collect();
+    // Die überzähligen bekommen eine kurze Antwort oder werden geschlossen.
+    let mut abgewiesen = 0;
+    for mut s in offen.iter().skip(10) {
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut b = [0u8; 12];
+        match s.read(&mut b) {
+            Ok(n) if b[..n].starts_with(b"HTTP/1.1 503") => abgewiesen += 1,
+            Ok(0) | Err(_) => {}
+            Ok(n) => panic!("unerwartet: {:?}", String::from_utf8_lossy(&b[..n])),
+        }
+    }
+    assert!(abgewiesen > 0, "keine Verbindung bekam 503");
+    assert!(f.child.try_wait().unwrap().is_none(), "läuft weiter");
+    drop(offen);
     let start = Instant::now();
-    let status = loop {
-        if let Some(s) = f.child.try_wait().unwrap() {
-            break s;
+    loop {
+        let s = std::net::TcpStream::connect(("127.0.0.1", f.port)).unwrap();
+        let mut s2 = s.try_clone().unwrap();
+        s2.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        senden(&mut s2, "GET", "/health", f.port, &[], b"");
+        let mut raw = Vec::new();
+        let _ = s2.read_to_end(&mut raw);
+        if raw.starts_with(b"HTTP/1.1 200") {
+            break;
         }
         assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "läuft ohne Server weiter"
+            start.elapsed() < Duration::from_secs(5),
+            "nicht wieder erreichbar: {:?}",
+            String::from_utf8_lossy(&raw)
         );
         std::thread::sleep(Duration::from_millis(50));
-    };
-    assert_eq!(status.code(), Some(1));
-    drop(offen);
+    }
 }

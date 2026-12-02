@@ -1454,7 +1454,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
- "tiny_http",
  "windows-sys 0.61.2",
 ]
 

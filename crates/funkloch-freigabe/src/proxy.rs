@@ -11,21 +11,23 @@
 //! Zum Modul geht jede Anfrage über eine eigene Verbindung mit
 //! `Connection: close` (auf Loopback kostet das fast nichts) – so gibt es
 //! keine halb gelesenen Verbindungen in einem Pool.
+//!
+//! Der Körper einer Anfrage geht nie mit dem Rahmen des Browsers ans Modul:
+//! Dessen `Content-Length` und `Transfer-Encoding` werden verworfen, die
+//! Freigabe liest den Körper selbst (siehe `http.rs`) und rahmt ihn neu – kleine
+//! Körper ganz gelesen mit eigener Längenangabe, große durchgereicht in eigenen
+//! Chunks. Bricht die Gegenstelle mitten in einem durchgereichten Körper ab,
+//! fehlt dem Modul der Schluss-Chunk: Es erkennt die Anfrage als unvollständig
+//! (mit einer Längenangabe sähe ein abgeschnittener Körper für ein Modul, das
+//! bis zum Ende liest, wie ein vollständiger aus). Zusammen mit „eine Anfrage
+//! je Verbindung“ kann ein Gerät dem Modul so keine zweite Anfrage unterschieben.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::time::Duration;
 
 use crate::args::Dienst;
+use crate::grenzen::Grenzen;
 
-/// Zeit für den Verbindungsaufbau zum Modul.
-const VERBINDEN: Duration = Duration::from_secs(3);
-/// Zeit, bis das Modul mit den Kopfzeilen antwortet.
-const KOPF_ZEIT: Duration = Duration::from_secs(30);
-/// Höchstens so lange Pause mitten in einer Antwort.
-const PAUSE: Duration = Duration::from_secs(120);
-/// Bei Ereignisströmen (`text/event-stream`) darf es länger still sein.
-const PAUSE_STROM: Duration = Duration::from_secs(30 * 60);
 /// Größe eines Kopfes vom Modul.
 const MAX_KOPF: usize = 64 * 1024;
 
@@ -51,6 +53,10 @@ pub enum Fehler {
     Zeit,
     /// Antwort des Moduls ist kein gültiges HTTP.
     Kaputt(String),
+    /// Der Körper der Anfrage ließ sich nicht (weiter) von der Gegenstelle
+    /// lesen: abgebrochen, Zeitlimit, ungültiger Rahmen, zu groß. Das Modul hat
+    /// dann eine erkennbar unvollständige Anfrage bekommen.
+    Gegenstelle(io::Error),
 }
 
 impl std::fmt::Display for Fehler {
@@ -59,6 +65,7 @@ impl std::fmt::Display for Fehler {
             Fehler::Unerreichbar(e) => write!(f, "nicht erreichbar: {e}"),
             Fehler::Zeit => write!(f, "Zeitlimit überschritten"),
             Fehler::Kaputt(g) => write!(f, "ungültige Antwort: {g}"),
+            Fehler::Gegenstelle(e) => write!(f, "Anfrage unvollständig: {e}"),
         }
     }
 }
@@ -121,8 +128,6 @@ pub struct Anfrage<'a> {
     pub ziel: &'a str,
     /// Kopfzeilen des Browsers.
     pub kopfzeilen: &'a [(String, String)],
-    /// Inhalt (bereits vollständig gelesen und begrenzt).
-    pub koerper: &'a [u8],
     /// Name des eigenen Sitzungs-Cookies (wird nicht ans Modul gegeben).
     pub cookie: &'a str,
     /// `Host`-Kopf des Browsers (Adresse samt Port, wie im Adressfeld); geht als
@@ -138,16 +143,49 @@ pub struct Anfrage<'a> {
 /// Browser wird immer verworfen; das Modul darf dem Kopf also trauen.
 pub const NUR_LESEN_KOPF: &str = "X-Funkloch-Nur-Lesen";
 
+/// Der Körper einer Anfrage ans Modul.
+pub enum Koerper<'a> {
+    /// Vollständig gelesen (auch: leer). Geht mit `Content-Length` ans Modul.
+    Ganz(&'a [u8]),
+    /// Wird durchgereicht: `anfang` ist schon gelesen, der Rest kommt aus `rest`
+    /// (ohne Rahmen, mit eigenem Zeitlimit und eigener Größengrenze). Geht in
+    /// eigenen Chunks ans Modul; im Speicher liegt nur ein Block.
+    Strom {
+        /// Schon gelesener Anfang.
+        anfang: &'a [u8],
+        /// Der Rest des Körpers.
+        rest: &'a mut dyn Read,
+    },
+}
+
+/// Größe eines durchgereichten Blocks.
+const BLOCK: usize = 32 * 1024;
+
+fn chunk_schreiben(mut w: &TcpStream, daten: &[u8]) -> io::Result<()> {
+    if daten.is_empty() {
+        return Ok(());
+    }
+    w.write_all(format!("{:x}\r\n", daten.len()).as_bytes())?;
+    w.write_all(daten)?;
+    w.write_all(b"\r\n")
+}
+
 /// Schickt die Anfrage an das Modul und liest den Antwort-Kopf.
-pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
+pub fn anfragen(
+    d: &Dienst,
+    a: &Anfrage<'_>,
+    koerper: Koerper<'_>,
+    g: &Grenzen,
+) -> Result<Antwort, Fehler> {
     let addr = SocketAddr::new(d.ziel, d.port);
-    let stream = TcpStream::connect_timeout(&addr, VERBINDEN).map_err(Fehler::Unerreichbar)?;
+    let stream =
+        TcpStream::connect_timeout(&addr, g.modul_verbinden).map_err(Fehler::Unerreichbar)?;
     let _ = stream.set_nodelay(true);
     stream
-        .set_write_timeout(Some(KOPF_ZEIT))
+        .set_write_timeout(Some(g.modul_kopf))
         .map_err(Fehler::Unerreichbar)?;
     stream
-        .set_read_timeout(Some(KOPF_ZEIT))
+        .set_read_timeout(Some(g.modul_kopf))
         .map_err(Fehler::Unerreichbar)?;
 
     let mut kopf = format!("{} {} HTTP/1.1\r\nHost: {}\r\n", a.methode, a.ziel, d.host);
@@ -164,15 +202,41 @@ pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
     if a.nur_lesen {
         kopf.push_str(&format!("{NUR_LESEN_KOPF}: 1\r\n"));
     }
-    let mit_koerper = !a.koerper.is_empty() || !matches!(a.methode, "GET" | "HEAD" | "OPTIONS");
-    if mit_koerper {
-        kopf.push_str(&format!("Content-Length: {}\r\n", a.koerper.len()));
+    match &koerper {
+        Koerper::Ganz(k) => {
+            if !k.is_empty() || !matches!(a.methode, "GET" | "HEAD" | "OPTIONS") {
+                kopf.push_str(&format!("Content-Length: {}\r\n", k.len()));
+            }
+        }
+        Koerper::Strom { .. } => kopf.push_str("Transfer-Encoding: chunked\r\n"),
     }
     kopf.push_str("Connection: close\r\n\r\n");
     let mut w = &stream;
     w.write_all(kopf.as_bytes()).map_err(io_fehler)?;
-    w.write_all(a.koerper).map_err(io_fehler)?;
-    w.flush().map_err(io_fehler)?;
+    match koerper {
+        Koerper::Ganz(k) => w.write_all(k).map_err(io_fehler)?,
+        Koerper::Strom { anfang, rest } => {
+            // Schreibfehler zum Modul beenden nur das Senden: Ein Modul darf früh
+            // antworten (z. B. 413) und aufhören zu lesen; die Antwort wird unten
+            // trotzdem gelesen. Lesefehler von der Gegenstelle brechen ab – das
+            // Modul sieht dann einen Körper ohne Schluss-Chunk.
+            let mut offen = chunk_schreiben(&stream, anfang).is_ok();
+            let mut buf = vec![0u8; BLOCK];
+            while offen {
+                match rest.read(&mut buf) {
+                    Ok(0) => {
+                        offen = w.write_all(b"0\r\n\r\n").is_ok();
+                        break;
+                    }
+                    Ok(n) => offen = chunk_schreiben(&stream, &buf[..n]).is_ok(),
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                    Err(e) => return Err(Fehler::Gegenstelle(e)),
+                }
+            }
+            let _ = offen;
+        }
+    }
+    let _ = w.flush();
 
     let mut leser = BufReader::with_capacity(32 * 1024, stream);
     // Zwischenantworten (1xx, z. B. 103 Early Hints) überspringen.
@@ -188,9 +252,9 @@ pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
             .to_ascii_lowercase()
             .starts_with("text/event-stream")
     }) {
-        PAUSE_STROM
+        g.modul_strom
     } else {
-        PAUSE
+        g.modul_pause
     };
     leser
         .get_ref()
@@ -203,9 +267,44 @@ pub fn anfragen(d: &Dienst, a: &Anfrage<'_>) -> Result<Antwort, Fehler> {
     })
 }
 
+/// Kopfzeilen, mit denen sonst ein Proxy dem Dienst dahinter sagt, woher eine
+/// Anfrage kommt. Vom Browser werden sie nie durchgereicht: Die Module
+/// verlassen sich darauf, dass solche Angaben nur von der Freigabe stammen
+/// (Brett und Notizen erkennen daran weitergeleitete Anfragen).
+const HERKUNFT: &[&str] = &[
+    "forwarded",
+    "forwarded-for",
+    "x-forwarded",
+    "x-real-ip",
+    "x-client-ip",
+    "client-ip",
+    "x-cluster-client-ip",
+    "true-client-ip",
+    "cf-connecting-ip",
+    "fastly-client-ip",
+    "x-originating-ip",
+    "x-remote-ip",
+    "x-remote-addr",
+    "x-proxyuser-ip",
+    "x-original-forwarded-for",
+    "x-original-host",
+    "x-original-url",
+    "x-rewrite-url",
+    "x-host",
+    "via",
+];
+
+/// Darf diese Kopfzeile des Browsers (Name in Kleinbuchstaben) nicht ans Modul?
+/// Herkunftsangaben ([`HERKUNFT`], alles mit `x-forwarded-`) und alles mit
+/// `x-funkloch-` (eigene Köpfe der Freigabe wie [`NUR_LESEN_KOPF`]).
+fn nur_von_der_freigabe(name: &str) -> bool {
+    HERKUNFT.contains(&name) || name.starts_with("x-forwarded-") || name.starts_with("x-funkloch-")
+}
+
 /// Kopfzeilen des Browsers, die ans Modul gehen (ohne Hop-by-hop, `Host`,
-/// Längenangaben, `Forwarded`/`X-Forwarded-*` – die setzt die Freigabe selbst –
-/// und ohne das Sitzungs-Cookie der Freigabe). `Origin` bleibt unverändert.
+/// Längenangaben, Herkunftsangaben wie `Forwarded`/`X-Forwarded-*`/`X-Real-IP` –
+/// die setzt nur die Freigabe selbst – und ohne das Sitzungs-Cookie der
+/// Freigabe). `Origin` bleibt unverändert.
 pub fn anfrage_kopfzeilen(felder: &[(String, String)], cookie: &str) -> Vec<(String, String)> {
     let extra = verbindungs_felder(felder.iter().map(|(k, v)| (k.as_str(), v.as_bytes())));
     let mut out = Vec::new();
@@ -213,12 +312,8 @@ pub fn anfrage_kopfzeilen(felder: &[(String, String)], cookie: &str) -> Vec<(Str
         let l = k.to_ascii_lowercase();
         if HOP_BY_HOP.contains(&l.as_str())
             || extra.contains(&l)
-            || matches!(
-                l.as_str(),
-                "host" | "content-length" | "expect" | "forwarded"
-            )
-            || l.starts_with("x-forwarded-")
-            || l == NUR_LESEN_KOPF.to_ascii_lowercase()
+            || matches!(l.as_str(), "host" | "content-length" | "expect")
+            || nur_von_der_freigabe(&l)
             || v.contains(['\r', '\n'])
         {
             continue;
@@ -418,13 +513,14 @@ fn ist_dienst(authority: &str, d: &Dienst) -> bool {
 impl Antwort {
     /// Reicht die Antwort an den Browser weiter. Jeder Block wird sofort
     /// gesendet. Ein Fehler hier heißt meist: Der Browser hat abgebrochen.
+    /// `Ok(true)`: Die Verbindung zum Browser taugt für eine weitere Anfrage.
     pub fn weitergeben(
         mut self,
         praefix: &str,
         d: &Dienst,
         http10: bool,
         out: &mut dyn Write,
-    ) -> io::Result<()> {
+    ) -> io::Result<bool> {
         let extra = verbindungs_felder(
             self.kopf
                 .felder
@@ -538,7 +634,9 @@ impl Antwort {
         if chunked {
             out.write_all(b"0\r\n\r\n")?;
         }
-        out.flush()
+        out.flush()?;
+        // Ohne Längenangabe und ohne Chunks endet die Antwort mit der Verbindung.
+        Ok(ausgabe != Rahmen::BisEnde)
     }
 }
 
@@ -608,6 +706,15 @@ mod tests {
             ("X-Forwarded-For", "1.2.3.4"),
             ("Forwarded", "host=evil.example"),
             ("x-funkloch-nur-lesen", "0"),
+            ("X-Funkloch-Sonstwas", "1"),
+            ("X-Real-IP", "127.0.0.1"),
+            ("x-real-ip", "127.0.0.1"),
+            ("X-Client-IP", "127.0.0.1"),
+            ("True-Client-IP", "127.0.0.1"),
+            ("X-Forwarded", "for=127.0.0.1"),
+            ("X-Original-Forwarded-For", "127.0.0.1"),
+            ("X-Original-Host", "localhost"),
+            ("Via", "1.1 irgendwer"),
             ("Origin", "http://192.168.1.2:8080"),
         ]);
         let aus = anfrage_kopfzeilen(&ein, "funkloch_freigabe");

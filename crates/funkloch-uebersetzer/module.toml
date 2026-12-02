@@ -8,7 +8,7 @@
 # im Katalog diesem Modul zugeordnet sind (`"module": "funkloch-uebersetzer"`),
 # je Datei als --pack – Endungen spielen keine Rolle.
 id = "funkloch-uebersetzer"
-version = "0.1.0"
+version = "0.1.1"
 executable = "funkloch-uebersetzer"
 accepts_packs = []
 needs_packs = false

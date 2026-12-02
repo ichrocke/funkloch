@@ -8,7 +8,7 @@
 # im Katalog diesem Modul zugeordnet sind (`"module": "funkloch-sprache"`),
 # je Datei als --pack (Whisper-Modelle und die Dateien der Stimmen).
 id = "funkloch-sprache"
-version = "0.1.0"
+version = "0.1.1"
 executable = "funkloch-sprache"
 accepts_packs = []
 needs_packs = false

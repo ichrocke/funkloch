@@ -525,8 +525,9 @@ fn bedienen(
     w.flush()
 }
 
-/// Ein freier Port, auf dem niemand lauscht.
+/// Ein Port, auf dem niemand lauscht. Fest und praktisch nie belegt: Ein eben
+/// freigegebener Zufallsport taugt nicht, weil Windows ihn sofort neu vergibt (an
+/// die Attrappe eines gleichzeitig laufenden Tests).
 pub fn toter_port() -> u16 {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    l.local_addr().unwrap().port()
+    1
 }

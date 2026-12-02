@@ -31,12 +31,9 @@ fn sha(data: &[u8]) -> String {
 
 /// Adresse, unter der niemand antwortet (= „offline“).
 fn dead_base() -> String {
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    format!("https://127.0.0.1:{port}/release")
+    // Fester, praktisch nie belegter Port: ein eben freigegebener Zufallsport wird unter
+    // Windows sofort neu vergeben (an Attrappen gleichzeitiger Tests).
+    "https://127.0.0.1:1/release".to_string()
 }
 
 /// Kleiner HTTP-Server, der immer `body` liefert und Anfragen zählt.

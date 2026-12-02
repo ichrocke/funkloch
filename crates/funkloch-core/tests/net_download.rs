@@ -511,14 +511,10 @@ fn http_is_refused_without_permission_and_offline_is_detected() {
         .unwrap_err();
     assert!(matches!(err, Error::UrlInsecure { .. }), "{err:?}");
 
-    // Freien Port suchen und wieder schließen → Verbindung wird abgelehnt.
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    // Fester, praktisch nie belegter Port (ein eben freigegebener Zufallsport wird unter
+    // Windows sofort neu vergeben); abgelehnt oder Zeitlimit, beides ist „offline“.
     let err = net()
-        .fetch_bytes(&url(&format!("http://127.0.0.1:{port}/catalog.json")), 10)
+        .fetch_bytes(&url("http://127.0.0.1:1/catalog.json"), 10)
         .unwrap_err();
     assert!(err.is_offline(), "{err:?}");
 }

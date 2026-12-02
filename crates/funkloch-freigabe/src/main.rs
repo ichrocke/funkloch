@@ -185,6 +185,10 @@ fn main() {
         std::thread::spawn(move || annehmen(&listener, &app));
     }
 
+    // Signalwache vor der Bereitmeldung: Wer auf „ready“ hin sofort SIGTERM schickt,
+    // trifft sonst noch die Standardbehandlung (Abbruch statt sauberem Ende).
+    let (tx, rx) = std::sync::mpsc::channel();
+    wache::start(tx);
     {
         let mut out = std::io::stdout().lock();
         let mut line = serde_json::json!({ "event": "ready", "url": url, "urls": urls });
@@ -201,8 +205,6 @@ fn main() {
     );
 
     annahme_ueberwachen(args.bind, port);
-    let (tx, rx) = std::sync::mpsc::channel();
-    wache::start(tx);
     let grund = rx.recv().unwrap_or("Wächter beendet");
     eprintln!("funkloch-freigabe: beende ({grund})");
     // Goodbye-Pakete: Name und Dienst verschwinden sofort aus dem Netz.

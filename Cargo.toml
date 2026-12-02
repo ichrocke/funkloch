@@ -12,6 +12,7 @@ members = [
     "crates/funkloch-vorsorge",
     "crates/funkloch-tresor",
     "crates/funkloch-ki",
+    "crates/funkloch-uebersetzer",
     "crates/funkloch-zim",
     "tools/funkloch-pack",
 ]

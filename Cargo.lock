@@ -1522,6 +1522,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "funkloch-uebersetzer"
+version = "0.1.0"
+dependencies = [
+ "ctrlc",
+ "funkloch-core",
+ "libc",
+ "ruzstd",
+ "serde_json",
+ "tempfile",
+ "tiny_http",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "funkloch-vorsorge"
 version = "0.2.0"
 dependencies = [

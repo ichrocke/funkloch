@@ -1,0 +1,20 @@
+# Modulbeschreibung (FUNKLOCH.md §6). Beim Release erzeugt
+# packaging/uebersetzer/make-uebersetzer-module.sh diese Datei aus der Modulliste
+# und den Crate-Metadaten ([package.metadata.funkloch…] in Cargo.toml); sie steht
+# hier als Vorlage und wird in den Tests gegen funkloch_core::manifest, die
+# Crate-Version und die Metadaten geprüft.
+#
+# accepts_packs = []: Der Launcher übergibt dann alle Dateien der Pakete, die
+# im Katalog diesem Modul zugeordnet sind (`"module": "funkloch-uebersetzer"`),
+# je Datei als --pack – Endungen spielen keine Rolle.
+id = "funkloch-uebersetzer"
+version = "0.1.0"
+executable = "funkloch-uebersetzer"
+accepts_packs = []
+needs_packs = false
+data_dir = true
+
+[freigabe]
+pfad = "uebersetzer"
+name = "Funkloch Übersetzer"
+schreibt = false

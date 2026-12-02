@@ -1008,7 +1008,7 @@ mod tests {
                     .strip_prefix(basis)
                     .unwrap()
                     .to_string_lossy()
-                    .into_owned();
+                    .replace('\\', "/"); // Windows: gleiche Schlüssel wie unter Unix
                 if e.file_type().unwrap().is_dir() {
                     out.insert(rel, None);
                     rein(basis, &e.path(), out);

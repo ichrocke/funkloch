@@ -22,7 +22,6 @@ use crate::oai::{self, End, Event};
 use crate::packs::Model;
 use crate::speicher::{self, Fit};
 use crate::texte::{html, size, Texts};
-use crate::uebersetzen;
 use crate::wiki::Wiki;
 
 /// Content-Security-Policy: nur eigene Dateien, keine fremden Verbindungen.
@@ -35,9 +34,7 @@ const MAX_BODY: u64 = 512 * 1024;
 
 const INDEX_TEMPLATE: &str = include_str!("../web/index.html");
 const LIZENZEN_TEMPLATE: &str = include_str!("../web/lizenzen.html");
-const UEBERSETZEN_TEMPLATE: &str = include_str!("../web/uebersetzen.html");
 const APP_JS: &str = include_str!("../web/app.js");
-const UEBERSETZEN_JS: &str = include_str!("../web/uebersetzen.js");
 const APP_CSS: &str = include_str!("../web/app.css");
 /// Eingebettete Schriften (SIL OFL 1.1) und ihre Lizenztexte: (Dateiname, Typ, Inhalt).
 const FONTS: &[(&str, &str, &[u8])] = &[
@@ -132,7 +129,6 @@ pub struct App {
     /// Alle Texte (Platzhalter als `{$name}`), threadsicher vorbereitet.
     strings: serde_json::Map<String, Value>,
     index_html: String,
-    uebersetzen_html: String,
     lizenzen_html: String,
     theme_css: String,
     favicon: String,
@@ -188,8 +184,6 @@ pub enum Route {
     Reply(Reply),
     /// Gestreamte Chat-Antwort.
     Chat(chat::Request),
-    /// Gestreamte Übersetzung.
-    Translate(uebersetzen::Request),
 }
 
 /// Zugriff auf Anfrage-Kopfzeilen (Name ohne Beachtung der Groß-/Kleinschreibung).
@@ -252,17 +246,10 @@ impl App {
         texte["_version"] = json!(crate::VERSION);
         texte["_wiki"] = json!(setup.wiki.is_some());
         texte["_debug"] = json!(cfg!(debug_assertions));
-        texte["_sprachen"] = json!(uebersetzen::SPRACHEN
-            .iter()
-            .map(|(code, _, karte)| json!([code, karte]))
-            .collect::<Vec<_>>());
-        texte["_max_zeichen"] = json!(uebersetzen::MAX_CHARS);
         let texte_json = serde_json::to_string(&texte)
             .expect("JSON")
             .replace('<', "\\u003c");
         let index_html = fill(INDEX_TEMPLATE, texts, &setup.base).replace("{{texte}}", &texte_json);
-        let uebersetzen_html =
-            fill(UEBERSETZEN_TEMPLATE, texts, &setup.base).replace("{{texte}}", &texte_json);
         let lizenzen_html = lizenzen(
             texts,
             &setup.base,
@@ -278,7 +265,6 @@ impl App {
             remote: setup.remote,
             wiki: setup.wiki,
             index_html,
-            uebersetzen_html,
             lizenzen_html,
             theme_css: theme_css(&theme),
             favicon: favicon(&theme.light, &theme.dark),
@@ -413,23 +399,6 @@ impl App {
                     Ok(r) => Route::Chat(r),
                     Err(e) => Route::Reply(self.error(400, "fehler-anfrage", &e)),
                 },
-                "/api/uebersetzen" => match uebersetzen::Request::parse(body) {
-                    Ok(r) => Route::Translate(r),
-                    Err(uebersetzen::Refused::TooLong) => Route::Reply(Reply::json(
-                        413,
-                        &json!({
-                            "fehler": self.tr_args(
-                                "uebersetzen-zu-lang",
-                                &[("max", &uebersetzen::MAX_CHARS.to_string())],
-                            ),
-                            "schluessel": "uebersetzen-zu-lang",
-                            "detail": "",
-                        }),
-                    )),
-                    Err(uebersetzen::Refused::Invalid(e)) => {
-                        Route::Reply(self.error(400, "fehler-anfrage", &e))
-                    }
-                },
                 "/api/laden" => Route::Reply(self.load(body)),
                 "/api/entladen" => {
                     if self.busy.load(Ordering::SeqCst) {
@@ -454,7 +423,6 @@ impl App {
             |s: &str| Reply::bytes(200, "text/html; charset=utf-8", s.as_bytes().to_vec());
         Route::Reply(match path.as_str() {
             "/" | "/index.html" => html_reply(&self.index_html),
-            "/uebersetzen" => html_reply(&self.uebersetzen_html),
             "/lizenzen" => html_reply(&self.lizenzen_html),
             "/health" => Reply::json(200, &json!({ "status": "ok", "version": crate::VERSION }))
                 .header("Cache-Control", "no-store"),
@@ -470,11 +438,6 @@ impl App {
             "/static/app.js" => {
                 Reply::bytes(200, "text/javascript; charset=utf-8", APP_JS.as_bytes())
             }
-            "/static/uebersetzen.js" => Reply::bytes(
-                200,
-                "text/javascript; charset=utf-8",
-                UEBERSETZEN_JS.as_bytes(),
-            ),
             "/static/app.css" => Reply::bytes(200, "text/css; charset=utf-8", APP_CSS.as_bytes()),
             p => match p
                 .strip_prefix("/static/schriften/")
@@ -610,99 +573,6 @@ impl App {
         Reply::json(202, &json!({ "geladen": true }))
     }
 
-    /// Abschluss-Ereignis für den Browser.
-    fn end_event(&self, result: Result<End, oai::Error>) -> Value {
-        match result {
-            Ok(End::Done) => json!({ "art": "ende", "grund": "fertig" }),
-            Ok(End::Length) => json!({ "art": "ende", "grund": "laenge" }),
-            Ok(End::Cancelled) => json!({ "art": "ende", "grund": "abgebrochen" }),
-            Err(e) => {
-                eprintln!("funkloch-ki: Antwort fehlgeschlagen: {e}");
-                let key = match (&e, &self.remote) {
-                    (oai::Error::Server(..), _) => "fehler-antwort",
-                    (_, Some(_)) => "fehler-fern",
-                    (_, None) => "fehler-verbindung",
-                };
-                let adresse = self.remote.clone().unwrap_or_default();
-                json!({
-                    "art": "fehler",
-                    "schluessel": key,
-                    "text": self.tr_args(key, &[("adresse", adresse.as_str())]),
-                    "detail": e.to_string(),
-                })
-            }
-        }
-    }
-
-    /// Übersetzt gestreamt auf `w`: Stück für Stück, jedes als eigene Modellanfrage.
-    /// Teilt sich mit dem Chat die „eine Anfrage zur Zeit“ und den Abbruch.
-    pub fn translate(&self, req: &uebersetzen::Request, w: impl std::io::Write) {
-        let security = [
-            ("Content-Security-Policy", CSP),
-            ("X-Content-Type-Options", "nosniff"),
-        ];
-        if self
-            .busy
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .is_err()
-        {
-            let mut s = Stream::start(w, &security);
-            s.send(&json!({ "art": "fehler", "schluessel": "ki-belegt", "text": self.tr("ki-belegt") }));
-            s.finish();
-            return;
-        }
-        struct Busy<'a>(&'a AtomicBool);
-        impl Drop for Busy<'_> {
-            fn drop(&mut self) {
-                self.0.store(false, Ordering::SeqCst);
-            }
-        }
-        let _busy = Busy(&self.busy);
-        self.cancel.store(false, Ordering::SeqCst);
-        let mut s = Stream::start(w, &security);
-        let Some(target) = self.motor.target(&req.modell) else {
-            s.send(&json!({ "art": "fehler", "schluessel": "fehler-nicht-geladen", "text": self.tr("fehler-nicht-geladen") }));
-            s.finish();
-            return;
-        };
-        let mut end = json!({ "art": "ende", "grund": "fertig" });
-        for chunk in uebersetzen::chunks(&req.text, uebersetzen::CHUNK_CHARS) {
-            let (lead, core, trail) = uebersetzen::split_space(&chunk);
-            if !lead.is_empty() && !s.send(&chat::text(lead)) {
-                self.cancel.store(true, Ordering::SeqCst);
-            }
-            if !core.is_empty() {
-                let result = oai::chat(
-                    &self.agent,
-                    &target,
-                    &req.messages(core),
-                    req.params(),
-                    &self.cancel,
-                    |e| match e {
-                        Event::Text(t) => s.send(&chat::text(&t)),
-                        Event::Thinking => true,
-                    },
-                );
-                match result {
-                    Ok(End::Done) => {}
-                    other => {
-                        end = self.end_event(other);
-                        break;
-                    }
-                }
-            }
-            if !trail.is_empty() {
-                s.send(&chat::text(trail));
-            }
-            if self.cancel.load(Ordering::SeqCst) {
-                end = json!({ "art": "ende", "grund": "abgebrochen" });
-                break;
-            }
-        }
-        s.send(&end);
-        s.finish();
-    }
-
     /// Beantwortet eine Chat-Anfrage gestreamt auf `w`.
     pub fn chat(&self, req: &chat::Request, w: impl std::io::Write) {
         let security = [
@@ -778,7 +648,26 @@ impl App {
                 }
             },
         );
-        let end = self.end_event(result);
+        let end = match result {
+            Ok(End::Done) => json!({ "art": "ende", "grund": "fertig" }),
+            Ok(End::Length) => json!({ "art": "ende", "grund": "laenge" }),
+            Ok(End::Cancelled) => json!({ "art": "ende", "grund": "abgebrochen" }),
+            Err(e) => {
+                eprintln!("funkloch-ki: Antwort fehlgeschlagen: {e}");
+                let key = match (&e, &self.remote) {
+                    (oai::Error::Server(..), _) => "fehler-antwort",
+                    (_, Some(_)) => "fehler-fern",
+                    (_, None) => "fehler-verbindung",
+                };
+                let adresse = self.remote.clone().unwrap_or_default();
+                json!({
+                    "art": "fehler",
+                    "schluessel": key,
+                    "text": self.tr_args(key, &[("adresse", adresse.as_str())]),
+                    "detail": e.to_string(),
+                })
+            }
+        };
         s.send(&end);
         s.finish();
     }
@@ -937,10 +826,6 @@ pub fn serve(server: &tiny_http::Server, app: &App) {
             Route::Chat(chat) => {
                 let w = req.into_writer();
                 app.chat(&chat, w);
-            }
-            Route::Translate(tr) => {
-                let w = req.into_writer();
-                app.translate(&tr, w);
             }
             Route::Reply(reply) => {
                 let reply = App::finish(reply);

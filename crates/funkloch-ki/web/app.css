@@ -40,36 +40,6 @@ select{max-width:100%;min-width:0}
 #neu{margin-left:auto}
 .zurueck{margin-left:auto;font-size:var(--size-small)}
 
-/* Reiter (Chat / Übersetzen) */
-.reiter{display:flex;gap:calc(var(--space) * 0.5);font-size:var(--size-small);font-weight:600}
-.reiter a{display:inline-block;padding:calc(var(--space) / 2) calc(var(--space) * 1.5);border:var(--line-width) solid transparent;border-radius:var(--radius);color:var(--muted);text-decoration:none}
-.reiter a:hover{color:var(--text);border-color:var(--line)}
-.reiter a[aria-current=page]{color:var(--text);border-color:var(--accent);background:var(--surface)}
-
-/* Seite „Übersetzen“ */
-.warnleiste{border-left:calc(var(--space) / 2) solid var(--warn);color:var(--text)}
-.spalte.breit{max-width:calc(var(--content-max) * 1.6 + var(--space) * 4);padding-top:calc(var(--space) * 2);padding-bottom:calc(var(--space) * 2)}
-.sprachleiste{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space) calc(var(--space) * 1.5);margin-bottom:var(--space)}
-.sprachleiste .wahl{flex-direction:column;align-items:stretch;gap:calc(var(--space) / 4);flex:1 1 12rem;max-width:18rem}
-.sprachleiste select{width:100%}
-.tausch{display:flex;align-items:center;justify-content:center;padding:calc(var(--space) / 2) var(--space)}
-.felder{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--space) * 2);margin-top:var(--space)}
-.feld{min-width:0}
-.feld textarea,.ziel{min-height:calc(var(--space) * 22);max-height:none;height:calc(var(--space) * 22)}
-.feld textarea{resize:vertical}
-.ziel{display:block;width:100%;overflow:auto;padding:var(--space) calc(var(--space) * 1.5);border:var(--line-width) solid var(--line);border-radius:var(--radius);background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical}
-.ziel:empty::before{content:attr(data-leer);color:var(--muted)}
-.feldfuss{display:flex;justify-content:space-between;gap:var(--space);margin-top:calc(var(--space) / 2);min-height:calc(var(--space) * 3)}
-.zaehler-zu-lang{color:var(--warn);font-weight:600}
-.uebersetzen .zustand{margin-top:0;margin-bottom:var(--space)}
-.uebersetzen .aktionen .neben{margin-right:auto}
-@media (max-width:760px){
-.felder{grid-template-columns:1fr;gap:var(--space)}
-.feld textarea,.ziel{min-height:calc(var(--space) * 14);height:calc(var(--space) * 14)}
-.reiter{order:2;width:100%}
-.sprachleiste .wahl{max-width:none;flex:1 1 40%}
-}
-
 /* Dauerhafter Hinweis */
 .hinweisleiste{margin:0;background:var(--surface);padding:calc(var(--space) * 0.75) calc(var(--space) * 2);border-bottom:var(--line-width) solid var(--line);font-size:var(--size-small);color:var(--muted)}
 

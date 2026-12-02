@@ -21,7 +21,6 @@ mod prozess;
 mod server;
 mod speicher;
 mod texte;
-mod uebersetzen;
 mod wache;
 mod wiki;
 

@@ -1460,7 +1460,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-karte"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "ctrlc",
  "flate2",
@@ -1511,7 +1511,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-notizen"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "ctrlc",
  "funkloch-core",
@@ -1574,7 +1574,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-wiki"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "flate2",
  "funkloch-core",

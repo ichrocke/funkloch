@@ -19,8 +19,8 @@ Version von Hand eingetragen wird.
       wenn das Modul sich nicht freigeben lässt
   packaging/modul-info.py <crate> felder
       zusätzliche Schlüssel für module.toml aus `[package.metadata.funkloch]`:
-      `needs_packs = false` (Standard true) und `data_dir = true` (Standard
-      false); Standardwerte werden weggelassen
+      `needs_packs = false` (Standard true), `data_dir = true` und `suche = true`
+      (Standard je false); Standardwerte werden weggelassen
   packaging/modul-info.py <crate> weitere_ordner
       zusätzliche Ordner, die zum Inhalt des Moduls zählen (aus
       `[package.metadata.funkloch] weitere_ordner`, z. B. crates/funkloch-xapian
@@ -155,10 +155,10 @@ def freigabe_abschnitt(paket, name):
 
 
 def felder_abschnitt(paket, name):
-    """Zusätzliche Schlüssel für module.toml (needs_packs, data_dir) oder ""."""
+    """Zusätzliche Schlüssel für module.toml (needs_packs, data_dir, suche) oder ""."""
     meta = (paket.get("metadata") or {}).get("funkloch") or {}
     out = ""
-    for schluessel, standard in (("needs_packs", True), ("data_dir", False)):
+    for schluessel, standard in (("needs_packs", True), ("data_dir", False), ("suche", False)):
         wert = meta.get(schluessel, standard)
         if not isinstance(wert, bool):
             fehler(

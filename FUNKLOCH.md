@@ -256,6 +256,7 @@ executable = "funkloch-wiki"          # unter Windows automatisch .exe
 accepts_packs = ["zim"]            # Dateitypen, die das Modul verarbeitet
 needs_packs = true                 # optional, Standard true; false = startet ohne Inhaltspaket
 data_dir = false                   # optional, Standard false; true = bekommt --daten <ordner>
+suche = false                      # optional, Standard false; true = bietet GET /api/search (Format 1)
 uses = [{ module = "funkloch-wiki", arg = "--wiki-url" }]   # optional: Helfer-Modul (s. u.)
 
 [freigabe]                         # optional: im Heimnetz freigebbar (docs/freigabe.md)
@@ -296,8 +297,13 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   `{"event":"ready","url":"http://127.0.0.1:53412/"}`
 - Der Launcher öffnet diese URL im Standardbrowser.
 - Pflicht-Endpunkt `GET /health` → `200 {"status":"ok","version":"0.1.0"}`.
-- Optional (für spätere übergreifende Suche): `GET /api/search?q=…` → einheitliches JSON
-  `[{ "title": "…", "snippet": "…", "url": "…" }]`.
+- Optional (für die übergreifende Suche, Entwurf `docs/suche.md`): `GET /api/search?q=…[&limit=n]`
+  → einheitliches JSON (Format 1) `[{ "title": "…", "snippet": "…", "url": "…", "art": "…" }]`;
+  `art` ist optional (z. B. `artikel`, `ort`, `strasse`, `adresse`, `eigener-ort`, `notiz`),
+  `limit` 1 bis 50 (Standard 20), `q` höchstens 200 Zeichen. Wer es anbietet, meldet in `/health`
+  `"suche": 1` und setzt `suche = true` in `module.toml` (wird aus
+  `[package.metadata.funkloch] suche = true` in `Cargo.toml` erzeugt). Wiki, Karte und
+  Notizen bieten es an.
 - Beenden: Launcher beendet den Prozess sauber (SIGTERM bzw. unter Windows Prozess-Beenden);
   das Modul darf keine Daten verlieren.
   **Umgesetzt (M2):** Der Launcher startet Module mit einer Pipe als stdin und schließt sie

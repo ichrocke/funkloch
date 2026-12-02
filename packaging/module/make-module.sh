@@ -17,7 +17,7 @@
 # `modul-info.py --freigabe-dir`), sonst fragt das Skript packaging/modul-info.py
 # (braucht Python 3 und cargo).
 #
-# Ebenso kommen `needs_packs = false` und `data_dir = true` (nur wenn vom
+# Ebenso kommen `needs_packs = false`, `data_dir = true` und `suche = true` (nur wenn vom
 # Standard abweichend) aus `[package.metadata.funkloch]`; FELDER_DATEI zeigt auf
 # die Datei dafür (`modul-info.py --freigabe-dir` schreibt <crate>.felder.toml).
 #

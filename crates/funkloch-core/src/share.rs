@@ -304,6 +304,7 @@ mod tests {
             accepts_packs: Vec::new(),
             needs_packs: true,
             data_dir: false,
+            suche: false,
             freigabe,
             uses: Vec::new(),
         }

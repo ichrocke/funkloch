@@ -8,6 +8,7 @@
 //!
 //! needs_packs = true             # optional: false = startet ohne Inhaltspaket
 //! data_dir = false               # optional: true = bekommt `--daten <ordner>`
+//! suche = false                  # optional: true = bietet `GET /api/search` (Format 1, docs/suche.md)
 //!
 //! [freigabe]                     # optional: im Heimnetz freigebbar (docs/freigabe.md)
 //! pfad = "wiki"                  # Pfadsegment unter der Freigabe (a–z, 0–9, -)
@@ -47,6 +48,11 @@ pub struct ModuleManifest {
     /// `--daten <datenverzeichnis>/moduldaten/<id>` (Standard: nein).
     #[serde(default, skip_serializing_if = "is_false")]
     pub data_dir: bool,
+    /// Bietet das Modul die einheitliche Suche `GET /api/search` (Format 1,
+    /// docs/suche.md)? Dann lohnt es sich für den Launcher, es dafür zu
+    /// starten (Standard: nein; alte Manifeste bleiben gültig).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub suche: bool,
     /// Abschnitt `[freigabe]`: Das Modul kann über `funkloch-freigabe` im
     /// Heimnetz erscheinen. Fehlt er, gilt ggf. eine eingebaute Vorgabe
     /// ([`crate::share::share_spec`]).
@@ -201,6 +207,27 @@ accepts_packs = ["zim"]
         .unwrap();
         assert!(!m.needs_packs);
         assert!(m.data_dir);
+    }
+
+    #[test]
+    fn parses_suche_with_and_without() {
+        let ohne = ModuleManifest::parse(
+            "id = \"funkloch-wiki\"\nversion = \"0.1.0\"\nexecutable = \"funkloch-wiki\"\n",
+        )
+        .unwrap();
+        assert!(!ohne.suche, "alte Manifeste ohne suche bleiben gültig");
+        let mit = ModuleManifest::parse(
+            "id = \"funkloch-wiki\"\nversion = \"0.1.0\"\nexecutable = \"funkloch-wiki\"\nsuche = true\n",
+        )
+        .unwrap();
+        assert!(mit.suche);
+        // false wird nicht mit ausgeschrieben, true schon.
+        assert!(!toml::to_string(&ohne).unwrap().contains("suche"));
+        assert!(toml::to_string(&mit).unwrap().contains("suche = true"));
+        assert!(ModuleManifest::parse(
+            "id = \"funkloch-wiki\"\nversion = \"0.1.0\"\nexecutable = \"funkloch-wiki\"\nsuche = \"ja\"\n"
+        )
+        .is_err());
     }
 
     #[test]

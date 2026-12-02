@@ -30,6 +30,11 @@ pub const LEERLAUF: Duration = Duration::from_secs(10 * 60);
 const ENDE_FRIST: Duration = Duration::from_secs(2);
 /// Höchstlänge einer Antwortzeile.
 const MAX_ZEILE: u64 = 4 << 20;
+/// So viele Richtungen hält der Worker geladen (`--max-modelle`). Jede braucht
+/// auf dem Mac rund 100 MB (gemessen: de→en 208 MB, de→fr über Englisch 313 MB
+/// Spitze); zwei reichen für Hin und Zurück oder ein Paar über Englisch, ein
+/// Wechsel lädt in 0,1–0,3 s nach.
+pub const MAX_MODELLE: usize = 2;
 /// So viele Zeilen von stderr bleiben für Fehlermeldungen.
 const STDERR_ZEILEN: usize = 12;
 
@@ -133,6 +138,8 @@ impl Worker {
             .arg(self.e.threads.to_string())
             .arg("--max-zeichen")
             .arg(self.e.max_zeichen.to_string())
+            .arg("--max-modelle")
+            .arg(MAX_MODELLE.to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -311,10 +318,9 @@ impl Drop for Worker {
 }
 
 /// Rechenthreads: höchstens 2, höchstens die Hälfte der Kerne, mindestens 1.
-/// Jeder Thread hält eine eigene Kopie des Arbeitsbereichs (128 MB): Mit 4
-/// Threads und drei geladenen Richtungen brauchte der Worker auf dem Mac
-/// ~580–900 MB; Texte bis 5000 Zeichen dauern auch mit 2 Threads nur rund eine
-/// Sekunde.
+/// Mehr Threads helfen nur bei langen Texten (Bergamot verteilt Sätze), jeder
+/// bekommt aber einen eigenen Arbeitsbereich (bis 128 MB). Texte bis 5000
+/// Zeichen dauern auf dem Mac auch mit 2 Threads unter einer Sekunde.
 pub fn standard_threads() -> usize {
     let kerne = std::thread::available_parallelism().map_or(2, |n| n.get());
     (kerne / 2).clamp(1, 2)

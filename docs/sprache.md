@@ -1,6 +1,7 @@
 # Funkloch Sprache – Machbarkeit und Entwurf (Stand 2026-12-02)
 
-Noch **kein Modul-Code**. Diese Seite hält fest, was geprüft wurde, was auf einem Mac
+Das Modul (Arbeitspakete 3–6) ist gebaut, aber **noch nicht in Modulliste, Release und
+Katalog** – siehe Abschnitt **„Modul“** am Ende. Diese Seite hält fest, was geprüft wurde, was auf einem Mac
 (Apple M3 Pro, 18 GB) tatsächlich lief, und wie das Modul „Funkloch Sprache“
 (`funkloch-sprache`) gebaut werden sollte: **Spracheingabe** (Sprache → Text, STT) und
 **Vorlesen** (Text → Sprache, TTS), offline, auch als Dienst für andere Module (zuerst den
@@ -315,7 +316,8 @@ Umgesetzt in Arbeitspaket 1, siehe Abschnitt **„Bau“** unten.
 5. **STT im Modul:** whisper-server als Kindprozess (Start/Ende/Absturz), `POST /api/stt` als
    NDJSON, WAV-Prüfung, symphonia-Rückfall.
 6. **Oberfläche:** Diktieren (Mikrofon nur sicherer Kontext, sonst Datei + Browser-Umwandlung)
-   und Vorlesen; Handytest über die Freigabe.
+   und Vorlesen; Handytest über die Freigabe. *(3–6 umgesetzt bis auf den Handytest, siehe
+   „Modul“.)*
 7. **Anbindung:** Launcher reicht `--sprache-url` weiter; Übersetzer „Vorlesen“/„Diktieren“.
 
 ## Bau (Arbeitspaket 1)
@@ -400,6 +402,237 @@ nicht); Intel-Macs ohne AVX2 (vor 2013) werden von `whisper-server` nicht unters
 ONNX Runtime kommt als fremdgebaute Binärdatei (csukuangfj) – gepinnt, aber nicht
 nachgebaut; Quelltextangebot für eSpeak muss bei jeder Veröffentlichung mitlaufen
 (Quellarchiv in die Release-Dateien, Arbeitspaket Veröffentlichung).
+
+## Modul (Arbeitspakete 3–6, Stand 2026-12-02)
+
+`crates/funkloch-sprache` (Kürzel `sprache`, Version 0.1.0, MIT OR Apache-2.0), Texte in
+`i18n/sprache.de.ftl`, Paketierskript `packaging/sprache/make-sprache-module.sh`. Noch
+**nicht** in `packaging/module.list`, `release.yml` und im Katalog (Einbindung unten).
+
+```
+Browser ──HTTP──▶ funkloch-sprache (127.0.0.1, Freigabe-Pfad /sprache, schreibt = false)
+                    ├─ POST /api/tts: Sätze → espeak/espeak-ng (je Teilsatz, stdin, 10 s) → IPA
+                    │                 → NFD, Doppellaute → sherpa-onnx (statisch, Feature tts) → WAV
+                    └─ POST /api/stt: Audio → (WAV | symphonia) → 16 kHz mono WAV
+                                      → whisper/whisper-server (Kindprozess, 127.0.0.1:<frei>) → NDJSON
+```
+
+### Paketformate
+
+Kein eigener Pakettyp: `accepts_packs = []`, der Launcher gibt jede Datei aller Pakete mit
+`"module": "funkloch-sprache"` als `--pack` (wie beim Übersetzer). Das Modul erkennt die
+Dateien am Namen; alles andere erscheint auf der Seite und in `/api/faehigkeiten` unter
+„unbrauchbar“ mit Grund. Es gibt **keinen Zwischenspeicher** (die Dateien werden direkt aus
+dem Paketordner gelesen), daher `data_dir = false` und kein Eintrag in `sicherung::AUSGELASSEN`.
+
+**Erkennungsmodell** – die unveränderte ggml-Datei aus `huggingface.co/ggerganov/whisper.cpp`,
+Revision `5359861c739e955e79d9a303bcbc70fb988958b1`. Der Name auf der Platte ist der letzte
+Pfadteil der Adresse (ein `#datei=` ist nicht nötig). Erkennung: `ggml-<modell>.bin`, Stufe aus
+dem ersten Namensteil (`tiny`/`base` = klein, `small` = mittel, `medium`/`large` = groß), `.en`
+= nur Englisch; die Datei muss mit `lmgg` beginnen. Katalogeinträge (mechanisch):
+
+| `id` | `name` (de) | `files[].url` | `sha256` | `size` |
+|---|---|---|---|---|
+| `sprache-erkennung-klein` | Spracherkennung klein | `https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin` | `422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898` | 59707625 |
+| `sprache-erkennung-mittel` (Standard) | Spracherkennung mittel | `…/ggml-small-q5_1.bin` | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` | 190085487 |
+| `sprache-erkennung-gross` | Spracherkennung groß | `…/ggml-large-v3-turbo-q5_0.bin` | `394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2` | 574041195 |
+
+Gemeinsam: `module` `funkloch-sprache`, `version` = erste 7 Zeichen der Revision (`5359861`),
+`license` `MIT`, `source` `OpenAI Whisper, umgewandelt von whisper.cpp (huggingface.co/ggerganov/whisper.cpp)`,
+`attribution` `Whisper: OpenAI (MIT)`, `group` `{"de": "Spracherkennung"}`, `order` mittel 0,
+klein 10, groß 20. SHA-256 und Größe stehen bei Hugging Face in den Köpfen
+`X-Linked-ETag`/`X-Linked-Size` der `resolve`-Adresse (LFS); für base/small an den Dateien
+nachgerechnet.
+
+**Stimme** – vier Dateien mit gemeinsamem Stamm = Piper-Name (`de_DE-kerstin-medium`), erzeugt
+von `packaging/sprache/stimme-umwandeln.py` aus `rhasspy/piper-voices` (Revision und SHA-256 der
+drei Eingaben in `packaging/sprache/stimmen.json`; das Skript prüft sie, nutzt nur die
+Python-Standardbibliothek und erzeugt bytegleiche Ausgaben):
+
+| Datei | Inhalt |
+|---|---|
+| `<stamm>.onnx` | Piper-Modell; Feld 14 (`metadata_props`) ersetzt durch `model_type=vits`, `comment=piper`, `language`, `voice` (eSpeak-Stimme), `version=1`, `has_espeak`, `has_g2pw=0`, `n_speakers`, `sample_rate` – in dieser Reihenfolge angehängt, der Rest bytegleich |
+| `<stamm>.tokens.txt` | `<symbol> <id>` je Zeile aus `phoneme_id_map` (erste ID, ohne `\n`); Symbole aus mehreren Zeichen (Piper-1.5-Doppellaute `aɪ aʊ eɪ oʊ ɔɪ`) als Codepunkt ab U+E000 |
+| `<stamm>.stimme.json` | Beschreibung, Format 1 (unten) |
+| `<stamm>.MODEL_CARD.txt` | MODEL_CARD aus piper-voices, unverändert (auf der Lizenzseite gezeigt) |
+
+`stimme.json` (Schlüssel sortiert): `format` (1), `stimme` (= Stamm), `sprache`
+(Funkloch-Code wie beim Übersetzer, `de` … `zh-Hans`), `name` (Anzeigename), `phoneme`
+(`espeak` oder `zeichen`), `espeak_stimme` (`-v` für eSpeak, nur `a–z 0–9 -`), `abtastrate`,
+`sprecher`, `sprecher_standard`, `cluster` (`{"aɪ": "U+E000", …}`), `inferenz`
+(`noise_scale`, `length_scale`, `noise_w`), `lizenz` (SPDX), `nennung` (Pflichttext),
+`quelle` (`url`, `revision`, `sha256` der Eingaben, `piper_version`). Das Modul prüft streng
+(unbekanntes `format` → „Funkloch Sprache aktualisieren“). Sprache, Anzeigename und Nennung
+kommen aus der Beschreibung, nicht aus dem Dateinamen. Neue Stimme = Eintrag in
+`stimmen.json` (`stimme`, `pfad`, `sprache`, `name`, `lizenz`, `nennung`, `sha256`), dann das
+Skript (`--holen` lädt fehlende Eingaben); Pinyin-Stimmen (zh) lehnt es ab.
+
+Ergebnis für die eingetragenen Stimmen (im Arbeitsordner erzeugt, nicht im Repository):
+
+| Datei | Größe | SHA-256 |
+|---|---|---|
+| `de_DE-kerstin-medium.onnx` | 63222140 | `34060a4f68ef20b92dfc824746f31cae839b52fe1432039414e287147dcfe8cf` |
+| `de_DE-kerstin-medium.tokens.txt` | 1008 | `d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec` |
+| `de_DE-kerstin-medium.stimme.json` | 1239 | `bd40ab0d972ec0f9d670ad4647ec2c30bd0129b4940c3d3a4c215f952747c4fb` |
+| `de_DE-kerstin-medium.MODEL_CARD.txt` | 388 | `839e83403012b52b1507510f28da2e782654b25d618aa99cabae5ae1a5e1a3b3` |
+| `en_US-ljspeech-medium.onnx` | 63531536 | `99f945d13fe503a68674380998b3ae6079bf47cee0c1336db3603e012acc01c6` |
+
+Katalogeintrag einer Stimme: `id` `stimme-<sprache>-<name>` (`stimme-de-kerstin`), `name`
+`{"de": "Stimme Deutsch (Kerstin)"}`, `version` = erste 7 Zeichen der piper-voices-Revision
+(`670c4b3`), `language` = `sprache`, `license` = `lizenz`, `attribution` = `nennung`,
+`source` `rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)`,
+`group` `{"de": "Stimmen zum Vorlesen"}`, `files` = die vier Dateien in obiger Reihenfolge als
+eigene Release-Dateien (Namen schon eindeutig, kein `#datei=` nötig) mit SHA-256 und Größe.
+Türkisch: keine Stimme; Chinesisch: erst, wenn die Herkunft des Pinyin-Lexikons geklärt ist
+(dann neues `phoneme`-Format).
+
+### Bau ohne sherpa-onnx und mit
+
+- **Normaler Workspace-Bau** (`cargo build/test/clippy --workspace`, CI-Job `check`): ohne
+  Feature `tts`. `sherpa-onnx-sys` ist eine *optionale* Abhängigkeit – sie steht in
+  `Cargo.lock` (Prüfsumme `10f04396…` wie in `pins.sh`), wird aber weder gebaut noch lädt sie
+  etwas. Das Modul läuft vollständig, nur `POST /api/tts` antwortet 501 „nicht eingebaut“,
+  `/api/faehigkeiten` meldet `vorlesen.eingebaut = false`.
+- **Mit Vorlesen:** `packaging/sprache/sherpa-holen.sh <plattform> <ordner>` (SHA-256 gepinnt),
+  dann `SHERPA_ONNX_LIB_DIR=<ordner>/lib cargo build -p funkloch-sprache --features tts
+  --release --locked`. Ohne die Variable bricht `build.rs` dieses Crates mit Anleitung ab
+  (sonst lüde `sherpa-onnx-sys` ungeprüft von GitHub). **Windows:** zusätzlich
+  `RUSTFLAGS="-C target-feature=+crt-static"` (Bibliotheken mit `/MT`) und in Git-Bash
+  `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=<pfad>/link.exe`. `.cargo/config` kennt keine
+  Einstellungen je Paket; das gehört deshalb in den Workflow-Schritt für dieses Programm.
+- **CI:** neuer Job `sprache-tts` in `ci.yml` (Linux x86_64, macOS arm64, Windows): sherpa-onnx
+  holen (Cache auf `pins.sh`), `clippy` und `test -p funkloch-sprache --features tts --locked`,
+  Abbruch, falls ein `sherpa-onnx-prebuilt`-Ordner entsteht.
+- Größe (macOS arm64, Release mit sherpa-onnx): Programm 19,7 MB; Archiv
+  `funkloch-sprache-macos-aarch64.tar.gz` 17 MB, ausgepackt 40 MB (mit whisper-server und eSpeak).
+
+### Schnittstellen
+
+Befehlszeile wie die anderen Module: `--bind --port --pack … --lang --base-path --daten`
+(angenommen, nicht benutzt), dazu `--whisper <pfad>`, `--espeak <pfad>` (Standard
+`whisper/whisper-server`, `espeak/espeak-ng` neben dem Programm, eSpeak-Daten in
+`espeak/espeak-ng-data`), `--threads` (Standard halbe Kernzahl, 1–4), `--zeitlimit` (je
+Erkennung, Standard 600 s), `--leerlauf` (Standard 300 s). Signalwache vor der `ready`-Zeile;
+Ende bei SIGTERM, geschlossenem stdin oder verschwundenem Elternprozess.
+
+- `GET /health` – Version, Zahl der Modelle/Stimmen, `whisper.laeuft/starts/pid`, geladene Stimme.
+- `GET /api/faehigkeiten` – `spracheingabe` (`bereit`, `programm`, `modelle[]` mit `stufe`,
+  `mb`, `passt`, `erlaubt`; `standard`, `sprachen[]`, `max_mb` 20, `max_sekunden` 600,
+  `formate`), `vorlesen` (`eingebaut`, `espeak`, `sprachen[]` mit `status`
+  `bereit|fehlt|nicht-verfuegbar`, `grund`, `stimmen[]` samt `lizenz`/`nennung`; `max_zeichen`
+  5000, `tempo` [0,5, 2]), `fern`, `unbrauchbar[]`. Andere Module fragen das vor Knöpfen ab.
+- `POST /api/tts` – JSON `{"text", "sprache", "stimme"?, "tempo"?}` → `audio/wav` (16 Bit mono,
+  Abtastrate der Stimme), Köpfe `X-Funkloch-Saetze`, `-Dauer-Ms`, `-Rechenzeit-Ms`,
+  `-Gesamt-Ms`, `-Stimme`. Fehler als JSON `{"fehler","schluessel","detail"}`: 400, 409 (keine
+  Stimme, `sp-tr-keine-stimme`, `sp-zh-noch-nicht`), 413 (> 5000 Zeichen), 422 (nichts
+  Lesbares), 500 (eSpeak fehlt/Fehler), 501 (ohne `tts`), 503 mit `Retry-After: 3`, 504
+  (eSpeak-Zeitlimit). Die Oberfläche schickt Stücke von ≤ 400 Zeichen (ganze Sätze) und spielt
+  sie nacheinander; so bleibt jede Antwort weit unter den 30 s der Freigabe.
+- `POST /api/stt?sprache=<code>|auto&modell=klein|mittel|gross|auto` – Körper = Audio
+  (`Content-Type` `audio/*`, `video/*` oder `application/octet-stream`), höchstens 20 MB und
+  10 Minuten. Vorabfehler als JSON (400, 403 `fehler-gross-nur-hier`, 409 kein Modell, 413,
+  500 whisper-server fehlt, 503). Sonst sofort 200 `application/x-ndjson`:
+  `{"art":"status","status":"umwandeln|wartet|erkennt"}` (bei jedem Wechsel und alle 5 s als
+  Lebenszeichen), zuletzt `{"art":"ergebnis","text","sprache","sekunden","ms","modell","stille"}`
+  oder `{"art":"fehler","schluessel","text","detail"}`.
+- Schutz: Host-Prüfung, eigener Kopf `X-Funkloch-Sprache: 1`, Inhaltstyp, `Origin` gegen
+  `Host` bzw. `X-Forwarded-Host` (nur solange das Modul auf Loopback lauscht),
+  `Sec-Fetch-Site`; CSP wie beim Übersetzer plus `media-src blob:` (Wiedergabe). „Fern“ =
+  Anfrage mit `X-Forwarded-Host` oder von außerhalb des Rechners: dort ist „groß“ gesperrt und
+  wird automatisch nie gewählt. Je Art ein Auftrag in Arbeit, zwei wartend.
+- **Nichts gespeichert:** Audio und Text nur im Speicher; eSpeak bekommt den Text über stdin,
+  whisper-server die WAV über Loopback und liest sie im Speicher (`--convert` ist
+  abgeschaltet, nur dann schriebe er eine temporäre Datei). Ein Test prüft, dass `TMPDIR` und
+  der Datenordner leer bleiben.
+
+### Kindprozesse
+
+- **whisper-server:** gestartet bei der ersten Erkennung (`--host 127.0.0.1 --port <frei> -m
+  <modell> -t <threads> -nt`), bereit bei `GET /health` = 200 (höchstens 180 s). Anderes Modell
+  = Neustart. Absturz (Verbindung bricht ab) → `fehler-absturz` mit letzter Fehlerzeile, die
+  nächste Anfrage startet neu; Hänger → nach `--zeitlimit` beendet, `fehler-zeitlimit`;
+  Ladefehler → `fehler-laden`. Nach `--leerlauf` ohne Arbeit beendet. Unter Unix sitzt ein
+  Hüter dazwischen (dasselbe Programm mit `--hueter`, aus Funkloch KI), gestartet aus einem
+  dauerhaft laufenden Thread (wegen `PR_SET_PDEATHSIG` unter Linux); endet das Modul – auch mit
+  `kill -9` –, endet whisper-server mit (getestet). Windows: Job-Objekt. Der Server hat keinen
+  API-Schlüssel (whisper.cpp kennt keinen): andere Programme auf demselben Rechner könnten ihn
+  auf seinem zufälligen Port erreichen; `/load` ist abgeschaltet.
+- Modellwahl „automatisch“: das größte Modell, dessen geschätzter Bedarf (Dateigröße × 1,3 +
+  450 MiB) höchstens die Hälfte des Arbeitsspeichers ist und – wo ermittelbar – frei ist; sonst
+  das kleinste.
+- **eSpeak NG:** je Teilsatz ein Aufruf `espeak-ng --path=<espeak> -q --ipa -b 1 -v <stimme>`,
+  Text über stdin, Ausgabe höchstens 64 KiB, Zeitlimit 10 s (dann `kill`), kein Dauerprozess.
+  Sprachwechsel-Marken `(en)` werden entfernt.
+- **sherpa-onnx:** eine Stimme geladen (beim ersten Vorlesen, ~0,3 s), nach dem Leerlauf entladen.
+
+### Audioformate
+
+| Format | Weg | Stand |
+|---|---|---|
+| WAV PCM 8/16/24/32 Bit, Float 32, Extensible, beliebige Rate/Kanäle | eigener Leser | getestet |
+| M4A/AAC (iOS-Aufnahme) | Browser, sonst symphonia (`isomp4`+`aac`) | Server-Weg mit `afconvert`-Datei getestet |
+| MP3, FLAC, Ogg Vorbis | Browser, sonst symphonia | eingebaut, nicht mit echten Dateien geprüft |
+| WebM/Ogg **Opus** (Android, Chrome-Aufnahme) | **nur** Browser (`decodeAudioData`) | Server meldet `fehler-audio-opus`; `symphonia-opus` (0.1, eine Person) bewusst nicht |
+| Umrechnung | Mittel der Kanäle, gefensterter Sinc (Hann) auf 16 kHz | Test: 12-kHz-Anteil verschwindet, 1 kHz bleibt |
+
+Stille (Effektivwert < 0,002) geht nicht an Whisper (`"stille": true`), weil Whisper dann gern
+Text erfindet.
+
+### Oberfläche
+
+Zwei Bereiche nebeneinander (schmal untereinander), Design „Topografie“. **Diktieren:**
+Sprache (Standard Deutsch, oder „Automatisch erkennen“), Erkennung (automatisch oder Stufe;
+„groß“ fern gesperrt). Mit `isSecureContext` und `MediaRecorder` Knopf „Aufnehmen“ (Uhr, Ende
+nach 10 min), sonst Hinweis und `<input type=file accept="audio/*" capture>` „Aufnehmen oder
+Datei wählen“. Jede Aufnahme/Datei: `decodeAudioData` → `OfflineAudioContext(1, n, 16000)` →
+WAV in JS → Upload; scheitert das, geht die Datei unverändert an den Server. Text erscheint
+(angehängt, bearbeitbar), „Kopieren“ (Zwischenablage, sonst `execCommand`). **Vorlesen:**
+Textfeld mit Zähler, Sprache/Stimme nur aus vorhandenen Stimmen, Tempo 0,5–2, Vorlesen/Stopp
+(stückweise, das nächste Stück wird schon geholt), Nennung der Stimme, Hinweise zu fehlenden
+und nicht verfügbaren Sprachen. Ohne Modell bzw. Stimme erklärt die Seite, was im Katalog zu
+laden ist.
+
+### Echter Durchgang (Mac, M3 Pro, Release-Bau mit sherpa-onnx, whisper-server mit Metal)
+
+Text: „Seit heute Morgen ist der Strom im ganzen Viertel ausgefallen. Bitte bringen Sie
+Taschenlampen, warme Decken und Trinkwasser zum Gemeindehaus. Dort gibt es ab zwölf Uhr warmen
+Tee und Suppe. Wer Hilfe braucht, meldet sich bei der Feuerwehr unter der Nummer eins eins zwei.“
+
+- Vorlesen (Kerstin): 4 Sätze → 14,5 s Audio; erster Aufruf 0,79 s gesamt (Stimme laden
+  0,32 s), danach 0,43 s (Rechnen 0,39 s, eSpeak ~50 ms). Modul-RSS 9 MB ohne, ~300 MB mit
+  geladener Stimme. Die Ausgabe schwankt von Lauf zu Lauf leicht (Rauschanteil der Stimme).
+- Rundlauf WAV → Spracheingabe „mittel“: 0,6–0,75 s (Kaltstart des whisper-server mit Laden
+  1,3–4,7 s; whisper-server RSS ~400 MB): „Seit heute Morgen ist der Strom im ganzen Viertel
+  ausgefallen. Bitte beingen Sie Taschenlampen, warme Decken und die Inquersation Gemeinde aus.
+  Dort gibt es ab 12 Uhr warmen Tier und Suppe. Wer Hilfe braucht, meldet sich bei der
+  Feuerwehr unter der Nummer 112.“ (anderer Lauf: „… und den Quasser zum Gemeinde aus … warmen
+  Tee …“). „klein“: 0,62 s, mehr Fehler („Nummer 1 und 1, 2“).
+- Dieselbe Aufnahme als M4A (AAC, 61 KB, `afconvert`, vom Server mit symphonia dekodiert):
+  0,81 s, „… Bitte beinzen Sie … und die Inquersation Gemeinde aus … warmen Tee und Suppe. Wer
+  hilft, beaucht, …“.
+- Im echten Chrome (127.0.0.1): Datei → `decodeAudioData` → 16-kHz-WAV → Upload → Text kam
+  wörtlich („Guten Morgen. Das Wasser im Keller ist sauber.“); Vorlesen spielte zweiteilig ab
+  (CSP `media-src blob:` genügt). Ohne Klick der Nutzerin blockiert der Browser die
+  Wiedergabe (Meldung „konnte den Ton nicht abspielen“).
+- Fehlerbild wie in der Machbarkeit: „Trinkwasser“, „Gemeindehaus“, „bringen“ spricht die
+  Stimme undeutlich; Zahlen kommen als Ziffern.
+
+### Einbindung (offen)
+
+- `packaging/module.list`:
+  `funkloch-sprache|sprache|Funkloch Sprache|Spracheingabe und Vorlesen, offline auf diesem Rechner.|-|packaging/licenses/schriften-modul.txt|packaging/sprache/make-sprache-module.sh|je-architektur`
+- `release.yml`, je Plattform vor dem Paketieren: `quellen-holen.sh` → `whisper-bauen.sh` und
+  `espeak-bauen.sh` (macOS je Architektur; eSpeak-Daten für x86_64 aus dem arm64-Bau über
+  `FUNKLOCH_SPRACHE_ESPEAK_DATEN`), die Ordner als `FUNKLOCH_SPRACHE_WHISPER`/`_ESPEAK`
+  übergeben; `sherpa-holen.sh`, das Programm mit `--features tts` und `SHERPA_ONNX_LIB_DIR`
+  bauen (Windows `+crt-static` und Linker wie oben; macOS je Architektur mit `--target`);
+  Prüfung „kein `sherpa-onnx-prebuilt`“; `espeak-quellarchiv.sh` →
+  `espeak-ng-<commit>.tar.gz` als Release-Datei (GPL-Quelltextangebot); `lizenzen-sammeln.sh`
+  für `LIZENZEN-onnxruntime-Drittteile.txt`. Stimmen: `stimme-umwandeln.py --holen` je Eintrag
+  in `stimmen.json`, die vier Dateien als Release-Dateien; Katalogeinträge wie oben.
+- Ungeprüft: Windows und Linux (nur CI-Job `sprache-tts` mit Attrappen), echtes Mikrofon
+  (`MediaRecorder` → `decodeAudioData`), echte Handys über die Freigabe (iOS m4a, Android
+  WebM/Opus), schwache x86-Rechner, Stimmen mit `phoneme = zeichen` (Ukrainisch).
 
 ## Versuchsdateien
 

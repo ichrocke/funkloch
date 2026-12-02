@@ -134,6 +134,21 @@ label.knopf:focus-within{outline:calc(var(--line-width) * 2) solid var(--accent)
 .formular input:focus,.formular textarea:focus{border-color:var(--text)}
 .formular textarea{resize:vertical}
 
+/* Nützliche Punkte: Legende unten rechts (Farben wie NUETZLICH in app.js) */
+.legende{position:absolute;right:calc(var(--space) * 2);bottom:calc(var(--space) * 2);z-index:4;max-width:calc(var(--space) * 30);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);padding:var(--space) calc(var(--space) * 1.5);font-size:var(--size-small)}
+.legende h2{font-family:var(--k-display);font-weight:600;font-size:var(--size-body);letter-spacing:.02em;text-transform:uppercase;margin:0 0 calc(var(--space) / 2)}
+.legende ul{list-style:none;margin:0;padding:0}
+.legende li{display:flex;align-items:center;gap:var(--space);padding:calc(var(--space) / 4) 0}
+.legende p{margin:calc(var(--space) / 2) 0 0;color:var(--muted)}
+.zeichen{display:inline-flex;align-items:center;justify-content:center;flex:none;width:calc(var(--space) * 2.5);height:calc(var(--space) * 2.5);border-radius:50%;border:calc(var(--line-width) * 1.5) solid #ffffff;box-shadow:0 0 0 var(--line-width) var(--line);color:#ffffff;font-family:var(--k-sans);font-weight:600;font-size:.75em;line-height:1}
+.zeichen[data-art="wasser"]{background:#1f6fb2}
+.zeichen[data-art="kranken"]{background:#c62828}
+.zeichen[data-art="apotheke"]{background:#2e7d32}
+.zeichen[data-art="feuerwehr"]{background:#d84315}
+.zeichen[data-art="polizei"]{background:#283593}
+.zeichen[data-art="unterstand"]{background:#6d4c41}
+@media (max-width:700px){.tafel-offen .legende{display:none}}
+
 /* Beim Messen: Fadenkreuz in der Kartenmitte (für „Kartenmitte als Punkt“). */
 .messen-an .bereich::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--space) * 4);height:calc(var(--space) * 4);transform:translate(-50%,-50%);pointer-events:none;z-index:2;background:linear-gradient(var(--accent),var(--accent)) center/var(--line-width) 100% no-repeat,linear-gradient(var(--accent),var(--accent)) center/100% var(--line-width) no-repeat}
 .punktmarke{width:calc(var(--space) * 3);height:calc(var(--space) * 3);border-radius:50%;border:calc(var(--line-width) * 2) solid var(--accent);background:color-mix(in srgb, var(--accent) 25%, transparent);box-shadow:0 0 0 var(--line-width) var(--bg);pointer-events:none}

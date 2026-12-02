@@ -148,6 +148,17 @@ karte-eigene-name-fehlt = Bitte gib einen Namen ein.
 karte-eigene-nicht-gefunden = Diesen Ort gibt es nicht mehr. Lade die Seite neu.
 karte-eigene-schreibfehler = Speichern ging nicht (Datenordner voll oder schreibgeschützt?).
 
+## Nützliche Punkte (aus den Kartendaten, OpenStreetMap)
+
+karte-nuetzlich = Nützliche Punkte
+karte-nuetzlich-wasser = Trinkwasser
+karte-nuetzlich-krankenhaus = Krankenhaus, Klinik
+karte-nuetzlich-apotheke = Apotheke
+karte-nuetzlich-feuerwehr = Feuerwehr
+karte-nuetzlich-polizei = Polizei
+karte-nuetzlich-unterstand = Unterstand, Schutzhütte
+karte-nuetzlich-hinweis = Aus OpenStreetMap, ohne Gewähr: Es kann fehlen oder veraltet sein. Trinkwasser und Unterstände erscheinen erst nah herangezoomt. Unterstände sind auch Wartehäuschen.
+
 ## Namensnennung (Pflicht, immer sichtbar)
 
 karte-osm = © OpenStreetMap-Mitwirkende

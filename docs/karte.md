@@ -650,6 +650,32 @@ fünf). Offizielle Sammelpunkte kennt die Karte nicht; dafür sind die eigenen O
   bösartige GPX) und `tests/eigene_orte.rs` (echtes Programm: Token, Herkunft, Nur-Lesen,
   415/413/409/404, Import, Export).
 
+## Nützliche Punkte (seit 0.2.3, nur Oberfläche)
+
+Schaltbare Ebene (Knopf mit dem Tropfen, im Browser gemerkt, `?nuetzlich=1`) mit Legende:
+Trinkwasser (`drinking_water`, `water_point`), Krankenhaus/Klinik (`hospital`, `clinic`),
+Apotheke, Feuerwehr, Polizei, Unterstand (`shelter`) – farbige Kreise mit einem Buchstaben.
+Daten: Schicht `pois`, Feld `kind` der Protomaps-Kacheln (© OpenStreetMap), keine eigene
+Aufbereitung. Gemessen am Paket Bielefeld (2026-11, Zoom 0–15), Anzahl je Zoomstufe:
+
+| Art | ab Zoom | in Zoom 15 |
+|---|---|---|
+| `drinking_water` | 15 | 27 |
+| `water_point` | 15 | 6 |
+| `hospital` | 11 | 10 |
+| `clinic` | 12 | 28 |
+| `pharmacy` | 14 | 92 |
+| `fire_station` | 13 | 53 |
+| `police` | 12 | 33 |
+| `shelter` | 15 | 35 |
+
+Trinkwasser und Unterstände stehen also nur in der höchsten Stufe und erscheinen erst nah
+herangezoomt (darüber vergrößert MapLibre Stufe 15). `shelter` umfasst auch Wartehäuschen
+(die Kacheln unterscheiden `shelter_type` nicht); die Legende sagt das. Offizielle
+Sammel- oder Notfalltreffpunkte gibt es in den Daten nicht – dafür die eigenen Orte.
+Nicht eingebaut: Brunnen (`fountain`, meist kein Trinkwasser) und Quellen (`spring`,
+Wasser nicht geprüft).
+
 
 ## Architekturentscheidung: Range-Auslieferung statt Kachel-Endpunkt
 

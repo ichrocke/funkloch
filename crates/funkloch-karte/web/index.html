@@ -37,6 +37,7 @@
 <div class="werkzeuge" role="toolbar" aria-label="{{karte-werkzeuge}}" aria-orientation="vertical">
 <button type="button" class="knopf quadrat" id="mitte" title="{{karte-koord-mitte}}" aria-label="{{karte-koord-mitte}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v4 M10 14.5v4 M1.5 10h4 M14.5 10h4"/></svg></button>
 <button type="button" class="knopf quadrat" id="messen" title="{{karte-messen}}" aria-label="{{karte-messen}}" aria-pressed="false" aria-controls="mess"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2.5 13.5 13.5 2.5l4 4-11 11z M6 10l1.5 1.5 M8.5 7.5l2 2 M11 5l1.5 1.5"/></svg></button>
+<button type="button" class="knopf quadrat" id="nuetzlich" title="{{karte-nuetzlich}}" aria-label="{{karte-nuetzlich}}" aria-pressed="false" aria-controls="legende"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 2.5c2.5 3.2 4.5 5.8 4.5 8.3a4.5 4.5 0 0 1-9 0c0-2.5 2-5.1 4.5-8.3z"/><path d="M8 11.5h4 M10 9.5v4"/></svg></button>
 <button type="button" class="knopf quadrat" id="eigene-knopf" title="{{karte-eigene}}" aria-label="{{karte-eigene}}" aria-pressed="false" aria-controls="eigene" hidden><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 18.5s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z"/><circle cx="10" cy="8.5" r="2.2"/></svg></button>
 </div>
 <section class="tafel" id="eigene" aria-labelledby="eigene-titel" hidden>
@@ -87,6 +88,18 @@
 <p class="neben" id="koord-meldung" role="status" aria-live="polite"></p>
 <p class="neben">{{karte-koord-hinweis}}</p>
 </section>
+<aside class="legende" id="legende" aria-labelledby="legende-titel" hidden>
+<h2 id="legende-titel">{{karte-nuetzlich}}</h2>
+<ul>
+<li><span class="zeichen" data-art="wasser">W</span>{{karte-nuetzlich-wasser}}</li>
+<li><span class="zeichen" data-art="kranken">+</span>{{karte-nuetzlich-krankenhaus}}</li>
+<li><span class="zeichen" data-art="apotheke">A</span>{{karte-nuetzlich-apotheke}}</li>
+<li><span class="zeichen" data-art="feuerwehr">F</span>{{karte-nuetzlich-feuerwehr}}</li>
+<li><span class="zeichen" data-art="polizei">P</span>{{karte-nuetzlich-polizei}}</li>
+<li><span class="zeichen" data-art="unterstand">U</span>{{karte-nuetzlich-unterstand}}</li>
+</ul>
+<p>{{karte-nuetzlich-hinweis}}</p>
+</aside>
 <p class="hinweis" id="hinweis" role="status" aria-live="polite">{{karte-laedt}}</p>
 </main>
 <footer class="fuss">

@@ -818,6 +818,71 @@ function eigeneEinrichten() {
   eigeneLaden();
 }
 
+// ---------------------------------------------------------------------------
+// Nützliche Punkte: Ebene über den Kartendaten (Schicht `pois` der Protomaps-
+// Kacheln, Feld `kind`). Trinkwasser und Unterstände stehen nur in der höchsten
+// Zoomstufe der Pakete (15), Krankenhäuser schon ab 11 (gemessen am Paket Bielefeld).
+
+const NUETZLICH = [
+  // [Art, OSM-Arten, Farbe, Zeichen]
+  ['wasser', ['drinking_water', 'water_point'], '#1f6fb2', 'W'],
+  ['kranken', ['hospital', 'clinic'], '#c62828', '+'],
+  ['apotheke', ['pharmacy'], '#2e7d32', 'A'],
+  ['feuerwehr', ['fire_station'], '#d84315', 'F'],
+  ['polizei', ['police'], '#283593', 'P'],
+  ['unterstand', ['shelter'], '#6d4c41', 'U'],
+];
+let nuetzlichAn = false;
+try { nuetzlichAn = localStorage.getItem('funkloch.karte.nuetzlich') === '1'; } catch (e) { /* ohne Speicher */ }
+
+function nuetzlichEbenen() {
+  if (!map || !map.isStyleLoaded()) return;
+  const quellen = Object.entries(map.getStyle().sources)
+    .filter(([, s]) => s.type === 'vector').map(([id]) => id);
+  const farbe = ['match', ['get', 'kind']];
+  const zeichen = ['match', ['get', 'kind']];
+  for (const [, arten, f, z] of NUETZLICH) { farbe.push(arten, f); zeichen.push(arten, z); }
+  farbe.push('#000000');
+  zeichen.push('');
+  const alle = NUETZLICH.flatMap((n) => n[1]);
+  quellen.forEach((q, i) => {
+    const id = `nuetzlich-${i}`;
+    if (map.getLayer(`${id}-kreis`)) return;
+    const filter = ['all', ['==', ['geometry-type'], 'Point'], ['in', ['get', 'kind'], ['literal', alle]]];
+    map.addLayer({ id: `${id}-kreis`, type: 'circle', source: q, 'source-layer': 'pois', minzoom: 11, filter,
+      paint: { 'circle-radius': 8, 'circle-color': farbe, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } });
+    map.addLayer({ id: `${id}-zeichen`, type: 'symbol', source: q, 'source-layer': 'pois', minzoom: 11, filter,
+      layout: { 'text-field': zeichen, 'text-font': ['Noto Sans Medium'], 'text-size': 11,
+        'text-allow-overlap': true, 'text-ignore-placement': true },
+      paint: { 'text-color': '#ffffff' } });
+  });
+}
+
+function nuetzlichZeigen() {
+  $('nuetzlich').setAttribute('aria-pressed', nuetzlichAn ? 'true' : 'false');
+  $('legende').hidden = !nuetzlichAn;
+  if (!map || !map.isStyleLoaded()) return;
+  if (nuetzlichAn) nuetzlichEbenen();
+  for (const l of map.getStyle().layers) {
+    if (l.id.startsWith('nuetzlich-')) map.setLayoutProperty(l.id, 'visibility', nuetzlichAn ? 'visible' : 'none');
+  }
+}
+
+function nuetzlichEinrichten() {
+  // Farben der Legende stehen in app.css (gleiche Werte wie NUETZLICH).
+  // ?nuetzlich=1 schaltet die Ebene ein (Link zum Weitergeben).
+  if (new URLSearchParams(location.search).get('nuetzlich') === '1') nuetzlichAn = true;
+  $('nuetzlich').addEventListener('click', () => {
+    nuetzlichAn = !nuetzlichAn;
+    try { localStorage.setItem('funkloch.karte.nuetzlich', nuetzlichAn ? '1' : '0'); } catch (e) { /* egal */ }
+    nuetzlichZeigen();
+  });
+  // Nach jedem Stilwechsel (hell/dunkel, anderes Paket) neu anlegen.
+  map.on('style.load', nuetzlichZeigen);
+  map.on('load', nuetzlichZeigen);
+  nuetzlichZeigen();
+}
+
 // Adresse mit ?ziel=lat,lon (Links aus /api/search): Ziel kurz markieren,
 // dann den Parameter entfernen (die Position steht im Hash).
 function zielAusAdresse() {
@@ -853,7 +918,7 @@ function zielAusAdresse() {
 
 start().then(() => {
   sucheEinrichten();
-  if (map) { punktEinrichten(); messenEinrichten(); eigeneEinrichten(); zielAusAdresse(); }
+  if (map) { punktEinrichten(); messenEinrichten(); eigeneEinrichten(); nuetzlichEinrichten(); zielAusAdresse(); }
 }).catch((e) => {
   console.error(e);
   zeige(T['karte-fehler']);

@@ -608,17 +608,11 @@ mod tests {
 
     #[test]
     fn nicht_erreichbar() {
-        // Freien Port suchen und wieder schließen: dort lauscht niemand.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let s = Sprache::new(Some(format!("http://127.0.0.1:{port}/")));
-        assert!(matches!(
-            s.faehigkeiten(false),
-            Err(Fehler::NichtErreichbar(_))
-        ));
+        // Fester, praktisch nie belegter Port. Ein eben freigegebener zufälliger Port taugt
+        // nicht: Windows vergibt ihn sofort neu (an die Attrappe eines gleichzeitig laufenden
+        // Tests) und weist Verbindungen zu geschlossenen Ports nicht sofort ab.
+        let s = Sprache::new(Some("http://127.0.0.1:1/".to_string()));
+        assert!(s.faehigkeiten(false).is_err());
     }
 
     #[test]

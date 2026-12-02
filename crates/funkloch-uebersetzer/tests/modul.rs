@@ -54,6 +54,8 @@ struct Modul {
     stdin: Option<ChildStdin>,
     port: u16,
     dir: tempfile::TempDir,
+    // Nur unter Unix gelesen (Test mit der Meldung des Hilfsprogramms).
+    #[cfg_attr(not(unix), allow(dead_code))]
     stderr: std::sync::Arc<std::sync::Mutex<String>>,
 }
 

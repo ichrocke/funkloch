@@ -702,6 +702,19 @@ eine eigene Umsetzung, weil die Regeldateien (`number.fst` usw.) unklarer Herkun
 der Rundlauf war zudem mäßig (CER 12–19 %). Das ist kein überschaubarer Aufwand in diesem
 Arbeitspaket. Türkisch: weiterhin keine Stimme.
 
+**Probelauf** (Zweig `release-probe`, Lauf #18, 2026-12-02; davor #16: Stimme abgeschnitten
+geladen → Laden mit Längenprüfung und Wiederholung, #17: Windows-`\r` in der erwarteten
+Prüfsumme): alle vier Plattformen bauen alle Module, Katalog-Schritt grün. macOS musste einmal
+neu angestoßen werden (GitHub hatte keinen Runner frei, nicht unser Fehler). Dauer: `sprache-dateien`
+1 min, Linux x86_64 5 min, Linux aarch64 6 min, Windows 23 min, macOS 16 min, Katalog 1 min.
+Prüfung der ausgepackten Archive mit Kerstin und „klein“: Linux x86_64, Windows, macOS arm64 und
+macOS x86_64 (Rosetta) wörtlich „Guten Morgen. Das Wasser im Keller ist sauber.“, Linux aarch64
+„tut morgen, das Wasser im Keller ist sauber.“ GLIBC: Linux x86_64 2.34 (GLIBCXX 3.4.30), Linux
+aarch64 (Ubuntu 24.04 wie alle Release-Bauten dort) whisper-server 2.38/GLIBCXX 3.4.32,
+Programm 2.39. macOS minos 11.0 (arm64) / 10.15 (x86_64), nur Systembibliotheken. Archiv
+macOS arm64 17,1 MB (ausgepackt 41 MB). Release-Dateien von Sprache zusätzlich zu den Archiven:
+603 MB (Stimmen 582,9 MB, eSpeak-Quellarchiv 20,3 MB, Lizenzen 0,4 MB).
+
 Ungeprüft: echte Windows-/Linux-Rechner außerhalb der CI, echtes Mikrofon, Handys über die
 Freigabe, schwache x86-Rechner.
 

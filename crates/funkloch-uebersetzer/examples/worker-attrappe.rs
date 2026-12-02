@@ -1,4 +1,5 @@
-//! Test-Doppelgänger für `bergamot-worker` (für `tests/modul.rs`).
+//! Test-Doppelgänger für `bergamot-worker` (für `tests/modul.rs`). Eigener Name,
+//! weil Beispiele im gemeinsamen `target/` landen (`funkloch-ki` hat `attrappe`).
 //!
 //! Spricht dasselbe Protokoll (eine JSON-Zeile je Anfrage und Antwort) und
 //! „übersetzt“ in Großbuchstaben. Prüft wie der echte Worker, dass die Modelle

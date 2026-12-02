@@ -1,8 +1,10 @@
 # Funkloch Übersetzer – Machbarkeit und Entwurf (Stand 2026-12-02)
 
-Noch **kein Modul-Code**. Diese Seite hält fest, was geprüft wurde, was auf einem Mac
-(Apple M3 Pro) tatsächlich lief, und wie das Modul „Funkloch Übersetzer“
-(`funkloch-uebersetzer`) gebaut werden sollte. „Belegt“ heißt: selbst ausgeführt oder in der
+Diese Seite hält fest, was geprüft wurde, was auf einem Mac (Apple M3 Pro) tatsächlich
+lief, und wie das Modul „Funkloch Übersetzer“ (`funkloch-uebersetzer`) gebaut ist.
+Abschnitte 1–4 sind der Entwurf (Stand vor dem Bau), Abschnitt 5 der Bau des Hilfsprogramms,
+**Abschnitt 6 das Modul** (Paketformat, Schnittstellen, Freigabe, Grenzen). Noch nicht im
+Katalog und nicht im Release-Workflow. „Belegt“ heißt: selbst ausgeführt oder in der
 Quelle nachgelesen (Fundstelle steht dabei); „nicht belegt“ ist ausdrücklich markiert.
 
 ## Ergebnis in einem Absatz
@@ -240,6 +242,9 @@ Browser ──HTTP──▶ funkloch-uebersetzer (Rust, 127.0.0.1)
 
 ### Pakete im Katalog
 
+*Überholt – umgesetzt ist ein Paket je Sprache mit beiden Richtungen, ohne eigenen
+Pakettyp, siehe Abschnitt 6 „Paketformat“.* Planungsstand:
+
 - Neuer Pakettyp `bergamot` in `packaging/module.list`; **ein Paket je Richtung**
   (z. B. `uebersetzer-de-en`, `uebersetzer-en-fr`), Inhalt: `model.*.bin`, `lex.*.bin`,
   `vocab*.spm` (entpackt, so wie aus dem Register), dazu `metadata.json` (Mozilla) und
@@ -257,7 +262,8 @@ Browser ──HTTP──▶ funkloch-uebersetzer (Rust, 127.0.0.1)
   höchstens 1–2 gleichzeitige Übersetzungen (Warteschlange, sonst 429), Threads
   standardmäßig `min(4, Kerne/2)`. Ohne Zugangscode über das Heimnetz erlaubt? Vorschlag:
   ja (lesend im Sinn der Freigabe), weil nichts gespeichert wird; die Freigabe reicht
-  `POST` für `schreibt = false` durch (prüfen!).
+  `POST` für `schreibt = false` durch (prüfen!). *Geprüft und so umgesetzt, Abschnitt 6
+  „Freigabe“.*
 
 ### Bau in der CI (je Plattform)
 
@@ -309,15 +315,16 @@ MPL-2.0 (Bergamot, Modelle – Quelltext-Ort nennen, eigene Patches offenlegen),
    stdin/stdout, laden/entladen/übersetzen/pivot, Tests mit de-en-Modell.
 3. **Modell-Pakete**: Holskript mit gepinnter Liste (SHA-256), Paketformat, Lizenzdatei,
    Katalogeinträge für de-en, en-de, und 4–6 häufige Sprachen (en, fr, es, it, pl, uk, ar, tr).
-4. **Rust-Modul `funkloch-uebersetzer`**: Modul-Schnittstelle, Kindprozess-Verwaltung
+   *Format erledigt (Abschnitt 6), Katalogeinträge offen.*
+4. **Rust-Modul `funkloch-uebersetzer`** (erledigt, Abschnitt 6): Modul-Schnittstelle, Kindprozess-Verwaltung
    (wie KI), API, Lastgrenzen, Tests mit Attrappen-Worker.
-5. **Oberfläche** (an die KI-Seite „Übersetzen“ angelehnt), i18n, Freigabe-Eintrag.
+5. **Oberfläche** (erledigt, Abschnitt 6) (an die KI-Seite „Übersetzen“ angelehnt), i18n, Freigabe-Eintrag.
 6. **Einbindung**: `module.list`, `release.yml`, Lizenzanhänge, Doku, Abnahme.
    Später: WASM-Variante für die Freigabe prüfen (emsdk aus Quellen oder bewusst akzeptiert).
 
 ## 5. Bau (Arbeitspakete 1 und 2, Stand 2026-12-02)
 
-Alles liegt in `packaging/uebersetzer/`; das Modul selbst (Rust) gibt es noch nicht.
+Alles liegt in `packaging/uebersetzer/`; das Modul selbst (Rust) steht in Abschnitt 6.
 
 | Datei | Zweck |
 |---|---|
@@ -473,6 +480,240 @@ a besoin d’au moins 6 litres d’eau.“, fr→de „Hallo, wo ist die Station
 - Die CI testet nur de-en; Pivot ist nur lokal geprüft.
 - „Project version“ von Bergamot zeigt beim Bau den Funkloch-Commit (CMake liest das
   umgebende Git-Repo) – nur eine Anzeige, ohne Wirkung auf das Programm.
+
+## 6. Modul (Arbeitspakete 3–5, Stand 2026-12-02)
+
+`crates/funkloch-uebersetzer` (Kürzel `uebersetzer`, Version 0.1.0, MIT OR Apache-2.0),
+Texte in `i18n/uebersetzer.de.ftl`, Paketierskript
+`packaging/uebersetzer/make-uebersetzer-module.sh`. Noch **nicht** in `packaging/module.list`,
+im Release-Workflow und im Katalog (Einbindung unten).
+
+```
+Browser ──HTTP──▶ funkloch-uebersetzer (Rust, 127.0.0.1)
+                      │ entpackt <daten>/modelle/<von>-<nach>/ (ruzstd)
+                      │ stdin/stdout, eine JSON-Zeile je Stück
+                      ▼
+                  bergamot/bergamot-worker --modelle <daten>/modelle --threads 2 --max-zeichen 2000 --max-modelle 2
+```
+
+### Paketformat
+
+Ein Katalogpaket **je Sprache**, mit **beiden Richtungen** (en→xx und xx→en) als die
+**unveränderten `.zst`-Dateien aus Mozillas Speicher** – kein eigenes Hosting. Das Paket
+„Deutsch ⇄ Englisch“ ist das Grundpaket; jede weitere Sprache wird über Englisch mit Deutsch
+verbunden. Kein eigener Pakettyp: Das Modul hat `accepts_packs = []`, der Launcher gibt ihm
+deshalb **jede Datei aller Pakete mit `"module": "funkloch-uebersetzer"`** einzeln als
+`--pack <datenordner>/packs/<id>/<version>/<name>` (`launch::pack_files`, unabhängig von
+der Endung).
+
+Problem und Lösung: Mozillas Dateien heißen `<uuid>.zst`; der Launcher legt eine Datei unter
+dem letzten Pfadteil ihrer Adresse ab. Neu (Launcher ab 0.3.8, `catalog::FILE_NAME_FRAGMENT`):
+Ein **Fragment `#datei=<name>`** in der Adresse legt den Namen auf der Platte fest; es geht
+nicht an den Server (`net` entfernt es vor der Anfrage). Andere Fragmente ändern nichts.
+Ältere Launcher nehmen den UUID-Namen – das Modul meldet solche Dateien auf seiner Seite als
+unbrauchbar („Funkloch aktualisieren, Paket entfernen und neu laden“); `min_launcher` des
+Moduls ist deshalb 0.3.8.
+
+**Dateiname auf der Platte:** `<von>-<nach>.<Mozilla-Name>.zst`, z. B.
+`de-en.model.deen.intgemm.alphas.bin.zst`, `en-zh-Hans.srcvocab.enzh.spm.zst`. Der
+Richtungsvorsatz ist nötig, weil Mozillas Namen nicht eindeutig sind (zh-Hans und zh-Hant
+heißen beide `…enzh…`). Zerlegung: `en-<rest>` = en→rest, `<rest>-en` = rest→en, sonst
+genau ein `-`. Sprachcodes 2–12 Zeichen, Buchstaben und `-`.
+
+**Katalogeintrag (mechanisch erzeugbar)** aus Remote Settings `translations-models-v2`
+(`https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models-v2/records`):
+
+| Feld | Wert |
+|---|---|
+| `id` | `uebersetzer-<xx>` in Kleinbuchstaben (`uebersetzer-de`, `uebersetzer-fr`, `uebersetzer-zh-hans`) |
+| `module` | `funkloch-uebersetzer` |
+| `name` | `{"de": "<Sprache> ⇄ Englisch"}`, beim Grundpaket `{"de": "Deutsch ⇄ Englisch (Grundpaket)"}` |
+| `description` | z. B. `{"de": "Übersetzt zwischen Französisch und Englisch; mit dem Grundpaket auch zwischen Französisch und Deutsch (über Englisch, ungenauer)."}` |
+| `version` | Mozilla-Version beider Richtungen, wenn gleich (`3.0`), sonst `<en→xx>-<xx→en>` (`3.0-3.1`); neue Modelle = neue Version |
+| `language` | `<xx>` wie bei Mozilla (`zh-Hans`) |
+| `files` | Reihenfolge: erst en→xx, dann xx→en; je Richtung `model`, `lex`, dann `vocab` bzw. `srcvocab`, `trgvocab` |
+| `files[].url` | `https://firefox-settings-attachments.cdn.mozilla.net/<attachment.location>#datei=<von>-<nach>.<name>.zst` (`name` = Feld `name` des Eintrags, z. B. `model.enfr.intgemm.alphas.bin`) |
+| `files[].sha256` | `attachment.hash` (SHA-256 der `.zst`) |
+| `files[].size` | `attachment.size` |
+| `license` | `MPL-2.0` |
+| `source` | `Mozilla Firefox Translations (Remote Settings translations-models-v2)` |
+| `attribution` | `Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0` |
+| `group` / `order` / `group_note` | `{"de": "Sprachen"}`; Grundpaket `order` 0, die anderen 10, 20 … nach Name; `group_note` `{"de": "Zuerst „Deutsch ⇄ Englisch“ laden; jede weitere Sprache ist ein eigenes Paket."}` |
+
+Auswahl der Einträge je Richtung: `sourceLanguage`/`targetLanguage`, `fileType` in
+`model`, `lex`, `vocab`, `srcvocab`, `trgvocab`; nur Desktop-Release, also
+`filter_expression` leer oder `env.appinfo.OS != 'Android'` (nicht `== 'Android'`, nicht
+`env.channel == 'nightly'`, keine Version mit `a`); davon die höchste Version. Je Richtung
+müssen genau ein `model`, ein `lex` und ein `vocab` (oder `srcvocab` + `trgvocab`) übrig
+bleiben, sonst ist der Eintrag falsch. Beispiel (Test `install_local.rs`,
+`pack_file_names_from_fragment_reach_the_module`; echte Werte de→en aus
+`packaging/uebersetzer/modelle-liste.txt`):
+
+```json
+{ "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/172680a0-ffd1-4c00-8b35-216898c4f462.zst#datei=de-en.model.deen.intgemm.alphas.bin.zst",
+  "sha256": "1a1d3db174f2e555a2d5d11abc303cc839a84dace2de1dcc46d65e3a217d3a7c", "size": <attachment.size> }
+```
+
+Ein Paket ist 2 × 14–48 MB groß (Abschnitt 1). Die SHA-256 prüft der Launcher beim Laden;
+ein Stick-Spiegel legt die Dateien wie alle anderen unter `dateien/<sha256>` ab.
+
+### Entpacken und Zwischenspeicher
+
+**Entscheidung: Das Rust-Modul entpackt**, nicht der Worker. Gründe: `ruzstd` (MIT, reines
+Rust) ist schon im Baum (Funkloch Wiki); der Worker müsste sonst eine zstd-Bibliothek
+mitbauen (vier Plattformen, eine Lizenz mehr), und Marian liest Modell und Shortlist ganz in
+eigenen, ausgerichteten Speicher (`validateBinaryModel`, Shortlist-Kopf) – das Ändern dieses
+Ladewegs wäre ein Patch an Mozilla-Code mit Qualitätsrisiko. Entpacken kostet einmalig rund
+0,23 s je Richtung (Mac, ~36 MB).
+
+- Ort: `--daten <ordner>` → `<ordner>/modelle/<von>-<nach>/` mit den Mozilla-Namen (das
+  Layout des Workers). Ohne `--daten`: `<temp>/funkloch-uebersetzer-modelle`.
+- Wann: beim ersten Übersetzen, das die Richtung braucht (bei Pivot beide).
+- Prüfung: Stempel `.quelle` mit Name, Pfad, Größe und Änderungszeit jeder `.zst` und der
+  entpackten Größe jeder Datei. Passt etwas nicht (neue Paketversion, abgeschnittene Datei),
+  wird neu entpackt. Den Inhalt der `.zst` prüft der Launcher (SHA-256). Mehrere zstd-Frames
+  gehen, entpackt höchstens 1 GiB je Datei.
+- Atomar: erst in `.neu-<richtung>-…`, Stempel zuletzt, dann umbenennen; der alte Stand geht
+  vorher nach `.alt-…` und wird gelöscht. Fehler hinterlassen nichts.
+- Aufräumen beim Start: Richtungsordner, deren Paket fehlt, und `.neu-*`/`.alt-*` weg;
+  fremde Dateien bleiben, Links werden nicht verfolgt.
+- Launcher: `moduldaten/funkloch-uebersetzer/modelle` steht in `sicherung::AUSGELASSEN` –
+  Sicherungen lassen ihn aus, „Aufräumen“ bietet ihn als Zwischenspeicher an (nicht
+  vorgewählt). Geprüft: die entpackten Dateien haben genau die `decompressedHash`-Werte aus
+  Abschnitt 3.
+
+### Schnittstellen
+
+Argumente: `--bind --port --pack <datei|ordner>… --lang --base-path --daten` (Launcher),
+dazu `--worker <pfad>` (Vorgabe `bergamot/bergamot-worker[.exe]` neben dem Programm),
+`--threads <1–16>` (Vorgabe halbe Kernzahl, höchstens 2), `--zeitlimit <1–600 s>` (je Stück,
+Vorgabe 60). Bereitmeldung `{"event":"ready","url":…}`, Signalwache davor, Ende bei EOF auf
+stdin, SIGTERM/SIGINT oder verschwundenem Elternprozess.
+
+| Route | |
+|---|---|
+| `GET /`, `/lizenzen`, `/static/…`, `/theme.css`, `/favicon.svg` | Seite, Lizenzen (Modelle, Programm, Volltexte aus `bergamot/LIZENZEN.txt`) |
+| `GET /health` | `{"status":"ok","version":…,"richtungen":4,"worker":{"laeuft":…,"starts":…}}` |
+| `GET /api/sprachen` | `{"sprachen":[{"code","name"}],"paare":[{"von","nach","ueber":null\|"en"}],"max_zeichen":5000,"unbrauchbar":[{"datei","grund"}]}` |
+| `POST /api/uebersetzen` | `{"von","nach","text","auftrag"?}` → `{"text","ueber","abgebrochen","stuecke","ms"}`; Fehler als `{"fehler","schluessel","detail"}` mit 400 (ungültig, Paar fehlt), 413 (> 5000 Zeichen bzw. > 64 KiB), 429 (`Retry-After: 2`), 500 (`fehler-start`, `fehler-absturz`, `fehler-worker`, `fehler-entpacken`), 504 (`fehler-zeitlimit`) |
+| `POST /api/abbrechen` | `{"auftrag"}` → `{"ok":true,"gefunden":…}` |
+
+- `POST` nur mit `X-Funkloch-Uebersetzer: 1`, `Content-Type: application/json`, passender
+  Herkunft (`Origin` gegen `Host`, ohne `--lan` auch gegen `X-Forwarded-Host` der Freigabe)
+  und `Sec-Fetch-Site` same-origin/none – wie bei der KI. Strenge Host-Prüfung, CSP
+  `default-src 'none'`, `nosniff`, `X-Frame-Options: DENY`.
+- **Sprache erkennen: weggelassen.** Ohne Zusatzmodell ginge nur Raten nach Schriftzeichen
+  (Arabisch, Kyrillisch, Han), das Deutsch/Französisch/Polnisch nicht trennt. Firefox nimmt
+  dafür ein eigenes fastText-Modell; wäre ein späteres Paket.
+- **Stückelung:** Text in Stücke bis 1500 Zeichen, geschnitten an Leerzeile, Zeilenende,
+  Satzende, Leerraum (nur notfalls mitten im Wort); Leerraum am Rand bleibt unverändert.
+  Jedes Stück ist eine Worker-Anfrage; dazwischen prüft der Server den Abbruch und gibt den
+  Worker für andere Aufträge frei. Abbrechen: Die Seite schickt `auftrag` (Zufallskennung)
+  mit und bei „Abbrechen“ `POST /api/abbrechen`; die Antwort enthält das bis dahin
+  Übersetzte mit `"abgebrochen": true`. Das laufende Stück rechnet zu Ende (unter einer Sekunde).
+- **Nichts wird gespeichert** – kein Verlauf, keine Protokollierung der Texte; auf der Seite
+  merkt `localStorage` nur die gewählten Sprachen.
+
+### Kindprozess
+
+- Start beim ersten Übersetzen (nicht beim Modulstart), ein Worker für alle Richtungen.
+- Eine Anfrage zur Zeit (Mutex); Zeitlimit je Stück → Worker wird hart beendet, Antwort 504,
+  die nächste Anfrage startet neu. Absturz (stdout endet ohne Antwort) → 500 mit Rückgabewert
+  und den letzten stderr-Zeilen, nächste Anfrage startet neu. Fehlerzeile des Workers → 500,
+  derselbe Worker arbeitet weiter.
+- Nach 10 min ohne Arbeit beendet (gibt den Speicher frei); beim Modulende stdin zu, nach 2 s hart.
+- Bleibt nicht verwaist: Der Worker endet bei EOF auf stdin, also auch, wenn das Modul hart
+  beendet wird – spätestens nach dem laufenden Stück. (Kein Hüter-Prozess wie bei der KI:
+  Ein Stück dauert höchstens Sekunden, der Worker hat keinen Port.)
+- `--max-modelle 2`: gemessen braucht jede geladene Richtung ~100 MB (de→en 208 MB, de→fr
+  über Englisch 313 MB Spitze, `/usr/bin/time -l`); `--threads` ändert bei kurzen Texten
+  kaum etwas. Windows: ohne Konsolenfenster (`CREATE_NO_WINDOW`). macOS: Quarantäne-Kennung
+  am Worker wird entfernt.
+
+### Freigabe
+
+`[freigabe] pfad = "uebersetzer", schreibt = false`. Geprüft in `funkloch-freigabe`
+(`server.rs`, `nur_lesen = d.schreibt && …`): Nur Module mit `schreibt = true` werden ohne
+Zugangscode auf GET/HEAD/OPTIONS beschränkt; bei `schreibt = false` reicht die Freigabe
+`POST` durch. **Das Handy kann also ohne Code übersetzen**, ohne dass die Freigabe-Regeln
+aufgeweicht werden: Übersetzen ändert keine Daten (nur der eigene Zwischenspeicher entsteht,
+aus Paketen, die der Besitzer geladen hat), und gegen fremde Seiten schützt der eigene
+Kopf samt Origin-Prüfung (Test `hinter_der_freigabe_mit_praefix`). Eine GET-Variante für
+kurze Texte ist deshalb nicht nötig. Gegen Missbrauch aus dem Heimnetz:
+
+- höchstens 5000 Zeichen und 64 KiB je Anfrage;
+- höchstens 3 Aufträge gleichzeitig (einer rechnet, zwei warten), sonst 429;
+- ein Worker, höchstens 2 Threads und 2 geladene Richtungen – mehr Rechenzeit und Speicher
+  kann niemand erzwingen; Zeitlimit je Stück;
+- dazu die Grenzen der Freigabe selbst (32 Anfragen je Gerät, Zeitlimits, 256 KiB Körper).
+
+Grenze: Ein Gerät im Heimnetz kann den Übersetzer dauerhaft beschäftigt halten (dann 429 für
+andere). Mehr als ein Kern pro Auftrag wird dabei nicht belegt.
+
+### Oberfläche
+
+Zwei Felder (am Handy unter 760 px untereinander), „Von“ nur mit Sprachen, für die es ein
+Paar gibt, „Nach“ nur mit den von dort erreichbaren Zielen, Tauschen (übernimmt das
+Ergebnis als neuen Text), Übersetzen (auch Strg/Cmd+Enter), Abbrechen (auch Esc), Kopieren,
+Leeren, Zeichenzähler mit Grenze, `dir="auto"` und `lang` an beiden Feldern (Arabisch
+rechts nach links), dauerhafter Hinweis „maschinelle Übersetzung …“, Hinweis „über Englisch
+– ungenauer“ bei Paaren ohne direktes Modell. Ergebnis nur als Text (`textContent`), an den
+Worker immer `html:false`. Ohne Sprachpaket eine Seite, die sagt, was im Katalog zu laden
+ist, samt Liste unbrauchbarer Dateien. Textfelder in der Systemschrift (die eingebetteten
+Schriften haben nur lateinische Zeichen). Design „Topografie“, Schriften eingebettet.
+
+### Echter Durchgang (Mac, Release-Build, echter Worker, Modelle de-en/en-de/en-fr/fr-en)
+
+Wörtlich, Zeit = Antwortzeit des Moduls (curl), RSS = Worker:
+
+| Anfrage | Antwort | Zeit |
+|---|---|---|
+| de→en „Der Zug fällt heute wegen des Sturms aus.“ (erste: entpacken, Worker starten, Modell laden) | „The train is dropping out today because of the storm.“ | 0,30 s (Worker danach 198 MB) |
+| dasselbe noch einmal | gleich | 0,03 s |
+| en→de „Keep calm: the water supply …“ | „Bleiben Sie ruhig: Die Wasserversorgung wird bis Montag um 8 Uhr wiederhergestellt, aber bitte kochen Sie das Leitungswasser mindestens eine Minute lang, bevor Sie es trinken.“ | 0,29 s (394 MB) |
+| de→fr (über en) Probe 2 aus Abschnitt 3 | „Pendant trois jours, chaque personne a besoin d’au moins 6 litres d’eau. Également pack: 1. une lampe de poche avec 4 piles, 2. un radio à manivelle, 3. Médicaments pendant 7 jours et 4. Cash (environ 200 euros).“ | 0,34 s (488 MB) |
+| de→fr Probe 4 | „Quand le courant s’est élevoi, je n’ai compris que la station – mais mon voisin a dit que c’était tout à fait à moitié sauvage.“ | 0,07 s |
+| de→en, 3638 Zeichen (Ratgeber Stromausfall, Absätze mit Zwischenüberschriften) | 3 Stücke, alle Absätze und Leerzeilen erhalten, z. B. „Notes for the power outage“, „… protect them from voltage spices when the current comes back.“ | 0,59 s (531 MB) |
+| de→fr dasselbe, Abbruch nach 0,3 s | `abgebrochen: true`, 1 Stück (1578 Zeichen, endet nach „L'eau et la nourriture“) | 0,59 s |
+| de→fr dasselbe ganz | 3 Stücke | 1,20 s (589 MB) |
+
+Der Worker-Speicher wächst beim Wechseln der Richtungen auch mit `--max-modelle 2` bis
+~590 MB (der Allokator gibt Freigegebenes nicht sofort zurück); nach 10 min Leerlauf ist er
+ganz weg. Das Modul selbst braucht ~24 MB.
+
+### Einbindung (noch zu tun, Koordinator)
+
+- Zeile für `packaging/module.list`:
+  `funkloch-uebersetzer|uebersetzer|Funkloch Übersetzer|Übersetzt Texte offline auf deinem Rechner – Deutsch, Englisch und weitere Sprachen über Englisch.|-|packaging/licenses/schriften-modul.txt|packaging/uebersetzer/make-uebersetzer-module.sh|je-architektur`
+- `release.yml`: je Plattform vor `modul_packen` den Worker bauen –
+  `packaging/uebersetzer/bergamot-bauen.sh <plattform> <ordner>` mit den Plattformnamen
+  `linux-x86_64`, `linux-aarch64`, `macos-arm64` (für `macos-aarch64`), `macos-x86_64`,
+  `windows-x86_64` (unter Windows in der Git-Bash mit aktiver MSVC-Umgebung,
+  `ilammy/msvc-dev-cmd`), Bauzeit 4,5–9 min, Cache für `target/uebersetzer/quelle` und
+  `bau` lohnt sich (wie in `uebersetzer-bau.yml`) – und `FUNKLOCH_BERGAMOT_WORKER` auf das
+  Ergebnis setzen. Sonst baut das Paketierskript selbst (langsamer, gleiche Bedingungen).
+  macOS: `je-architektur` (zwei Archive mit je 8–9 MB Worker statt eines mit 17 MB).
+  Mindest-macOS des Workers 11.0 (Abschnitt 5).
+- Katalog: Modul-Eintrag mit `min_launcher` 0.3.8 (kommt aus den Crate-Metadaten); der
+  Launcher muss in dieser Version veröffentlicht werden (Fragment `#datei=`). Paketeinträge
+  nach „Paketformat“.
+- Launcher-Symbol (Vorschlag, nicht eingebaut; 24er-Raster wie die anderen, Strichstärke
+  1,8): Schriftzeichen links, „A“ rechts –
+  `M3 5h9 M7.5 3v2 M5 5c1 4 4 7 7 8 M10 5c-1 4-4 7-6 8 M12 21l4.5-10 4.5 10 M13.5 18h6`
+  (dasselbe steht im Kopf der Seite). Ebenso für die Freigabe-Startseite (`dienst_symbol`,
+  Pfad `uebersetzer`); dort fällt das Modul bis dahin auf das Quadrat zurück.
+
+### Ungeprüft
+
+- Windows und Linux mit dem echten Worker (nur macOS arm64 Ende zu Ende; der Rust-Teil ist
+  plattformneutral, die Worker-Bauten sind in Abschnitt 5 geprüft). Insbesondere: Umbenennen
+  des Richtungsordners unter Windows, während ein alter Worker Dateien offen hätte (kommt nur
+  bei geänderten Paketen vor, dann startet das Modul ohnehin neu).
+- Echtes Handy über die Freigabe (nur mit nachgestellten Köpfen getestet), Safari-Eigenheiten.
+- Arabisch, Chinesisch, Kyrillisch in der Oberfläche (keine Modelle geladen; `dir="auto"`
+  und Systemschrift sind gesetzt).
+- Ein Launcher bis 0.3.7 mit einem Sprachpaket aus dem neuen Katalog (UUID-Namen; das Modul
+  zeigt dann die Hinweisseite – nur mit einer nachgebauten Datei getestet).
 
 ## Prototyp-Dateien (nicht im Repository)
 

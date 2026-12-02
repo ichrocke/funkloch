@@ -33,6 +33,7 @@ Eine plattformübergreifende Offline-Wissensstation, inspiriert von Project NOMA
 | später: Notizen | Funkloch Notizen | `funkloch-notizen` |
 | Schwarzes Brett und Dateiablage im Heimnetz (noch nicht im Katalog) | Funkloch Brett | `funkloch-brett` |
 | Checklisten, Vorräte, Rechner (noch nicht im Katalog) | Funkloch Vorsorge | `funkloch-vorsorge` |
+| Offline-Übersetzer, Bergamot/Mozilla-Modelle (noch nicht im Katalog, `docs/uebersetzer.md`) | Funkloch Übersetzer | `funkloch-uebersetzer` |
 | Paket-Werkzeug (CLI) | – | `funkloch-pack` |
 
 Im Stil der anderen Chaosinstitut-Projekte: kostenlos, werbefrei, ohne Account, offline-fähig.

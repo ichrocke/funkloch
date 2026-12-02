@@ -1,5 +1,5 @@
 //! Ende-zu-Ende-Tests: das echte Programm starten, statt `bergamot-worker` den
-//! Test-Doppelgänger `examples/attrappe.rs` benutzen und per HTTP abfragen.
+//! Test-Doppelgänger `examples/worker-attrappe.rs` benutzen und per HTTP abfragen.
 //! Geprüft werden Modul-Schnittstelle, Sprachpakete samt Entpacken, Stückelung,
 //! Abbrechen, Fehlerzeile, Absturz, Hänger (Zeitlimit), Lastgrenze,
 //! Schutzköpfe, das Präfix der Freigabe und das saubere Ende.
@@ -17,11 +17,11 @@ const KOPF: &str = "X-Funkloch-Uebersetzer";
 
 fn attrappe() -> PathBuf {
     let dir = Path::new(EXE).parent().unwrap().join("examples");
-    let p = dir.join(format!("attrappe{}", std::env::consts::EXE_SUFFIX));
+    let p = dir.join(format!("worker-attrappe{}", std::env::consts::EXE_SUFFIX));
     assert!(
         p.is_file(),
         "{} fehlt – bitte `cargo test -p funkloch-uebersetzer` ohne --test-Filter laufen lassen \
-         (baut die Beispiele mit) oder `cargo build -p funkloch-uebersetzer --example attrappe`",
+         (baut die Beispiele mit) oder `cargo build -p funkloch-uebersetzer --example worker-attrappe`",
         p.display()
     );
     p

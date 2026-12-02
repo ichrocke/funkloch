@@ -25,11 +25,13 @@ if ! grep -A3 'name = "sherpa-onnx-sys"' "$hier/selbsttest/Cargo.lock" | grep -q
   echo "selbsttest/Cargo.lock: sherpa-onnx-sys passt nicht zu SHERPA_CRATE_SHA256" >&2; exit 1
 fi
 read -r datei soll < <(sherpa_datei "$plattform") || { echo "Unbekannte Plattform: $plattform" >&2; exit 2; }
-mkdir -p "$cache"
+# Absolut und im Shell-Format (unter Windows /d/… statt D:\…, sonst stolpert tar)
+mkdir -p "$cache" "$ziel"
+cache="$(cd "$cache" && pwd)"; ziel="$(cd "$ziel" && pwd)"
 laden "$SHERPA_URL/$datei" "$cache/$datei" "$soll"
 
 rm -rf "$ziel"; mkdir -p "$ziel"
-# relativer Archivname: GNU tar hielte "D:\…" sonst für einen entfernten Rechner
+# relativer Archivname: GNU tar hielte "D:…" sonst für einen entfernten Rechner
 ( cd "$cache" && tar -xjf "$datei" -C "$ziel" )
 stamm="${datei%.tar.bz2}"
 mv "$ziel/$stamm/lib" "$ziel/lib"

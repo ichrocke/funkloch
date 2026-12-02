@@ -4,6 +4,10 @@
 // Angelehnt an src/app/translator_cli.cpp aus mozilla/translations (MPL-2.0).
 // Lizenz dieser Datei: MPL-2.0 (wie Bergamot), siehe packaging/uebersetzer/LIZENZEN.txt.
 //
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // Aufruf:
 //   bergamot-worker --modelle <ordner> [--threads N] [--max-zeichen N] [--max-modelle N]
 //

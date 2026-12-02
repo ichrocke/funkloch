@@ -110,7 +110,14 @@ test -f "$pcre_dir/pcre2-${PCRE2_VERSION}/configure"
 # Eigene Korrekturen (Begründung steht jeweils oben in der Patch-Datei)
 for p in "$hier"/patches/*.patch; do
   echo "Wende an: $(basename "$p")"
-  patch -s -p1 -N -d "$ziel/inference" < "$p"
+  # --binary: keine CRLF-Umwandlung durch das msys-patch der Git-Bash (Patch 04)
+  # Zur Sicherheit erst trocken prüfen, notfalls ohne Leerraum-Vergleich (-l).
+  if patch --binary --dry-run -s -p1 -N -d "$ziel/inference" < "$p" >/dev/null; then
+    patch --binary -s -p1 -N -d "$ziel/inference" < "$p"
+  else
+    echo "  (passt nicht wörtlich, versuche ohne Leerraum-Vergleich)"
+    patch --binary -l -s -p1 -N -d "$ziel/inference" < "$p"
+  fi
 done
 
 echo "$stempel" > "$ziel/.stempel"

@@ -37,6 +37,14 @@
 <label class="wahl"><span class="beschriftung">{{ue-nach}}</span><select id="nach"></select></label>
 </div>
 <p class="pivot" id="pivot" role="status" hidden>{{ue-ueber-englisch}}</p>
+<section class="gespraech" id="gespraech" aria-labelledby="gespraech-titel" hidden>
+<h2 class="unsichtbar" id="gespraech-titel">{{ue-gespraech}}</h2>
+<div class="gespraech-knoepfe">
+<button type="button" class="knopf gross mikro" id="seite-a"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21"/></svg><span id="seite-a-text"></span></button>
+<button type="button" class="knopf gross mikro" id="seite-b"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21"/></svg><span id="seite-b-text"></span></button>
+</div>
+<p class="tonhinweis" id="gespraech-hinweis">{{ue-gespraech-hinweis}}</p>
+</section>
 <div class="felder">
 <section class="feld">
 <label for="quelle" class="unsichtbar">{{ue-quelle-label}}</label>
@@ -63,6 +71,7 @@
 </div>
 <p class="tonhinweis" id="sprache-hinweis" hidden></p>
 <div class="aktionen">
+<button type="button" class="knopf" id="gespraech-an" aria-pressed="false" hidden>{{ue-gespraech}}</button>
 <span class="neben tasten">{{ue-tasten}}</span>
 <button type="button" class="knopf" id="abbrechen" hidden>{{ue-abbrechen}}</button>
 <button type="button" class="knopf haupt" id="senden">{{ue-uebersetzen}}</button>

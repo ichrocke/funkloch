@@ -84,6 +84,12 @@ textarea:read-only{color:var(--muted)}
 .tonhinweis{margin:calc(var(--space) / 2) 0 0;font-size:var(--size-small);color:var(--muted)}
 .tonhinweis.warn{padding-left:calc(var(--space) * 1.5);border-left:calc(var(--space) / 2) solid var(--warn);color:var(--text)}
 #sprache-hinweis{margin-top:var(--space)}
+/* Gesprächsmodus: je Seite ein großer Aufnahmeknopf */
+.gespraech{margin:0 0 calc(var(--space) * 1.5);padding:var(--space) calc(var(--space) * 1.5);border:var(--line-width) solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.gespraech-knoepfe{display:grid;grid-template-columns:1fr 1fr;gap:var(--space)}
+.knopf.gross{display:flex;align-items:center;justify-content:center;gap:var(--space);min-height:calc(var(--space) * 9);font-size:var(--size-body);font-weight:600}
+.knopf.gross:disabled .icon{opacity:0.6}
+#gespraech-an[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
 
 /* Meldungen */
 .zustand{margin:0 0 var(--space);padding:var(--space) calc(var(--space) * 1.5);border:var(--line-width) solid var(--line);border-left:calc(var(--space) / 2) solid var(--text);border-radius:var(--radius);background:var(--surface);font-size:var(--size-small)}

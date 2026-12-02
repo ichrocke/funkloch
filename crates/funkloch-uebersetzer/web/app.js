@@ -260,6 +260,10 @@ let SP = null; // Antwort von api/sprache/faehigkeiten
 let aufnahme = null; // laufende Mikrofon-Aufnahme
 let diktatLaeuft = false; // Umwandeln/Hochladen/Erkennen
 let vorleseLauf = 0; // Nummer des laufenden Vorlesens (0 = keins)
+let gespraech = false; // Gesprächsmodus an?
+let autoVorlesen = false; // nach dem nächsten Diktat die Übersetzung vorlesen
+let gespraechSeite = null; // 'a' oder 'b' während einer Gesprächs-Aufnahme
+let seiten = null; // feste Sprachen der beiden Gesprächsseiten {a, b}
 const vorleser = Ton.vorleser();
 
 function hinweis(id, text, warn) {
@@ -279,19 +283,18 @@ async function ladeSprache() {
   tonZustand();
 }
 
-// Kann für die Sprache diktiert werden? → null oder Grund (Text)
-function diktatGrund() {
+// Kann in der Sprache diktiert werden? → null oder Grund (Text)
+function diktatGrund(code = vonWahl.value) {
   const se = SP.faehigkeiten.spracheingabe;
   if (!se.programm) return T['ue-diktat-programm-fehlt'];
   if (!se.bereit) return T['ue-diktat-kein-modell'];
-  if (!se.sprachen.some((s) => s.code === vonWahl.value)) return tx('ue-diktat-sprache', { sprache: namen.get(vonWahl.value) || vonWahl.value });
+  if (!se.sprachen.some((s) => s.code === code)) return tx('ue-diktat-sprache', { sprache: namen.get(code) || code });
   return null;
 }
 
-// Vorlesen in der Zielsprache? → {grund, warn, stimme}
-function vorleseZustand() {
+// Vorlesen in der Sprache (Standard: Zielsprache)? → {grund, warn, stimme}
+function vorleseZustand(code = nachWahl.value) {
   const v = SP.faehigkeiten.vorlesen;
-  const code = nachWahl.value;
   const name = namen.get(code) || code;
   if (!v.eingebaut) return { grund: T['ue-vorlesen-nicht-eingebaut'] };
   const s = v.sprachen.find((x) => x.code === code);
@@ -315,17 +318,80 @@ function tonZustand() {
     hinweis('vorlese-hinweis', '');
     diktieren.disabled = vorlesen.disabled = true;
     diktieren.title = vorlesen.title = text;
+    $('gespraech-an').hidden = true;
+    $('gespraech').hidden = true;
     return;
   }
   hinweis('sprache-hinweis', '');
+  gespraechZustand();
   const dg = diktatGrund();
-  diktieren.disabled = !aufnahme && (!!dg || !!laufend || diktatLaeuft);
+  diktieren.disabled = !!gespraechSeite || (!aufnahme && (!!dg || !!laufend || diktatLaeuft));
   diktieren.title = dg || (Ton.mikrofon() ? '' : T['ue-diktat-datei']);
   hinweis('diktat-hinweis', dg);
   const vz = vorleseZustand();
   vorlesen.disabled = !vorleseLauf && (!!vz.grund || !ergebnis || !!laufend);
   vorlesen.title = vz.grund || '';
   hinweis('vorlese-hinweis', vz.grund || vz.warn, !vz.grund && !!vz.warn);
+}
+
+// ---- Gesprächsmodus: Seite a spricht die beim Einschalten gewählte Quellsprache, Seite b die Zielsprache.
+// Tippen → Aufnahme → noch einmal tippen → erkennen, übersetzen, vorlesen. Spricht
+// die andere Seite, werden die Sprachen vorher getauscht.
+
+// Geht ein Gespräch, in dem `sprechen` gesprochen und `hoeren` vorgelesen wird?
+function seiteGrund(sprechen, hoeren) {
+  if (!paare.has(sprechen + '>' + hoeren)) return tx('ue-gespraech-kein-paar', { von: namen.get(sprechen) || sprechen, nach: namen.get(hoeren) || hoeren });
+  return diktatGrund(sprechen) || vorleseZustand(hoeren).grund;
+}
+
+function gespraechZustand() {
+  const von = vonWahl.value;
+  const nach = nachWahl.value;
+  // Die Seiten behalten ihre Sprache, auch wenn beim Sprechen getauscht wird.
+  if (!seiten || !((seiten.a === von && seiten.b === nach) || (seiten.a === nach && seiten.b === von))) seiten = { a: von, b: nach };
+  const { a, b } = seiten;
+  const ga = seiteGrund(a, b);
+  const gb = seiteGrund(b, a);
+  // Der Modus lohnt nur, wenn wenigstens eine Seite geht.
+  $('gespraech-an').hidden = !!(ga && gb);
+  if (ga && gb && gespraech) gespraechUmschalten(false);
+  $('gespraech').hidden = !gespraech;
+  for (const [seite, code, grund] of [['a', a, ga], ['b', b, gb]]) {
+    const k = $('seite-' + seite);
+    const nimmtAuf = gespraechSeite === seite && !!aufnahme;
+    k.disabled = !nimmtAuf && (!!grund || !!gespraechSeite || !!laufend || diktatLaeuft || !!aufnahme);
+    k.title = grund || '';
+    k.classList.toggle('laeuft', nimmtAuf);
+    $('seite-' + seite + '-text').textContent = nimmtAuf ? T['ue-diktat-stopp'] : tx('ue-gespraech-sprechen', { sprache: namen.get(code) || code });
+  }
+}
+
+function gespraechUmschalten(an) {
+  gespraech = an;
+  $('gespraech-an').setAttribute('aria-pressed', String(an));
+  $('gespraech').hidden = !an;
+}
+
+async function gespraechSprechen(seite) {
+  if (gespraechSeite) { if (aufnahme) aufnahme.stop(); return; }
+  if (vorleseLauf) { vorleser.stopp(); vorleseEnde(); }
+  // Spricht die Seite gerade nicht die Quellsprache: erst die Sprachen tauschen.
+  const sprechen = seiten[seite];
+  const hoeren = seiten[seite === 'a' ? 'b' : 'a'];
+  if (vonWahl.value !== sprechen) {
+    vonWahl.value = sprechen;
+    fuelleNach(hoeren);
+    pruefeSprachen();
+  }
+  quelle.value = '';
+  setzeErgebnis('');
+  $('zeile').textContent = '';
+  pruefeEingabe();
+  autoVorlesen = true;
+  gespraechSeite = seite;
+  await diktatStarten();
+  if (!aufnahme) gespraechSeite = null; // keine Aufnahme (Datei-Auswahl oder Fehler)
+  tonZustand();
 }
 
 // ---- Diktieren
@@ -343,6 +409,7 @@ async function diktatStarten() {
     fehler: (k, meldung) => zeigeFehler(k === 'verweigert' ? T['ue-mikro-verweigert'] : T['ue-mikro-fehlt'], meldung),
     fertig: (blob) => {
       aufnahme = null;
+      gespraechSeite = null;
       diktieren.classList.remove('laeuft');
       $('diktieren-text').textContent = T['ue-diktieren'];
       uhr.hidden = true;
@@ -352,11 +419,14 @@ async function diktatStarten() {
     },
   });
   diktieren.disabled = false;
-  if (!rec) { tonZustand(); return; }
+  if (!rec) { gespraechSeite = null; autoVorlesen = false; tonZustand(); return; }
   aufnahme = rec;
   uhr.hidden = false;
-  diktieren.classList.add('laeuft');
-  $('diktieren-text').textContent = T['ue-diktat-stopp'];
+  if (!gespraechSeite) {
+    diktieren.classList.add('laeuft');
+    $('diktieren-text').textContent = T['ue-diktat-stopp'];
+  }
+  tonZustand();
   diktatStatus.textContent = T['ue-nimmt-auf'];
 }
 
@@ -398,6 +468,8 @@ async function diktat(blob) {
     diktatStatus.textContent = '';
     tonZustand();
   }
+  const vorlesenDanach = autoVorlesen;
+  autoVorlesen = false;
   if (!erkannt) return;
   if (erkannt.stille || !erkannt.text.trim()) { zeigeZustand([el('p', null, T['ue-stille'])], true); return; }
   const text = erkannt.text.trim();
@@ -408,6 +480,7 @@ async function diktat(blob) {
     dauer: (erkannt.ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }),
   });
   await uebersetzen();
+  if (vorlesenDanach && ergebnis) vorlesenStarten(ergebnis);
 }
 
 // ---- Vorlesen
@@ -455,7 +528,10 @@ async function vorlesenStarten(text) {
   }
 }
 
-diktieren.addEventListener('click', diktatStarten);
+diktieren.addEventListener('click', () => { autoVorlesen = false; diktatStarten(); });
+$('gespraech-an').addEventListener('click', () => { gespraechUmschalten(!gespraech); tonZustand(); });
+$('seite-a').addEventListener('click', () => gespraechSprechen('a'));
+$('seite-b').addEventListener('click', () => gespraechSprechen('b'));
 $('diktat-datei').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';

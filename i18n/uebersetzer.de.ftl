@@ -58,6 +58,10 @@ ue-diktat-sprache = Diktieren auf { $sprache } geht nicht.
 ue-vorlesen-nicht-eingebaut = Diese Ausgabe von Funkloch Sprache kann nicht vorlesen.
 ue-vorlesen-keine-stimme = Für { $sprache } ist keine Stimme installiert: Im Katalog bei Funkloch Sprache die „Stimme { $sprache }“ laden, dann Funkloch Sprache und den Übersetzer neu starten.
 ue-vorlesen-gibt-keine = Für { $sprache } gibt es keine Stimme zum Vorlesen.
+ue-gespraech = Gespräch
+ue-gespraech-sprechen = { $sprache } sprechen
+ue-gespraech-hinweis = Tippen, sprechen, noch einmal tippen: Die Übersetzung wird vorgelesen. Danach spricht das Gegenüber mit dem Knopf seiner Sprache.
+ue-gespraech-kein-paar = Von { $von } nach { $nach } kann nicht übersetzt werden.
 ue-vorlesen-espeak = Für diese Stimme fehlt eSpeak NG im Modul. Bitte Funkloch Sprache neu installieren.
 
 ## Fehler

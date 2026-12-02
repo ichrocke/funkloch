@@ -19,9 +19,15 @@ Handy ──HTTP──▶ funkloch-freigabe (0.0.0.0:8080)
                  └─ /health
 ```
 
-- Rust, `tiny_http` (wie die anderen Module), ohne tokio. Jede Anfrage läuft in
-  einem eigenen Thread (höchstens 256 gleichzeitig, sonst 503): Ein Handy lädt
-  viele Kartenkacheln parallel, Ereignisströme bleiben lange offen.
+- Rust, ohne tokio. Seit 0.1.6 ein **eigener kleiner HTTP/1.1-Server** (`src/http.rs`,
+  nur `std`) statt `tiny_http`: Die Freigabe steht jedem Gerät im Heimnetz offen und
+  braucht dafür den Socket selbst (Zeitlimits, Grenzen je Gerät, durchgereichte
+  Anfragekörper – siehe „Schutz vor Überlastung“). `tiny_http` liest Kopfzeilen ohne
+  Zeitlimit in eigenen Threads und gibt den Socket nicht heraus; ein Wechsel auf eine
+  größere Bibliothek (hyper/tokio) wäre ein weit größerer Umbau gewesen. Jede
+  Verbindung läuft in einem eigenen Thread (höchstens 512, davon 256 gleichzeitig
+  bearbeitete Anfragen an Module/Dateien): Ein Handy lädt viele Kartenkacheln
+  parallel, Ereignisströme bleiben lange offen.
 - **Reverse-Proxy** (`src/proxy.rs`): eigener, kleiner HTTP/1.1-Client über
   `TcpStream`. `ureq` (aus `funkloch-core`) wurde geprüft und nicht genommen: Es
   folgt Weiterleitungen, bündelt Verbindungen, bringt TLS-Konfiguration mit und
@@ -29,21 +35,47 @@ Handy ──HTTP──▶ funkloch-freigabe (0.0.0.0:8080)
   `http://` auf Loopback braucht es davon nichts; ~400 Zeilen eigener Code geben
   volle Kontrolle über Status, Kopfzeilen und Pufferung.
   - Ans Modul gehen `X-Forwarded-Host` (ursprünglicher `Host` samt Port, wie im Browser)
-    und `X-Forwarded-Proto: http`; eingehende `X-Forwarded-*` und `Forwarded` des
-    Browsers werden verworfen, `Origin` bleibt unverändert. Damit besteht ein Modul wie
+    und `X-Forwarded-Proto: http`; eingehende Herkunftsangaben des Browsers werden
+    verworfen (`X-Forwarded-*`, `Forwarded`, seit 0.1.6 auch `X-Real-IP`, `X-Client-IP`,
+    `True-Client-IP`, `CF-Connecting-IP`, `X-Original-Host`, `Via` und ähnliche – Liste
+    `HERKUNFT` in `src/proxy.rs` – sowie `X-Funkloch-Nur-Lesen`), `Origin` bleibt
+    unverändert. Andere `X-Funkloch-…`-Köpfe gehören den Modulen und bleiben (die KI
+    verlangt `X-Funkloch-KI`). Damit besteht ein Modul wie
     Notizen seine Herkunftsprüfung (`Origin` gegen `X-Forwarded-Host`), ohne dass die
     CSRF-Prüfung aufgeweicht wird: Das Modul darf dem Kopf nur trauen, weil es selbst
     nur auf Loopback lauscht und der Browser ihn durch die Freigabe nicht setzen kann.
   - Anfragekörper, die mit einer Fehlerseite (401/403/405/413) beantwortet werden,
-    liest die Freigabe begrenzt (1 MiB) und verwirft sie vor dem Antworten: Schließt
-    man eine Verbindung mit ungelesenen Bytes, meldet Windows dem Browser einen
-    Verbindungsabbruch (RST) statt der Antwort.
+    liest die Freigabe begrenzt (höchstens 1 MiB und 3 s) und verwirft sie vor dem
+    Antworten: Schließt man eine Verbindung mit ungelesenen Bytes, meldet Windows dem
+    Browser einen Verbindungsabbruch (RST) statt der Antwort. Ist der Körper laut
+    Längenangabe größer oder wartet die Gegenstelle auf „100 Continue“, wird er gar
+    nicht gelesen: Die Antwort kommt sofort, danach schließt die Freigabe geordnet
+    (Senden beenden, bis zu 1 s nachlesen).
   - Präfix wird entfernt (`/wiki/suche?q=x` → `/suche?q=x`), `/wiki` → 308 auf `/wiki/`.
   - `Host` wird auf die interne Adresse gesetzt (`127.0.0.1:<port>`), damit die
     strenge Host-Prüfung der Module greift. Beide Module funktionieren so: das
     Wiki erwartet Pfade ohne Präfix, die Karte nimmt beides.
   - Jede Anfrage über eine eigene Verbindung zum Modul (`Connection: close`).
-  - Methoden generisch (GET, HEAD, POST …); Inhalt der Anfrage höchstens 16 MiB (413).
+  - Methoden generisch (GET, HEAD, POST …). **Anfragekörper** (seit 0.1.6): bis 256 KiB
+    ganz gelesen und wie bisher mit `Content-Length` ans Modul (bricht das Gerät vorher
+    ab, kommt beim Modul nichts an); Größeres wird durchgereicht, im Speicher liegt nur
+    ein Block von 32 KiB. Durchgereichte Körper gehen in eigenen Chunks
+    (`Transfer-Encoding: chunked`) ans Modul, nicht mit Längenangabe: Bricht das Gerät
+    mittendrin ab, fehlt der Schluss-Chunk, und das Modul erkennt die Anfrage als
+    unvollständig (mit Längenangabe sähe ein abgeschnittener Körper für ein Modul, das
+    einfach bis zum Ende liest, vollständig aus – Notizen würde eine halbe Notiz
+    speichern). Obergrenze `--max-anfrage-mb` (Standard 256, vorher fest 16 MiB): darüber
+    413, bei zu großer Längenangabe ohne den Körper zu lesen. Die eigentlichen Grenzen
+    setzen die Module (Brett: 10 MB je Datei, einstellbar).
+  - Reihenfolge: erst Quelle, `Host`, Zugangscode und Nur-Lesen-Entscheidung (alles aus
+    den Kopfzeilen), dann Platz je Gerät und Größenprüfung, erst dann wird der Körper
+    gelesen. `Expect: 100-continue` wird erst an dieser Stelle mit „100 Continue“
+    beantwortet; wer abgelehnt wird, bekommt nur die Ablehnung.
+  - Rahmen der Anfrage streng (Schutz vor Request-Smuggling): `Transfer-Encoding`
+    zusammen mit `Content-Length`, mehrere oder ungültige Längen, anderes als genau
+    `chunked`, gefaltete Kopfzeilen, Leerraum vor dem Doppelpunkt, Zeilenenden ohne CR
+    → 400/501, Verbindung zu. Ans Modul geht nie der Rahmen des Browsers, immer ein
+    eigener, und je Anfrage eine eigene Verbindung.
   - Antwort Byte für Byte: Status (auch 206, 304, 416), alle Kopfzeilen des Moduls
     (Content-Type, ETag, Cache-Control, CSP, Set-Cookie …). Hop-by-hop-Kopfzeilen
     (`Connection` und die dort genannten, `Keep-Alive`, `Transfer-Encoding`,
@@ -52,9 +84,10 @@ Handy ──HTTP──▶ funkloch-freigabe (0.0.0.0:8080)
     große Dateien). Bekannte Länge bleibt `Content-Length`, sonst `chunked`.
   - `Location` bleibt im Präfix: `http://127.0.0.1:<port>/x` und `/x` werden zu
     `/wiki/x`; `/wiki/x` und relative oder fremde Adressen bleiben.
-  - Zeitlimits: Verbindungsaufbau 3 s, Kopf 30 s, Pause mitten in der Antwort
+  - Zeitlimits zum Modul: Verbindungsaufbau 3 s, Kopf 30 s, Pause mitten in der Antwort
     120 s (bei `text/event-stream` 30 min). Bricht der Browser ab, wird die
-    Verbindung zum Modul sofort geschlossen.
+    Verbindung zum Modul sofort geschlossen. Zeitlimits zum Browser: siehe „Schutz vor
+    Überlastung“.
   - Modul nicht erreichbar oder Unsinn → deutsche Fehlerseite 502 (Zeitlimit: 504).
   - Nicht unterstützt: WebSockets (`Upgrade`), HTTP/2.
 - Eigene Seiten: Texte aus `i18n/freigabe.de.ftl`, Farben aus `design/theme.toml`
@@ -114,6 +147,7 @@ Heimnetz-Adressen dieses Rechners, folgt einem Netzwechsel) und ein Dienst
 funkloch-freigabe [--bind 0.0.0.0] [--port 8080] [--lang de]
                   [--dienst <pfad>=<name>=<adresse>]… [--ordner <pfad>] [--code <text>]
                   [--code-auch-lokal] [--alle-quellen] [--name <name>] [--kein-mdns]
+                  [--max-anfrage-mb <n>]
 ```
 
 Der Zugangscode kommt bevorzugt aus der Umgebungsvariable `FUNKLOCH_FREIGABE_CODE`
@@ -127,6 +161,9 @@ nicht gesetzt.
   Nur Loopback (`127.x`, `localhost`, `[::1]`), nur `http`, kein Pfad.
 - `--name <name>`: Name im Heimnetz ohne `.local`, Standard `funkloch`; nur `a–z`,
   `0–9`, `-` (nicht am Anfang/Ende), höchstens 63 Zeichen. `--kein-mdns`: keine Anmeldung.
+- `--max-anfrage-mb <n>`: größte Anfrage (z. B. hochgeladene Datei) in MB, die an ein
+  Modul weitergereicht wird; Standard 256. Wer im Brett größere Dateien erlaubt
+  (`--max-datei-mb`), muss diesen Wert mit anheben.
 - `--port`: Standard 8080. Belegt → verständliche Meldung, Code 1; `--port 0` wählt
   einen freien Port.
 - stdout: genau eine Zeile
@@ -178,6 +215,63 @@ Gedacht für das **eigene Heimnetz**, nicht für öffentliche WLANs oder das Int
    JavaScript/CSS als `text/plain`. Range/206, ETag, 304.
 5. **Eigene Seiten** ohne Skripte, mit strenger CSP, `X-Frame-Options: DENY`.
 
+### Schutz vor Überlastung (seit 0.1.6)
+
+Jedes Gerät im Heimnetz erreicht die Freigabe, auch ohne Zugangscode. Eine
+Sicherheitsprüfung hat gezeigt, dass ein einzelnes Gerät sie damit lahmlegen konnte
+(große Antworten anfordern und nicht lesen, Anfragen quälend langsam schicken, viele
+Verbindungen offen halten, große Körper anstauen). Dagegen (`src/grenzen.rs`):
+
+| Phase | Limit | Art | Folge |
+|---|---|---|---|
+| Verbindung ohne (neue) Anfrage | 30 s | Leerlauf | still geschlossen |
+| Kopfzeilen der Anfrage | 10 s ab dem ersten Byte | **gesamt** | 408, geschlossen |
+| Körper der Anfrage | 30 s ohne ein Byte | Leerlauf | 408, geschlossen |
+| Verbindung zum Modul | 3 s | gesamt | 502 |
+| Antwort-Kopf des Moduls (auch: Körper ans Modul senden) | 30 s | Leerlauf | 504 |
+| Antwort des Moduls | 120 s ohne ein Byte, `text/event-stream` 30 min | Leerlauf | Verbindung endet |
+| Schreiben zum Gerät | 60 s, ohne dass ein Byte abfließt | Leerlauf | Verbindung endet |
+
+Es gibt bewusst **kein Gesamtlimit** für Antworten und Körper: Ein Download über
+Stunden oder eine über Minuten gestreamte KI-Antwort läuft weiter, solange Bytes
+fließen. Zu den Werten: Kopfzeilen sind wenige Kilobyte, 10 s reichen auch im
+schwachen WLAN, und nur ein Gesamtlimit hilft gegen tröpfelnde Kopfzeilen. 30 s
+Leerlauf beim Körper überbrückt Funklöcher beim Hochladen. 60 s beim Schreiben ist
+großzügig, weil ein Handy im Ruhezustand oder ein pausiertes Video kurz nicht liest;
+wird danach getrennt, holt der Browser den Rest mit einer Range-Anfrage (Wiki, Karte,
+`/dateien/` können das). Das Limit zum Modul bei Ereignisströmen bleibt bei 30 min,
+weil die Module keine regelmäßigen Lebenszeichen senden (die KI antwortet dem Browser
+als NDJSON, nicht als `text/event-stream`; für sie gelten die 120 s).
+
+**Plätze je Gerät (Quelladresse):** höchstens 64 Verbindungen und 32 gleichzeitig
+bearbeitete Anfragen (Module, `/dateien/`) je Adresse; insgesamt 512 Verbindungen und
+256 Anfragen. Ein Browser öffnet unter HTTP/1.1 höchstens 6 Verbindungen je Rechner –
+die Grenzen lassen Platz für etwa zehn Browser hinter derselben Adresse (zweiter
+Router, Repeater mit eigener Adressumsetzung). Darüber gibt es sofort eine Antwort
+statt eines belegten Platzes: **429** (dieses Gerät hat zu viel offen) oder **503**
+(insgesamt voll), beide mit `Retry-After: 2`. Der **eigene Rechner** (Loopback) ist
+von den Grenzen je Adresse ausgenommen, und andere Geräte können zusammen nur 496
+Verbindungen und 240 Anfragen belegen: 16 Plätze bleiben ihm immer. Eigene Seiten
+(Übersicht, Anmeldung, `/health`) brauchen keinen Anfrage-Platz.
+
+Erlaubt das Betriebssystem dem Programm nur wenige offene Dateien (und lässt sich die
+Grenze nicht auf 2048 anheben), schrumpfen die Plätze passend (Meldung auf stderr),
+statt dass die Annahme scheitert. Scheitert sie trotzdem länger als 5 s, endet das
+Programm mit Meldung und Status 1.
+
+Für Tests lassen sich alle Werte über die Umgebungsvariable
+`FUNKLOCH_FREIGABE_GRENZEN` setzen (`name=wert,…`, Zeiten in Millisekunden, z. B.
+`kopf_ms=300,anfragen_je_ip=3,auch_lokal=1`; Namen in `Grenzen::mit`). Tests:
+`tests/haertung.rs`; mit `FUNKLOCH_FREIGABE_EXE=<älteres Programm>` laufen sie gegen
+einen anderen Stand (15 von 20 scheitern am Stand vor 0.1.6; die übrigen prüfen, dass Erlaubtes weiter geht).
+
+Was sich für normale Nutzung ändert: Eine Verbindung, über die 60 s lang nichts
+abfließt (Download angehalten, Gerät im Ruhezustand), wird getrennt; der Browser setzt
+mit Range fort oder die Seite muss neu geladen werden. Ungenutzte Verbindungen enden
+nach 30 s (Browser bauen dann eine neue auf). Uploads über die Freigabe gehen jetzt
+bis 256 MB statt 16 MiB. Anfragen mit mehrdeutigem Rahmen oder Nicht-ASCII in
+Kopfzeilen werden mit 400 abgelehnt (Browser senden so etwas nicht).
+
 Grenzen (ehrlich):
 
 - **Unverschlüsseltes HTTP.** Wer im selben WLAN mitliest, sieht Inhalte, den
@@ -191,25 +285,33 @@ Grenzen (ehrlich):
   alle Module sichtbar.
 - Die Bremse für Fehlversuche gilt je Quelladresse; ein Angreifer mit vielen
   Adressen im Netz kommt schneller voran. Ein guter Code ist länger als 6 Zeichen.
-- Ein Modul, das mitten in einer Antwort mit bekannter Länge abbricht: Der Browser
-  merkt das erst an seinem eigenen Zeitlimit (`tiny_http` lässt sich die
-  Verbindung nicht aus der Hand nehmen).
-- Langsame Clients (Handy im Ruhezustand) halten einen Thread, bis TCP aufgibt. Das
-  lässt sich ausnutzen (Sicherheitsprüfung zum Brett, noch offen): Ein Gerät, das große
-  Antworten anfordert und nicht liest, belegt Plätze, bis alle 256 voll sind (dann 503
-  für alle); auch die Verbindung zum Modul bleibt so lange offen. Es fehlt ein Zeitlimit
-  für stockende Empfänger und eine Grenze je Gerät.
-- Jede weitergereichte Anfrage wird erst ganz gelesen (bis 16 MiB). 256 gleichzeitige
-  große Anfragen brauchen also bis zu 4 GiB Arbeitsspeicher (gemessen: 12 hängende
-  Anfragen ≈ 200 MB). Bei schreibenden Modulen braucht es dafür den Zugangscode, bei
-  nur lesenden Modulen ohne Code nicht.
-- Offene Verbindungen (ab 0.1.5 entschärft): tiny_http beendet seine Annahme-Schleife
-  beim ersten Fehler endgültig. Unter macOS (256 offene Dateien je Programm, zwei je
-  Verbindung) reichten dafür rund 127 offene Verbindungen eines beliebigen Geräts, auch
-  ohne Zugangscode; das Programm lief dann weiter, ohne erreichbar zu sein. Jetzt hebt
-  es die Grenze beim Start auf 2048 an und beendet sich mit Meldung und Status 1, wenn
-  trotzdem nichts mehr angenommen wird. Rechnerisch legen rund 1000 offene Verbindungen die
-  Freigabe also weiterhin lahm (sie endet dann sichtbar); eine Grenze je Gerät fehlt.
+- Ein Modul, das mitten in einer Antwort abbricht: Die Freigabe schließt die
+  Verbindung zum Browser sofort; der erkennt die zu kurze Antwort (bis 0.1.5 merkte er
+  es erst an seinem eigenen Zeitlimit).
+- **Überlastung durch Geräte im Netz** (bis 0.1.5 offen, siehe „Schutz vor
+  Überlastung“). Was bleibt:
+  - Die Grenzen gelten je Quelladresse. Ein Gerät, das sich viele Adressen gibt (im
+    selben Netz mit Verwaltungsrechten möglich, bei IPv6 besonders leicht), kann die
+    Gesamtgrenzen ausschöpfen; andere Geräte bekommen dann 503. Der eigene Rechner
+    behält seine Reserve. Dagegen hilft nur, das Gerät aus dem Netz zu nehmen.
+  - Leerlauf-Limits lassen sich unterlaufen: Wer alle paar Sekunden ein Byte liest
+    oder schickt, hält seinen Platz – aber nur seine eigenen (32 Anfragen, 64
+    Verbindungen je Adresse). Ein Mindesttempo gibt es nicht, damit schwache
+    Verbindungen nicht abreißen.
+  - Schweigt das Modul (Ereignisstrom ohne Ereignisse, bis 30 min), merkt die Freigabe
+    nicht, dass der Browser längst weg ist; der Platz bleibt so lange belegt.
+  - Arbeitsspeicher: höchstens 256 KiB je Anfrage mit Körper (vorher 16 MiB), dazu ein
+    Thread je Verbindung. Rechnerisch 256 × 256 KiB = 64 MiB statt 4 GiB; je Adresse
+    32 × 256 KiB = 8 MiB.
+  - Antwortet ein Modul auf einen durchgereichten Körper früh und liest nicht weiter
+    (z. B. Datei zu groß), reicht die Freigabe die Antwort trotzdem weiter und
+    schließt dann; ob der Browser sie anzeigt, obwohl er noch sendet, hängt vom
+    Browser ab (mit einem Skript-Client geprüft, nicht mit Browsern).
+  - Die KI lehnt ändernde Anfragen mit `Origin` über die Freigabe ab (sie vergleicht
+    `Origin` mit ihrem eigenen `Host` statt mit `X-Forwarded-Host`); das war schon
+    vorher so und liegt am KI-Modul.
+  - Abgewiesene Verbindungen (429/503 bei der Annahme) bekommen ihre kurze Antwort
+    über eine kleine Warteschlange (8); bei einer Flut werden weitere nur geschlossen.
 - macOS: Die Anwendungs-Firewall fragt beim ersten Start, ob eingehende
   Verbindungen erlaubt sind; ohne Zustimmung erreicht kein anderes Gerät die
   Freigabe (Loopback geht weiter). Bei einem signierten Release fragt sie einmal.

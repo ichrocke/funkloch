@@ -13,7 +13,7 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
-- Suche über alles, Vorarbeit (Pakete 3 und 4 aus `docs/suche.md`): Die vorhandene `GET /api/search` von Wiki, Karte und Notizen folgt jetzt dem einheitlichen Antwortformat Version 1 – neu ist das optionale Feld `art` (Wiki `artikel`; Karte `ort`, `strasse`, `adresse`, `eigener-ort`; Notizen `notiz`), `/health` meldet `"suche": 1`, Titel sind auf 200 und Auszüge auf 300 Zeichen gekürzt, `q` auf 200 Zeichen. Bestehende Felder bleiben, die KI, die Freigabe und die Oberflächen arbeiten unverändert weiter.
+- Suche über alles, Vorarbeit (Pakete 3 und 4 aus `docs/suche.md`): Die vorhandene `GET /api/search` von Wiki, Karte und Notizen folgt jetzt dem einheitlichen Antwortformat Version 1 – neu ist das optionale Feld `art` (Wiki `artikel`; Karte `ort`, `strasse`, `eigener-ort`; Notizen `notiz`), `/health` meldet `"suche": 1`, Titel sind auf 200 und Auszüge auf 300 Zeichen gekürzt, `q` auf 200 Zeichen. Bestehende Felder bleiben, die KI, die Freigabe und die Oberflächen arbeiten unverändert weiter.
 - Funkloch Wiki 0.3.3, Funkloch Karte 0.2.5: Suchformat 1 (siehe oben).
 - Funkloch Notizen 0.1.5: Suchformat 1; die öffentliche Suche begrenzt `limit` auf höchstens 50 (Standard 20, vorher bis 5000). Die Oberfläche filtert ihre Liste über die neue interne Route `/api/filter` (gleiche Antwort, bis 5000 Treffer) und merkt von der Grenze nichts.
 - Modul-Manifest: neues optionales Feld `suche = true` in `module.toml` (Standard `false`, alte Manifeste bleiben gültig; Kern `funkloch_core::manifest`). Es stammt wie `data_dir` aus `[package.metadata.funkloch]` in `Cargo.toml` (`packaging/modul-info.py … felder`, `make-module.sh`). Gesetzt bei Wiki, Karte, Notizen.

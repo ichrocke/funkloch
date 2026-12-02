@@ -306,7 +306,7 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
 - Pflicht-Endpunkt `GET /health` → `200 {"status":"ok","version":"0.1.0"}`.
 - Optional (für die übergreifende Suche, Entwurf `docs/suche.md`): `GET /api/search?q=…[&limit=n]`
   → einheitliches JSON (Format 1) `[{ "title": "…", "snippet": "…", "url": "…", "art": "…" }]`;
-  `art` ist optional (z. B. `artikel`, `ort`, `strasse`, `adresse`, `eigener-ort`, `notiz`),
+  `art` ist optional (z. B. `artikel`, `ort`, `strasse`, `eigener-ort`, `notiz`),
   `limit` 1 bis 50 (Standard 20), `q` höchstens 200 Zeichen. Wer es anbietet, meldet in `/health`
   `"suche": 1` und setzt `suche = true` in `module.toml` (wird aus
   `[package.metadata.funkloch] suche = true` in `Cargo.toml` erzeugt). Wiki, Karte und

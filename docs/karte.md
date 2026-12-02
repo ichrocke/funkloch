@@ -13,16 +13,15 @@ funkloch-karte --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang d
 
 - `--pack` mehrfach; eine `.pmtiles`-Datei oder ein Ordner (alle `.pmtiles` darin,
   ohne Unterordner). Kaputte oder unvollständige Dateien werden mit Meldung auf
-  stderr übersprungen, das Modul startet trotzdem. Dateien mit der Endung `.adressen`
-  (auch in einem Ordner) sind keine Karten, sondern Adresspakete für die Suche mit
-  Hausnummer (siehe „Hausnummern“); `module.toml`: `accepts_packs = ["pmtiles",
-  "adressen"]` (aus `packaging/module.list`).
+  stderr übersprungen, das Modul startet trotzdem; das gilt auch für jede Datei eines
+  anderen Pakettyps (z. B. eine verirrte `.adressen`-Datei, die es nicht mehr gibt).
+  `module.toml`: `accepts_packs = ["pmtiles"]` (aus `packaging/module.list`).
 - Auf stdout steht genau eine Zeile: `{"event":"ready","url":"http://127.0.0.1:<port>/"}`.
   Alle anderen Meldungen gehen nach stderr.
 - `GET /health` → `{"status":"ok","version":"…"}`.
 - `GET /api/search?q=…[&limit=n]` → Orts- und Straßensuche im einheitlichen Format
-  `[{"title","snippet","url","art"}]` (Suchformat 1, `docs/suche.md`; `art` = `ort`, `strasse`,
-  `adresse` oder `eigener-ort`; `/health` meldet `"suche": 1`; siehe „Ortssuche“ und „Straßensuche“ unten).
+  `[{"title","snippet","url","art"}]` (Suchformat 1, `docs/suche.md`; `art` = `ort`, `strasse`
+  oder `eigener-ort`; `/health` meldet `"suche": 1`; siehe „Ortssuche“ und „Straßensuche“ unten).
 - `--daten <ordner>` (optional, vom Launcher bei `data_dir = true`): Zwischenspeicher
   des Orts- und Straßenverzeichnisses (`<daten>/orte/`). Ohne die Option wird das
   Ortsverzeichnis bei jedem Start im Arbeitsspeicher neu aufgebaut, das
@@ -351,204 +350,20 @@ Aufbau-Speicher behält); Deutschland wird ausgelassen.
   eine Weile (gemessen: Deutschland 99–142 MB statt ~50 MB bis zum nächsten Start bzw. bis
   das System ihn zurückholt); aus dem Zwischenspeicher gestartet tritt das nicht auf.
 
-### Hausnummern (seit 0.2.3: Format, Bauwerkzeug, Leser und Suche)
+### Hausnummern (nicht vorhanden)
 
-Die Kartenpakete enthalten Hausnummern nur als `addr_housenumber` an Gebäuden (Schicht
-`buildings`) – ohne Straßennamen und ohne Adresspunkte ohne Gebäude. Deshalb gibt es ein
-**eigenes Adresspaket je Gebiet** (`<gebiet>.adressen`), gebaut aus einem OSM-Auszug
-(`.osm.pbf`, Geofabrik) mit `tools/funkloch-adressen`. Lizenz der Daten: ODbL,
-„© OpenStreetMap-Mitwirkende“ (steht im Kopf jeder Datei).
+Die Karte sucht **keine Hausnummern**. Ein Adresspaket je Gebiet (Format `FUNKLOCH-ADRESSEN-1`,
+Leser, Suche, Bauwerkzeug `tools/funkloch-adressen`) wurde in 0.2.3 gebaut und in 0.2.6 auf
+Entscheidung des Projektinhabers wieder entfernt; es wird keine Adresspakete geben (die
+Geschichte steht in Git und im Änderungsprotokoll). Die Kartenpakete selbst zeigen Hausnummern
+nur als Beschriftung an Gebäuden, soweit der Kartenstil sie enthält.
 
-**Zuordnung zur Straßensuche:** Das Adresspaket verweist nicht auf Nummern des
-Straßenindex (der wird je Kartenpaket neu gebaut und hat keine stabilen Schlüssel). Die
-Suche ordnet über den vereinheitlichten Straßennamen (`strassen::canon(name, false)`,
-dieselbe Funktion wie die Straßensuche) und die Lage zu: Gruppen mit gleichem
-vereinheitlichtem Namen, deren Ausdehnung die um ~100 m erweiterte Ausdehnung der
-gefundenen Straße schneidet; danach jede Adresse einzeln gegen denselben Bereich.
-
-#### Was gesammelt wird (`tools/funkloch-adressen`, Messung an Bremen und Regierungsbezirk Detmold)
-
-- Punkte und Wege mit `addr:housenumber`; Straße aus `addr:street`, sonst `addr:place`,
-  sonst aus einer `associatedStreet`-Relation (deren `name`); ohne all das verworfen
-  (gezählt). PLZ (`addr:postcode`) und Ort (`addr:city`) sind keine Pflichtfelder (in
-  Bremen fehlt die PLZ bei 15 %).
-- Position: Punkt selbst; bei Wegen (Gebäuden) der Mittelwert von höchstens 8 gleichmäßig
-  verteilten Knoten des Umrisses (spart beim Bau Arbeitsspeicher, liegt im Gebäude).
-  Relationen mit Hausnummer (Multipolygon-Gebäude, ~0,1 %) werden noch verworfen und
-  gezählt; `addr:interpolation`-Linien ebenso.
-- Dubletten (3–5 %, meist Adresspunkt + Gebäude): gleiche Straße, PLZ und Hausnummer
-  (klein, ohne Leerzeichen) und weniger als 300 m voneinander entfernt → nur einer bleibt,
-  Punkt vor Weg vor Relation.
-
-#### Dateiformat `FUNKLOCH-ADRESSEN-1` (`src/adressen.rs`)
-
-Alle Zahlen als Varint (LEB128), vorzeichenbehaftete als ZigZag; Koordinaten in 1e-5°
-(~1 m). Aufbau:
-
-| Teil | Inhalt | liegt |
-|---|---|---|
-| Kennung | `FUNKLOCH-ADRESSEN-1\n` (20 Byte) | – |
-| Kopf | 16 × u64 (little-endian): Offset und Länge von Kopftext, Orten, Verzeichnisblöcken, Blockindex, Adressdaten; Zahl der Adressen, Gruppen, Blöcke, Orte; CRC-32; Dateilänge | RAM |
-| Kopftext | UTF-8, Zeilen `schluessel=wert`: `gebiet`, `stand` (Zeitstempel des OSM-Auszugs), `quelle`, `lizenz`, `werkzeug` | RAM |
-| Orte | sortierte Liste der Ortsnamen (`addr:city`), frontkodiert | RAM |
-| Blockindex | je Verzeichnisblock: erster vereinheitlichter Name, Länge des Blocks | RAM |
-| Verzeichnisblöcke | je Block bis 32 Gruppen, sortiert nach (vereinheitlichter Name, Name, PLZ, Ort); Blockkopf: Zahl der Gruppen, Anfang ihrer Adressdaten; je Gruppe: Straßenname wie in OSM (frontkodiert gegen die vorige Gruppe; den vereinheitlichten Namen berechnet der Leser), PLZ als Text, Ortsnummer, Ausdehnung (West/Süd absolut, Breite/Höhe), Zahl der Adressen, Länge der Adressdaten | Platte |
-| Adressdaten | je Gruppe hintereinander, nach Hausnummer sortiert: Hausnummer, Position als Differenz zur vorigen (erste zur Südwestecke der Gruppe) | Platte |
-
-- **Gruppe** = (Straßenname, PLZ); ohne PLZ zusätzlich nach Ort getrennt. Der Ort einer
-  Gruppe ist der häufigste `addr:city`-Wert ihrer Adressen.
-- **Hausnummer**, Kennung in den unteren 2 Bit: `0` Zahl (Differenz zur vorigen Zahl der
-  Gruppe), `1` Zahl + Zusatz aus 1–3 Buchstaben (`12a`, `69A`, „12 a“ → `12a`; Differenz
-  wie bei `0`, dann der Zusatz), `2` Rohtext (Bereiche `61 - 63`, Listen `1;3`, `58/59`,
-  `50a-c`, `Anleger 1`, …, Länge und Text, unverändert). Zahlen bis 999 999.
-- **Prüfsumme** CRC-32 über alles hinter dem Kopf und den Kopf ohne das Prüfsummenfeld
-  (wie beim Straßenindex); beim Öffnen einmal ganz gelesen.
-- **Robustheit:** falsche Kennung, falsche Dateilänge, Abschnitte außerhalb der Datei,
-  falsche Prüfsumme → Fehler beim Öffnen. Alle Längen und Anzahlen werden vor dem Anlegen
-  von Speicher gegen die Größe ihres Abschnitts geprüft (höchstens 64 MB je Lesezugriff),
-  Fehler beim Dekodieren sind Fehler, nie ein Absturz.
-- **Arbeitsspeicher des Lesers:** Kopf, Orte und Blockindex – Größenordnung 1 Byte je
-  Gruppe für den Index (erster Name je 32 Gruppen, ~20 Byte) plus die Ortsliste:
-  Deutschland mit geschätzt 1–2 Mio. Gruppen ≈ 1–2 MB. Eine Abfrage liest nur die Blöcke
-  zum Namen und die Adressdaten der passenden Gruppen (`read_at`/`seek_read`, kein mmap).
-
-#### Leser (`funkloch_karte::adressen`)
-
-- `Adressen::oeffnen(pfad)` / `aus_bytes(vec)`; `kopf()`, `anzahl()`, `gruppen_anzahl()`.
-- `gruppen(name, bereich)`: Gruppen zum Straßennamen (vereinheitlicht wie die
-  Straßensuche), optional nur die, deren Ausdehnung `bereich` [West, Süd, Ost, Nord]
-  schneidet; `erweitert(ausdehnung, 100.0)` erweitert die Ausdehnung einer Straße um 100 m.
-- `adressen(&gruppe)`: alle Adressen einer Gruppe.
-- `suchen(&gruppen, "12", bereich)`: Rangfolge `Genau` („12“) vor `GleicheZahl` („12a“) vor
-  `Enthalten` (Bereich „10-14“, Liste „11;12“, „58/59“, „50a-c“, „Anleger 1“); gibt es
-  davon nichts, je Gruppe die nächstliegende Nummer als `Naechste(abstand)` (gleiche
-  Straßenseite – gerade/ungerade – bevorzugt). Eine Abfrage für „12“ mit Zusatz („12 a“)
-  findet „12a“ genau und „12“ als `GleicheZahl`.
-- Angebunden in `src/hausnummern.rs` (siehe „Suche mit Hausnummer“).
-
-#### Suche mit Hausnummer (`src/hausnummern.rs`)
-
-**Adresspaket finden:** Der Launcher übergibt jede Datei eines installierten Pakets,
-deren Endung das Modul annimmt, als `--pack`. `hausnummern::trennen` nimmt die
-`.adressen`-Dateien heraus; ein eigener Thread öffnet sie nacheinander (Prüfsumme
-über die ganze Datei, Regierungsbezirk Detmold 10–16 ms). Mehrere Adresspakete
-(Gebiete) gleichzeitig gehen; eine unbrauchbare Datei wird mit Grund auf stderr
-gemeldet („Adresspaket „x“ übersprungen, Hausnummernsuche dafür nicht möglich: …“),
-alles andere läuft weiter. Bis das Öffnen fertig ist, sucht die Suche ohne Hausnummern.
-
-**Eingabe zerlegen** (`zerlegen`): „Straße Nr“ oder „Straße Nr, [PLZ] Ort“. Die
-Hausnummer ist das letzte Stück vor dem Komma bzw. am Ende und beginnt mit einer Ziffer
-(höchstens sechs Ziffern, kein Punkt am Ende): „Musterstraße 12“, „Musterstr. 12a“,
-„Musterstraße 12 a, Bielefeld“ (→ „12a“), „Am Markt 3-5“, „Am Markt 3 - 5“, „12/1“; ein
-„Nr.“ davor fällt weg; eine vier- oder fünfstellige Zahl am Anfang des Ortsteils gilt
-als PLZ („…, 33602 Bielefeld“). Keine Deutung bei „12 Musterstraße“ (Zahl vorn),
-„Straße des 17. Juni“ (Zahl mitten im Namen, „17.“ ist eine Ordnungszahl), nur einer
-Zahl oder einem Straßenteil mit weniger als zwei Buchstaben („B 61“).
-
-**Suchen** (`suchen`): Die bisherige Suche mit der ganzen Eingabe läuft immer. Gibt es
-eine Deutung und ein Adresspaket, fragt die Hausnummernsuche zusätzlich die
-Straßensuche nach dem Straßenteil (mit Ort, falls angegeben; 8 Straßen). Passen
-Straßen mit ganzem Namen, zählen nur diese, sonst angefangene Namen am Wortanfang
-(„detmolder 12“), nie spätere Wörter („Weg“ in „Van-Randenborgh-Weg“). Je Straßenstück:
-Ausdehnung um 100 m erweitert, Gruppen gleichen vereinheitlichten Namens darin (mit
-PLZ nur passende oder solche ohne PLZ), `suchen(gruppen, nummer, bereich)`. So landet
-„Hauptstraße 12“ in Bielefeld und in Herford je bei der Straße ihres Ortes.
-
-- Güte: `Genau` („12“) vor `GleicheZahl` („12a“ für 12, „12“ für 12a) vor `Enthalten`
-  („10-14“, „11;12“), höchstens 4 je Straßenstück; dieselbe Nummer unter 30 m
-  Abstand (zwei Stücke oder zwei Pakete) nur einmal.
-- **Ausweichtreffer** (`Naechste`): nur bei ganzem Straßennamen und nur, wenn es an
-  derselben Straße (Name + Ort) keinen besseren Treffer gibt; dann der nächstliegende
-  über alle Stücke (Abstand, gleiche Straßenseite, kleinere Nummer). In der Liste:
-  „Jahnplatz 11“ / „Nr. 99 nicht gefunden – nächste: 11, 33602 Bielefeld“.
-- Straßen mit ganzem Namen ohne jede Adresse in der Nähe erscheinen als Straße
-  (wie ohne Hausnummer, nur dass die Nummer die Straße nicht mehr versteckt).
-- Ohne Adresspaket ändert sich nichts (Test gegen die alte Zusammenstellung).
-
-**Reihenfolge** (`zusammenstellen`, `limit` gilt für alles): Ohne Adresstreffer wie
-bisher (Orte, dann Straßen, bis zu 5 Plätze für Straßen). Mit Adressen an Straßen mit
-ganzem Namen: zuerst Straßen, deren Name der ganzen Eingabe entspricht („Weg 4“ als
-echter Straßenname), dann diese Adressen, dann Orte; Adressen an angefangenen Namen
-stehen nach den Orten vor den Straßen; ganz hinten Ausweichtreffer und Straßen ohne
-Adressen (nicht doppelt).
-
-**Schnittstelle:** `/api/orte` liefert Adressen als
-`{"art":"adresse","name":"Detmolder Straße 12","zusatz":"Adresse in 33604 Bielefeld",
-"kurz":"in 33604 Bielefeld","lon","lat","zoom":17,"zmax","url","strasse","nummer",
-"gesucht","guete":"genau"|"gleiche-zahl"|"enthalten"|"naechste"}` (Ausweichtreffer
-ohne `kurz`; ohne PLZ/Ort im Adresspaket der Ort der Straße). `zoom`: 17, höchstens
-zwei Stufen über der höchsten Zoomstufe des Pakets (Vektordaten bleiben beim
-Vergrößern scharf, die Oberfläche begrenzt zusätzlich auf ihr Maximum = Paket + 3).
-`/api/search`: `title` „Detmolder Straße 12“, `snippet` wie `zusatz`, `url` mit Hash
-auf das Haus und `?ziel=` für die Markierung. Der `name` ist die **gefundene** Nummer
-(beim Ausweichtreffer also „Jahnplatz 11“).
-
-**Quellenhinweis:** „© OpenStreetMap-Mitwirkende“ in der Karte und der Abschnitt
-„Kartendaten“ der Lizenzseite decken auch die Adressen ab (dieselbe Quelle, ODbL).
-Die Lizenzseite zeigt zusätzlich je geladenem Adresspaket Dateiname, Gebiet,
-Datenstand (aus dem Kopf, z. B. 30.11.2026) und Lizenzangabe.
-
-**Gemessen** (Bielefeld-Kartenpaket + `detmold-regbez.adressen`, Debug-Build,
-`/api/orte`, zweiter Aufruf): mit Hausnummer 0,7–1,9 ms, ohne Hausnummer 0,7–0,9 ms
-(alter Stand 0,6–0,9 ms); Ergebnisse ohne Hausnummer gleich wie vorher.
-
-**Grenzen:**
-- Nur so gut wie OpenStreetMap: fehlende Hausnummern ergeben einen Ausweichtreffer
-  oder nur die Straße; falsch geschriebene `addr:street` passen nicht zur Straße der Karte.
-- Die Straße muss im Straßenverzeichnis stehen (Kartenpaket mit Zoom ≥ 14; „Karte
-  Deutschland“ genügt, Übersichtskarten nicht) – Adressen ohne passende benannte
-  Straße der Karte (z. B. `addr:place`) sind so nicht auffindbar.
-- Ohne Adresspaket gibt es keine Hausnummern (die Kartenpakete selbst haben keine
-  Straßennamen an den Hausnummern).
-- „Weg 4“: Ist „Weg 4“ eine echte Straße, steht sie vorn; zusätzlich können Adressen
-  „Weg… 4“ an Straßen erscheinen, die mit „Weg“ anfangen.
-- Hausnummernbereiche in der Eingabe („3-5“) werden als Text verglichen; sonst zählt
-  die erste Zahl (→ „Am Markt 3“ als gleiche Zahl).
-
-#### Bauwerkzeug `tools/funkloch-adressen`
-
-```sh
-cargo run --release -p funkloch-adressen -- bauen bremen-latest.osm.pbf bremen.adressen
-cargo run --release -p funkloch-adressen -- pruefen bremen.adressen [--anzahl 1000]
-cargo run --release -p funkloch-adressen -- pruefen bremen.adressen --suche "Obernstraße" 12
-```
-
-Eigenes Crate, damit die Abhängigkeit `osmpbf` (MIT OR Apache-2.0, reines Rust) nicht in
-das Karten-Modul gelangt; Format und Namensvereinheitlichung nutzt es aus dem
-Bibliotheksteil von `funkloch-karte`. Zwei Durchgänge über die PBF-Datei (parallel je
-Block), Bericht auf stderr (gelesen, verworfen und warum, Dubletten), gleiche Eingabe
-ergibt eine byte-gleiche Datei. Der Datenstand kommt aus dem PBF-Kopf
-(`osmosis_replication_timestamp`).
-
-#### Messwerte (MacBook, Apple Silicon, Release, Geofabrik-Auszüge vom 30.11.2026)
-
-| | Bremen | Reg.-Bez. Detmold |
-|---|---|---|
-| PBF | 21 MB | 137 MB |
-| Adressen geschrieben (Dubletten verworfen) | 147 174 (4 574) | 583 747 (19 094) |
-| verworfen: Relationen / ohne Straße | 165 / 148 | 350 / 142 |
-| Gruppen / Straßennamen | 6 270 / 4 498 | 34 082 / 19 324 |
-| Datei | 724 KB = 4,9 Byte je Adresse | 3,07 MB = 5,3 Byte je Adresse |
-| davon Adressdaten / Verzeichnis | 3,7 B je Adresse / 28 B je Gruppe | 3,7 B je Adresse / 26 B je Gruppe |
-| Bauzeit / Arbeitsspeicher (max. RSS) | 0,4 s / 133 MB | 1,0 s / 291 MB |
-| Öffnen mit Prüfsumme | 0,1 ms | 0,4 ms (Seitencache) |
-| Leser im Speicher (Blockindex, Orte) | ~5 KB | ~27 KB |
-| 1000 zufällige Abfragen (Gruppen + Hausnummer) | 14 ms (14 µs je Abfrage) | 19 ms (19 µs je Abfrage) |
-| Prozess `pruefen` gesamt (max. RSS) | 7,5 MB | 7,6 MB |
-
-Hochgerechnet auf Deutschland (~20 Mio. Adressen): Datei ~100–110 MB, Leser ~1–2 MB im
-Speicher, Öffnen mit Prüfsumme einmal ~0,1 s im Seitencache. Der Bau braucht grob
-200–250 Byte je Adresse (Detmold), für Deutschland also ~5 GB – auf einem Rechner mit
-wenig Speicher besser je Bundesland bauen.
-
-#### Grenzen
-
-- Gruppen ohne PLZ und ohne Ort können weit verstreut liegen (Detmold: „Detmolder
-  Straße“ ohne PLZ, 12 Adressen über 50 km). Die Suche prüft deshalb jede Adresse
-  einzeln gegen den Bereich um die gefundene Straße.
-- Relationen mit Hausnummer (Multipolygon-Gebäude) fehlen noch (Bremen 165, Detmold 350).
-- Die Zuordnung hängt an `canon(name, false)`: ändert sich die Vereinheitlichung der
-  Straßensuche, müssen die Adresspakete neu gebaut werden (Blockindex und Sortierung).
+**Straße mit Nummer in der Eingabe** („Niederwall 23“, „Niederwall Nr. 12a“,
+„Niederwall 23, 33602 Bielefeld“): Findet die ganze Eingabe keine Straße, sucht die Suche die
+Straße ohne die angehängte Nummer (`ohne_hausnummer` in `src/server.rs`: Teil vor dem ersten
+Komma, letztes Wort beginnt mit einer Ziffer, ein „Nr.“ davor fällt weg). Ein echter
+Straßenname mit Zahl („Weg 4“, „Straße des 17. Juni“) bleibt unberührt, weil zuerst die ganze
+Eingabe gesucht wird. Ein Treffer springt auf die Straße, nicht auf das Haus.
 
 ## Koordinaten (seit 0.2.3, `src/koordinaten.rs`)
 
@@ -823,10 +638,8 @@ Metadaten jedes geladenen Pakets (als Text, HTML entfernt und maskiert).
   der Launcher im Info-Bereich und beim Entfernen auf liegenbleibende Moduldaten hin –
   das sollte zusammen mit dem Launcher entschieden werden. Ältere Launcher ignorieren das
   Feld; das Modul läuft dann ohne `--daten`.)
-- **Straßensuche** (umgesetzt in 0.2.1, siehe oben). Hausnummern seit 0.2.3 (siehe
-  oben); offen: Adresspakete bauen und in die Kartenpakete des Katalogs aufnehmen
-  (als zweite Datei `karte-<gebiet>-<stand>.adressen` im selben Paket), Relationen mit
-  Hausnummer, Gemeindegrenzen für eine genauere Ortszuordnung.
+- **Straßensuche** (umgesetzt in 0.2.1, siehe oben). Hausnummern werden nicht gesucht (siehe
+  „Hausnummern“); offen: Gemeindegrenzen für eine genauere Ortszuordnung.
 - **Höhenlinien/Relief**: bräuchten ein eigenes Höhenpaket (Raster-DEM als
   PMTiles, z. B. aus Copernicus GLO-30, Lizenz prüfen) und `raster-dem`/`hillshade`
   im Stil; Höhenlinien per `maplibre-contour` (BSD-3) wären möglich, kosten aber Größe.

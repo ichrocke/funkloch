@@ -130,6 +130,10 @@ jobs:
               ;;
             windows-x86_64)
               ../sherpa-holen.sh windows-x86_64 "$A/sherpa" "$D"
+              # Git-Bash hat ein eigenes /usr/bin/link – den MSVC-Linker ausdrücklich nennen
+              CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(dirname "$(command -v cl)")/link.exe"
+              export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER
+              echo "Linker: $CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER"
               # Bibliotheken mit statischer CRT (/MT)
               SHERPA_ONNX_LIB_DIR="$A/sherpa/lib" CARGO_TARGET_DIR="$st" RUSTFLAGS="-C target-feature=+crt-static" \
                 cargo build --release --locked

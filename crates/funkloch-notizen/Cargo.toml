@@ -2,7 +2,7 @@
 name = "funkloch-notizen"
 description = "Funkloch Notizen: einfache Markdown-Notizen, lokal gespeichert, im Browser bedient"
 # Module haben eigene Versionsstände (nicht version.workspace).
-version = "0.1.3"
+version = "0.1.4"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true

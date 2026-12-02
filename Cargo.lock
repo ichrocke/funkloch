@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-notizen"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ctrlc",
  "funkloch-core",
@@ -1556,7 +1556,7 @@ dependencies = [
 
 [[package]]
 name = "funkloch-vorsorge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ctrlc",
  "funkloch-core",

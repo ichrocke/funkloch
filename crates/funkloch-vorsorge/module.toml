@@ -4,7 +4,7 @@
 # Vorlage und wird in den Tests gegen funkloch_core::manifest, die Crate-Version
 # und die Metadaten geprüft.
 id = "funkloch-vorsorge"
-version = "0.1.0"
+version = "0.1.1"
 executable = "funkloch-vorsorge"
 accepts_packs = []
 needs_packs = false

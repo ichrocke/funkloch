@@ -289,6 +289,8 @@ Whisper-Modelle: MIT (OpenAI).
 - **eSpeak NG:** aus Quellen per CMake (gepinnter Tag), Daten werden beim Bau erzeugt.
 - Selbsttest im Paketierskript: `whisper-server --help`, ein Satz TTS (Deutsch) → WAV > 0.
 
+Umgesetzt in Arbeitspaket 1, siehe Abschnitt **„Bau“** unten.
+
 ## 6. Risiken
 
 - Arabisch-TTS ohne Vokalzeichen schlecht; Türkisch-TTS ohne saubere Stimme.
@@ -315,6 +317,89 @@ Whisper-Modelle: MIT (OpenAI).
 6. **Oberfläche:** Diktieren (Mikrofon nur sicherer Kontext, sonst Datei + Browser-Umwandlung)
    und Vorlesen; Handytest über die Freigabe.
 7. **Anbindung:** Launcher reicht `--sprache-url` weiter; Übersetzer „Vorlesen“/„Diktieren“.
+
+## Bau (Arbeitspaket 1)
+
+Skripte in `packaging/sprache/`, CI in `.github/workflows/sprache-bau.yml` (läuft nur auf
+dem Zweig `sprache-bau` und per `workflow_dispatch`; `ci.yml`/`release.yml` unverändert).
+Alle Pins stehen in `pins.sh`.
+
+| Teil | Quelle (fest) | Bauweise | Ergebnis |
+|---|---|---|---|
+| `whisper-server` | whisper.cpp `v1.9.6` = `96ec4d98…` (git, Commit geprüft) | CMake aus Quellen, `GGML_NATIVE=OFF`, ohne OpenMP/curl/ffmpeg/SDL | Linux/Windows: Programm + `libwhisper`/`libggml*` + CPU-Varianten (`GGML_BACKEND_DL` + `GGML_CPU_ALL_VARIANTS`, ggml wählt zur Laufzeit), RPATH `$ORIGIN`; Windows CRT statisch (`/MT`). macOS: ein statisches Programm, arm64 mit Metal (eingebettet) + Accelerate, x86_64 ohne Metal mit AVX2/FMA/F16C; `lipo` → universal |
+| eSpeak NG | `espeak-ng/espeak-ng` master `ee9fa7cc…` (Version 1.53.0; letzter Tag 1.52.0 ist von 2024) | CMake ohne mbrola/sonic/pcaudio/speechPlayer/async, statisch gegen libespeak-ng | `espeak/`: `espeak-ng[.exe]`, `espeak-ng-data/` nur mit `de en fr es it pl ru ar uk tr cmn`, `COPYING`, `QUELLE.txt` (URL, Commit, Optionen, Hinweis auf Quellarchiv). Daten sind auf allen Plattformen bytegleich (SHA-256 in der CI ausgegeben, verglichen); macOS x86_64 baut nur das Programm |
+| sherpa-onnx | offizielle `sherpa-onnx-v2.0.3-<plattform>-static-lib.tar.bz2` (Windows: `win-x64-static-MT-Release-lib`), SHA-256 in `pins.sh` | nur holen + prüfen (`sherpa-holen.sh`) | `lib/` zum statischen Linken über `SHERPA_ONNX_LIB_DIR` |
+
+**Wie der Crate `sherpa-onnx-sys` 2.0.3 baut** (build.rs gelesen): ohne Umgebungsvariable
+lädt er per `ureq` genau diese Archive von `github.com/k2-fsa/sherpa-onnx/releases/download/
+v2.0.3/` – **ohne Prüfsumme** – und entpackt sie in `target/sherpa-onnx-prebuilt/`. Mit
+`SHERPA_ONNX_LIB_DIR=<ordner>` lädt er nichts und linkt statisch
+`sherpa-onnx-c-api, sherpa-onnx-core, kaldi-*, sherpa-onnx-fst*, kissfft-float, onnxruntime,
+ssentencepiece_core, utf8proc` (+ `stdc++`/`c++`). Deshalb: Archiv selbst holen (SHA-256
+gepinnt), `SHERPA_ONNX_LIB_DIR` setzen, `cargo build --locked` (Crate-Prüfsumme
+`10f04396…` steht in `Cargo.lock` und wird gegen `pins.sh` geprüft); die CI bricht ab, falls
+doch ein `sherpa-onnx-prebuilt`-Ordner entsteht. ONNX Runtime 1.28.2 steckt als
+`libonnxruntime.a` in diesen Archiven (gebaut von csukuangfj/onnxruntime-libs, nicht von
+Microsoft); ein eigener onnxruntime-Bau ist nicht vorgesehen. **Windows:** die Bibliotheken
+sind mit `/MT` gebaut, das Modul braucht `RUSTFLAGS="-C target-feature=+crt-static"` (wie
+`funkloch-wiki` unter Windows).
+
+**Patches** (`patches/`, nur whisper.cpp): `01` schaltet im `whisper-server` den Endpunkt
+`/load` ab (Modellpfad käme vom Aufrufer, eine unbrauchbare Datei beendet den Server) und
+`--convert` (ruft ffmpeg über `system()`); `02` baut die armv9.2-/SME-Varianten nur, wenn der
+Compiler sie kennt (GCC 11 auf Ubuntu 22.04 nicht). Netzfunktionen: whisper.cpp hat
+`WHISPER_CURL` (aus, Standard aus); der Server lädt sonst nichts aus dem Netz.
+
+**Selbsttest** (`selbsttest.sh`, je Plattform in der CI, macOS zusätzlich x86_64 unter Rosetta):
+eSpeak gibt für „Guten Morgen“ `ɡˈuːtən mˈɔɾɡən` aus und liest UTF-8 über stdin
+(„Schöne Grüße“); `whisper-server` startet auf 127.0.0.1 mit `ggml-tiny-q5_1.bin` (SHA-256
+gepinnt) und erkennt `testdaten/probe-de.wav` (3,1 s, selbst erzeugt mit der CC0-Stimme
+Thorsten, `testdaten/HERKUNFT.txt`); `/load` antwortet nicht mit 200; ein Rust-Testprogramm
+(`selbsttest/`, eigener Workspace, **nicht** im Funkloch-Workspace) linkt sherpa-onnx statisch
+und spricht mit der Piper-Stimme Thorsten (rhasspy/piper-voices, Revision gepinnt,
+Minimal-Umwandlung `selbsttest/stimme.py` ohne `onnx`-Paket) aus eSpeak-Phonemen einen Satz;
+die WAV wird wieder an `whisper-server` geschickt (Rundlauf).
+
+**Lizenzen:** `lizenzen-sammeln.sh` erzeugt `LIZENZEN.txt` (im Repository als Stand, die CI
+vergleicht) aus den Quellarchiven genau der Versionen, die sherpa-onnx 2.0.3 benutzt
+(SHA-256 gepinnt): whisper.cpp/ggml, llamafile-sgemm, cpp-httplib, nlohmann/json, miniaudio,
+stb_vorbis (alle MIT bzw. gemeinfrei/MIT-0) für `whisper-server`; sherpa-onnx, kaldi-native-
+fbank, kaldi-native-io, kaldi-decoder, kaldi-hmm-gmm, kaldifst, OpenFst, simple-sentencepiece
+(Apache-2.0), kissfft (BSD-3-Clause), utf8proc (MIT/Unicode), hclust-cpp (BSD-2-Clause),
+nlohmann/json (MIT), Eigen (MPL-2.0, nur Header), ONNX Runtime (MIT) für das Modul. Dazu
+`LIZENZEN-onnxruntime-Drittteile.txt` (ThirdPartyNotices aus dem PyPI-Paket onnxruntime
+1.28.0, SHA-256 gepinnt – das Microsoft-Repository war beim Bau nicht erreichbar, 404).
+**eSpeak NG ist getrennt ausgewiesen** (GPL-3.0-or-later, `espeak/COPYING`, `QUELLE.txt`);
+`espeak-quellarchiv.sh` erzeugt `espeak-ng-<commit>.tar.gz` aus dem gepinnten Commit (gehört
+als Datei zu jeder Veröffentlichung mit dem Sprach-Modul). Beides lädt die CI (Linux x86_64)
+als Artefakt `sprache-lizenzen-und-espeak-quelle` hoch.
+
+**Ergebnisse** (CI-Lauf, Größen ausgepackt):
+
+Grün auf allen vier Plattformen in Lauf #5 (`sprache-bau`, 2026-12-02). Größen: `du` des
+Ordners (Blockgröße je System verschieden); Testprogramm = Rust-Programm mit statisch
+gelinktem sherpa-onnx + onnxruntime, also ungefähr der Anteil, den `funkloch-sprache` dadurch
+wächst.
+
+| Plattform | `whisper/` | `espeak/` (davon Daten) | Testprogramm | Abhängigkeiten |
+|---|---|---|---|---|
+| Linux x86_64 (Ubuntu 22.04) | 18,5 MiB (Server 1,0 MB + Bibl. + 14 CPU-Varianten) | 13,8 MiB (13,3) | 30 MB | glibc ≥ 2.34, libstdc++ (GLIBCXX 3.4.30) |
+| Linux aarch64 (Ubuntu 22.04) | 7,1 MiB (6 CPU-Varianten bis armv8.6) | 13,8 MiB (13,3) | 27 MB | wie oben |
+| macOS universal | 10,9 MiB (ein Programm: arm64 8,1 MB, x86_64 3,3 MB) | 14,1 MiB (13,1) | 39 MB (universal) | nur Systemframeworks; min. macOS 11.0 (arm64) / 10.15 (x86_64) |
+| Windows x86_64 (MSVC) | 14,1 MiB (exe 1,1 MB + 10 CPU-Varianten) | 13,2 MiB (12,5) | 19 MB | nur Windows-Systembibliotheken, keine VC++-Laufzeit |
+
+Selbsttest-Ausgabe (gleich auf allen Plattformen, macOS auch x86_64 unter Rosetta):
+eSpeak `ɡˈuːtən mˈɔɾɡən`, `ʃˈøːnə ɡɾˈyːsə`; Spracheingabe (tiny) „Guten Morgen, der
+Wasserspeicher in Keller reicht für Deitage.“; Vorlesen 45 Phoneme → 2,2–2,3 s Audio in
+0,14–0,35 s, Rundlauf „Guten Morgen, das Wasser in Keller ist sauber.“ ggml wählte zur
+Laufzeit `haswell` (Linux x86_64), `cascadelake` (Windows), `armv8.6_2` (Linux aarch64),
+Metal (macOS arm64). Die eSpeak-Daten sind auf allen Plattformen bytegleich.
+
+Offen/Risiken des Baus: Linux braucht glibc 2.34+ (Ubuntu 22.04, Debian 12; ältere Systeme
+nicht); Intel-Macs ohne AVX2 (vor 2013) werden von `whisper-server` nicht unterstützt;
+ONNX Runtime kommt als fremdgebaute Binärdatei (csukuangfj) – gepinnt, aber nicht
+nachgebaut; Quelltextangebot für eSpeak muss bei jeder Veröffentlichung mitlaufen
+(Quellarchiv in die Release-Dateien, Arbeitspaket Veröffentlichung).
 
 ## Versuchsdateien
 

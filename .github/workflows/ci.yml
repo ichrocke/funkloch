@@ -4,14 +4,22 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Von Hand für einen beliebigen Zweig starten (z. B. `gh workflow run ci.yml --ref <zweig>`),
+  # etwa um Windows-Änderungen vor dem Zusammenführen mehrfach zu prüfen.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Ein neuer Push macht ältere Läufe desselben Zweigs überflüssig (spart macOS-Runner).
+# Ein neuer Push macht ältere Läufe desselben Zweigs überflüssig (spart macOS-Runner);
+# der ältere Lauf erscheint dann als „abgebrochen“, nicht als Fehler. Auf `main` wird nie
+# abgebrochen: Jeder Stand dort soll sein eigenes Ergebnis haben. Alle Matrizen haben
+# `fail-fast: false`, damit ein Windows-Fehler Linux/macOS nicht abbricht und ein Lauf
+# ALLE Befunde zeigt. Von GitHub selbst abgebrochene Jobs („not acquired by Runner“,
+# Kapazität) lassen sich nur mit „Re-run failed jobs“ wiederholen.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always

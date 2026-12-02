@@ -101,6 +101,18 @@ pub const LINK_COLORS: [(&str, &str); 2] = [("#0F5C56", "#5B4A86"), ("#9FD6CE", 
 
 /// Treffer in der Liste (die Suche liefert höchstens so viele je Archiv).
 const RESULTS_PER_PAGE: usize = MAX_SEARCH_RESULTS;
+
+/// Version des einheitlichen Suchformats (`/health` → `"suche"`, docs/suche.md).
+const SUCHE_FORMAT: u32 = 1;
+
+/// Kürzt auf höchstens `max` Zeichen (Suchformat 1: Titel 200, Auszug 300).
+fn kuerzen(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        text.to_string()
+    } else {
+        text.chars().take(max - 1).collect::<String>() + "…"
+    }
+}
 /// Größte Anfrage-Länge, die ausgewertet wird.
 const MAX_QUERY_CHARS: usize = 200;
 /// Titel-Treffer über den Volltext-Treffern.
@@ -330,7 +342,9 @@ impl App {
         }
         match path.as_str() {
             "/" => Reply::html(200, pages::home(self.loc(), &self.base, &self.lib)),
-            "/health" => Reply::json(&serde_json::json!({"status": "ok", "version": VERSION})),
+            "/health" => Reply::json(
+                &serde_json::json!({"status": "ok", "version": VERSION, "suche": SUCHE_FORMAT}),
+            ),
             "/suche" => self.search_page(query),
             "/api/search" => self.api_search(query),
             "/zufall" => self.random(query),
@@ -832,6 +846,8 @@ impl App {
 
     fn api_search(&self, query: &str) -> Reply {
         let q = web::query_param(query, "q").unwrap_or_default();
+        // Suchformat 1 (docs/suche.md): Anfrage höchstens 200 Zeichen.
+        let q: String = q.trim().chars().take(200).collect();
         let q = q.trim();
         let limit = web::query_param(query, "limit")
             .and_then(|l| l.parse::<usize>().ok())
@@ -886,7 +902,13 @@ impl App {
         let list: Vec<serde_json::Value> = list
             .into_iter()
             .map(|(title, snippet, url)| {
-                serde_json::json!({ "title": title, "snippet": snippet, "url": url })
+                // `art` (Format 1): in der Wiki-Suche immer ein Artikel.
+                serde_json::json!({
+                    "title": kuerzen(&title, 200),
+                    "snippet": kuerzen(&snippet, 300),
+                    "url": url,
+                    "art": "artikel",
+                })
             })
             .collect();
         Reply::json(&serde_json::Value::Array(list))

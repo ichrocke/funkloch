@@ -44,6 +44,7 @@ fn health_and_home() {
     let v: serde_json::Value = serde_json::from_slice(&r.body.to_vec()).unwrap();
     assert_eq!(v["status"], "ok");
     assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(v["suche"], 1, "Suchformat 1 (docs/suche.md)");
 
     let r = app.handle(&get("/"));
     assert!(r

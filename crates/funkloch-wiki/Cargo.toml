@@ -1,7 +1,7 @@
 [package]
 name = "funkloch-wiki"
 description = "Funkloch Wiki – liest ZIM-Archive (z. B. Wikipedia) offline und zeigt sie im Browser"
-version = "0.3.2"
+version = "0.3.3"
 edition.workspace = true
 # Das ausgelieferte Programm bindet Xapian (GPL-2.0-or-later) für die
 # Volltextsuche ein und enthält Apache-2.0-Bibliotheken (z. B. ring) → als
@@ -17,6 +17,8 @@ publish.workspace = true
 # Nur erhöhen, wenn das Modul wirklich etwas Neues vom Launcher verlangt.
 [package.metadata.funkloch]
 min_launcher = "0.2.0"
+# Bietet GET /api/search (Suchformat 1, docs/suche.md); landet als suche = true in module.toml.
+suche = true
 # Weitere Ordner, die ins Programm eingehen: Änderungen dort verlangen eine
 # neue Version dieses Moduls (scripts/versionen-pruefen.sh).
 weitere_ordner = ["crates/funkloch-xapian"]

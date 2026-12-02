@@ -80,6 +80,7 @@ fn every_generated_address_has_the_prefix() {
     let v: serde_json::Value =
         serde_json::from_slice(&get("/api/search?q=ber").body.to_vec()).unwrap();
     assert_eq!(v[0]["url"], "/wiki/lesen/testlexikon_de/Berlin");
+    assert_eq!(v[0]["art"], "artikel");
     // /health bleibt unverändert.
     let v: serde_json::Value = serde_json::from_slice(&get("/health").body.to_vec()).unwrap();
     assert_eq!(v["status"], "ok");

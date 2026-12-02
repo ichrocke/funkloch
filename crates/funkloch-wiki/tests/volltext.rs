@@ -285,7 +285,8 @@ fn api_search_returns_exact_title_then_text_hits() {
     assert!(s.contains("Lichtenergie") && !s.contains('<'), "{s}");
     for v in &list {
         let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
-        assert_eq!(keys, ["snippet", "title", "url"]);
+        assert_eq!(keys, ["art", "snippet", "title", "url"]);
+        assert_eq!(v["art"], "artikel");
     }
     // Höchstens limit Treffer, keine doppelten.
     let list = api(&app, "/api/search?limit=7&q=leuchtturm");

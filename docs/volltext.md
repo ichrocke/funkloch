@@ -157,7 +157,8 @@ wiegt weniger). Titel-Treffer stehen deshalb getrennt darüber.
   „Strom“, „Herz“: Notfall-Seiten unter den ersten Vorschlägen; geprüft mit
   `notfall-de-2026-12.zim` neben `wikipedia_de_top_nopic`). Genauer Titel → wie bisher direkt zum Artikel (mit
   `liste=1` nicht). Ohne JavaScript nutzbar.
-- `/api/search?q=&limit=` – weiter `[{"title","snippet","url"}]`: genau passende
+- `/api/search?q=&limit=` – `[{"title","snippet","url","art"}]` (Suchformat 1,
+  `docs/suche.md`; `art` ist immer `artikel`, `/health` meldet `"suche": 1`): genau passende
   Titel, dann Titel aus Archiven **ohne** Suchindex (z. B. Notfall-Paket, eigener
   ZIM-Schreiber), dann Volltext (Snippet = Klartext-Auszug), dann übrige Titel,
   ohne Doppelte. `nur=titel` = nur Titel (Vorschläge beim Tippen, `wiki.js`).

@@ -48,6 +48,7 @@ const GRUPPEN: [(&str, &[Punkt]); 3] = [
             Punkt::Brett,
             Punkt::Vorsorge,
             Punkt::Uebersetzer,
+            Punkt::Sprache,
             Punkt::Weitergeben,
         ],
     ),

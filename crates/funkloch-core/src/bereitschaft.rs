@@ -37,6 +37,12 @@ pub const BRETT_MODULE: &str = "funkloch-brett";
 pub const VORSORGE_MODULE: &str = "funkloch-vorsorge";
 /// Programm zum Übersetzen (Sprachpakete sind Pakete dieses Programms).
 pub const UEBERSETZER_MODULE: &str = "funkloch-uebersetzer";
+/// Programm für Spracheingabe und Vorlesen (Erkennungsmodelle und Stimmen sind seine Pakete).
+pub const SPRACHE_MODULE: &str = "funkloch-sprache";
+/// Kennungsanfang der Erkennungsmodelle von Funkloch Sprache.
+const ERKENNUNG_PREFIX: &str = "sprache-erkennung-";
+/// Kennungsanfang der Stimmen von Funkloch Sprache.
+const STIMME_PREFIX: &str = "stimme-";
 
 /// Das Notfall-Paket ist ein Wiki-Paket wie andere auch; der Katalog hat kein
 /// Feld dafür. Erkannt wird es an der Kennung: Sie beginnt mit `notfall`
@@ -90,6 +96,8 @@ pub enum Punkt {
     Vorsorge,
     /// Übersetzen (wahlweise; nur, wo der Katalog es anbietet).
     Uebersetzer,
+    /// Spracheingabe und Vorlesen (wahlweise; nur, wo der Katalog es anbietet).
+    Sprache,
     /// Weitergeben im Heimnetz (Freigabe).
     Weitergeben,
     /// Speicherplatz im Datenordner.
@@ -112,6 +120,7 @@ impl Punkt {
             Punkt::Brett => "brett",
             Punkt::Vorsorge => "vorsorge",
             Punkt::Uebersetzer => "uebersetzer",
+            Punkt::Sprache => "sprache",
             Punkt::Weitergeben => "weitergeben",
             Punkt::Speicher => "speicher",
             Punkt::Aktualitaet => "aktualitaet",
@@ -266,13 +275,14 @@ pub struct Eingaben<'a> {
 
 /// Berechnet alle Befunde in der Reihenfolge der Anzeige.
 ///
-/// Brett, Vorsorge und Übersetzer erscheinen nur, wenn sie installiert sind
+/// Brett, Vorsorge, Übersetzer und Sprache erscheinen nur, wenn sie installiert sind
 /// oder der geladene Katalog sie anbietet (siehe [`zusatzmodul`]).
 pub fn pruefen(e: &Eingaben<'_>) -> Vec<Befund> {
     let mut out = vec![nachschlagen(e), karten(e), notfall(e), ki(e), notizen(e)];
     out.extend(brett(e));
     out.extend(vorsorge(e));
     out.extend(uebersetzer(e));
+    out.extend(sprache(e));
     out.extend([
         weitergeben(e),
         speicher(e),
@@ -564,6 +574,36 @@ fn uebersetzer(e: &Eingaben<'_>) -> Option<Befund> {
         )
         .wahlweise()
         .bereit()
+    })
+}
+
+/// Sprache: Spracheingabe braucht ein Erkennungsmodell, Vorlesen eine Stimme.
+/// Ohne beides kann das Programm nichts tun (Hinweis mit Knopf zum Katalog);
+/// mit einer Hälfte steht es bereit und sagt, was für die andere fehlt.
+fn sprache(e: &Eingaben<'_>) -> Option<Befund> {
+    let b = zusatzmodul(
+        e,
+        Punkt::Sprache,
+        SPRACHE_MODULE,
+        ("sprache-ok", "sprache-fehlt"),
+    )?;
+    if b.zustand != Zustand::Ok {
+        return Some(b);
+    }
+    let pakete = pakete(e, SPRACHE_MODULE);
+    let erkennung = pakete.iter().any(|p| p.id.starts_with(ERKENNUNG_PREFIX));
+    let stimme = pakete.iter().any(|p| p.id.starts_with(STIMME_PREFIX));
+    let (zustand, schluessel) = match (erkennung, stimme) {
+        (true, true) => (Zustand::Ok, "sprache-ok"),
+        (true, false) => (Zustand::Ok, "sprache-ohne-stimme"),
+        (false, true) => (Zustand::Ok, "sprache-ohne-erkennung"),
+        (false, false) => (Zustand::Hinweis, "sprache-ohne-paket"),
+    };
+    let b = Befund::neu(Punkt::Sprache, zustand, Zeile::neu(schluessel)).wahlweise();
+    Some(if zustand == Zustand::Ok {
+        b.bereit()
+    } else {
+        b.katalog(SPRACHE_MODULE)
     })
 }
 
@@ -983,6 +1023,67 @@ mod tests {
         assert_eq!(u.zustand, Zustand::Ok);
         assert!(u.bereit);
         assert_eq!(u.zeilen[0].werte, [("anzahl", Wert::Zahl(2))]);
+    }
+
+    #[test]
+    fn sprache_braucht_erkennung_oder_stimme() {
+        // Nicht angeboten: fehlt in der Liste.
+        let s = State::default();
+        assert!(!punkte(&pruefen(&eingaben(&s))).contains(&Punkt::Sprache));
+        // Angeboten: „zusätzlich“, nach Übersetzer, vor „Weitergeben“.
+        let m = [angebot(UEBERSETZER_MODULE), angebot(SPRACHE_MODULE)];
+        let mut e = eingaben(&s);
+        e.katalog = katalog_mit(&m);
+        let b = pruefen(&e);
+        let p = punkte(&b);
+        let pos = |x| p.iter().position(|y| *y == x).unwrap();
+        assert_eq!(pos(Punkt::Sprache), pos(Punkt::Uebersetzer) + 1);
+        assert_eq!(pos(Punkt::Weitergeben), pos(Punkt::Sprache) + 1);
+        let x = befund(&b, Punkt::Sprache);
+        assert_eq!(x.zustand, Zustand::Zusaetzlich);
+        assert_eq!(schluessel(x), ["sprache-fehlt"]);
+        // Installiert ohne Modell und Stimme: Hinweis, Knopf zum Katalog, nicht bereit.
+        let mut s = mit_modulen(&[SPRACHE_MODULE]);
+        let b = pruefen(&eingaben(&s));
+        let x = befund(&b, Punkt::Sprache);
+        assert_eq!(x.zustand, Zustand::Hinweis);
+        assert!(x.wahlweise && !x.bereit);
+        assert_eq!(schluessel(x), ["sprache-ohne-paket"]);
+        assert_eq!(x.ziel, Some(Ziel::Katalog(SPRACHE_MODULE.into())));
+        // Nur ein Erkennungsmodell: bereit, Hinweis auf die fehlende Stimme.
+        add(
+            &mut s,
+            paket(
+                "sprache-erkennung-mittel",
+                SPRACHE_MODULE,
+                "1",
+                "Erkennung mittel",
+            ),
+        );
+        let b = pruefen(&eingaben(&s));
+        let x = befund(&b, Punkt::Sprache);
+        assert_eq!(x.zustand, Zustand::Ok);
+        assert!(x.bereit);
+        assert_eq!(schluessel(x), ["sprache-ohne-stimme"]);
+        // Beides: bereit.
+        add(
+            &mut s,
+            paket("stimme-de-kerstin", SPRACHE_MODULE, "1", "Kerstin"),
+        );
+        let b = pruefen(&eingaben(&s));
+        let x = befund(&b, Punkt::Sprache);
+        assert!(x.bereit);
+        assert_eq!(schluessel(x), ["sprache-ok"]);
+        // Nur eine Stimme: bereit, Hinweis auf das fehlende Erkennungsmodell.
+        let mut s = mit_modulen(&[SPRACHE_MODULE]);
+        add(
+            &mut s,
+            paket("stimme-de-kerstin", SPRACHE_MODULE, "1", "Kerstin"),
+        );
+        let b = pruefen(&eingaben(&s));
+        let x = befund(&b, Punkt::Sprache);
+        assert!(x.bereit);
+        assert_eq!(schluessel(x), ["sprache-ohne-erkennung"]);
     }
 
     #[test]

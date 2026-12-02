@@ -2,19 +2,20 @@
 name = "funkloch-notizen"
 description = "Funkloch Notizen: einfache Markdown-Notizen, lokal gespeichert, im Browser bedient"
 # Module haben eigene Versionsstände (nicht version.workspace).
-version = "0.1.4"
+version = "0.1.5"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
-# needs_packs/data_dir/freigabe landen in module.toml (packaging/module/make-module.sh);
+# needs_packs/data_dir/suche (GET /api/search, Format 1, docs/suche.md)/freigabe landen in module.toml (packaging/module/make-module.sh);
 # der Launcher übergibt bei data_dir `--daten <datenverzeichnis>/moduldaten/funkloch-notizen`.
 [package.metadata.funkloch]
 min_launcher = "0.2.0"
 needs_packs = false
 data_dir = true
+suche = true
 
 # Schreibendes Modul: der Launcher gibt es nur mit Zugangscode im Heimnetz frei.
 [package.metadata.funkloch.freigabe]

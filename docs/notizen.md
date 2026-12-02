@@ -54,7 +54,10 @@ funkloch-notizen --bind 127.0.0.1 --port 0 --lang de [--daten <ordner>] [--base-
 - `--port 0` = freier Port. Genau **eine** Zeile auf stdout:
   `{"event":"ready","url":"http://127.0.0.1:<port>/"}`; alles andere geht nach stderr.
 - `GET /health` → `{"status":"ok","version":"0.1.0"}`.
-- `GET /api/search?q=…[&limit=…]` → `[{"title","snippet","url"}]` (für die spätere übergreifende Suche).
+- `GET /api/search?q=…[&limit=…]` → `[{"title","snippet","url","art":"notiz"}]` (Suchformat 1,
+  `docs/suche.md`; `limit` 1 bis 50, Standard 20; `/health` meldet `"suche": 1`). Die eigene
+  Oberfläche filtert die Liste über die interne Route `GET /api/filter` (gleiche Antwort,
+  `limit` bis 5000), damit die öffentliche Grenze sie nicht beschneidet.
 - `--pack` wird (auch mehrfach) angenommen und ignoriert.
 - `--bind` erlaubt nur Loopback (127.0.0.1, ::1). Fürs Heimnetz ist das Freigabe-Modul da.
 - `--daten`: Ordner der Notizen. Der Launcher übergibt
@@ -163,7 +166,7 @@ Löschen, Zurückholen und Leeren aus. Der Papierkorb bleibt als Schutz vor Vers
 ## Was Launcher, Release und Katalog brauchen
 
 **module.toml** (so erzeugt `packaging/module/make-module.sh` sie aus den Crate-Metadaten
-`[package.metadata.funkloch]` in `Cargo.toml`: `needs_packs`, `data_dir` und
+`[package.metadata.funkloch]` in `Cargo.toml`: `needs_packs`, `data_dir`, `suche` und
 `[package.metadata.funkloch.freigabe]`; Standardwerte werden weggelassen; die Vorlage
 `crates/funkloch-notizen/module.toml` wird in `tests/modul.rs` dagegen geprüft):
 
@@ -174,6 +177,7 @@ executable = "funkloch-notizen"
 accepts_packs = []
 needs_packs = false
 data_dir = true
+suche = true
 
 [freigabe]
 pfad = "notizen"

@@ -4,11 +4,12 @@
 # Vorlage und wird in den Tests gegen funkloch_core::manifest, die Crate-Version
 # und die Metadaten geprüft.
 id = "funkloch-notizen"
-version = "0.1.4"
+version = "0.1.5"
 executable = "funkloch-notizen"
 accepts_packs = []
 needs_packs = false
 data_dir = true
+suche = true
 
 [freigabe]
 pfad = "notizen"

@@ -738,6 +738,9 @@ fn base_path_ueber_proxy() {
     let v: serde_json::Value =
         serde_json::from_slice(&get("/notizen/api/search?q=da").body).unwrap();
     assert_eq!(v[0]["url"], "/notizen/notiz/Da.md");
+    assert_eq!(v[0]["art"], "notiz");
+    let h: serde_json::Value = serde_json::from_slice(&get("/notizen/health").body).unwrap();
+    assert_eq!(h["suche"], 1);
     // Interner Link in der Notiz
     assert!(get("/notizen/notiz/Da.md")
         .text()
@@ -809,7 +812,7 @@ fn module_toml_passt() {
     assert_eq!(m.version, env!("CARGO_PKG_VERSION"));
     assert_eq!(m.executable, "funkloch-notizen");
     assert!(m.accepts_packs.is_empty());
-    assert!(!m.needs_packs && m.data_dir);
+    assert!(!m.needs_packs && m.data_dir && m.suche);
     let f = m.freigabe.expect("[freigabe]");
     assert_eq!(
         (f.pfad.as_str(), f.name.as_str(), f.schreibt),
@@ -819,7 +822,7 @@ fn module_toml_passt() {
     // müssen übereinstimmen.
     let cargo = include_str!("../Cargo.toml");
     assert!(cargo.contains(
-        "[package.metadata.funkloch]\nmin_launcher = \"0.2.0\"\nneeds_packs = false\ndata_dir = true"
+        "[package.metadata.funkloch]\nmin_launcher = \"0.2.0\"\nneeds_packs = false\ndata_dir = true\nsuche = true"
     ));
     assert!(cargo.contains(
         "[package.metadata.funkloch.freigabe]\npfad = \"notizen\"\nname = \"Funkloch Notizen\"\nschreibt = true"

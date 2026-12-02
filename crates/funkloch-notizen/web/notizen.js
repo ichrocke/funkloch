@@ -68,7 +68,7 @@
       var q = feld.value.trim();
       var mein = ++los;
       if (!q) { zeigen(null, ''); return; }
-      fetch(base + '/api/search?limit=5000&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+      fetch(base + '/api/filter?limit=5000&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (hits) {
           if (!hits || mein !== los) { return; }

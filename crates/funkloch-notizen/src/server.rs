@@ -28,6 +28,9 @@ font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-ur
 frame-ancestors 'none'";
 
 /// Größter angenommener Anfrage-Inhalt (Formular-Kodierung bläht bis zu 3× auf).
+/// Höchstzahl Treffer der öffentlichen Suche `/api/search` (Format 1, docs/suche.md).
+pub const MAX_SUCHE: usize = 50;
+
 pub const MAX_KOERPER: usize = MAX_GROESSE * 3 + 64 * 1024;
 
 /// Kopf, mit dem die Freigabe meldet: Diese Anfrage kommt von einem anderen Gerät,
@@ -478,21 +481,31 @@ impl App {
             }
             ["health"] => Antwort::json(
                 200,
-                &json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }),
+                &json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION"), "suche": 1 }),
             ),
-            ["api", "search"] => {
+            // `/api/search`: einheitliche Suche (Format 1, docs/suche.md), höchstens
+            // 50 Treffer. `/api/filter`: dasselbe für die eigene Oberfläche, die
+            // alle Treffer zum Filtern der Liste braucht (bis 5000).
+            ["api", route @ ("search" | "filter")] => {
+                let (standard, hoechst) = if *route == "search" {
+                    (20usize, MAX_SUCHE)
+                } else {
+                    (50, 5000)
+                };
                 let max = q("limit")
                     .and_then(|l| l.parse().ok())
-                    .unwrap_or(50usize)
-                    .clamp(1, 5000);
-                let treffer = suche::suchen(&self.ablage, q("q").unwrap_or(""), max);
+                    .unwrap_or(standard)
+                    .clamp(1, hoechst);
+                let frage: String = q("q").unwrap_or("").chars().take(200).collect();
+                let treffer = suche::suchen(&self.ablage, &frage, max);
                 let v: Vec<_> = treffer
                     .iter()
                     .map(|t| {
                         json!({
-                            "title": t.eintrag.titel,
-                            "snippet": t.ausschnitt,
+                            "title": t.eintrag.titel.chars().take(200).collect::<String>(),
+                            "snippet": t.ausschnitt.chars().take(300).collect::<String>(),
                             "url": c.notiz_url(&t.eintrag.id, ""),
+                            "art": "notiz",
                         })
                     })
                     .collect();
@@ -1189,6 +1202,35 @@ mod tests {
     }
 
     #[test]
+    fn health_meldet_suche() {
+        let (_d, a) = app(false, "/notizen");
+        let r = a.handle(&a.texte(), "GET", "/health", &[HOST], b"");
+        let v: serde_json::Value = serde_json::from_slice(&r.inhalt).unwrap();
+        assert_eq!(
+            (v["status"].as_str(), v["suche"].as_u64()),
+            (Some("ok"), Some(1))
+        );
+    }
+
+    #[test]
+    fn suche_limit_oeffentlich_50_filter_mehr() {
+        let (_d, a) = app(false, "/notizen");
+        for i in 0..60 {
+            a.ablage.anlegen(&format!("Eintrag {i:02}"), "x").unwrap();
+        }
+        let anzahl = |url: &str| {
+            let r = a.handle(&a.texte(), "GET", url, &[HOST], b"");
+            let v: serde_json::Value = serde_json::from_slice(&r.inhalt).unwrap();
+            v.as_array().unwrap().len()
+        };
+        assert_eq!(anzahl("/api/search?q=eintrag&limit=5000"), 50);
+        assert_eq!(anzahl("/api/search?q=eintrag"), 20);
+        assert_eq!(anzahl("/api/search?q=eintrag&limit=0"), 1);
+        // Interne Route der Oberfläche: alle Treffer.
+        assert_eq!(anzahl("/api/filter?q=eintrag&limit=5000"), 60);
+    }
+
+    #[test]
     fn suche_api() {
         let (_d, a) = app(false, "/notizen");
         a.ablage.anlegen("Ölwechsel", "Auto").unwrap();
@@ -1196,6 +1238,7 @@ mod tests {
         let r = a.handle(&a.texte(), "GET", "/api/search?q=oel", &[HOST], b"");
         let v: serde_json::Value = serde_json::from_slice(&r.inhalt).unwrap();
         assert_eq!(v.as_array().unwrap().len(), 2);
+        assert!(v.as_array().unwrap().iter().all(|x| x["art"] == "notiz"));
         let urls: Vec<_> = v
             .as_array()
             .unwrap()

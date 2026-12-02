@@ -926,7 +926,7 @@ fn module_toml_passt() {
     );
     let cargo = include_str!("../Cargo.toml");
     assert!(cargo.contains(
-        "[package.metadata.funkloch]\nmin_launcher = \"0.3.8\"\nneeds_packs = false\ndata_dir = false\n"
+        "[package.metadata.funkloch]\nmin_launcher = \"0.4.0\"\nneeds_packs = false\ndata_dir = false\n"
     ));
     assert!(cargo.contains(
         "[package.metadata.funkloch.freigabe]\npfad = \"sprache\"\nname = \"Funkloch Sprache\"\nschreibt = false"

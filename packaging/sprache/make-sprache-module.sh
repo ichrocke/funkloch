@@ -5,7 +5,8 @@
 #   module.toml                 aus Modulliste und Crate-Metadaten
 #   LICENSE-MIT, LICENSE-APACHE, THIRD-PARTY-LICENSES.txt (Rust-Abhängigkeiten)
 #   LIZENZEN.txt                whisper.cpp, sherpa-onnx, ONNX Runtime … (packaging/sprache/LIZENZEN.txt)
-#   LIZENZEN-onnxruntime-Drittteile.txt  falls vorhanden (lizenzen-sammeln.sh)
+#   LIZENZEN-onnxruntime-Drittteile.txt  Pflicht (lizenzen-sammeln.sh), aus
+#                               FUNKLOCH_SPRACHE_LIZENZEN (Ordner) oder packaging/sprache/
 #   whisper/                    whisper-server[.exe] samt Bibliotheken, LICENSE-whisper.cpp.txt
 #   espeak/                     espeak-ng[.exe], espeak-ng-data/, COPYING (GPL-3.0), QUELLE.txt
 #
@@ -14,8 +15,10 @@
 #     <funkloch-sprache> <third-party-lizenzen.txt> <zielordner>
 #
 # whisper/ und espeak/ kommen aus FUNKLOCH_SPRACHE_WHISPER und
-# FUNKLOCH_SPRACHE_ESPEAK (Ordner, vom Release-Workflow vorher mit
-# whisper-bauen.sh/espeak-bauen.sh gebaut). Fehlen sie, baut dieses Skript sie
+# FUNKLOCH_SPRACHE_ESPEAK (Ordner, vorher mit whisper-bauen.sh/espeak-bauen.sh
+# gebaut) oder aus FUNKLOCH_SPRACHE_DIR/<plattform>/whisper und …/espeak (so
+# macht es der Release-Workflow, je Archiv-Plattform ein Unterordner, z. B.
+# macos-aarch64/ und macos-x86_64/). Fehlen sie, baut dieses Skript sie
 # selbst (quellen-holen.sh + whisper-bauen.sh + espeak-bauen.sh; geht nur auf
 # passender Maschine). macOS: Plattform macos-aarch64 bzw. macos-x86_64
 # („je-architektur“); die eSpeak-Daten sind überall gleich, für macos-x86_64
@@ -49,6 +52,15 @@ esac
 
 whisper="${FUNKLOCH_SPRACHE_WHISPER:-}"
 espeak="${FUNKLOCH_SPRACHE_ESPEAK:-}"
+if [ -n "${FUNKLOCH_SPRACHE_DIR:-}" ]; then
+  [ -n "$whisper" ] || whisper="$FUNKLOCH_SPRACHE_DIR/$platform/whisper"
+  [ -n "$espeak" ] || espeak="$FUNKLOCH_SPRACHE_DIR/$platform/espeak"
+fi
+drittteile="${FUNKLOCH_SPRACHE_LIZENZEN:-$hier}/LIZENZEN-onnxruntime-Drittteile.txt"
+if [ ! -f "$drittteile" ]; then
+  echo "make-sprache-module.sh: fehlt: $drittteile (lizenzen-sammeln.sh erzeugt sie)" >&2
+  exit 1
+fi
 if [ -z "$whisper" ] || [ -z "$espeak" ]; then
   "$hier/quellen-holen.sh" "$work/quellen" >&2
 fi
@@ -61,6 +73,10 @@ if [ -z "$espeak" ]; then
   "$hier/espeak-bauen.sh" "$bp" "$work/quellen" "$espeak" >&2
 fi
 if [ ! -d "$espeak/espeak-ng-data" ]; then
+  # Nicht im Ordner des Aufrufers ablegen: in eine Arbeitskopie
+  mkdir -p "$work/espeak-kopie"
+  cp -R "$espeak/." "$work/espeak-kopie/"
+  espeak="$work/espeak-kopie"
   daten="${FUNKLOCH_SPRACHE_ESPEAK_DATEN:-}"
   if [ -z "$daten" ]; then
     [ -d "$work/quellen" ] || "$hier/quellen-holen.sh" "$work/quellen" >&2
@@ -104,11 +120,8 @@ fi
 cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$work/"
 cp "$third" "$work/THIRD-PARTY-LICENSES.txt"
 cp "$hier/LIZENZEN.txt" "$work/LIZENZEN.txt"
-files="module.toml $exe LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt LIZENZEN.txt whisper espeak"
-if [ -f "$hier/LIZENZEN-onnxruntime-Drittteile.txt" ]; then
-  cp "$hier/LIZENZEN-onnxruntime-Drittteile.txt" "$work/"
-  files="$files LIZENZEN-onnxruntime-Drittteile.txt"
-fi
+cp "$drittteile" "$work/LIZENZEN-onnxruntime-Drittteile.txt"
+files="module.toml $exe LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt LIZENZEN.txt LIZENZEN-onnxruntime-Drittteile.txt whisper espeak"
 mkdir -p "$work/whisper" "$work/espeak"
 cp -R "$whisper/." "$work/whisper/"
 cp -R "$espeak/." "$work/espeak/"

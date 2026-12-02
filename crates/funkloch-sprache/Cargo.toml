@@ -12,9 +12,10 @@ publish.workspace = true
 # needs_packs/data_dir/freigabe landen in module.toml (packaging/sprache/make-sprache-module.sh).
 # Kein Datenordner: Die Pakete (Whisper-Modelle, Stimmen) werden direkt aus dem
 # Paketordner des Launchers gelesen, es gibt keinen Zwischenspeicher.
-# min_launcher 0.3.8: Pakete werden über `#datei=` benannt (FUNKLOCH.md §5).
+# min_launcher 0.4.0: Symbol, Bereitschafts-Punkt und Paketanzeige in der
+# Bibliothek kommen mit diesem Launcher (die Paketübergabe selbst ginge früher).
 [package.metadata.funkloch]
-min_launcher = "0.3.8"
+min_launcher = "0.4.0"
 needs_packs = false
 data_dir = false
 

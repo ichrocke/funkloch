@@ -294,8 +294,19 @@ fn base_template_is_valid() {
             assert!(!p.group.is_empty(), "{} ohne Gruppe", p.id);
         }
         for f in &p.files {
-            // Inhalte nie in unseren Releases: immer absolute https-Adressen.
-            assert!(f.url.starts_with("https://"), "{}", f.url);
+            // Inhalte liegen außerhalb unserer Releases (absolute https-Adressen).
+            // Ausnahme: die Stimmen von Funkloch Sprache sind Dateien des Releases;
+            // sie stehen hier nur als Dateiname, der Release-Workflow setzt die
+            // Adresse des Releases davor (funkloch-pack packs --base-url).
+            if p.module == "funkloch-sprache" && p.id.starts_with("stimme-") {
+                assert!(
+                    !f.url.contains('/') && !f.url.contains(':'),
+                    "{}: nur Dateiname",
+                    f.url
+                );
+            } else {
+                assert!(f.url.starts_with("https://"), "{}", f.url);
+            }
             assert!(f.size > 0);
         }
     }

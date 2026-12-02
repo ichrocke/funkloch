@@ -33,6 +33,19 @@ name: Release
 # deutschen Satz selbst geprüft und dann ins Modul-Archiv gepackt
 # (packaging/uebersetzer/make-uebersetzer-module.sh, docs/uebersetzer.md).
 #
+# Funkloch Sprache (docs/sprache.md, Abschnitt „Einbindung“): je Plattform
+# whisper-server (whisper.cpp) und eSpeak NG aus gepinnten Quellen, das Programm
+# mit Feature tts gegen die gepinnten sherpa-onnx-Bibliotheken; geprüft wird das
+# fertige, ausgepackte Archiv (ein Satz vorlesen und wiedererkennen). EINMAL je
+# Release (Job sprache-dateien) kommen als Release-Dateien dazu:
+#   espeak-ng-<commit>.tar.gz (Quelltext zum ausgelieferten eSpeak NG, GPL-3.0),
+#   funkloch-sprache-LIZENZEN.txt, funkloch-sprache-LIZENZEN-onnxruntime-Drittteile.txt,
+#   die umgewandelten Stimmen (je Stimme vier Dateien <stamm>.onnx, .tokens.txt,
+#   .stimme.json, .MODEL_CARD.txt; zusammen rund 590 MB). Die Stimmen stehen mit
+#   relativer Adresse in catalog/catalog.base.json (SHA-256 und Größe fest aus
+#   packaging/sprache/stimmen.json, „ausgabe“); die Umwandlung ist bytegleich und
+#   bricht bei Abweichung ab, der Katalog bekommt die Adresse dieses Releases.
+#
 # PROBELAUF (nichts wird signiert oder veröffentlicht): jeder Lauf, der nicht
 # von einem Tag v* ausgelöst wird – ein Push auf den Zweig release-probe oder
 # „Run workflow“ (workflow_dispatch). Dann entfällt die Prüfung „Tag passt zur
@@ -162,9 +175,84 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Funkloch Sprache, einmal je Release: Lizenztexte der Fremdteile (mit dem Stand
+  # im Repository verglichen), Quellarchiv zu eSpeak NG (GPL-Quelltextangebot) und
+  # die umgewandelten Stimmen als Release-Dateien; dazu eine Stimme und die
+  # onnxruntime-Drittteile für die Bau-Jobs (Archiv-Inhalt und Selbsttest).
+  sprache-dateien:
+    name: Sprache – Stimmen, Lizenzen, eSpeak-Quelltext
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      # Eingaben aus rhasspy/piper-voices (feste Revision, SHA-256 in stimmen.json,
+      # bei jedem Lauf geprüft, auch bei Treffern).
+      - name: Zwischenspeicher Stimmen-Eingaben
+        uses: actions/cache@v4
+        with:
+          path: sprache-stimmen-eingabe
+          key: sprache-stimmen-${{ hashFiles('packaging/sprache/stimmen.json') }}
+
+      - name: Zwischenspeicher Lizenz-Quellen (SHA-256 gepinnt)
+        uses: actions/cache@v4
+        with:
+          path: sprache-dl
+          key: sprache-lizenzen-${{ hashFiles('packaging/sprache/pins.sh', 'packaging/sprache/lizenzen-sammeln.sh') }}
+
+      - name: Quellen holen (whisper.cpp, eSpeak NG)
+        run: packaging/sprache/quellen-holen.sh sprache-quelle
+
+      - name: Lizenzen sammeln und mit dem Stand im Repository vergleichen
+        run: |
+          packaging/sprache/lizenzen-sammeln.sh sprache-quelle sprache-dl sprache-lizenzen
+          diff -u packaging/sprache/LIZENZEN.txt sprache-lizenzen/LIZENZEN.txt
+
+      - name: eSpeak-NG-Quellarchiv (GPL-Quelltextangebot)
+        run: |
+          packaging/sprache/espeak-quellarchiv.sh sprache-quelle sprache-quellarchiv
+          mkdir -p dist
+          cp sprache-quellarchiv/espeak-ng-*.tar.gz dist/
+
+      - name: Stimmen umwandeln (bytegleich zu stimmen.json)
+        run: |
+          set -euo pipefail
+          python3 packaging/sprache/katalog-erzeugen.py --pruefen
+          for s in $(python3 -c 'import json; print(" ".join(x["stimme"] for x in json.load(open("packaging/sprache/stimmen.json"))["stimmen"]))'); do
+            # bricht ab, wenn eine Eingabe oder eine der vier Ausgaben abweicht
+            python3 -I packaging/sprache/stimme-umwandeln.py --holen "$s" sprache-stimmen-eingabe dist
+          done
+          cp sprache-lizenzen/LIZENZEN.txt dist/funkloch-sprache-LIZENZEN.txt
+          cp sprache-lizenzen/LIZENZEN-onnxruntime-Drittteile.txt dist/funkloch-sprache-LIZENZEN-onnxruntime-Drittteile.txt
+          # Für die Bau-Jobs: eine Stimme (Selbsttest) und die Drittteile (Archiv-Inhalt)
+          mkdir -p sprache-bau/stimme
+          cp dist/de_DE-kerstin-medium.* sprache-bau/stimme/
+          cp sprache-lizenzen/LIZENZEN-onnxruntime-Drittteile.txt sprache-bau/
+          ls -l dist
+          {
+            echo "### Funkloch Sprache: Release-Dateien"
+            echo '```'
+            ls -l dist
+            echo "zusammen: $(du -cb dist/* | tail -n 1 | cut -f1) Byte"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-sprache-dateien
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sprache-bau
+          path: sprache-bau/
+          if-no-files-found: error
+          retention-days: 7
+
   build:
     name: Bauen (${{ matrix.platform }})
-    needs: [version, licenses]
+    needs: [version, licenses, sprache-dateien]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
@@ -392,6 +480,97 @@ jobs:
             *) pruefen "${{ matrix.platform }}" "$w/${{ matrix.platform }}/bergamot-worker" ;;
           esac
 
+      # Funkloch Sprache: whisper-server und eSpeak NG aus gepinnten Quellen
+      # (packaging/sprache/quellen-holen.sh prüft die Commits), sherpa-onnx als
+      # gepinnte statische Bibliotheken; das Programm wird hier ein zweites Mal
+      # gebaut, mit Feature tts, eigenem Zielordner und den Einstellungen nur für
+      # diesen Bau (Windows: statische CRT wie die Bibliotheken, macOS: je
+      # Architektur mit der Mindestversion von whisper-server). Es ersetzt das
+      # Programm aus dem Schritt „Bauen“. Zwischenspeicher nur mit exaktem Schlüssel.
+      - name: Zwischenspeicher Sprache-Bau
+        uses: actions/cache@v4
+        with:
+          path: target/sprache/quelle
+          key: sprache-release-${{ matrix.platform }}-${{ hashFiles('packaging/sprache/*.sh', 'packaging/sprache/patches/**') }}
+
+      - name: Zwischenspeicher Sprache-Downloads (SHA-256 gepinnt)
+        uses: actions/cache@v4
+        with:
+          path: target/sprache/dl
+          key: sprache-dl-release-${{ matrix.platform }}-${{ hashFiles('packaging/sprache/pins.sh', 'packaging/sprache/erkennung.json') }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sprache-bau
+          path: sprache-bau
+
+      - name: Funkloch Sprache bauen (whisper-server, eSpeak NG, Programm mit Vorlesen)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # $(pwd) statt $GITHUB_WORKSPACE: unter Windows ein Pfad, den die Git-Bash versteht.
+          Q="$(pwd)/target/sprache/quelle"; D="$(pwd)/target/sprache/dl"; A="$(pwd)/sprache-teile"
+          packaging/sprache/quellen-holen.sh "$Q"
+          teile() { # <bauplattform> <archivplattform>
+            packaging/sprache/whisper-bauen.sh "$1" "$Q" "$A/$2/whisper"
+            packaging/sprache/espeak-bauen.sh "$1" "$Q" "$A/$2/espeak"
+          }
+          programm() { # <sherpa-plattform> <rust-ziel>
+            packaging/sprache/sherpa-holen.sh "$1" "$A/sherpa-$1" "$D"
+            SHERPA_ONNX_LIB_DIR="$A/sherpa-$1/lib" CARGO_TARGET_DIR=target/sprache-tts \
+              cargo build --release --locked -p funkloch-sprache --features tts --target "$2"
+            cp "target/sprache-tts/$2/release/funkloch-sprache$x" "target/$2/release/funkloch-sprache$x"
+          }
+          x=""
+          case "${{ matrix.platform }}" in
+            macos-universal)
+              teile macos-arm64 macos-aarch64
+              teile macos-x86_64 macos-x86_64
+              # x86_64 baut nur das Programm; die Daten sind überall gleich
+              cp -R "$A/macos-aarch64/espeak/espeak-ng-data" "$A/macos-x86_64/espeak/"
+              MACOSX_DEPLOYMENT_TARGET=11.0 programm macos-arm64 aarch64-apple-darwin
+              MACOSX_DEPLOYMENT_TARGET=10.15 programm macos-x86_64 x86_64-apple-darwin
+              for f in target/*-apple-darwin/release/funkloch-sprache "$A"/macos-*/whisper/whisper-server "$A"/macos-*/espeak/espeak-ng; do
+                lipo -info "$f"
+                otool -l "$f" | grep -A4 LC_BUILD_VERSION | grep minos || true
+                if otool -L "$f" | tail -n +2 | grep -vE '^[[:space:]]*/(usr/lib|System/Library)/'; then
+                  echo "::error::$f hängt an Bibliotheken außerhalb des Systems"; exit 1
+                fi
+              done
+              ;;
+            windows-x86_64)
+              x=".exe"
+              teile windows-x86_64 windows-x86_64
+              # Bibliotheken mit /MT gebaut; Git-Bash hat ein eigenes link.exe
+              CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(cygpath -w "$(dirname "$(command -v cl)")/link.exe")"
+              export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER
+              RUSTFLAGS="-C target-feature=+crt-static" programm windows-x86_64 x86_64-pc-windows-msvc
+              for f in target/x86_64-pc-windows-msvc/release/funkloch-sprache.exe "$A/windows-x86_64/whisper/whisper-server.exe" "$A/windows-x86_64/espeak/espeak-ng.exe"; do
+                dumpbin -nologo -dependents "$f"
+                if dumpbin -nologo -dependents "$f" | grep -iE 'msvcp|vcruntime'; then
+                  echo "::error::$f braucht eine Visual-C++-Laufzeit-DLL"; exit 1
+                fi
+              done
+              ;;
+            *)
+              teile "${{ matrix.platform }}" "${{ matrix.platform }}"
+              programm "${{ matrix.platform }}" "${{ matrix.target }}"
+              for f in "target/${{ matrix.target }}/release/funkloch-sprache" "$A/${{ matrix.platform }}/whisper/whisper-server" "$A/${{ matrix.platform }}/espeak/espeak-ng"; do
+                echo "$f: $(objdump -T "$f" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1) $(objdump -T "$f" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -1 || true)"
+                objdump -p "$f" | grep NEEDED
+              done
+              ;;
+          esac
+          # sherpa-onnx-sys darf nichts ungeprüft aus dem Netz geladen haben
+          if find target -type d -name sherpa-onnx-prebuilt | grep -q .; then
+            echo "::error::sherpa-onnx-sys hat selbst Bibliotheken geladen (SHERPA_ONNX_LIB_DIR?)"; exit 1
+          fi
+          find "$A" -maxdepth 3 | head -n 80
+          {
+            echo "FUNKLOCH_SPRACHE_DIR=$A"
+            echo "FUNKLOCH_SPRACHE_LIZENZEN=$(pwd)/sprache-bau"
+          } >> "$GITHUB_ENV"
+
       # Gepinnte llama.cpp-Dateien für funkloch-ki (packaging/ki/llama-holen.sh prüft
       # die SHA-256 immer, auch bei Treffern im Cache). Schlüssel = gepinnter Tag +
       # Inhalt von llama-holen.sh (neue Dateien wie die Vulkan-Varianten → neuer Cache;
@@ -531,6 +710,46 @@ jobs:
               ;;
           esac
 
+      # Geprüft wird das fertige Archiv: auspacken, starten wie der Launcher,
+      # /health und /api/faehigkeiten, einen Satz mit der Stimme Kerstin vorlesen
+      # und mit dem kleinsten Erkennungsmodell des Katalogs wiedererkennen.
+      - name: Funkloch Sprache prüfen (ausgepacktes Archiv, Vorlesen und Wiedererkennen)
+        shell: bash
+        run: |
+          set -euo pipefail
+          . packaging/sprache/pins.sh
+          py=python3; "$py" -c 'import sys' 2>/dev/null || py=python
+          D="$(pwd)/target/sprache/dl"
+          read -r url soll < <("$py" -c 'import json; e = json.load(open("packaging/sprache/erkennung.json")); m = [m for m in e["modelle"] if m["stufe"] == "klein"][0]; print(e["basis"] + "/" + e["revision"] + "/" + m["datei"], m["sha256"])')
+          modell="$D/${url##*/}"
+          laden "$url" "$modell" "$soll"
+          pruefen() { # <archiv>
+            local x="$RUNNER_TEMP/sprache-pruefung"
+            rm -rf "$x"; mkdir -p "$x"
+            case "$1" in
+              *.zip) 7z x -y -o"$x" "$1" > /dev/null ;;
+              *) tar -xzf "$1" -C "$x" ;;
+            esac
+            echo "== $1"
+            ls -l "$x" "$x/whisper" "$x/espeak"
+            "$py" -I packaging/sprache/modul-pruefen.py --modul "$x" --pack "$modell" \
+              --pack sprache-bau/stimme --modell klein \
+              --satz "de|Guten Morgen. Das Wasser im Keller ist sauber.|morgen,wasser" | tee "$RUNNER_TEMP/pruefung.txt"
+            { echo "### $(basename "$1")"; echo '```'; cat "$RUNNER_TEMP/pruefung.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          }
+          case "${{ matrix.platform }}" in
+            macos-universal)
+              pruefen dist/funkloch-sprache-macos-aarch64.tar.gz
+              if arch -x86_64 /usr/bin/true 2>/dev/null; then
+                pruefen dist/funkloch-sprache-macos-x86_64.tar.gz
+              else
+                echo "::warning::Rosetta fehlt auf dem Runner – funkloch-sprache-macos-x86_64 nur gebaut, nicht geprüft"
+              fi
+              ;;
+            windows-x86_64) pruefen dist/funkloch-sprache-windows-x86_64.zip ;;
+            *) pruefen "dist/funkloch-sprache-${{ matrix.platform }}.tar.gz" ;;
+          esac
+
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.platform }}
@@ -599,10 +818,16 @@ jobs:
               --catalog dist/catalog.json \
               --out dist/catalog.json
           done < "$MODUL_LISTE"
-          # Inhaltspakete aus der gepflegten Vorlage (Adressen zeigen auf Kiwix).
+          # Inhaltspakete aus der gepflegten Vorlage (Adressen zeigen auf Kiwix,
+          # Hugging Face usw.). Relative Adressen (Stimmen von Funkloch Sprache)
+          # sind Dateien dieses Releases: Sie müssen in dist/ liegen und genau zu
+          # SHA-256 und Größe der Vorlage passen (release-dateien.py --pruefen);
+          # der Katalog bekommt die Adresse des Releases davor.
+          python3 packaging/sprache/release-dateien.py --pruefen dist
           target/release/funkloch-pack packs \
             --template catalog/catalog.base.json \
             --catalog dist/catalog.json \
+            --base-url "$base" \
             --out dist/catalog.json
           cat dist/catalog.json
 
@@ -630,7 +855,10 @@ jobs:
         if: env.PROBELAUF != 'true'
         run: |
           cd dist
-          sha256sum funkloch-* catalog.json catalog.json.sig > SHA256SUMS
+          # funkloch-* enthält auch funkloch-sprache-LIZENZEN*.txt
+          # shellcheck disable=SC2046
+          sha256sum funkloch-* espeak-ng-*.tar.gz $(python3 ../packaging/sprache/release-dateien.py) \
+            catalog.json catalog.json.sig > SHA256SUMS
           cat SHA256SUMS
 
       - name: GitHub-Release anlegen
@@ -650,6 +878,10 @@ jobs:
             dist/funkloch-macos-universal.zip \
             dist/funkloch-windows-x86_64.zip \
             $(modul_dateien | sed 's|^|dist/|') \
+            dist/espeak-ng-*.tar.gz \
+            dist/funkloch-sprache-LIZENZEN.txt \
+            dist/funkloch-sprache-LIZENZEN-onnxruntime-Drittteile.txt \
+            $(python3 packaging/sprache/release-dateien.py | sed 's|^|dist/|') \
             dist/catalog.json \
             dist/catalog.json.sig \
             dist/SHA256SUMS

@@ -14,7 +14,7 @@
 #   6  Datei mit zusätzlichen Lizenztexten, die an THIRD-PARTY-LICENSES.txt
 #      angehängt wird (Pfad ab Repo-Wurzel); "-" = keine. Nur EINE Datei; die
 #      Schriften der Web-Oberfläche (Barlow, JetBrains Mono, SIL OFL 1.1) stehen
-#      für Freigabe, Notizen, KI und Übersetzer in packaging/licenses/schriften-modul.txt
+#      für Freigabe, Notizen, KI, Übersetzer und Sprache in packaging/licenses/schriften-modul.txt
 #      (erzeugt von schriften-modul.sh), bei Brett, Vorsorge und Karte in deren
 #      eigener Anhangdatei, bei Wiki hinten in der Xapian-Datei
 #   7  eigenes Paketierskript (Pfad ab Repo-Wurzel), wenn das Modul mehr
@@ -35,3 +35,4 @@ funkloch-notizen|notizen|Funkloch Notizen|Einfache Notizen, lokal gespeichert, i
 funkloch-brett|brett|Funkloch Brett|Schwarzes Brett und Dateiablage für das Heimnetz, über die Freigabe im Browser.|-|crates/funkloch-brett/assets/THIRD-PARTY.txt|-|universal
 funkloch-vorsorge|vorsorge|Funkloch Vorsorge|Checklisten, Vorräte, Wasser- und Energie-Rechner für die private Vorsorge.|-|crates/funkloch-vorsorge/assets/THIRD-PARTY.txt|-|universal
 funkloch-uebersetzer|uebersetzer|Funkloch Übersetzer|Übersetzt Texte offline auf deinem Rechner – Deutsch, Englisch und weitere Sprachen über Englisch.|-|packaging/licenses/schriften-modul.txt|packaging/uebersetzer/make-uebersetzer-module.sh|je-architektur
+funkloch-sprache|sprache|Funkloch Sprache|Spracheingabe und Vorlesen, offline auf diesem Rechner.|-|packaging/licenses/schriften-modul.txt|packaging/sprache/make-sprache-module.sh|je-architektur

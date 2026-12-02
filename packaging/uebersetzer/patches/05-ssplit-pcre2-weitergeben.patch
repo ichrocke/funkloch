@@ -1,0 +1,40 @@
+ssplit baut PCRE2 als ExternalProject, reicht dabei aber Compiler, Zielarchitektur
+(macOS x86_64 auf arm64-Mac) und Mindest-macOS nicht weiter; CMake 4 verlangt
+außerdem CMAKE_POLICY_VERSION_MINIMUM für das alte PCRE2-CMakeLists. Unter MSVC
+heißt die statische Bibliothek pcre2-8-static.lib, braucht die statische Laufzeit
+(/MT wie Marian), denselben Generator und PCRE2_STATIC beim Einbinden.
+pcre2grep und die PCRE2-Tests werden nicht gebraucht.
+
+--- a/3rd_party/ssplit-cpp/cmake/FindPCRE2.cmake
++++ b/3rd_party/ssplit-cpp/cmake/FindPCRE2.cmake
+@@ -51,7 +51,17 @@
+     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} # Necessary for proper MacOS compilation
+     -DCMAKE_CROSSCOMPILING_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR_WITH_SEMICOLON} # Necessary for proper MacOS compilation
+     -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=true # Added for pybind11
++    -DCMAKE_POLICY_VERSION_MINIMUM=3.5
++    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
++    -DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}
++    -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
++    -DPCRE2_BUILD_PCRE2GREP=OFF
++    -DPCRE2_BUILD_TESTS=OFF
+     )
++  if(MSVC)
++    list(APPEND PCRE2_CONFIGURE_OPTIONS -G ${CMAKE_GENERATOR} -DPCRE2_STATIC_RUNTIME=ON)
++    add_definitions(-DPCRE2_STATIC)
++  endif()
+ 
+   # Android platform needs to be explicitly passed given this is an external project.
+   # If not supplied armv8-a switches into armv7-a, making the compiled library
+@@ -65,7 +75,11 @@
+ 
+ 
+   # set include dirs and libraries for PCRE2
+-  set(PCRE2_LIBRARIES ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}pcre2-8${CMAKE_STATIC_LIBRARY_SUFFIX})
++  if(MSVC)
++    set(PCRE2_LIBRARIES ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR}/pcre2-8-static.lib)
++  else()
++    set(PCRE2_LIBRARIES ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}pcre2-8${CMAKE_STATIC_LIBRARY_SUFFIX})
++  endif()
+   set(PCRE2_INCLUDE_DIRS "${CMAKE_BINARY_DIR}/include")
+   set(PCRE2_FOUND TRUE CACHE BOOL "Found PCRE2 libraries" FORCE)
+   

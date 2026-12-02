@@ -1,0 +1,3 @@
+# Patches unverändert lassen: 04-simd-utils-fenv.patch enthält absichtlich CRLF
+# (wie die Quelldatei), und die Quellbäume werden ohne Zeilenende-Umwandlung geholt.
+*.patch -text

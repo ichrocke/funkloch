@@ -310,6 +310,29 @@ pub enum Error {
         /// ID.
         id: String,
     },
+    /// Die Datei ist keine (gültige) Funkloch-Sicherung oder enthält
+    /// unzulässige Einträge.
+    #[error("backup is invalid: {detail}")]
+    BackupInvalid {
+        /// Technische Einzelheiten.
+        detail: String,
+    },
+    /// Die Sicherung stammt von einem neueren Launcher.
+    #[error("backup format {found} is not supported (supported: {supported})")]
+    BackupTooNew {
+        /// Gefundene Formatversion.
+        found: u32,
+        /// Unterstützte Formatversion.
+        supported: u32,
+    },
+    /// Die Sicherung überschreitet die Grenzen (Anzahl Einträge oder Größe).
+    #[error("backup exceeds the limits ({limit_files} entries, {limit_bytes} bytes)")]
+    BackupTooLarge {
+        /// Höchstzahl Einträge.
+        limit_files: u64,
+        /// Höchstgröße entpackt in Bytes.
+        limit_bytes: u64,
+    },
 }
 
 /// Warum eine aufgeteilte Datei nicht vollständig auf dem Stick liegt.
@@ -375,6 +398,9 @@ impl Error {
         "error-too-large-for-fat",
         "error-stick-target-foreign",
         "error-not-in-catalog",
+        "error-backup-invalid",
+        "error-backup-too-new",
+        "error-backup-too-large",
     ];
 
     /// Hilfsfunktion: I/O-Fehler mit Pfad versehen.
@@ -449,6 +475,9 @@ impl Error {
             Error::NoSpaceForSplit { .. } => "error-no-space-for-split",
             Error::StickTargetForeign { .. } => "error-stick-target-foreign",
             Error::NotInCatalog { .. } => "error-not-in-catalog",
+            Error::BackupInvalid { .. } => "error-backup-invalid",
+            Error::BackupTooNew { .. } => "error-backup-too-new",
+            Error::BackupTooLarge { .. } => "error-backup-too-large",
         }
     }
 
@@ -502,6 +531,17 @@ impl Error {
             ],
             Error::StickTargetForeign { path } => vec![("path", path.display().to_string())],
             Error::NotInCatalog { id } => vec![("id", id.clone())],
+            Error::BackupTooNew { found, supported } => vec![
+                ("found", found.to_string()),
+                ("supported", supported.to_string()),
+            ],
+            Error::BackupTooLarge {
+                limit_files,
+                limit_bytes,
+            } => vec![
+                ("files", limit_files.to_string()),
+                ("gib", (limit_bytes >> 30).to_string()),
+            ],
             Error::ManifestMismatch {
                 field,
                 expected,

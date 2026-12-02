@@ -540,6 +540,9 @@ error-too-large-for-fat = „{ $file }“ ist größer als 4 GB und passt nicht 
 error-no-space-for-split = Für „{ $file }“ ist auf diesem Rechner nicht genug Platz frei. Die Datei ist größer als 4 GB: Funkloch lädt sie erst ganz hierher und schreibt sie dann in Teilen auf den Stick (FAT32). Mach Platz frei oder formatiere den Stick mit exFAT.
 error-stick-target-foreign = Im Ordner „{ $path }“ liegt schon eine andere „catalog.json“. Wähle einen leeren Ordner.
 error-not-in-catalog = „{ $id }“ steht nicht im Katalog.
+error-backup-invalid = Diese Datei ist keine gültige Funkloch-Sicherung oder sie ist beschädigt. Es wurde nichts verändert.
+error-backup-too-new = Diese Sicherung stammt von einer neueren Funkloch-Version (Format { $found }). Aktualisiere Funkloch und versuche es dann noch einmal. Es wurde nichts verändert.
+error-backup-too-large = Diese Sicherung ist zu groß (mehr als { $files } Dateien oder { $gib } GB). Es wurde nichts verändert.
 
 ## funkloch-pack (Werkzeug für Katalog-Pflegende)
 

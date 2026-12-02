@@ -13,6 +13,7 @@
 //! - [`net`] – HTTPS: Katalog laden, Downloads mit Fortsetzen
 //! - [`selfupdate`] – Selbstaktualisierung des Launchers
 //! - [`mirror`] – Spiegel neben einem lokalen Katalog lesen (USB-Stick)
+//! - [`sicherung`] – eigene Daten sichern und wiederherstellen
 //! - [`stick`] – Spiegel schreiben (Funkloch auf einen USB-Stick)
 //! - [`split`] – große Dateien für FAT32-Sticks in Teile aufteilen und zusammensetzen
 //! - [`manifest`] – `module.toml`
@@ -41,6 +42,7 @@ pub mod paths;
 pub mod platform;
 pub mod selfupdate;
 pub mod share;
+pub mod sicherung;
 pub mod signature;
 pub mod split;
 pub mod state;

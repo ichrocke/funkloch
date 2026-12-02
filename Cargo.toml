@@ -35,7 +35,7 @@ funkloch-zim = { path = "crates/funkloch-zim" }
 # Serialisierung
 serde = { version = "1.0.228", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "1.0.145", default-features = false, features = ["std"] }
-toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde", "display"] }
 
 # Kryptografie / Prüfsummen (reines Rust)
 ed25519-dalek = { version = "3.0", default-features = false, features = ["fast", "zeroize"] }

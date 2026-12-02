@@ -559,8 +559,22 @@ let messTicket = 0;
 const akzent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#c05621';
 const grund = () => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff';
 
+// Eigene Ebenen brauchen einen fertig geladenen Kartenstil. `isStyleLoaded()` ist in MapLibre
+// auch dann falsch, wenn nur noch Kacheln nachladen; statt dann stumm nichts zu zeichnen, wird
+// die Zeichenfunktion nachgeholt, sobald die Karte ruht.
+const wartend = new Set();
+function stilBereit(nachholen) {
+  if (!map) return false;
+  if (map.isStyleLoaded()) return true;
+  if (!wartend.has(nachholen)) {
+    wartend.add(nachholen);
+    map.once('idle', () => { wartend.delete(nachholen); nachholen(); });
+  }
+  return false;
+}
+
 function messEbenen() {
-  if (!map || !map.isStyleLoaded() || map.getSource('messen')) return;
+  if (!stilBereit(messZeichnen) || map.getSource('messen')) return;
   map.addSource('messen', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'messen-linie-grund', type: 'line', source: 'messen', filter: ['==', '$type', 'LineString'],
     paint: { 'line-color': grund(), 'line-width': 6 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
@@ -682,7 +696,7 @@ async function schreibe(pfad, inhalt, typ) {
 }
 
 function eigeneEbenen() {
-  if (!map || !map.isStyleLoaded() || map.getSource('eigene')) return;
+  if (!stilBereit(eigeneZeichnen) || map.getSource('eigene')) return;
   map.addSource('eigene', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'eigene-punkte', type: 'circle', source: 'eigene',
     paint: { 'circle-radius': 6, 'circle-color': akzent(), 'circle-stroke-color': grund(), 'circle-stroke-width': 2 } });
@@ -836,7 +850,7 @@ let nuetzlichAn = false;
 try { nuetzlichAn = localStorage.getItem('funkloch.karte.nuetzlich') === '1'; } catch (e) { /* ohne Speicher */ }
 
 function nuetzlichEbenen() {
-  if (!map || !map.isStyleLoaded()) return;
+  if (!stilBereit(nuetzlichZeigen)) return;
   const quellen = Object.entries(map.getStyle().sources)
     .filter(([, s]) => s.type === 'vector').map(([id]) => id);
   const farbe = ['match', ['get', 'kind']];
@@ -861,7 +875,7 @@ function nuetzlichEbenen() {
 function nuetzlichZeigen() {
   $('nuetzlich').setAttribute('aria-pressed', nuetzlichAn ? 'true' : 'false');
   $('legende').hidden = !nuetzlichAn;
-  if (!map || !map.isStyleLoaded()) return;
+  if (!stilBereit(nuetzlichZeigen)) return;
   if (nuetzlichAn) nuetzlichEbenen();
   for (const l of map.getStyle().layers) {
     if (l.id.startsWith('nuetzlich-')) map.setLayoutProperty(l.id, 'visibility', nuetzlichAn ? 'visible' : 'none');

@@ -66,6 +66,12 @@ fn main() {
         eprintln!("funkloch-uebersetzer: {w}");
     }
 
+    if let Some(v) = worker::macos_zu_alt() {
+        eprintln!(
+            "funkloch-uebersetzer: macOS {v} ist zu alt für bergamot-worker (braucht macOS {} oder neuer)",
+            worker::MACOS_MINDESTENS
+        );
+    }
     let pakete = pakete::einlesen(&args.packs);
     for (datei, grund) in &pakete.unbrauchbar {
         eprintln!("funkloch-uebersetzer: übersprungen: {datei} ({grund})");

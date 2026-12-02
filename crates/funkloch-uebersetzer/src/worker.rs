@@ -325,3 +325,76 @@ pub fn standard_threads() -> usize {
     let kerne = std::thread::available_parallelism().map_or(2, |n| n.get());
     (kerne / 2).clamp(1, 2)
 }
+
+/// Ältestes macOS, auf dem `bergamot-worker` läuft (Hauptversion; gebaut mit
+/// Mindestversion 11.0, die libc++ der aktuellen SDKs lehnt Älteres ab). Das
+/// Modul selbst läuft wie der Launcher ab 10.13.
+pub const MACOS_MINDESTENS: u32 = 11;
+
+/// Ist dieses macOS zu alt für den Worker? Dann die Version (z. B. `10.15.7`),
+/// sonst `None` (auch auf anderen Systemen und wenn sie sich nicht lesen lässt).
+pub fn macos_zu_alt() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let plist =
+            std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist").ok()?;
+        let v = produkt_version(&plist)?;
+        macos_version_zu_alt(&v).then_some(v)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
+}
+
+/// `ProductVersion` aus `SystemVersion.plist` (einfaches XML, kein Parser nötig).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn produkt_version(plist: &str) -> Option<String> {
+    let (_, rest) = plist.split_once("<key>ProductVersion</key>")?;
+    let (_, rest) = rest.split_once("<string>")?;
+    let (v, _) = rest.split_once("</string>")?;
+    Some(v.trim().to_string())
+}
+
+/// Älter als [`MACOS_MINDESTENS`]? `10.16` ist die Kompatibilitätsnummer von
+/// macOS 11 für alte Programme und zählt nicht als alt.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn macos_version_zu_alt(v: &str) -> bool {
+    let mut teile = v.split('.').map(|t| t.parse::<u32>().ok());
+    match (teile.next().flatten(), teile.next().flatten()) {
+        (Some(10), Some(neben)) => neben < 16,
+        (Some(haupt), _) => haupt < MACOS_MINDESTENS,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macos_version_aus_plist() {
+        let plist = "<?xml version=\"1.0\"?>\n<plist version=\"1.0\"><dict>\n\
+            <key>ProductName</key>\n<string>Mac OS X</string>\n\
+            <key>ProductVersion</key>\n\t<string>10.15.7</string>\n</dict></plist>";
+        assert_eq!(produkt_version(plist).as_deref(), Some("10.15.7"));
+        assert_eq!(produkt_version("<dict></dict>"), None);
+        for (v, alt) in [
+            ("10.13.6", true),
+            ("10.15.7", true),
+            ("10.16", false),
+            ("11.0", false),
+            ("11.7.10", false),
+            ("27.2", false),
+            ("unsinn", false),
+        ] {
+            assert_eq!(macos_version_zu_alt(v), alt, "{v}");
+        }
+    }
+
+    #[test]
+    fn dieser_rechner_ist_nicht_zu_alt() {
+        // Die Tests laufen auf macOS 11+ (CI und Entwicklung), anderswo immer None.
+        assert_eq!(macos_zu_alt(), None);
+    }
+}

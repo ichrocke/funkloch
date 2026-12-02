@@ -40,6 +40,7 @@ fehler-paar = Für diese Sprachen ist kein Sprachpaket geladen.
 fehler-belegt = Der Übersetzer ist gerade mit anderen Texten beschäftigt. Bitte gleich noch einmal versuchen.
 fehler-start = Das Übersetzungsprogramm (bergamot-worker) ließ sich nicht starten.
 fehler-absturz = Das Übersetzungsprogramm ist abgestürzt. Es startet beim nächsten Versuch neu.
+fehler-macos-alt = Der Übersetzer braucht macOS 11 (Big Sur) oder neuer; dieser Mac hat macOS { $version }. Die anderen Funkloch-Programme laufen weiter.
 fehler-zeitlimit = Das Übersetzen hat zu lange gedauert und wurde abgebrochen. Ein kürzerer Text hilft vielleicht.
 fehler-worker = Das Übersetzungsprogramm meldet einen Fehler.
 fehler-entpacken = Das Sprachpaket ließ sich nicht entpacken. Vielleicht ist die Datei beschädigt oder die Platte voll; bitte das Paket im Katalog neu laden.

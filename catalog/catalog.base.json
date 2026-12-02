@@ -992,6 +992,524 @@
       "group_note": {
         "de": "Eigene Texte von Funkloch. Entwurf – fachlich noch nicht geprüft."
       }
+    },
+    {
+      "id": "uebersetzer-de",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Deutsch ⇄ Englisch (Grundpaket)"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Deutsch und Englisch, in beide Richtungen. Grundpaket: Jede weitere Sprache wird über Englisch mit Deutsch verbunden und braucht dieses Paket. 48,4 MB Download, entpackt 74,0 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "de",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/210d5dea-12cc-4960-9f6a-aa21740c6735.zst#datei=en-de.model.ende.intgemm.alphas.bin.zst",
+          "sha256": "db0fa25f3767efdf913ad7d213adf51702a87fb9b07f5e6c64fc4dc13c2eb2cf",
+          "size": 22461496
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/7b8929f7-c5c2-4869-9193-12821a86354d.zst#datei=en-de.lex.50.50.ende.s2t.bin.zst",
+          "sha256": "a483b34d541dc8d4097cbfafbb188d68ee54d68368b96ed2e3d1e16bcfad40aa",
+          "size": 1696246
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/a850d21e-c220-45ea-b978-a826a9248e64.zst#datei=en-de.vocab.ende.spm.zst",
+          "sha256": "688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc",
+          "size": 352776
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/172680a0-ffd1-4c00-8b35-216898c4f462.zst#datei=de-en.model.deen.intgemm.alphas.bin.zst",
+          "sha256": "1a1d3db174f2e555a2d5d11abc303cc839a84dace2de1dcc46d65e3a217d3a7c",
+          "size": 21611407
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/87ba9213-f69e-4e31-9251-aa2e297d1f26.zst#datei=de-en.lex.50.50.deen.s2t.bin.zst",
+          "sha256": "a308bd1cae2bf372a352d2e37b9ba286616d2cf386d14bdf848b54f8eb1d7408",
+          "size": 1953706
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3187809f-ec68-4da1-8149-f9c4b0f36644.zst#datei=de-en.vocab.deen.spm.zst",
+          "sha256": "688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc",
+          "size": 352776
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 0,
+      "group_note": {
+        "de": "Zuerst „Deutsch ⇄ Englisch“ laden; jede weitere Sprache ist ein eigenes Paket."
+      }
+    },
+    {
+      "id": "uebersetzer-ar",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Arabisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Arabisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Arabisch und Deutsch (über Englisch, ungenauer). 48,6 MB Download, entpackt 72,6 MB. In den Proben nur bei einfachen Sätzen verlässlich; bei längeren gingen Satzteile verloren. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "ar",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/0d56ac93-c0ac-4854-b48e-09e38d51dace.zst#datei=en-ar.model.enar.intgemm.alphas.bin.zst",
+          "sha256": "41dc919c1110508ad7f03ee53bbb28a54abd61d1b15bbc3fe51c5df5c9331016",
+          "size": 22272394
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/6b7c1061-729a-44e3-858d-409a7061a704.zst#datei=en-ar.lex.50.50.enar.s2t.bin.zst",
+          "sha256": "f5fe1d8d145e38b4c6fd9f7a35d0d5779388fa135743561e1d25e982d7191222",
+          "size": 1204697
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/371728a2-8c02-4528-bd76-4cd1c4e8f05e.zst#datei=en-ar.vocab.enar.spm.zst",
+          "sha256": "9f68a65a64d4c64ea41d94024160e1443ff51b6c7ba0a2f93e7702beaa0b1d25",
+          "size": 351089
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/c1fc44d3-7b80-415e-9b74-57c4ee027559.zst#datei=ar-en.model.aren.intgemm.alphas.bin.zst",
+          "sha256": "beed6b0da7378dfe256a9c0604a0d07dcb2b9ad4ce5295ac1ea6f1c5815eed65",
+          "size": 22770191
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/5fef8e32-9215-4eda-b63d-b4105b9820f6.zst#datei=ar-en.lex.50.50.aren.s2t.bin.zst",
+          "sha256": "0dc3d51a8e41da0ee6f53784e04b2cd044e20e15f15b09aa9c1d96047de803b4",
+          "size": 1623998
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/324af319-7174-4574-a0e5-dc047a78aa33.zst#datei=ar-en.vocab.aren.spm.zst",
+          "sha256": "4e7256a9b84ae2773a5b32a234418d1c111a018b9e1bf2580ad83972d5166687",
+          "size": 349058
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 10
+    },
+    {
+      "id": "uebersetzer-zh-hans",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Chinesisch (vereinfacht) ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Chinesisch (vereinfacht) und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Chinesisch (vereinfacht) und Deutsch (über Englisch, ungenauer). 83,7 MB Download, entpackt 122,0 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "zh-Hans",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/321191b6-2c42-4bca-84ec-b7b074b67bd6.zst#datei=en-zh-Hans.model.enzh.intgemm.alphas.bin.zst",
+          "sha256": "f0c96e546b0af7c1fe84647d450b1eba0b0591c167e1ead135b334e4b54f6e08",
+          "size": 32923790
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/900beaed-2dba-4a88-ad7c-852ec9e73f6a.zst#datei=en-zh-Hans.lex.50.50.enzh.s2t.bin.zst",
+          "sha256": "c7e4b2ee202e6cf526d07f9c5a47b759ba32b0b42a5353d3db4ee1ff3bfb5217",
+          "size": 2499275
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/83278466-fec4-4944-a99d-c2372fa9de88.zst#datei=en-zh-Hans.srcvocab.enzh.spm.zst",
+          "sha256": "ec495ad8f0c80ba4eae5ac3b9a8e2ccb4a3a7becb1992efcfea5f4653ffdece1",
+          "size": 348078
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/84236654-1b66-42fc-9ba2-74c37f27e5eb.zst#datei=en-zh-Hans.trgvocab.enzh.spm.zst",
+          "sha256": "25c6c984a7556cb6478b9f1748ff68d8fd433c0e7d472bfdbd4d64a2dffa21f1",
+          "size": 354994
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/ef9e8f1a-b8c5-4626-a134-ff74bd8628ae.zst#datei=zh-Hans-en.model.zhen.intgemm.alphas.bin.zst",
+          "sha256": "3a53dee52f7fe10991438dbff166f2c805a176e4e891e2712fcee5a55e46beaf",
+          "size": 43556159
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/570592b5-224e-4ad9-96cd-7a4905f0f044.zst#datei=zh-Hans-en.lex.50.50.zhen.s2t.bin.zst",
+          "sha256": "a25d94a146d5d7ffbe3b8a39e05c80b4dc683fc572c7b746cae983d86c2e3b24",
+          "size": 3429363
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/4c5d89d3-9412-4a61-a843-dfc1ed70565d.zst#datei=zh-Hans-en.vocab.zhen.spm.zst",
+          "sha256": "4f9c18c3665d995845a4e3ff71476a881a2c4257a5caf88a042237f4d1f14e58",
+          "size": 611595
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 20
+    },
+    {
+      "id": "uebersetzer-fr",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Französisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Französisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Französisch und Deutsch (über Englisch, ungenauer). 49,6 MB Download, entpackt 73,9 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "fr",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/570d07a3-d360-430f-bbb4-37d89715bcfb.zst#datei=en-fr.model.enfr.intgemm.alphas.bin.zst",
+          "sha256": "98c229b4f356565fec4cd9ba9374b1fa0216965addeef7ca250d4a3ed4a396eb",
+          "size": 22542574
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/bff0d10a-d07a-4873-a5a7-a6b7af42bf86.zst#datei=en-fr.lex.50.50.enfr.s2t.bin.zst",
+          "sha256": "371c84ca05d528013638c4c19c24fb12a15cbe9208239e599498539467a0436e",
+          "size": 1703263
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/faa168f7-1b8d-4d29-9267-cc5e1bac3c73.zst#datei=en-fr.vocab.enfr.spm.zst",
+          "sha256": "61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80",
+          "size": 348946
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3a84a714-bfc7-4e52-81a1-b08d5d9421d2.zst#datei=fr-en.model.fren.intgemm.alphas.bin.zst",
+          "sha256": "aba908645fa802706cf9ab0bcbf95a6b1ff1281e65402c9225893c923bd73f9a",
+          "size": 22712124
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/7238348a-b118-40f8-9e17-327fb54b2dc8.zst#datei=fr-en.lex.50.50.fren.s2t.bin.zst",
+          "sha256": "97d54df5179b2c7909eb075367765829f6a17ac2304ba3dba28accff09fe26e2",
+          "size": 1959170
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/671f09a0-12a2-436e-94d8-2575a4594c2a.zst#datei=fr-en.vocab.fren.spm.zst",
+          "sha256": "61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80",
+          "size": 348946
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 30
+    },
+    {
+      "id": "uebersetzer-it",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Italienisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Italienisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Italienisch und Deutsch (über Englisch, ungenauer). 50,7 MB Download, entpackt 73,6 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "it",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3869680e-cedc-4af2-9167-bee368caa4be.zst#datei=en-it.model.enit.intgemm.alphas.bin.zst",
+          "sha256": "ed0580da44b91afd665956959d893c02e16e27240542799a524a3041c523ca17",
+          "size": 23600729
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/598d567f-4a7e-4ae8-b9b2-0c4edbc01aa6.zst#datei=en-it.lex.50.50.enit.s2t.bin.zst",
+          "sha256": "a97b81e39392c07084f3e8340f119e31ae10529634dd0ad6bad1f945d94bb4c7",
+          "size": 1646871
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/6779446e-354e-44ec-a0d1-f3435c340b86.zst#datei=en-it.vocab.enit.spm.zst",
+          "sha256": "ad75fd13305e6dc6ec6cc95e43fbb3cb2fe8b7ea60332f195785541325555db8",
+          "size": 346942
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/24527d9a-7ab8-40e3-a240-f894e0244371.zst#datei=it-en.model.iten.intgemm.alphas.bin.zst",
+          "sha256": "5d3d5a8c463cd9f3a35d99d72165281f66c4637d5297c15418fe1e7cda49856a",
+          "size": 22858815
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/6a146710-1ffc-415e-995e-18588e56f40d.zst#datei=it-en.lex.50.50.iten.s2t.bin.zst",
+          "sha256": "b5855a724527cb0a41dbe0b83de9682a389dab2300904ab84c2a12f4e9056c2e",
+          "size": 1878098
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/352a4445-9c4b-43df-a292-c76cb040f428.zst#datei=it-en.vocab.iten.spm.zst",
+          "sha256": "ad75fd13305e6dc6ec6cc95e43fbb3cb2fe8b7ea60332f195785541325555db8",
+          "size": 346942
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 40
+    },
+    {
+      "id": "uebersetzer-pl",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Polnisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Polnisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Polnisch und Deutsch (über Englisch, ungenauer). 47,8 MB Download, entpackt 73,3 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "pl",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/251fa2ec-4d4e-4c44-8520-8c5c35d967a0.zst#datei=en-pl.model.enpl.intgemm.alphas.bin.zst",
+          "sha256": "4c3e2a71b7f801eeb81394b3b4a66189b4ee850cf7202855157776c7fa55bf0b",
+          "size": 21869196
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/0c4c3c04-92c0-495d-9216-5ee715575bc1.zst#datei=en-pl.lex.50.50.enpl.s2t.bin.zst",
+          "sha256": "9934637772a0408e97b767b87580bd56678bbde6a1b9f73afd503aad174cba60",
+          "size": 1379394
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/900a6ffd-7ef3-4e05-8a2b-236d4ef616d3.zst#datei=en-pl.vocab.enpl.spm.zst",
+          "sha256": "7926a0be1849310fe58241d9b9539fe65f796dffcc7a8c52daa4a78234ebb2c0",
+          "size": 351738
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/5e139d66-ff65-435b-8b43-3602b0b492cf.zst#datei=pl-en.model.plen.intgemm.alphas.bin.zst",
+          "sha256": "bac2aaa11d0dd40aae999929702b3e97dd4c6e8780920a55edb58b40705593e5",
+          "size": 21997629
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/bf697ced-51fc-43c9-8600-51d7e2109505.zst#datei=pl-en.lex.50.50.plen.s2t.bin.zst",
+          "sha256": "9ba237b1684337cd937e20205d2947fec2db65c08fa17b555e52236e87a41b09",
+          "size": 1809189
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/a28acc03-8d4b-468e-a781-67f395ce66c6.zst#datei=pl-en.vocab.plen.spm.zst",
+          "sha256": "7926a0be1849310fe58241d9b9539fe65f796dffcc7a8c52daa4a78234ebb2c0",
+          "size": 351738
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 50
+    },
+    {
+      "id": "uebersetzer-ru",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Russisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Russisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Russisch und Deutsch (über Englisch, ungenauer). 55,2 MB Download, entpackt 83,6 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0-3.1",
+      "language": "ru",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/935dd36c-6429-4686-a3c3-074aa1873cf2.zst#datei=en-ru.model.enru.intgemm.alphas.bin.zst",
+          "sha256": "8a9ee496752361b7d7dd449dab046929880d21ab3ebcd2a261f076441d52dc30",
+          "size": 29744901
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/001d4c2d-b97f-454c-95c5-f02a436e4640.zst#datei=en-ru.lex.50.50.enru.s2t.bin.zst",
+          "sha256": "d5a33e067e7a7b2a1168f70d403424c4e68c539c333837bde05b150f83c39e8b",
+          "size": 990112
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/13e4cd3b-1643-4fff-ac27-72c8732d1479.zst#datei=en-ru.vocab.enru.spm.zst",
+          "sha256": "088a38d8b5faf6315b284e3088714f70a8c79438496b15826b6c62496503c447",
+          "size": 345737
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/20260901210120--f62bc4c8-4ab7-4393-ba90-c6424e407eed--df7c8cfe-6ab9-457c-940a-d4436ed73b9f.zst#datei=ru-en.model.ruen.intgemm.alphas.bin.zst",
+          "sha256": "7ea801682242498cb1ab3fcd7c17ed78d27849608cb9277781d27fe963b0c8bc",
+          "size": 22222762
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/20260901210123--a88cb304-587e-4b4f-8ae2-14c56187aa8d--7ca1a627-9daa-4458-b7a1-d06b83fd952b.zst#datei=ru-en.lex.50.50.ruen.s2t.bin.zst",
+          "sha256": "e22557093855eb6e81170ffd91512fa49eac4bd17ffb1159eedc4339c6638aca",
+          "size": 1553356
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/20260901210122--ae25ce40-fafe-4007-b46e-a6102be02380--869477ea-0384-4cda-be95-823dfc66f128.zst#datei=ru-en.vocab.ruen.spm.zst",
+          "sha256": "db7d5931908ba7597ec12fcbab9109c5e254c582b1fe515e7d76ab2cd36388c6",
+          "size": 366313
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 60
+    },
+    {
+      "id": "uebersetzer-es",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Spanisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Spanisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Spanisch und Deutsch (über Englisch, ungenauer). 49,2 MB Download, entpackt 73,6 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "es",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/1d705201-9be0-40c4-a0b4-18d1e3973777.zst#datei=en-es.model.enes.intgemm.alphas.bin.zst",
+          "sha256": "ce7ba731d3352d7e595d96ed4fac513744568eaf9a271daf90b5fa8fa33b195d",
+          "size": 22085725
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/51318160-1249-451f-80fb-12e61f8c1def.zst#datei=en-es.lex.50.50.enes.s2t.bin.zst",
+          "sha256": "0dd2945dc8a5bbccad6fb1e1dfce137d363de839f4492cab717f60f1f38c09e6",
+          "size": 1687731
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/b2b5907b-8759-4cc8-a721-89c283e6e45b.zst#datei=en-es.vocab.enes.spm.zst",
+          "sha256": "76b9ef220b22cec379f097852ca6312cabf065d5ddfb05149d5af31aa050ec22",
+          "size": 348996
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/fccccf6a-6d29-407d-82a5-0cf73b23d892.zst#datei=es-en.model.esen.intgemm.alphas.bin.zst",
+          "sha256": "7d1a512f3d3c420a0d87e52dccf6c83bf7eba7f4c54608824d3f86b757993a3e",
+          "size": 22849210
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/64f16997-3cf3-4cc8-a069-b143760b1173.zst#datei=es-en.lex.50.50.esen.s2t.bin.zst",
+          "sha256": "5c3aae52d8fddeb2e09098171cdecf059ea453474633edcebc77375b04cbcaee",
+          "size": 1880457
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/2239f64b-dfc4-41c1-9e06-d532dce7b246.zst#datei=es-en.vocab.esen.spm.zst",
+          "sha256": "76b9ef220b22cec379f097852ca6312cabf065d5ddfb05149d5af31aa050ec22",
+          "size": 348996
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 70
+    },
+    {
+      "id": "uebersetzer-tr",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Türkisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Türkisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Türkisch und Deutsch (über Englisch, ungenauer). 28,7 MB Download, entpackt 43,8 MB. Kleines Modell und in den Proben die schwächste Sprache: Uhrzeiten und Zahlen gingen verloren – dabei nicht darauf verlassen. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "tr",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/b62e0867-6109-42e0-8712-d776a41a8773.zst#datei=en-tr.model.entr.intgemm.alphas.bin.zst",
+          "sha256": "c76db256457a62adfcc138e0e506901ad5e2c7000fd3c7e2cfa6a19f022eb1af",
+          "size": 13065518
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/4eeb0e3d-4c49-443c-9c14-910e73c8327c.zst#datei=en-tr.lex.50.50.entr.s2t.bin.zst",
+          "sha256": "788b3ef3a65fc604354942cccd9492ffb80472d0680bb9f2a47fd707a02e5801",
+          "size": 1142021
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/a7764c47-aaa1-4642-a9b9-c7f9dadb1bde.zst#datei=en-tr.vocab.entr.spm.zst",
+          "sha256": "263c27a85922e52099a0c6e12ff3599d72ce870d2255b0af1a693a1213802497",
+          "size": 335980
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/89d75d11-df6a-4974-ae4a-0e3fb549ff80.zst#datei=tr-en.model.tren.intgemm.alphas.bin.zst",
+          "sha256": "7797f95b4b44a62de8ff4233530e7b752e62d90aa17622a63631e7e706891be1",
+          "size": 11959737
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/f3f6dfe9-476d-4d7b-a66e-37180d0164c1.zst#datei=tr-en.lex.50.50.tren.s2t.bin.zst",
+          "sha256": "e86a893872b19a02286b260b189c1c98c602b09eea2e05e8eb0af8d389bb7844",
+          "size": 1817316
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/7179995b-36d8-4a3d-bf3c-4cf8afb554cc.zst#datei=tr-en.vocab.tren.spm.zst",
+          "sha256": "e3b7133eb69572fc04634c0d0ec5926657fa5eb36d31d715781fe3413abed368",
+          "size": 349554
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 80
+    },
+    {
+      "id": "uebersetzer-uk",
+      "module": "funkloch-uebersetzer",
+      "name": {
+        "de": "Ukrainisch ⇄ Englisch"
+      },
+      "description": {
+        "de": "Übersetzt zwischen Ukrainisch und Englisch; mit dem Grundpaket „Deutsch ⇄ Englisch“ auch zwischen Ukrainisch und Deutsch (über Englisch, ungenauer). 37,9 MB Download, entpackt 57,5 MB. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+      },
+      "version": "3.0",
+      "language": "uk",
+      "files": [
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/ef729bdb-748a-4a9a-9587-7d4209abf966.zst#datei=en-uk.model.enuk.intgemm.alphas.bin.zst",
+          "sha256": "ff694d02907bdb7036b291d24e32600ee3c415aca70ffde5346bd6e130ba110b",
+          "size": 22275099
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/dc8eb360-c8ce-48e0-adfa-76c3d202fe2b.zst#datei=en-uk.lex.50.50.enuk.s2t.bin.zst",
+          "sha256": "0996c9dab7edb0ea89acd854dcc5346647945a220436b454c5cd477068ae7048",
+          "size": 1140141
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3220a17f-a05d-4a90-8b31-6be582725582.zst#datei=en-uk.vocab.enuk.spm.zst",
+          "sha256": "888881477ce96954928a993c7df7d942a712b668a701dea01a0b5e76a46773f8",
+          "size": 363469
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/9d2ac72f-05c7-4054-b960-ee1835831e6c.zst#datei=uk-en.model.uken.intgemm.alphas.bin.zst",
+          "sha256": "e396481ae9e04d359a46772ec222a164738dc2f5eac7cdb7df380940a2194df4",
+          "size": 12465964
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/f2f178de-95be-447e-8c1c-18a8c52b7972.zst#datei=uk-en.lex.50.50.uken.s2t.bin.zst",
+          "sha256": "3e4c7f4c847aba15f6bf190eea994a02faabef63ff5bc46a860045d6bfebaa30",
+          "size": 1326961
+        },
+        {
+          "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/38730585-56ad-4a6a-a1a0-f3bc638ab0a6.zst#datei=uk-en.vocab.uken.spm.zst",
+          "sha256": "4e901bd72e6b8ea9cb4d772bf599bb961cbb950458bd8db915f9a367c58db85b",
+          "size": 344405
+        }
+      ],
+      "license": "MPL-2.0",
+      "source": "Mozilla Firefox Translations (Remote Settings translations-models-v2)",
+      "attribution": "Übersetzungsmodelle: Mozilla (Firefox Translations), MPL-2.0",
+      "group": {
+        "de": "Sprachen"
+      },
+      "order": 90
     }
   ]
 }

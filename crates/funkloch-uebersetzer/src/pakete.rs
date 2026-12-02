@@ -452,4 +452,101 @@ mod tests {
             assert!(!code_ok(bad), "{bad}");
         }
     }
+
+    /// Die Sprachpakete in `catalog/catalog.base.json` (erzeugt von
+    /// `packaging/uebersetzer/katalog-erzeugen.py`) passen Datei für Datei zu
+    /// `packaging/uebersetzer/vorarbeit/modelle.json`, und dieses Modul versteht
+    /// die Dateinamen, die der Launcher aus `#datei=` ableitet.
+    #[test]
+    fn katalog_passt_zu_modelle_json_und_modul() {
+        use funkloch_core::catalog::Catalog;
+        let wurzel = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let lies = |rel: &str| std::fs::read_to_string(wurzel.join(rel)).unwrap();
+        let kat = Catalog::from_json(lies("catalog/catalog.base.json").as_bytes()).unwrap();
+        let m: serde_json::Value =
+            serde_json::from_str(&lies("packaging/uebersetzer/vorarbeit/modelle.json")).unwrap();
+        let sprachen = m["sprachen"].as_array().unwrap();
+        let unsere: Vec<_> = kat
+            .packs
+            .iter()
+            .filter(|p| p.module == "funkloch-uebersetzer")
+            .collect();
+        assert_eq!(unsere.len(), sprachen.len(), "ein Paket je Sprache");
+        let tmp = tempfile::tempdir().unwrap();
+        let mut alle = Vec::new();
+        for s in sprachen {
+            let xx = s["sprache"].as_str().unwrap();
+            let id = format!("uebersetzer-{}", xx.to_lowercase());
+            let p = kat.pack(&id).unwrap_or_else(|| panic!("{id} fehlt im Katalog"));
+            assert_eq!(p.language.as_deref(), Some(xx), "{id}");
+            assert_eq!(p.license, "MPL-2.0", "{id}");
+            assert!(p.attribution.is_some() && p.source.is_some(), "{id}");
+            assert_eq!(p.order == Some(0), xx == "de", "{id}: nur das Grundpaket zuerst");
+            let erwartet: BTreeSet<(String, String, u64, String)> = s["dateien"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| {
+                    let s = |k: &str| d[k].as_str().unwrap().to_string();
+                    (
+                        s("url"),
+                        s("sha256"),
+                        d["groesse"].as_u64().unwrap(),
+                        format!("{}.{}.zst", s("richtung"), s("name")),
+                    )
+                })
+                .collect();
+            let namen: Vec<String> = p.files.iter().map(|f| f.file_name().unwrap()).collect();
+            let ist: BTreeSet<(String, String, u64, String)> = p
+                .files
+                .iter()
+                .zip(&namen)
+                .map(|(f, n)| {
+                    let url = f.url.split('#').next().unwrap().to_string();
+                    (url, f.sha256.clone(), f.size, n.clone())
+                })
+                .collect();
+            assert_eq!(ist, erwartet, "{id}");
+            // Reihenfolge: erst en→xx, dann xx→en; je Richtung model, lex, Vokabular.
+            let hin = format!("en-{xx}.");
+            let n_hin = namen.iter().take_while(|n| n.starts_with(&hin)).count();
+            assert!(n_hin >= 3 && namen[n_hin..].iter().all(|n| n.starts_with(&format!("{xx}-en."))));
+            for teil in [&namen[..n_hin], &namen[n_hin..]] {
+                let arten: Vec<Art> = teil
+                    .iter()
+                    .map(|n| Art::aus_name(&zerlege(n).unwrap().2).unwrap())
+                    .collect();
+                let mut sortiert = arten.clone();
+                sortiert.sort();
+                assert_eq!(arten, sortiert, "{id}: {teil:?}");
+            }
+            // Das Modul liest genau die zwei Richtungen, ohne Unbrauchbares.
+            let ordner = tmp.path().join(&id);
+            std::fs::create_dir_all(&ordner).unwrap();
+            let pfade: Vec<PathBuf> = namen.iter().map(|n| ordner.join(n)).collect();
+            for d in &pfade {
+                std::fs::write(d, b"x").unwrap();
+            }
+            let pk = einlesen(&pfade);
+            assert!(pk.unbrauchbar.is_empty(), "{id}: {:?}", pk.unbrauchbar);
+            let r: Vec<_> = pk.richtungen.keys().cloned().collect();
+            let mut soll = vec![
+                ("en".to_string(), xx.to_string()),
+                (xx.to_string(), "en".to_string()),
+            ];
+            soll.sort();
+            assert_eq!(r, soll, "{id}");
+            alle.extend(pfade);
+        }
+        // Alle Pakete zusammen: jede Sprache mit Deutsch über Englisch verbunden.
+        let pk = einlesen(&alle);
+        assert!(pk.unbrauchbar.is_empty());
+        for s in sprachen {
+            let xx = s["sprache"].as_str().unwrap();
+            if xx != "de" {
+                assert_eq!(pk.paar("de", xx).unwrap().ueber.as_deref(), Some(PIVOT));
+                assert_eq!(pk.paar(xx, "de").unwrap().ueber.as_deref(), Some(PIVOT));
+            }
+        }
+    }
 }

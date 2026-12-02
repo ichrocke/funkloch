@@ -26,7 +26,7 @@ use serde_json::{json, Value};
 use crate::pakete::{Paar, Pakete};
 use crate::stuecke;
 use crate::texte::{html, Texts};
-use crate::worker::{Fehler, Worker};
+use crate::worker::{self, Fehler, Worker};
 use crate::zwischenspeicher::Speicher;
 
 /// Content-Security-Policy: nur eigene Dateien, keine fremden Verbindungen.
@@ -534,6 +534,19 @@ impl App {
                     "ms": start.elapsed().as_millis() as u64,
                 }),
             ),
+            // Zu altes macOS: Der Worker startet nicht oder bricht sofort ab – das
+            // klar sagen statt „abgestürzt, startet neu“.
+            Err(Fehler::Start(d) | Fehler::Absturz(d)) if worker::macos_zu_alt().is_some() => {
+                let v = worker::macos_zu_alt().unwrap_or_default();
+                Reply::json(
+                    500,
+                    &json!({
+                        "fehler": self.tr_args("fehler-macos-alt", &[("version", v.as_str())]),
+                        "schluessel": "fehler-macos-alt",
+                        "detail": d,
+                    }),
+                )
+            }
             Err(Fehler::Start(d)) => self.fehler(500, "fehler-start", &d),
             Err(Fehler::Absturz(d)) => self.fehler(500, "fehler-absturz", &d),
             Err(Fehler::Zeitlimit) => self.fehler(504, "fehler-zeitlimit", ""),

@@ -42,6 +42,7 @@ const MODULE: &[&str] = &[
     "funkloch-brett",
     "funkloch-vorsorge",
     "funkloch-uebersetzer",
+    "funkloch-sprache",
     "funkloch-ki",
     "funkloch-freigabe",
 ];
@@ -52,14 +53,18 @@ const NOCH_NICHT_IM_KATALOG_ERLAUBT: &[&str] = &[
     "funkloch-brett",
     "funkloch-vorsorge",
     "funkloch-uebersetzer",
+    "funkloch-sprache",
 ];
 /// Je Modul das kleine Paket (KI: zu groß, nur mit `--mit-ki-modell`;
-/// Übersetzer: das Grundpaket Deutsch ⇄ Englisch, 48 MB).
+/// Übersetzer: das Grundpaket Deutsch ⇄ Englisch, 48 MB; Sprache: Whisper base,
+/// 60 MB, und die Stimme Kerstin, ~63 MB).
 const PAKETE: &[(&str, &str)] = &[
     ("funkloch-wiki", "wikipedia-de-probe"),
     ("funkloch-karte", "karte-bielefeld"),
     ("funkloch-karte", "karte-welt"),
     ("funkloch-uebersetzer", "uebersetzer-de"),
+    ("funkloch-sprache", "sprache-erkennung-klein"),
+    ("funkloch-sprache", "stimme-de-kerstin"),
 ];
 const SPRACHE: &str = "de";
 const ZUGANGSCODE: &str = "abnahme-test-code";
@@ -253,6 +258,19 @@ impl Http {
         Self(cfg.new_agent())
     }
 
+    /// Wie `neu`, aber mit eigenem Gesamtzeitlimit (Spracherkennung startet erst
+    /// den whisper-server).
+    fn mit_limit(sekunden: u64) -> Self {
+        let cfg = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .max_redirects_will_error(false)
+            .timeout_global(Some(Duration::from_secs(sekunden)))
+            .user_agent("funkloch-abnahme")
+            .build();
+        Self(cfg.new_agent())
+    }
+
     fn lesen(
         r: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
         url: &str,
@@ -384,7 +402,7 @@ fn main() -> ExitCode {
     );
     let llama_vorher: BTreeSet<u32> = prozessliste()
         .into_iter()
-        .filter(|(_, c)| c.contains("llama-server"))
+        .filter(|(_, c)| c.contains("llama-server") || c.contains("whisper-server"))
         .map(|(p, _)| p)
         .collect();
 
@@ -730,7 +748,7 @@ fn main() -> ExitCode {
                 Ok(((), format!("Version {v} = Katalog")))
             });
             b.schritt(
-                "Probe: Freigabe über Loopback (/, /wiki/, /karte/, /notizen/, /brett/, /vorsorge/, /uebersetzer/)",
+                "Probe: Freigabe über Loopback (/, /wiki/, /karte/, /notizen/, /brett/, /vorsorge/, /uebersetzer/, /sprache/)",
                 || {
                     let mut ok = Vec::new();
                     let mut pfade = vec!["/", "/wiki/", "/karte/", "/notizen/"];
@@ -739,6 +757,7 @@ fn main() -> ExitCode {
                         ("funkloch-brett", "/brett/"),
                         ("funkloch-vorsorge", "/vorsorge/"),
                         ("funkloch-uebersetzer", "/uebersetzer/"),
+                        ("funkloch-sprache", "/sprache/"),
                     ] {
                         if laeuft.iter().any(|l| l.id == id) {
                             pfade.push(pfad);
@@ -799,19 +818,23 @@ fn main() -> ExitCode {
     });
     std::thread::sleep(Duration::from_millis(500));
     b.schritt(
-        "Keine Prozesse übrig (insbesondere kein llama-server)",
+        "Keine Prozesse übrig (insbesondere kein llama-server, kein whisper-server)",
         || {
             let wurzel = daten.to_string_lossy().into_owned();
             let uebrig: Vec<String> = prozessliste()
                 .into_iter()
                 .filter(|(p, c)| {
                     (c.contains(&wurzel) && !c.contains("abnahme"))
-                        || (c.contains("llama-server") && !llama_vorher.contains(p))
+                        || ((c.contains("llama-server") || c.contains("whisper-server"))
+                            && !llama_vorher.contains(p))
                 })
                 .map(|(p, c)| format!("{p}: {}", kurz(&c)))
                 .collect();
             if uebrig.is_empty() {
-                Ok(((), "keine Modul- oder llama-server-Prozesse".into()))
+                Ok((
+                    (),
+                    "keine Modul-, llama-server- oder whisper-server-Prozesse".into(),
+                ))
             } else {
                 Err(uebrig.join(" | "))
             }
@@ -1154,6 +1177,100 @@ fn probe(
                     "Startseite 200, {} Paare, de→en „{satz}“ → „{text}“ ({} ms)",
                     paare.len(),
                     t["ms"]
+                ),
+            ))
+        }
+        "funkloch-sprache" => {
+            let a = http.get(&voll(url, "/"), &[])?;
+            erwarte(&a, 200, "/")?;
+            let h = http.get(&voll(url, "/health"), &[])?;
+            erwarte(&h, 200, "/health")?;
+            let h = h.json()?;
+            let (modelle, stimmen) = (
+                h["modelle"].as_u64().unwrap_or(0),
+                h["stimmen"].as_u64().unwrap_or(0),
+            );
+            if modelle < 1 || stimmen < 1 {
+                return Err(format!(
+                    "/health: {modelle} Modell(e), {stimmen} Stimme(n) (Pakete geladen?): {}",
+                    kurz(&h.to_string())
+                ));
+            }
+            let f = http.get(&voll(url, "/api/faehigkeiten"), &[])?;
+            erwarte(&f, 200, "/api/faehigkeiten")?;
+            let f = f.json()?;
+            for (pfad, wert) in [
+                ("spracheingabe.bereit", &f["spracheingabe"]["bereit"]),
+                ("vorlesen.eingebaut", &f["vorlesen"]["eingebaut"]),
+                ("vorlesen.espeak", &f["vorlesen"]["espeak"]),
+            ] {
+                if wert != &serde_json::Value::Bool(true) {
+                    return Err(format!("{pfad} ist nicht true: {}", kurz(&f.to_string())));
+                }
+            }
+            if let Some(u) = f["unbrauchbar"].as_array().filter(|u| !u.is_empty()) {
+                return Err(format!("unbrauchbare Dateien: {}", kurz(&format!("{u:?}"))));
+            }
+            // Vorlesen: Das Modul nimmt POST nur mit diesem Kopf (ohne Origin erlaubt).
+            let lang = Http::mit_limit(180);
+            let u = voll(url, "/api/tts");
+            let r = lang
+                .0
+                .post(&u)
+                .header("Content-Type", "application/json")
+                .header("X-Funkloch-Sprache", "1")
+                .send(
+                    serde_json::json!({
+                        "text": "Guten Morgen. Das Wasser im Keller ist sauber.",
+                        "sprache": "de"
+                    })
+                    .to_string(),
+                );
+            let w = Http::lesen(r, &u)?;
+            erwarte(&w, 200, "/api/tts")?;
+            let typ = w.header("content-type").unwrap_or("");
+            if !typ.starts_with("audio/wav") {
+                return Err(format!("/api/tts: Inhaltstyp „{typ}“ statt audio/wav"));
+            }
+            if w.body.len() <= 10_000 {
+                return Err(format!("/api/tts: nur {} Byte Audio", w.body.len()));
+            }
+            // Spracheingabe: dieselbe Aufnahme wieder erkennen (NDJSON).
+            let t0 = Instant::now();
+            let u = voll(url, "/api/stt?sprache=de&modell=klein");
+            let r = lang
+                .0
+                .post(&u)
+                .header("Content-Type", "audio/wav")
+                .header("X-Funkloch-Sprache", "1")
+                .send(&w.body[..]);
+            let e = Http::lesen(r, &u)?;
+            erwarte(&e, 200, "/api/stt")?;
+            let mut ergebnis = None;
+            let mut status = 0;
+            for zeile in e.text().lines().filter(|z| !z.trim().is_empty()) {
+                let j: serde_json::Value = serde_json::from_str(zeile)
+                    .map_err(|x| format!("/api/stt: Zeile kein JSON ({x}): {}", kurz(zeile)))?;
+                match j["art"].as_str() {
+                    Some("status") => status += 1,
+                    Some("ergebnis") => ergebnis = j["text"].as_str().map(str::to_string),
+                    _ => return Err(format!("/api/stt: {}", kurz(zeile))),
+                }
+            }
+            let text = ergebnis
+                .ok_or_else(|| format!("/api/stt ohne Ergebnis-Zeile: {}", kurz(&e.text())))?;
+            let klein = text.to_lowercase();
+            if !klein.contains("morgen") || !klein.contains("wasser") {
+                return Err(format!("Erkennung ohne „morgen“ und „wasser“: „{text}“"));
+            }
+            Ok((
+                (),
+                format!(
+                    "Startseite 200, {modelle} Modell(e), {stimmen} Stimme(n), Vorlesen {} Byte WAV, Erkennung „{}“ ({} Statuszeilen, {:.1} s)",
+                    w.body.len(),
+                    text.trim(),
+                    status,
+                    t0.elapsed().as_secs_f64()
                 ),
             ))
         }

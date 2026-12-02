@@ -24,15 +24,24 @@ scripts/abnahme.sh   # wie oben, danach (macOS) codesign/xattr und module.toml d
   Paar de→en und ohne unbrauchbare Dateien, `POST /api/uebersetzen` „Der Zug fällt heute wegen des Sturms aus.“
   → Antwort muss „storm“ enthalten; die Freigabe-Probe nimmt `/uebersetzer/` dazu. Gegen einen echten Katalog
   noch nicht gelaufen (es gibt noch keinen mit dem Modul).
+- `funkloch-sprache` (seit Dezember 2026 in der Abnahme) ebenso: fehlt es im Katalog, werden Installation, die
+  Pakete und der Start übersprungen. Sonst: Modul, `sprache-erkennung-klein` (Whisper base, 60 MB) und
+  `stimme-de-kerstin` (~63 MB) installieren, starten (alle Paketdateien als `--pack`, `--base-path /sprache`),
+  `/health` (`modelle` und `stimmen` je ≥ 1), `/api/faehigkeiten` (Spracheingabe bereit, Vorlesen eingebaut und mit
+  eSpeak, nichts Unbrauchbares), `POST /api/tts` mit „Guten Morgen. Das Wasser im Keller ist sauber.“ (WAV, über
+  10 000 Byte) und dieselbe WAV an `POST /api/stt` (NDJSON; der erkannte Text muss „morgen“ und „wasser“ enthalten;
+  Zeitlimit 180 s, weil die Erkennung erst den `whisper-server` startet). Die Freigabe-Probe nimmt `/sprache/`
+  dazu, beim Aufräumen darf kein `whisper-server` übrig sein. Gegen einen echten Katalog noch nicht gelaufen (es
+  gibt noch keinen mit dem Modul).
 - Frischer Datenordner je Lauf (ein nicht leerer wird abgelehnt), Gesamtzeitlimit 40 Minuten, Zeitlimits für
   Netz (15/30 s), `ready`-Zeile (20 s) und jede HTTP-Anfrage (60 s). Downloads zeigen eine Fortschrittszeile.
 - Ablauf: Katalog laden und Signatur prüfen → je Modul installieren (`funkloch-wiki`, `-karte`, `-notizen`,
-  `-brett`, `-vorsorge`, `-uebersetzer`, `-ki`, `-freigabe`) → Pakete `wikipedia-de-probe`, `karte-bielefeld`, `karte-welt`,
-  `uebersetzer-de` → Module starten wie der
+  `-brett`, `-vorsorge`, `-uebersetzer`, `-sprache`, `-ki`, `-freigabe`) → Pakete `wikipedia-de-probe`, `karte-bielefeld`, `karte-welt`,
+  `uebersetzer-de`, `sprache-erkennung-klein`, `stimme-de-kerstin` → Module starten wie der
   Launcher (`--bind 127.0.0.1 --port 0 --pack … --lang de`, `--daten` bei `data_dir`, `--base-path /<pfad>`
   bei `[freigabe]`, `--wiki-url` für die KI, stdin-Pipe offen) → `ready`-Zeile, `/health` (Version = Katalog),
   inhaltliche Probe → Freigabe mit den laufenden Modulen als Diensten, Abruf über Loopback → alles beenden
-  (stdin schließen), keine Prozesse übrig (auch kein `llama-server`).
+  (stdin schließen), keine Prozesse übrig (auch kein `llama-server` und `whisper-server`).
 - Exit-Code 0 = alles ok, 1 = mindestens ein Fehler. Heruntergeladen werden rund 225 MB.
 - **KI und Sprachmodell:** Die KI braucht ein Modell und ist ohne bewusst nicht startbar (Entscheidung des
   Maintainers). Gibt es im Katalog kein Paket für `funkloch-ki`, ist „Start gesperrt“ das erwartete Ergebnis

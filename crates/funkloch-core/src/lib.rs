@@ -2,6 +2,7 @@
 //!
 //! Gemeinsame Bausteine von Funkloch (siehe `FUNKLOCH.md`):
 //!
+//! - [`aufraeumen`] – was im Datenordner gefahrlos weg kann
 //! - [`bereitschaft`] – Bereitschafts-Check: Käme man offline zurecht?
 //! - [`catalog`] – Katalogformat, Prüfung, relative Adressen
 //! - [`signature`] – Ed25519-Signaturen für `catalog.json`
@@ -27,6 +28,7 @@
 
 #![warn(missing_docs)]
 
+pub mod aufraeumen;
 pub mod bereitschaft;
 pub mod cache;
 pub mod catalog;

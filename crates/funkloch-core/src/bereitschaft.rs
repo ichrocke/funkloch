@@ -124,6 +124,8 @@ pub enum Ziel {
     Bibliothek,
     /// Einstellungen.
     Einstellungen,
+    /// Einstellungen, Abschnitt „Aufräumen“.
+    Aufraeumen,
 }
 
 /// Ein Wert für den Text einer Zeile.
@@ -243,6 +245,9 @@ pub struct Eingaben<'a> {
     pub frei: Option<u64>,
     /// Angefangene Downloads und liegen gebliebene Zwischendateien (Byte).
     pub reste: u64,
+    /// Was sich mit der Standardauswahl von „Aufräumen“ frei machen ließe
+    /// (Byte, siehe [`crate::aufraeumen::Plan::standard_summe`]).
+    pub frei_machbar: u64,
     /// Belegter Platz je installiertem Paket (Kennung → Byte), zum Finden des größten.
     pub paket_groessen: BTreeMap<String, u64>,
     /// Wann der Katalog zuletzt erfolgreich geladen wurde (Sekunden seit 1970).
@@ -556,7 +561,13 @@ fn speicher(e: &Eingaben<'_>) -> Befund {
             Zeile::neu("speicher-ok").mit("frei", Wert::Groesse(frei)),
         ),
     };
-    if e.reste > 0 {
+    if e.frei_machbar >= crate::aufraeumen::HINWEIS_AB {
+        b.dazu(
+            Zustand::Hinweis,
+            Zeile::neu("speicher-aufraeumen").mit("groesse", Wert::Groesse(e.frei_machbar)),
+        );
+        b.ziel = Some(Ziel::Aufraeumen);
+    } else if e.reste > 0 {
         b.dazu(
             Zustand::Hinweis,
             Zeile::neu("speicher-reste").mit("groesse", Wert::Groesse(e.reste)),
@@ -791,6 +802,7 @@ mod tests {
             jetzt: JETZT,
             frei: Some(50_000_000_000),
             reste: 0,
+            frei_machbar: 0,
             paket_groessen: BTreeMap::new(),
             katalog_geladen: Some(JETZT - 3600),
             launcher_update: None,
@@ -1141,6 +1153,27 @@ mod tests {
         assert_eq!(sp.zustand, Zustand::Hinweis);
         assert_eq!(schluessel(sp), ["speicher-wenig", "speicher-reste"]);
         assert_eq!(sp.ziel, Some(Ziel::Bibliothek));
+    }
+
+    #[test]
+    fn aufraeumen_hinweis_ab_100_mb() {
+        let s = voll();
+        let mut e = eingaben(&s);
+        e.reste = 5_000_000;
+        e.frei_machbar = 99_000_000;
+        let b = pruefen(&e);
+        let sp = befund(&b, Punkt::Speicher);
+        assert_eq!(schluessel(sp), ["speicher-ok", "speicher-reste"]);
+        e.frei_machbar = 2_000_000_000;
+        let b = pruefen(&e);
+        let sp = befund(&b, Punkt::Speicher);
+        assert_eq!(sp.zustand, Zustand::Hinweis);
+        assert_eq!(schluessel(sp), ["speicher-ok", "speicher-aufraeumen"]);
+        assert_eq!(
+            sp.zeilen[1].werte,
+            [("groesse", Wert::Groesse(2_000_000_000))]
+        );
+        assert_eq!(sp.ziel, Some(Ziel::Aufraeumen));
     }
 
     #[test]

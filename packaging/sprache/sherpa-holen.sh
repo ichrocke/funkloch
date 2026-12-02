@@ -29,7 +29,8 @@ mkdir -p "$cache"
 laden "$SHERPA_URL/$datei" "$cache/$datei" "$soll"
 
 rm -rf "$ziel"; mkdir -p "$ziel"
-tar -xjf "$cache/$datei" -C "$ziel"
+# relativer Archivname: GNU tar hielte "D:\…" sonst für einen entfernten Rechner
+( cd "$cache" && tar -xjf "$datei" -C "$ziel" )
 stamm="${datei%.tar.bz2}"
 mv "$ziel/$stamm/lib" "$ziel/lib"
 rm -rf "${ziel:?}/${stamm:?}"

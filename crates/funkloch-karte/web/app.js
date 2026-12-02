@@ -467,6 +467,7 @@ function punktFuellen() {
   const werte = { dezimal: d.dezimal, gms: d.gms, utm: d.utm || '', mgrs: (mgrsFein ? d.mgrs1 : d.mgrs10) || '' };
   for (const o of document.querySelectorAll('#koord output')) o.textContent = werte[o.dataset.feld];
   for (const el of document.querySelectorAll('#koord .nur-utm')) el.hidden = !d.utm;
+  $('punkt-kurz').textContent = d.dezimal;
   $('koord-polar').hidden = !d.hinweis;
   $('koord-polar').textContent = d.hinweis || '';
   $('mgrs-10').setAttribute('aria-pressed', mgrsFein ? 'false' : 'true');
@@ -486,6 +487,8 @@ async function zeigePunkt(lon, lat) {
   punktFuellen();
   if (!$('mess').hidden) return;  // Beim Messen keine Punkt-Tafel.
   tafelZeigen('punkt');
+  blattPadding();
+  sichtbarHalten(lon, lat);
 }
 
 function punktSchliessen() {
@@ -625,6 +628,7 @@ function messPunkt(lon, lat) {
   lon = ((lon + 180) % 360 + 360) % 360 - 180;
   messPunkte.push([lon, lat]);
   messRechnen();
+  sichtbarHalten(lon, lat);
 }
 
 function messenAn(an) {
@@ -875,6 +879,7 @@ function nuetzlichEbenen() {
 function nuetzlichZeigen() {
   $('nuetzlich').setAttribute('aria-pressed', nuetzlichAn ? 'true' : 'false');
   $('legende').hidden = !nuetzlichAn;
+  document.body.classList.toggle('legende-offen', nuetzlichAn);
   if (!stilBereit(nuetzlichZeigen)) return;
   if (nuetzlichAn) nuetzlichEbenen();
   for (const l of map.getStyle().layers) {
@@ -930,9 +935,78 @@ function zielAusAdresse() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Tafeln und Legende: einklappen, und die Karte rechnet ihren freien Bereich
+// ohne sie (Padding), damit gesetzte Punkte und Sprünge nicht darunter landen.
+
+const SCHMAL = '(max-width: 700px)';
+let blattTicket = 0;
+
+// Rand der Karte, den ein offenes Blatt verdeckt: schmal unten (Blatt über die ganze
+// Breite), breit links (Tafeln); die Legende rechts unten lässt die Mitte frei.
+function blattPadding() {
+  if (!map) return;
+  const b = $('karte').getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  const schmal = matchMedia(SCHMAL).matches;
+  const p = { top: 0, bottom: 0, left: 0, right: 0 };
+  for (const el of document.querySelectorAll('.tafel, .legende')) {
+    if (el.hidden || getComputedStyle(el).display === 'none') continue;
+    const r = el.getBoundingClientRect();
+    if (schmal) p.bottom = Math.max(p.bottom, Math.ceil(b.bottom - r.top));
+    else if (el.classList.contains('tafel')) p.left = Math.max(p.left, Math.ceil(r.right - b.left));
+  }
+  p.bottom = Math.min(p.bottom, Math.floor(b.height * 0.6));
+  p.left = Math.min(p.left, Math.floor(b.width * 0.6));
+  const alt = map.getPadding();
+  const bereich = $('karte').parentElement.style;
+  bereich.setProperty('--rand-l', p.left + 'px');
+  bereich.setProperty('--rand-u', p.bottom + 'px');
+  if (['top', 'bottom', 'left', 'right'].every((k) => Math.abs((alt[k] || 0) - p[k]) < 1)) return;
+  // Sicht beibehalten: die Mitte so wählen, dass nichts verrutscht.
+  const mitte = map.unproject([(b.width + p.left - p.right) / 2, (b.height + p.top - p.bottom) / 2]);
+  map.jumpTo({ center: mitte, padding: p });
+}
+
+// Liegt der Punkt außerhalb des freien Bereichs (z. B. unter dem Blatt), in dessen Mitte holen.
+function sichtbarHalten(lon, lat) {
+  if (!map) return;
+  const b = $('karte').getBoundingClientRect();
+  const p = map.getPadding();
+  const q = map.project([lon, lat]);
+  const rand = 24;
+  const innen = q.x >= p.left + rand && q.x <= b.width - p.right - rand
+    && q.y >= p.top + rand && q.y <= b.height - p.bottom - rand;
+  if (innen) return;
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  map.easeTo({ center: [lon, lat], duration: ruhig ? 0 : 400 });
+}
+
+function einklappEinrichten() {
+  for (const knopf of document.querySelectorAll('.einklapp')) {
+    const blatt = knopf.closest('.tafel, .legende');
+    // Die Legende beginnt auf schmalen Bildschirmen eingeklappt (nur der Titel), ebenso auf niedrigen Fenstern.
+    if (blatt.id === 'legende' && (matchMedia(SCHMAL).matches || innerHeight < 760)) {
+      blatt.classList.add('eingeklappt');
+      knopf.setAttribute('aria-expanded', 'false');
+    }
+    knopf.addEventListener('click', () => {
+      const auf = knopf.getAttribute('aria-expanded') !== 'true';
+      knopf.setAttribute('aria-expanded', auf ? 'true' : 'false');
+      blatt.classList.toggle('eingeklappt', !auf);
+      blattPadding();
+    });
+  }
+  // Größe und Sichtbarkeit der Blätter beobachten (Tafel auf/zu, Inhalt wächst, Drehen des Geräts).
+  const ro = new ResizeObserver(() => { const t = ++blattTicket; requestAnimationFrame(() => { if (t === blattTicket) blattPadding(); }); });
+  for (const el of document.querySelectorAll('.tafel, .legende')) ro.observe(el);
+  ro.observe($('karte'));
+  blattPadding();
+}
+
 start().then(() => {
   sucheEinrichten();
-  if (map) { punktEinrichten(); messenEinrichten(); eigeneEinrichten(); nuetzlichEinrichten(); zielAusAdresse(); }
+  if (map) { einklappEinrichten(); punktEinrichten(); messenEinrichten(); eigeneEinrichten(); nuetzlichEinrichten(); zielAusAdresse(); }
 }).catch((e) => {
   console.error(e);
   zeige(T['karte-fehler']);

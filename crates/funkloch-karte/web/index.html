@@ -41,7 +41,7 @@
 <button type="button" class="knopf quadrat" id="eigene-knopf" title="{{karte-eigene}}" aria-label="{{karte-eigene}}" aria-pressed="false" aria-controls="eigene" hidden><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 18.5s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z"/><circle cx="10" cy="8.5" r="2.2"/></svg></button>
 </div>
 <section class="tafel" id="eigene" aria-labelledby="eigene-titel" hidden>
-<div class="tafel-kopf"><h2 id="eigene-titel">{{karte-eigene}}</h2><button type="button" class="knopf klein zu" id="eigene-zu" aria-label="{{karte-schliessen}}" title="{{karte-schliessen}}">&times;</button></div>
+<div class="tafel-kopf"><h2 id="eigene-titel">{{karte-eigene}}</h2><span class="tafel-rechts"><button type="button" class="knopf klein einklapp" aria-expanded="true" aria-label="{{karte-einklappen}}" title="{{karte-einklappen}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5"/></svg></button><button type="button" class="knopf klein zu" id="eigene-zu" aria-label="{{karte-schliessen}}" title="{{karte-schliessen}}">&times;</button></span></div>
 <p class="neben" id="eigene-kaputt" hidden></p>
 <p class="neben" id="eigene-leer" hidden>{{karte-eigene-leer}}</p>
 <ul class="eigene-liste" id="eigene-liste"></ul>
@@ -63,11 +63,10 @@
 <div class="tafel-knoepfe"><button type="submit" class="knopf haupt">{{karte-eigene-speichern}}</button><button type="button" class="knopf" id="ortform-abbrechen">{{karte-eigene-abbrechen}}</button></div>
 </form>
 </section>
-<section class="tafel" id="mess") aria-labelledby="mess-titel" hidden>
-<div class="tafel-kopf"><h2 id="mess-titel">{{karte-messen}}</h2></div>
+<section class="tafel" id="mess" aria-labelledby="mess-titel" hidden>
+<div class="tafel-kopf"><h2 id="mess-titel">{{karte-messen}}</h2><p class="summe" id="mess-summe" role="status" aria-live="polite"></p><span class="tafel-rechts"><button type="button" class="knopf klein einklapp" aria-expanded="true" aria-label="{{karte-einklappen}}" title="{{karte-einklappen}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5"/></svg></button></span></div>
 <p class="neben" id="mess-anleitung">{{karte-messen-anleitung}}</p>
 <ol class="strecken" id="strecken"></ol>
-<p class="summe" id="mess-summe" role="status" aria-live="polite"></p>
 <div class="tafel-knoepfe">
 <button type="button" class="knopf" id="mess-hier">{{karte-messen-mitte}}</button>
 <button type="button" class="knopf" id="mess-zurueck" disabled>{{karte-messen-zurueck}}</button>
@@ -76,7 +75,7 @@
 <p class="neben">{{karte-messen-nord}}</p>
 </section>
 <section class="tafel" id="punkt" aria-labelledby="punkt-titel" hidden>
-<div class="tafel-kopf"><h2 id="punkt-titel">{{karte-koord-titel}}</h2><button type="button" class="knopf klein zu" id="punkt-zu" aria-label="{{karte-schliessen}}" title="{{karte-schliessen}}">&times;</button></div>
+<div class="tafel-kopf"><h2 id="punkt-titel">{{karte-koord-titel}}</h2><output class="kurz wert" id="punkt-kurz"></output><span class="tafel-rechts"><button type="button" class="knopf klein einklapp" aria-expanded="true" aria-label="{{karte-einklappen}}" title="{{karte-einklappen}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5"/></svg></button><button type="button" class="knopf klein zu" id="punkt-zu" aria-label="{{karte-schliessen}}" title="{{karte-schliessen}}">&times;</button></span></div>
 <dl class="koord" id="koord">
 <div><dt>{{karte-koord-dezimal}}</dt><dd><output class="wert" data-feld="dezimal"></output><button type="button" class="knopf klein kopie" data-feld="dezimal">{{karte-koord-kopieren}}</button></dd></div>
 <div><dt>{{karte-koord-gms}}</dt><dd><output class="wert" data-feld="gms"></output><button type="button" class="knopf klein kopie" data-feld="gms">{{karte-koord-kopieren}}</button></dd></div>
@@ -89,7 +88,7 @@
 <p class="neben">{{karte-koord-hinweis}}</p>
 </section>
 <aside class="legende" id="legende" aria-labelledby="legende-titel" hidden>
-<h2 id="legende-titel">{{karte-nuetzlich}}</h2>
+<div class="tafel-kopf"><h2 id="legende-titel">{{karte-nuetzlich}}</h2><span class="tafel-rechts"><button type="button" class="knopf klein einklapp" aria-expanded="true" aria-label="{{karte-einklappen}}" title="{{karte-einklappen}}"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 8l5 5 5-5"/></svg></button></span></div>
 <ul>
 <li><span class="zeichen" data-art="wasser">W</span>{{karte-nuetzlich-wasser}}</li>
 <li><span class="zeichen" data-art="kranken">+</span>{{karte-nuetzlich-krankenhaus}}</li>

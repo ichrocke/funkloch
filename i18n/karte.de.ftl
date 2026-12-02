@@ -20,6 +20,7 @@ karte-karte-label = Karte. Mit den Pfeiltasten verschiebst du sie, mit Plus und 
 
 karte-suchen = Suchen
 karte-schliessen = Schließen
+karte-einklappen = Ein- oder ausklappen
 karte-suche-label = Ort, Straße oder Koordinate suchen
 karte-suche-platzhalter = Ort, Straße oder Koordinate
 karte-suche-vorschlaege = Vorschläge

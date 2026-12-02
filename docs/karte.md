@@ -650,6 +650,19 @@ fünf). Offizielle Sammelpunkte kennt die Karte nicht; dafür sind die eigenen O
   bösartige GPX) und `tests/eigene_orte.rs` (echtes Programm: Token, Herkunft, Nur-Lesen,
   415/413/409/404, Import, Export).
 
+## Tafeln auf kleinen Bildschirmen (seit 0.2.3, nur Oberfläche)
+
+Unter 700 px Breite (`@media` in `web/app.css`) sitzen die Tafeln (Punkt, Messen, Eigene
+Orte) und die Legende als Blatt am unteren Rand der Karte, volle Breite, höchstens 40 % der
+Höhe, innen scrollbar; die Fußleiste mit Position und Quellenhinweis bleibt darunter sichtbar.
+Es ist höchstens eine Tafel offen, die Legende weicht ihr. Jede Tafel hat einen Knopf
+(`.einklapp`, `aria-expanded`, 44 px) und klappt auf die Kopfzeile ein; die Legende beginnt
+dort eingeklappt. Breit bleiben die Tafeln links unten (40 Einheiten breit), die Legende
+rechts unten. `blattPadding()` in `web/app.js` setzt das Kartenpadding (`map.jumpTo({ padding })`,
+MapLibre 6) auf den verdeckten Rand, ohne dass die Karte verrutscht; `sichtbarHalten()` holt
+Punkte, die darunter liegen würden, in die Mitte des freien Bereichs. Das Fadenkreuz beim
+Messen und „Kartenmitte als Punkt“ gelten für die Mitte des freien Bereichs.
+
 ## Nützliche Punkte (seit 0.2.3, nur Oberfläche)
 
 Schaltbare Ebene (Knopf mit dem Tropfen, im Browser gemerkt, `?nuetzlich=1`) mit Legende:

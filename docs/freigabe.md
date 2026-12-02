@@ -337,6 +337,7 @@ derselbe Pfad doppelt vor, gewinnt das zuerst installierte Modul (Meldung).
     geschützt (Wiki, Karte und Notizen tun das nicht). WebSockets reicht die Freigabe
     ohnehin nicht durch (`Upgrade` wird verworfen). Einen Launcher mit älterer Freigabe
     (< 0.1.3) gilt weiter: ohne Code kein schreibendes Modul.
+  - Die Karte ist seit 0.2.3 ebenfalls ein schreibendes Modul (`schreibt = true`, eigene Orte): Über das Heimnetz ohne Zugangscode ist sie nur lesbar (Orte ansehen und als GPX laden; Speichern, Ändern, Entfernen und Import gehen nur mit Code oder am eigenen Rechner).
   - CSRF: `SameSite=Strict` hilft; zusätzlich sollte die Freigabe für
     nicht-lesende Methoden `Origin`/`Sec-Fetch-Site` prüfen (nur gleicher Ursprung).
   - Wer schreibt: Die Freigabe könnte dem Modul einen Kopf mit einem Gerätenamen

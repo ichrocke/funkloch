@@ -95,10 +95,20 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .werkzeuge .quadrat{display:flex;align-items:center;justify-content:center}
 .werkzeuge .icon{width:calc(var(--space) * 2.75);height:calc(var(--space) * 2.75)}
 .werkzeuge [aria-pressed="true"]{background:var(--accent-fill);color:var(--on-accent-fill);border-color:var(--accent-fill)}
-.tafel{position:absolute;left:calc(var(--space) * 2);bottom:calc(var(--space) * 6);z-index:5;width:min(calc(var(--space) * 52), calc(100% - var(--space) * 11));max-height:calc(100% - var(--space) * 8);overflow-y:auto;background:var(--surface);border:var(--line-width) solid var(--line);border-left:calc(var(--line-width) * 3) solid var(--accent);border-radius:var(--radius);padding:var(--space) calc(var(--space) * 1.5);font-size:var(--size-small)}
-.tafel-kopf{display:flex;align-items:center;justify-content:space-between;gap:var(--space)}
+.tafel{position:absolute;left:calc(var(--space) * 2);bottom:calc(var(--space) * 6);z-index:5;width:min(calc(var(--space) * 40), calc(100% - var(--space) * 11));max-height:calc(100% - var(--space) * 8);overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border:var(--line-width) solid var(--line);border-left:calc(var(--line-width) * 3) solid var(--accent);border-radius:var(--radius);padding:0 calc(var(--space) * 1.5) var(--space);font-size:var(--size-small)}
+.tafel-kopf{display:flex;align-items:center;justify-content:space-between;gap:var(--space);position:sticky;top:0;z-index:1;background:var(--surface);padding:calc(var(--space) / 2) 0}
+.tafel-kopf .summe,.tafel-kopf .kurz{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--size-small)}
+.tafel .tafel-kopf .summe{margin:0}
+.tafel-kopf .kurz{display:none}
+.eingeklappt .tafel-kopf .kurz{display:block}
+.tafel-rechts{display:flex;align-items:center;gap:calc(var(--space) / 2);flex:none;margin-left:auto}
+.tafel-rechts .knopf.klein{margin:0;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.einklapp .icon{width:calc(var(--space) * 2.5);height:calc(var(--space) * 2.5);transition:transform .15s}
+.einklapp[aria-expanded="false"] .icon{transform:rotate(180deg)}
+.eingeklappt>:not(.tafel-kopf){display:none}
+.eingeklappt{padding-bottom:0;overflow:visible}
 .tafel h2{font-family:var(--k-display);font-weight:600;font-size:var(--size-h2);letter-spacing:.02em;text-transform:uppercase;margin:0}
-.tafel .zu{margin:0;min-width:calc(var(--space) * 5);min-height:calc(var(--space) * 5);font-size:var(--size-h2);line-height:1}
+.tafel .zu{margin:0;font-size:var(--size-h2);line-height:1}
 .tafel p{margin:calc(var(--space) / 2) 0 0}
 .tafel p:empty{display:none}
 .koord{margin:var(--space) 0 0}
@@ -135,8 +145,9 @@ label.knopf:focus-within{outline:calc(var(--line-width) * 2) solid var(--accent)
 .formular textarea{resize:vertical}
 
 /* Nützliche Punkte: Legende unten rechts (Farben wie NUETZLICH in app.js) */
-.legende{position:absolute;right:calc(var(--space) * 2);bottom:calc(var(--space) * 2);z-index:4;max-width:calc(var(--space) * 30);background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);padding:var(--space) calc(var(--space) * 1.5);font-size:var(--size-small)}
-.legende h2{font-family:var(--k-display);font-weight:600;font-size:var(--size-body);letter-spacing:.02em;text-transform:uppercase;margin:0 0 calc(var(--space) / 2)}
+.legende{position:absolute;right:calc(var(--space) * 2);bottom:calc(var(--space) * 2);z-index:4;width:calc(var(--space) * 26);max-width:calc(100% - var(--space) * 4);max-height:max(calc(var(--space) * 12), calc(100% - var(--space) * 44));overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border:var(--line-width) solid var(--line);border-radius:var(--radius);padding:0 calc(var(--space) * 1.5) var(--space);font-size:var(--size-small)}
+.legende h2{font-family:var(--k-display);font-weight:600;font-size:var(--size-body);letter-spacing:.02em;text-transform:uppercase;margin:0}
+.legende.eingeklappt{width:auto;min-width:calc(var(--space) * 18)}
 .legende ul{list-style:none;margin:0;padding:0}
 .legende li{display:flex;align-items:center;gap:var(--space);padding:calc(var(--space) / 4) 0}
 .legende p{margin:calc(var(--space) / 2) 0 0;color:var(--muted)}
@@ -147,10 +158,9 @@ label.knopf:focus-within{outline:calc(var(--line-width) * 2) solid var(--accent)
 .zeichen[data-art="feuerwehr"]{background:#d84315}
 .zeichen[data-art="polizei"]{background:#283593}
 .zeichen[data-art="unterstand"]{background:#6d4c41}
-@media (max-width:700px){.tafel-offen .legende{display:none}}
 
 /* Beim Messen: Fadenkreuz in der Kartenmitte (für „Kartenmitte als Punkt“). */
-.messen-an .bereich::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--space) * 4);height:calc(var(--space) * 4);transform:translate(-50%,-50%);pointer-events:none;z-index:2;background:linear-gradient(var(--accent),var(--accent)) center/var(--line-width) 100% no-repeat,linear-gradient(var(--accent),var(--accent)) center/100% var(--line-width) no-repeat}
+.messen-an .bereich::after{content:"";position:absolute;left:calc(50% + (var(--rand-l, 0px) - var(--rand-r, 0px)) / 2);top:calc(50% + (var(--rand-o, 0px) - var(--rand-u, 0px)) / 2);width:calc(var(--space) * 4);height:calc(var(--space) * 4);transform:translate(-50%,-50%);pointer-events:none;z-index:2;background:linear-gradient(var(--accent),var(--accent)) center/var(--line-width) 100% no-repeat,linear-gradient(var(--accent),var(--accent)) center/100% var(--line-width) no-repeat}
 .punktmarke{width:calc(var(--space) * 3);height:calc(var(--space) * 3);border-radius:50%;border:calc(var(--line-width) * 2) solid var(--accent);background:color-mix(in srgb, var(--accent) 25%, transparent);box-shadow:0 0 0 var(--line-width) var(--bg);pointer-events:none}
 
 /* Maßstab (MapLibre), im Stil einer Kartenlegende */
@@ -176,6 +186,24 @@ label.knopf:focus-within{outline:calc(var(--line-width) * 2) solid var(--accent)
 .neben{color:var(--muted);font-size:var(--size-small)}
 .volltext{font-size:var(--size-small);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--muted)}
 
+/* Schmale Bildschirme: Tafeln und Legende als flaches Blatt am unteren Rand über die
+   ganze Breite (über der Fußleiste), höchstens 40 % der Höhe, innen scrollbar; die Karte
+   darüber bleibt frei. Es ist nur eine Tafel offen; die Legende weicht ihr. */
+@media (max-width:700px){
+.tafel,.legende{left:0;right:0;bottom:0;width:auto;max-width:none;max-height:40vh;max-height:40dvh;padding-left:calc(var(--space) * 1.5);padding-right:calc(var(--space) * 1.5);border-width:calc(var(--line-width) * 3) 0 0;border-top-color:var(--accent);border-radius:var(--radius) var(--radius) 0 0}
+.legende{border-top-color:var(--line);border-top-width:var(--line-width);z-index:4}
+.tafel-offen .legende{display:none}
+.strecken,.eigene-liste{max-height:none;overflow-y:visible}
+.legende ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--space) * 17),1fr));column-gap:var(--space)}
+.tafel-offen .maplibregl-ctrl-bottom-left,.legende-offen .maplibregl-ctrl-bottom-left{display:none}
+}
+/* Niedrige Bildschirme (Handy hochkant): Zoom und Werkzeuge reichen bis in das Blatt hinein.
+   Sie liegen darüber, der aufgeklappte Inhalt lässt rechts Platz frei. */
+@media (max-width:700px) and (max-height:800px){
+.zoom,.werkzeuge{z-index:6}
+.tafel:not(.eingeklappt),.legende:not(.eingeklappt){padding-right:calc(var(--space) * 7.5)}
+}
+
 /* Schmale Fenster: Suchfeld hinter „Suchen“; aufgeklappt füllt es die Kopfleiste. */
 @media (max-width:700px){
 .kopf{flex-wrap:wrap}
@@ -194,8 +222,6 @@ label.knopf:focus-within{outline:calc(var(--line-width) * 2) solid var(--accent)
 .text h1{font-size:var(--size-h1)}
 .zoom{right:var(--space);top:var(--space)}
 .werkzeuge{right:var(--space);top:calc(var(--space) * 13)}
-.tafel{left:var(--space);right:var(--space);bottom:var(--space);width:auto;max-height:60%}
-.tafel-offen .maplibregl-ctrl-bottom-left{display:none}
 .hinweis{left:var(--space);top:var(--space);right:calc(var(--space) * 7)}
 .fuss{padding-left:var(--space);padding-right:var(--space)}
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl{margin-left:var(--space)}

@@ -307,9 +307,8 @@ Grenzen (ehrlich):
     (z. B. Datei zu groß), reicht die Freigabe die Antwort trotzdem weiter und
     schließt dann; ob der Browser sie anzeigt, obwohl er noch sendet, hängt vom
     Browser ab (mit einem Skript-Client geprüft, nicht mit Browsern).
-  - Die KI lehnt ändernde Anfragen mit `Origin` über die Freigabe ab (sie vergleicht
-    `Origin` mit ihrem eigenen `Host` statt mit `X-Forwarded-Host`); das war schon
-    vorher so und liegt am KI-Modul.
+  - Die KI lehnte ändernde Anfragen mit `Origin` über die Freigabe ab (sie verglich
+    `Origin` nur mit ihrem eigenen `Host`); behoben mit KI 0.1.6.
   - Abgewiesene Verbindungen (429/503 bei der Annahme) bekommen ihre kurze Antwort
     über eine kleine Warteschlange (8); bei einer Flut werden weitere nur geschlossen.
 - macOS: Die Anwendungs-Firewall fragt beim ersten Start, ob eingehende

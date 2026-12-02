@@ -46,7 +46,9 @@ HTTP-Schnittstelle der Oberfläche: `GET /api/status`, `POST /api/laden`
 (`{"modell","trotzdem"}`), `POST /api/entladen`, `POST /api/chat` (NDJSON-Strom),
 `POST /api/abbrechen`. Alle `POST` brauchen `Content-Type: application/json` und den
 Kopf `X-Funkloch-KI: 1`; `Origin` und `Sec-Fetch-Site` müssen zur eigenen Herkunft
-passen. Damit kann eine fremde Webseite im selben Browser keine Anfragen auslösen
+passen; hinter „Funkloch Freigabe“ gilt dafür auch deren `X-Forwarded-Host` (mit
+`X-Forwarded-Proto`), aber nur wenn die KI nicht im Heimnetz lauscht (`--lan` aus).
+Damit kann eine fremde Webseite im selben Browser keine Anfragen auslösen
 (kein „einfacher“ CORS-Request möglich, Vorabprüfungen werden nie erlaubt).
 
 ## Technikentscheidung

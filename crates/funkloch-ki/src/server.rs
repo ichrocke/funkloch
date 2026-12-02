@@ -343,8 +343,28 @@ impl App {
             return false;
         }
         if let Some(origin) = headers.get("Origin") {
+            let origin = origin.trim();
+            let passt = |schema: &str, h: &str| {
+                let h = h.trim();
+                !h.is_empty() && origin.eq_ignore_ascii_case(&format!("{schema}://{h}"))
+            };
             let host = headers.get("Host").unwrap_or_default();
-            if origin != format!("http://{host}") {
+            let mut ok = passt("http", &host);
+            // Hinter „Funkloch Freigabe“ ist `Host` die Loopback-Adresse; der Browser
+            // kennt nur die Adresse der Freigabe. Die setzt sie als `X-Forwarded-Host`
+            // (und verwirft solche Köpfe vom Browser). Nur gelten lassen, solange das
+            // Modul auf Loopback bleibt (`lan` aus): dann kommt der Kopf nur von ihr.
+            if !ok && !self.lan {
+                if let Some(weiter) = headers.get("X-Forwarded-Host") {
+                    let weiter = weiter.split(',').next().unwrap_or("").to_string();
+                    let schema = match headers.get("X-Forwarded-Proto") {
+                        Some(p) if p.trim().eq_ignore_ascii_case("https") => "https",
+                        _ => "http",
+                    };
+                    ok = passt(schema, &weiter);
+                }
+            }
+            if !ok {
                 return false;
             }
         }

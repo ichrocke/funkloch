@@ -428,6 +428,62 @@ fn ready_health_host_and_csp() {
 }
 
 #[test]
+fn post_hinter_der_freigabe_origin_gegen_forwarded_host() {
+    let m = Modul::start(&[], &[]);
+    let p = m.port;
+    let body = serde_json::to_vec(&serde_json::json!({ "modell": MODELL })).unwrap();
+    let h = m.host();
+    let json = ("Content-Type", "application/json");
+    let ki = ("X-Funkloch-KI", "1");
+    // Wie die Freigabe es sendet: Origin der Freigabe, passender X-Forwarded-Host.
+    let r = request(
+        p,
+        "POST",
+        "/api/laden",
+        &h,
+        &[
+            json,
+            ki,
+            ("Origin", "http://192.168.1.5:8080"),
+            ("X-Forwarded-Host", "192.168.1.5:8080"),
+            ("X-Forwarded-Proto", "http"),
+        ],
+        &body,
+    );
+    assert_eq!(r.status, 202);
+    // Fremder Origin bleibt abgelehnt, auch mit X-Forwarded-Host.
+    let r = request(
+        p,
+        "POST",
+        "/api/laden",
+        &h,
+        &[
+            json,
+            ki,
+            ("Origin", "http://angreifer.example"),
+            ("X-Forwarded-Host", "192.168.1.5:8080"),
+            ("X-Forwarded-Proto", "http"),
+        ],
+        &body,
+    );
+    assert_eq!(r.status, 403);
+    // Ohne den eigenen Kopf bleibt es abgelehnt.
+    let r = request(
+        p,
+        "POST",
+        "/api/laden",
+        &h,
+        &[
+            json,
+            ("Origin", "http://192.168.1.5:8080"),
+            ("X-Forwarded-Host", "192.168.1.5:8080"),
+        ],
+        &body,
+    );
+    assert_eq!(r.status, 403);
+}
+
+#[test]
 fn streams_answer_token_by_token() {
     let m = Modul::start(&[], &[]);
     // Ohne geladenes Modell: verständliche Meldung statt Hänger.

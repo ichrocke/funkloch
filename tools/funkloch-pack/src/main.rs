@@ -1261,6 +1261,8 @@ mod tests {
                 || url.starts_with("https://funkloch.chaosinstitut.de/karten/")
                 || url.starts_with("https://funkloch.chaosinstitut.de/inhalte/")
                 || url.starts_with("https://huggingface.co/mistralai/")
+                // Sprachpakete des Übersetzers: unveränderte Dateien aus Mozillas Speicher.
+                || url.starts_with("https://firefox-settings-attachments.cdn.mozilla.net/")
         }));
     }
 

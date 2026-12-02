@@ -641,11 +641,10 @@ mod tests {
 
     #[test]
     fn nicht_erreichbar_ist_fehler() {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = l.local_addr().unwrap().port();
-        drop(l);
-        let g =
-            Klient::default().abfragen(&ziel("x", &format!("http://127.0.0.1:{port}/")), "a", 5);
+        // Fester, praktisch nie belegter Port. Ein eben freigegebener zufälliger Port taugt
+        // nicht: Windows vergibt ihn sofort neu, und dann antwortet die Attrappe eines
+        // gleichzeitig laufenden Tests.
+        let g = Klient::default().abfragen(&ziel("x", "http://127.0.0.1:1/"), "a", 5);
         // Unter Windows wird ein geschlossener Port nicht sofort abgewiesen; dort läuft der
         // Verbindungsversuch ins Zeitlimit. Beides ist für die Oberfläche ein Fehler der Gruppe.
         assert!(

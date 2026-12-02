@@ -4,28 +4,26 @@ Am sichersten ist Wasser, das du mitgebracht hast. Diese Seite hilft, wenn das n
 
 ## Sofort tun
 
-1. **Trink zuerst dein mitgebrachtes Wasser.** Teil es ein, aber trink, wenn du Durst hast.
-2. **Such möglichst sauberes Wasser:** eine Quelle, fließendes klares Wasser oder Regen, den du in einem sauberen Gefäß auffängst.
-3. **Halte Abstand von Schmutzquellen:** Straßen, Felder, Ställe, Betriebe, Siedlungen, tote Tiere.
-4. **Filtern als Vorstufe:** Lass trübes Wasser in einem Gefäß stehen, bis sich der Schmutz unten absetzt. Gieß das obere Wasser durch ein sauberes Tuch. Das macht es klarer – **aber nicht keimfrei**.
-5. **Abkochen:** Bring das Wasser zum **sprudelnden Kochen**. Lass es abkühlen. Bewahr es abgedeckt auf. Mehr dazu auf der Seite [Wasser](vorsorge-wasser.md).
-6. **Kein Feuer, kein Kocher?** Handelsübliche Mittel zur Wasserentkeimung **nur genau nach Packungsanleitung** verwenden.
+1. **Trink zuerst dein mitgebrachtes Wasser.** Teil es ein, aber trink genug. Auch bei Kälte braucht der Körper viel Wasser.
+2. **Nimm möglichst klares Wasser**, das nicht nach Öl, Treibstoff oder Chemikalien riecht oder aussieht.
+3. **Trübes Wasser vorbereiten:** Lass es in einem Gefäß stehen, bis sich der Schmutz unten absetzt, oder gieß es durch ein sauberes Tuch. Nimm das klare Wasser. Das ist **nur eine Vorstufe – keimfrei ist es dadurch nicht**.
+4. **Abkochen:** Bring das klare Wasser **einmal sprudelnd zum Kochen**. Lass es langsam abkühlen. Bewahr es abgedeckt in einem sauberen Gefäß auf. Mehr dazu auf der Seite [Wasser](vorsorge-wasser.md).
+5. **Kein Feuer, kein Kocher?** Mittel zur Wasserentkeimung aus dem Handel **nur genau nach Packungsanleitung** verwenden.
 
 ## Nicht tun
 
-- **Kein Wasser trinken, das nach Öl, Treibstoff oder Chemikalien riechen oder aussehen könnte.** Abkochen und Filtern helfen dagegen nicht.
+- **Kein Wasser trinken, das Öl, Treibstoff, Chemikalien oder radioaktive Stoffe enthalten könnte.** Abkochen, Entkeimen und Filtern helfen dagegen nicht.
 - **Kein Hochwasser und kein Wasser aus überfluteten Gebieten trinken.**
-- **Kein Meerwasser und keinen Urin trinken.** Das macht den Durst schlimmer.
+- **Schnee und Eis nicht essen.** Das kostet Körperwärme und Kraft. Schmilz sie, am besten auf dem Kocher, und koch das Wasser ab.
 - Nicht nach Aussehen entscheiden. Auch klares Wasser kann Keime enthalten.
 - Keine eigenen Mischungen mit Haushaltschemikalien. Nur Mittel, die für Trinkwasser verkauft werden.
 
 ## Hintergrund
 
-- Ein Tuch hält Sand und grobe Schwebstoffe zurück, aber keine Keime. Erst Abkochen macht Wasser von Keimen sicher.
-- Viele Outdoor-Filter halten Bakterien zurück, aber nicht alle Viren. Lies, was der Hersteller zusagt.
-- Schnee und Eis besser schmelzen und abkochen, statt sie zu essen. Das kühlt sonst den Körper aus.
+- Ein Tuch oder Absetzen hält Sand und groben Schmutz zurück, aber keine Keime. Erst Abkochen macht Wasser von Keimen sicher.
+- Die meisten tragbaren Outdoor-Filter halten **keine Viren** zurück. Lies, was der Hersteller zusagt.
 - Wer viel schwitzt oder bei Hitze unterwegs ist, braucht mehr Wasser. Siehe [Hitzschlag](erste-hilfe-hitzschlag-sonnenstich.md).
-- **Vorher:** Trinkflasche füllen, bevor du losgehst. Ein kleiner Topf zum Abkochen gehört ins [Notgepäck](checkliste-notgepaeck.md).
+- **Vorher:** Trinkflasche füllen, bevor du losgehst. Siehe auch [Notgepäck](checkliste-notgepaeck.md).
 
 ---
 

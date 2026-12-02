@@ -4,36 +4,38 @@
 
 ## Sofort tun – es brennt in deiner Wohnung
 
-1. **Warn alle** in der Wohnung. Ruf laut „Feuer!“.
-2. **Geh sofort raus.** Nimm nichts mit außer Menschen und, wenn es griffbereit ist, Schlüssel und Handy.
-3. **Schließ die Tür hinter dir.** Nicht abschließen. Eine geschlossene Tür hält Feuer und Rauch auf.
-4. **Ruf 112**, sobald du in Sicherheit bist. Sag zuerst die Adresse.
-5. **Warn die Nachbarn** auf dem Weg nach draußen, zum Beispiel durch Klingeln und Rufen.
-6. **Warte draußen** auf die Feuerwehr. Sag ihr, ob noch jemand im Haus ist.
+1. **Raus aus dem Raum, in dem es brennt.** Kannst du das Fenster dort gefahrlos schließen, tu es.
+2. **Schließ die Tür hinter dir.** Nicht abschließen. Eine geschlossene Tür hält Feuer und Rauch auf, die Feuerwehr kommt trotzdem hinein.
+3. **Warn alle** in der Wohnung. Ruf laut „Feuer!“.
+4. **Geh raus.** Personen gehen vor. Nimm nur mit, was griffbereit ist, zum Beispiel Schlüssel, Handy, Notgepäck.
+5. **Ruf 112**, sobald du in Sicherheit bist. Sag zuerst, wo es brennt: Ort, Straße, Hausnummer, Stockwerk.
+6. **Warn die Nachbarn**, zum Beispiel durch Klingeln und Rufen.
+7. **Warte draußen** gut sichtbar auf die Feuerwehr. Sag ihr, ob noch jemand im Haus ist.
 
-## Sofort tun – Rauch im Treppenhaus
+## Sofort tun – das Treppenhaus ist voller Rauch
 
-1. **Bleib in der Wohnung**, wenn das Treppenhaus voller Rauch ist. Rauch ist die größte Gefahr.
-2. **Tür zu.** Dichte Ritzen mit nassen Tüchern ab.
-3. **Ruf 112.** Sag, wo genau du bist: Stockwerk, welche Seite des Hauses.
-4. **Geh an ein Fenster** zur Straße hin. Mach dich bemerkbar. Warte auf die Feuerwehr.
+1. **Bleib in der Wohnung.** Schließ die Wohnungstür sofort wieder. Nicht abschließen.
+2. **Ruf 112.** Sag genau, wo du bist: Adresse, Stockwerk, welche Wohnung.
+3. **Dichte die Ritzen der Wohnungstür mit nassen Tüchern ab.**
+4. **Geh in einen Raum mit Fenster**, möglichst weit weg von der Wohnungstür. Schließ die Türen hinter dir.
+5. **Mach dich am Fenster bemerkbar.** Warte auf die Feuerwehr und folge ihren Anweisungen.
+6. Kommen Rauch oder Flammen vor dieses Fenster: Fenster zu, wenn möglich in einen anderen Raum wechseln und der Feuerwehr Bescheid sagen.
 
 ## Nicht tun
 
+- **Nicht durch ein verrauchtes Treppenhaus oder verrauchte Räume gehen.** Schon wenige Atemzüge Brandrauch können bewusstlos machen und sind lebensgefährlich.
 - **Nicht den Aufzug benutzen.**
-- **Nicht durch ein verrauchtes Treppenhaus gehen.** Schon wenige Atemzüge Rauch können bewusstlos machen.
 - **Nicht zurück in die Wohnung**, um etwas zu holen.
-- **Brennendes Fett oder Öl nie mit Wasser löschen.** Herd aus, Deckel drauf, wenn das gefahrlos geht. Sonst raus und 112.
-- Keine Tür öffnen, hinter der es brennen könnte, wenn du einen anderen Weg hast.
-- Nicht selbst löschen, wenn das Feuer schon größer ist oder du dich dabei in Gefahr bringst.
+- **Brennendes Fett oder Öl nie mit Wasser löschen.** Es gibt eine Stichflamme. Herd aus und Deckel drauf, wenn das gefahrlos geht. Sonst raus und 112.
+- **Nur löschen, wenn du dich dabei nicht in Gefahr bringst.**
 
 ## Hintergrund
 
-- **Rauch steigt nach oben.** Musst du durch einen Raum mit etwas Rauch, bleib tief unten.
-- **Brennt die Kleidung einer Person:** Halte sie auf, lass sie sich auf den Boden legen und wälzen, oder ersticke die Flammen mit einer Decke. Dann [Verbrennung](erste-hilfe-verbrennung.md).
-- Hat jemand Rauch eingeatmet: an die frische Luft und ärztlich untersuchen lassen. Siehe [Vergiftung](erste-hilfe-vergiftung.md) (Kohlenmonoxid).
-- **Vorher:** Rauchmelder in Schlafräumen, Kinderzimmern und Fluren. Fluchtweg kennen und frei halten. Schlüssel für die Wohnungstür an einem festen Platz.
-- Kerzen, Öfen und Kocher bei Stromausfall machen Brände häufiger. Siehe [Stromausfall](vorsorge-stromausfall.md).
+- **Rauch sammelt sich oben** unter der Decke. Bist du in einem verrauchten Raum, beweg dich tief am Boden nach draußen.
+- **Brennt die Kleidung einer Person:** Lösch die Flammen mit einer Decke, einem Mantel oder einer Jacke, am besten aus Naturfaser, oder lass die Person sich auf dem Boden wälzen. Auch Wasser hilft. Dann [Verbrennung](erste-hilfe-verbrennung.md).
+- Hat jemand Rauch eingeatmet: siehe [Vergiftung](erste-hilfe-vergiftung.md) (Kohlenmonoxid).
+- **Vorher:** Rauchmelder in Schlafräume, Kinderzimmer, Wohnräume und Flure, nicht in Küche und Bad. Fluchtwege kennen und frei halten. Schlüssel und Handy an einem festen Platz griffbereit.
+- Kerzen, Öfen und Kocher bei Stromausfall: siehe [Stromausfall](vorsorge-stromausfall.md).
 
 ---
 

@@ -4,34 +4,32 @@
 
 ## Sofort tun
 
-1. **Raus aus Wind und Nässe.** Wind und nasse Kleidung kühlen am schnellsten aus.
-2. **Trockene Kleidung anziehen**, wenn du welche hast. Nasse Sachen ausziehen.
-3. **Mehrere Schichten** tragen. **Kopf, Hals und Hände** bedecken.
-4. **Nicht direkt auf dem Boden sitzen oder liegen.** Leg etwas darunter: Rucksack, Isomatte, Jacke, trockenes Laub oder Äste.
-5. **Zusammenrücken**, wenn ihr mehrere seid.
-6. **Etwas Warmes trinken und essen**, wenn du hast.
-7. **Rettungsdecke** um den Körper wickeln, wenn du eine hast. Darüber Kleidung.
+1. **Raus aus Wind und Nässe.** Such einen trockenen Platz, geschützt vor Wind. Wind und nasse Kleidung kühlen sehr schnell aus.
+2. **Nasse Sachen gegen trockene tauschen**, wenn du welche hast.
+3. **Mehrere Schichten** tragen, außen etwas gegen Wind. **Mütze und Handschuhe** anziehen.
+4. **Nicht direkt auf dem kalten Boden sitzen oder liegen.** Leg etwas darunter: Rucksack, Isomatte, Jacke.
+5. **Rettungsdecke** um den Körper wickeln, wenn du eine hast. Darüber Kleidung.
+6. **Etwas Warmes und Süßes trinken und essen**, wenn du hast.
 
-## Unterschlupf – worauf es ankommt
+## Mit dem Auto liegen geblieben
 
-- **Ein Gebäude, eine Hütte oder ein Auto** sind besser als alles, was du selbst baust.
-- **Windschatten** hinter einem Hang, einer Mauer oder dichtem Gebüsch.
-- Etwas über dem Kopf gegen Regen: eine Plane, ein Poncho, eine Rettungsdecke zwischen Bäumen.
-- **Klein ist besser:** Ein enger Unterschlupf hält die Wärme länger.
+- **Bleib beim Auto**, besonders bei schlechter Sicht oder Glatteis. Zu Fuß verirrt man sich in Schnee und Wind leicht.
+- **Halte den Auspuff frei von Schnee**, bevor du den Motor laufen lässt. Sonst können Abgase ins Auto ziehen.
+- **Lass den Motor nur zeitweise laufen**, zum Beispiel etwa 10 Minuten pro Stunde. Öffne dabei ein Fenster einen Spalt.
 
 ## Nicht tun
 
-- **Kein Lager unter toten Bäumen oder abgebrochenen Ästen.** Sie können herunterfallen.
-- **Kein Lager in Bachbetten, Gräben oder Senken.** Dort kann bei Regen schnell Wasser kommen.
+- **Kein Lager unter morschen Bäumen oder unter hängenden, abgebrochenen Ästen.** Sie können herunterfallen.
+- **Kein Lager direkt am Bach oder im Bachbett.** Bei Regen kann das Wasser schnell steigen.
 - **Kein Feuer, Grill oder Kocher in Zelt, Auto, Hütte oder Höhle.** Kohlenmonoxid kann töten. Siehe [Vergiftung](erste-hilfe-vergiftung.md).
-- **Im eingeschneiten Auto den Motor nur laufen lassen, wenn der Auspuff frei von Schnee ist.** Sonst können Abgase ins Auto ziehen.
-- **Kein Alkohol.** Er fühlt sich warm an, aber der Körper verliert dadurch mehr Wärme.
-- Nicht so sehr anstrengen, dass du stark schwitzt. Nasse Kleidung kühlt später aus.
+- **Kein Alkohol.** Er fühlt sich warm an, aber der Körper verliert dadurch schneller Wärme.
+- Nicht so sehr anstrengen, dass du stark schwitzt. Schweiß und nasse Kleidung kühlen aus.
 
 ## Hintergrund
 
-- Bist du mit dem Auto liegen geblieben, ist es meist besser, beim Auto zu bleiben, als zu Fuß loszugehen.
+- Kälte wird gefährlich durch Wind, Nässe und kalten Boden. Das alles zusammen ist am schlimmsten – auch schon bei Temperaturen über null.
 - Achte auf andere: Wer zittert, langsam spricht oder unsicher geht, ist in Gefahr. Siehe [Unterkühlung](erste-hilfe-unterkuehlung-erfrierung.md).
+- **Vorher:** Wechselkleidung, Windjacke, Mütze, Handschuhe, warmes Getränk und eine Rettungsdecke einpacken.
 - Wärme in der Wohnung ohne Heizung: siehe [Wärme ohne Heizung](vorsorge-waerme-ohne-heizung.md).
 
 ---

@@ -1,0 +1,137 @@
+# Probebau für den Funkloch Übersetzer: baut bergamot-worker (Bergamot/Marian aus
+# gepinnten Quellen, packaging/uebersetzer/) auf allen Plattformen und übersetzt
+# im Selbsttest wirklich einen deutschen Satz ins Englische.
+# Läuft nur auf dem Zweig uebersetzer-bau und von Hand; ci.yml/release.yml
+# bleiben davon unberührt. Siehe docs/uebersetzer.md, Abschnitt „Bau“.
+name: Übersetzer-Bau
+
+on:
+  push:
+    branches: [uebersetzer-bau]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uebersetzer-bau-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    name: bergamot-worker (${{ matrix.plattform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - plattform: linux-x86_64
+            os: ubuntu-22.04
+          - plattform: linux-aarch64
+            os: ubuntu-24.04-arm
+          - plattform: macos-universal
+            os: macos-latest
+          - plattform: windows-x86_64
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: MSVC-Umgebung (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Werkzeuge anzeigen
+        run: |
+          cmake --version | head -n 1
+          command -v ninja && ninja --version || true
+          command -v zstd && zstd --version || echo "zstd fehlt"
+          if [ "${{ runner.os }}" = Windows ]; then cl 2>&1 | head -n 1; else c++ --version | head -n 1; fi
+
+      - name: Zwischenspeicher Quellen und Bauordner
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/uebersetzer/quelle
+            target/uebersetzer/bau-*
+          key: uebersetzer-bau-${{ matrix.plattform }}-${{ hashFiles('packaging/uebersetzer/**') }}
+          restore-keys: uebersetzer-bau-${{ matrix.plattform }}-
+
+      - name: Bauen
+        run: |
+          case "${{ matrix.plattform }}" in
+            macos-universal)
+              packaging/uebersetzer/bergamot-bauen.sh macos-arm64 aus/arm64
+              packaging/uebersetzer/bergamot-bauen.sh macos-x86_64 aus/x86_64
+              mkdir -p aus/programm
+              lipo -create -output aus/programm/bergamot-worker aus/arm64/bergamot-worker aus/x86_64/bergamot-worker
+              lipo -info aus/programm/bergamot-worker
+              ;;
+            *)
+              packaging/uebersetzer/bergamot-bauen.sh "${{ matrix.plattform }}" aus/programm
+              ;;
+          esac
+
+      - name: Abhängigkeiten und Größe
+        run: |
+          cd aus/programm
+          ls -l
+          case "${{ runner.os }}" in
+            Linux)
+              ldd bergamot-worker
+              echo "Höchste GLIBC-Version:"; objdump -T bergamot-worker | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1 ;;
+            macOS)
+              otool -L bergamot-worker
+              ls -l ../arm64/bergamot-worker ../x86_64/bergamot-worker ;;
+            Windows)
+              dumpbin //dependents bergamot-worker.exe | sed -n '/Image has the following dependencies/,/Summary/p' ;;
+          esac
+          {
+            echo "### bergamot-worker (${{ matrix.plattform }})"
+            echo '```'
+            ls -l
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Zwischenspeicher Modelle
+        uses: actions/cache@v4
+        with:
+          path: modelle
+          key: uebersetzer-modelle-${{ hashFiles('packaging/uebersetzer/modelle-liste.txt') }}
+
+      - name: Modelle holen (de-en, SHA-256 gepinnt)
+        run: packaging/uebersetzer/modelle-holen.sh modelle de-en
+
+      - name: Selbsttest
+        run: |
+          # Unter Windows ist "python3" oft nur der Store-Platzhalter
+          py=python3; [ "${{ runner.os }}" = Windows ] && py=python
+          exe=aus/programm/bergamot-worker; [ "${{ runner.os }}" = Windows ] && exe="$exe.exe"
+          "$exe" --version
+          echo '{"id":1,"von":"de","nach":"en","text":"Der Zug fällt heute wegen des Sturms aus."}' | "$exe" --modelle modelle | tee selbsttest.txt
+          grep -qi storm selbsttest.txt
+          "$py" -I packaging/uebersetzer/worker-pruefen.py "$exe" modelle | tee -a selbsttest.txt
+          { echo '```'; cat selbsttest.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Selbsttest macOS x86_64 (Rosetta)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Rosetta fehlt auf dem Runner – x86_64-Test übersprungen"; exit 0
+          fi
+          echo '{"id":1,"von":"de","nach":"en","text":"Der Zug fällt heute wegen des Sturms aus."}' \
+            | arch -x86_64 aus/programm/bergamot-worker --modelle modelle | tee x86.txt
+          grep -qi storm x86.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bergamot-worker-${{ matrix.plattform }}
+          path: aus/programm/
+          if-no-files-found: error
+          retention-days: 14

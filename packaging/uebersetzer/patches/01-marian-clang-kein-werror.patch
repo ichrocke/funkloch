@@ -1,0 +1,16 @@
+Marian setzt -Werror. Neuere clang-Versionen (Apple clang 21) melden in
+Marian-Quellen neue Warnungen (u. a. -Wvla-cxx-extension), der Bau bricht dann ab.
+-Wno-error steht hier, weil diese Liste nach -Werror auf der Befehlszeile landet.
+Nur der clang-Zweig; gcc und MSVC bleiben unverändert.
+
+--- a/marian-fork/CMakeLists.txt
++++ b/marian-fork/CMakeLists.txt
+@@ -317,7 +317,7 @@
+     set(CLANG_IGNORE_UNKNOWN_CUDA "-Wno-unknown-warning-option -Wno-unknown-cuda-version")
+     set(CLANG_IGNORE_UNUSED_VALUES "-Wno-unused-value")
+     set(CLANG_IGNORE_CONSTEXPR_CONVERSION "-Wno-enum-constexpr-conversion") #SentencePiece
+-    set(CLANG_IGNORE_UNUSED_PRIVATE_FIELD -Wno-unused-private-field;) # This is necessary for the APPLE clang compiler to appear after -Werror
++    set(CLANG_IGNORE_UNUSED_PRIVATE_FIELD -Wno-unused-private-field; -Wno-error;) # This is necessary for the APPLE clang compiler to appear after -Werror
+   endif()
+   set(DISABLE_GLOBALLY "-Wno-unused-result ${CLANG_IGNORE_UNKNOWN_CUDA} ${CLANG_IGNORE_UNUSED_VALUES} ${CLANG_IGNORE_CONSTEXPR_CONVERSION} ${ARM_WARNINGS}") # This needs to appear here as well to appease clang11+ on linux
+ 

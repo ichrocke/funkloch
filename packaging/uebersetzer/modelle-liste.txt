@@ -1,0 +1,17 @@
+# Gepinnte Mozilla-Übersetzungsmodelle (Firefox Remote Settings, Sammlung
+# translations-models-v2, Abruf 2026-12-02; Lizenz der Modelle: MPL-2.0).
+# Herkunft: https://firefox-settings-attachments.cdn.mozilla.net/<ort>
+# Spalten: paar version datei(entpackt) ort sha256(.zst) sha256(entpackt)
+# Gelesen von modelle-holen.sh; neue Paare/Versionen = neue Zeilen.
+de-en 3.0 lex.50.50.deen.s2t.bin main-workspace/translations-models-v2/87ba9213-f69e-4e31-9251-aa2e297d1f26.zst a308bd1cae2bf372a352d2e37b9ba286616d2cf386d14bdf848b54f8eb1d7408 113b98460468360cca68c042e1cddf49c4e1931cbb975ed04349c9a3bd607010
+de-en 3.0 model.deen.intgemm.alphas.bin main-workspace/translations-models-v2/172680a0-ffd1-4c00-8b35-216898c4f462.zst 1a1d3db174f2e555a2d5d11abc303cc839a84dace2de1dcc46d65e3a217d3a7c 3e6f7c2c2425d10824797270b382bee718ff34af2cab9308841c82ca46dc6f20
+de-en 3.0 vocab.deen.spm main-workspace/translations-models-v2/3187809f-ec68-4da1-8149-f9c4b0f36644.zst 688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc 69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c
+en-de 3.0 lex.50.50.ende.s2t.bin main-workspace/translations-models-v2/7b8929f7-c5c2-4869-9193-12821a86354d.zst a483b34d541dc8d4097cbfafbb188d68ee54d68368b96ed2e3d1e16bcfad40aa 7ed39f1cffbd68a27ddf05bbfe068de2060f1d7e69f1a20e27ae923551dd7393
+en-de 3.0 model.ende.intgemm.alphas.bin main-workspace/translations-models-v2/210d5dea-12cc-4960-9f6a-aa21740c6735.zst db0fa25f3767efdf913ad7d213adf51702a87fb9b07f5e6c64fc4dc13c2eb2cf 8df29d9494d19f47fd5d97c6a73474c6f657e9f81c1a607c431d02befdf3810f
+en-de 3.0 vocab.ende.spm main-workspace/translations-models-v2/a850d21e-c220-45ea-b978-a826a9248e64.zst 688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc 69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c
+en-fr 3.0 lex.50.50.enfr.s2t.bin main-workspace/translations-models-v2/bff0d10a-d07a-4873-a5a7-a6b7af42bf86.zst 371c84ca05d528013638c4c19c24fb12a15cbe9208239e599498539467a0436e 2585ed98d3af0bc949865aedeb390493d591f56870814376e73e4144c41ed059
+en-fr 3.0 model.enfr.intgemm.alphas.bin main-workspace/translations-models-v2/570d07a3-d360-430f-bbb4-37d89715bcfb.zst 98c229b4f356565fec4cd9ba9374b1fa0216965addeef7ca250d4a3ed4a396eb 6322e296d4fecfe395a8d5723da4ec37ecbe6d7613bb1dfcf4b28e2a47498b68
+en-fr 3.0 vocab.enfr.spm main-workspace/translations-models-v2/faa168f7-1b8d-4d29-9267-cc5e1bac3c73.zst 61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80 783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a
+fr-en 3.0 lex.50.50.fren.s2t.bin main-workspace/translations-models-v2/7238348a-b118-40f8-9e17-327fb54b2dc8.zst 97d54df5179b2c7909eb075367765829f6a17ac2304ba3dba28accff09fe26e2 87c6752ea908f5f0347c10ac0cf7d80d9c2f4f20c81c90168f3e8230b56d4440
+fr-en 3.0 model.fren.intgemm.alphas.bin main-workspace/translations-models-v2/3a84a714-bfc7-4e52-81a1-b08d5d9421d2.zst aba908645fa802706cf9ab0bcbf95a6b1ff1281e65402c9225893c923bd73f9a 15f997bc0d13808b0b0fbd0786e684a3c8a52adcd8071844b76123fdacbf2b90
+fr-en 3.0 vocab.fren.spm main-workspace/translations-models-v2/671f09a0-12a2-436e-94d8-2575a4594c2a.zst 61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80 783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a

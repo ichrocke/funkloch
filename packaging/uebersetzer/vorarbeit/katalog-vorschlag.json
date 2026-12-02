@@ -1,0 +1,893 @@
+{
+ "hinweis": "Vorschlag; Felder files[].name/richtung/art/sha256_entpackt/size_entpackt, requires und bauart sind Ergänzungen zum Muster ki-modell-klein; version = höchste Modellversion der Richtungen (Sprache fr: 3.0; ru: 3.1 wegen ru-en)",
+ "packs": [
+  {
+   "id": "uebersetzer-de",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Deutsch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Englisch (48,4 MB, entpackt 74,0 MB). Grundpaket des Übersetzers; ohne dieses Paket funktioniert keine andere Sprache, denn alle Übersetzungen von und nach Deutsch laufen über Englisch. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "de",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 10,
+   "requires": [],
+   "bauart": {
+    "de-en": "base-memory",
+    "en-de": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/87ba9213-f69e-4e31-9251-aa2e297d1f26.zst",
+     "sha256": "a308bd1cae2bf372a352d2e37b9ba286616d2cf386d14bdf848b54f8eb1d7408",
+     "size": 1953706,
+     "name": "lex.50.50.deen.s2t.bin",
+     "richtung": "de-en",
+     "art": "lex",
+     "sha256_entpackt": "113b98460468360cca68c042e1cddf49c4e1931cbb975ed04349c9a3bd607010",
+     "size_entpackt": 4945796
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/172680a0-ffd1-4c00-8b35-216898c4f462.zst",
+     "sha256": "1a1d3db174f2e555a2d5d11abc303cc839a84dace2de1dcc46d65e3a217d3a7c",
+     "size": 21611407,
+     "name": "model.deen.intgemm.alphas.bin",
+     "richtung": "de-en",
+     "art": "model",
+     "sha256_entpackt": "3e6f7c2c2425d10824797270b382bee718ff34af2cab9308841c82ca46dc6f20",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3187809f-ec68-4da1-8149-f9c4b0f36644.zst",
+     "sha256": "688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc",
+     "size": 352776,
+     "name": "vocab.deen.spm",
+     "richtung": "de-en",
+     "art": "vocab",
+     "sha256_entpackt": "69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c",
+     "size_entpackt": 810073
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/7b8929f7-c5c2-4869-9193-12821a86354d.zst",
+     "sha256": "a483b34d541dc8d4097cbfafbb188d68ee54d68368b96ed2e3d1e16bcfad40aa",
+     "size": 1696246,
+     "name": "lex.50.50.ende.s2t.bin",
+     "richtung": "en-de",
+     "art": "lex",
+     "sha256_entpackt": "7ed39f1cffbd68a27ddf05bbfe068de2060f1d7e69f1a20e27ae923551dd7393",
+     "size_entpackt": 4347672
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/210d5dea-12cc-4960-9f6a-aa21740c6735.zst",
+     "sha256": "db0fa25f3767efdf913ad7d213adf51702a87fb9b07f5e6c64fc4dc13c2eb2cf",
+     "size": 22461496,
+     "name": "model.ende.intgemm.alphas.bin",
+     "richtung": "en-de",
+     "art": "model",
+     "sha256_entpackt": "8df29d9494d19f47fd5d97c6a73474c6f657e9f81c1a607c431d02befdf3810f",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/a850d21e-c220-45ea-b978-a826a9248e64.zst",
+     "sha256": "688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc",
+     "size": 352776,
+     "name": "vocab.ende.spm",
+     "richtung": "en-de",
+     "art": "vocab",
+     "sha256_entpackt": "69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c",
+     "size_entpackt": 810073
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-fr",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Französisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Französisch (49,6 MB, entpackt 73,9 MB). Übersetzt über Englisch: Deutsch → Englisch → Französisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "fr",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 11,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "fr-en": "base-memory",
+    "en-fr": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/7238348a-b118-40f8-9e17-327fb54b2dc8.zst",
+     "sha256": "97d54df5179b2c7909eb075367765829f6a17ac2304ba3dba28accff09fe26e2",
+     "size": 1959170,
+     "name": "lex.50.50.fren.s2t.bin",
+     "richtung": "fr-en",
+     "art": "lex",
+     "sha256_entpackt": "87c6752ea908f5f0347c10ac0cf7d80d9c2f4f20c81c90168f3e8230b56d4440",
+     "size_entpackt": 4824120
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3a84a714-bfc7-4e52-81a1-b08d5d9421d2.zst",
+     "sha256": "aba908645fa802706cf9ab0bcbf95a6b1ff1281e65402c9225893c923bd73f9a",
+     "size": 22712124,
+     "name": "model.fren.intgemm.alphas.bin",
+     "richtung": "fr-en",
+     "art": "model",
+     "sha256_entpackt": "15f997bc0d13808b0b0fbd0786e684a3c8a52adcd8071844b76123fdacbf2b90",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/671f09a0-12a2-436e-94d8-2575a4594c2a.zst",
+     "sha256": "61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80",
+     "size": 348946,
+     "name": "vocab.fren.spm",
+     "richtung": "fr-en",
+     "art": "vocab",
+     "sha256_entpackt": "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a",
+     "size_entpackt": 814404
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/bff0d10a-d07a-4873-a5a7-a6b7af42bf86.zst",
+     "sha256": "371c84ca05d528013638c4c19c24fb12a15cbe9208239e599498539467a0436e",
+     "size": 1703263,
+     "name": "lex.50.50.enfr.s2t.bin",
+     "richtung": "en-fr",
+     "art": "lex",
+     "sha256_entpackt": "2585ed98d3af0bc949865aedeb390493d591f56870814376e73e4144c41ed059",
+     "size_entpackt": 4372936
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/570d07a3-d360-430f-bbb4-37d89715bcfb.zst",
+     "sha256": "98c229b4f356565fec4cd9ba9374b1fa0216965addeef7ca250d4a3ed4a396eb",
+     "size": 22542574,
+     "name": "model.enfr.intgemm.alphas.bin",
+     "richtung": "en-fr",
+     "art": "model",
+     "sha256_entpackt": "6322e296d4fecfe395a8d5723da4ec37ecbe6d7613bb1dfcf4b28e2a47498b68",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/faa168f7-1b8d-4d29-9267-cc5e1bac3c73.zst",
+     "sha256": "61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80",
+     "size": 348946,
+     "name": "vocab.enfr.spm",
+     "richtung": "en-fr",
+     "art": "vocab",
+     "sha256_entpackt": "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a",
+     "size_entpackt": 814404
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-es",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Spanisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Spanisch (49,2 MB, entpackt 73,6 MB). Übersetzt über Englisch: Deutsch → Englisch → Spanisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "es",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 12,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "es-en": "base-memory",
+    "en-es": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/64f16997-3cf3-4cc8-a069-b143760b1173.zst",
+     "sha256": "5c3aae52d8fddeb2e09098171cdecf059ea453474633edcebc77375b04cbcaee",
+     "size": 1880457,
+     "name": "lex.50.50.esen.s2t.bin",
+     "richtung": "es-en",
+     "art": "lex",
+     "sha256_entpackt": "e2610211d3b9577d012638fe7e7e74ed7b4b708ce96b9e792e67c282a6492daa",
+     "size_entpackt": 4636248
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/fccccf6a-6d29-407d-82a5-0cf73b23d892.zst",
+     "sha256": "7d1a512f3d3c420a0d87e52dccf6c83bf7eba7f4c54608824d3f86b757993a3e",
+     "size": 22849210,
+     "name": "model.esen.intgemm.alphas.bin",
+     "richtung": "es-en",
+     "art": "model",
+     "sha256_entpackt": "4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/2239f64b-dfc4-41c1-9e06-d532dce7b246.zst",
+     "sha256": "76b9ef220b22cec379f097852ca6312cabf065d5ddfb05149d5af31aa050ec22",
+     "size": 348996,
+     "name": "vocab.esen.spm",
+     "richtung": "es-en",
+     "art": "vocab",
+     "sha256_entpackt": "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad",
+     "size_entpackt": 816054
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/51318160-1249-451f-80fb-12e61f8c1def.zst",
+     "sha256": "0dd2945dc8a5bbccad6fb1e1dfce137d363de839f4492cab717f60f1f38c09e6",
+     "size": 1687731,
+     "name": "lex.50.50.enes.s2t.bin",
+     "richtung": "en-es",
+     "art": "lex",
+     "sha256_entpackt": "7d51237c0a07027dcd61643cfbbb0f8c48597d19907ef53d2cae9d6bec2cf25c",
+     "size_entpackt": 4198436
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/1d705201-9be0-40c4-a0b4-18d1e3973777.zst",
+     "sha256": "ce7ba731d3352d7e595d96ed4fac513744568eaf9a271daf90b5fa8fa33b195d",
+     "size": 22085725,
+     "name": "model.enes.intgemm.alphas.bin",
+     "richtung": "en-es",
+     "art": "model",
+     "sha256_entpackt": "3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/b2b5907b-8759-4cc8-a721-89c283e6e45b.zst",
+     "sha256": "76b9ef220b22cec379f097852ca6312cabf065d5ddfb05149d5af31aa050ec22",
+     "size": 348996,
+     "name": "vocab.enes.spm",
+     "richtung": "en-es",
+     "art": "vocab",
+     "sha256_entpackt": "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad",
+     "size_entpackt": 816054
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-it",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Italienisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Italienisch (50,7 MB, entpackt 73,6 MB). Übersetzt über Englisch: Deutsch → Englisch → Italienisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "it",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 13,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "it-en": "base-memory",
+    "en-it": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/6a146710-1ffc-415e-995e-18588e56f40d.zst",
+     "sha256": "b5855a724527cb0a41dbe0b83de9682a389dab2300904ab84c2a12f4e9056c2e",
+     "size": 1878098,
+     "name": "lex.50.50.iten.s2t.bin",
+     "richtung": "it-en",
+     "art": "lex",
+     "sha256_entpackt": "0700d6d70b30490e68ff9deca0b45b80310745b491855bde3a13e1692d0cbce1",
+     "size_entpackt": 4713616
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/24527d9a-7ab8-40e3-a240-f894e0244371.zst",
+     "sha256": "5d3d5a8c463cd9f3a35d99d72165281f66c4637d5297c15418fe1e7cda49856a",
+     "size": 22858815,
+     "name": "model.iten.intgemm.alphas.bin",
+     "richtung": "it-en",
+     "art": "model",
+     "sha256_entpackt": "21b70978ce2f3b4da7a06b5de86a09abe3acd30b9eee1b2ebb3582b9bad790bf",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/352a4445-9c4b-43df-a292-c76cb040f428.zst",
+     "sha256": "ad75fd13305e6dc6ec6cc95e43fbb3cb2fe8b7ea60332f195785541325555db8",
+     "size": 346942,
+     "name": "vocab.iten.spm",
+     "richtung": "it-en",
+     "art": "vocab",
+     "sha256_entpackt": "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5",
+     "size_entpackt": 812724
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/598d567f-4a7e-4ae8-b9b2-0c4edbc01aa6.zst",
+     "sha256": "a97b81e39392c07084f3e8340f119e31ae10529634dd0ad6bad1f945d94bb4c7",
+     "size": 1646871,
+     "name": "lex.50.50.enit.s2t.bin",
+     "richtung": "en-it",
+     "art": "lex",
+     "sha256_entpackt": "8b21914804625b2777dae7fdb636eb78f02a3eb8b7bceaa50f29ac740961da93",
+     "size_entpackt": 4133192
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3869680e-cedc-4af2-9167-bee368caa4be.zst",
+     "sha256": "ed0580da44b91afd665956959d893c02e16e27240542799a524a3041c523ca17",
+     "size": 23600729,
+     "name": "model.enit.intgemm.alphas.bin",
+     "richtung": "en-it",
+     "art": "model",
+     "sha256_entpackt": "248f47568788ecc351da7e5e07064d4153b4f71e011364ae2c931ffeec4d1cc2",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/6779446e-354e-44ec-a0d1-f3435c340b86.zst",
+     "sha256": "ad75fd13305e6dc6ec6cc95e43fbb3cb2fe8b7ea60332f195785541325555db8",
+     "size": 346942,
+     "name": "vocab.enit.spm",
+     "richtung": "en-it",
+     "art": "vocab",
+     "sha256_entpackt": "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5",
+     "size_entpackt": 812724
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-pl",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Polnisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Polnisch (47,8 MB, entpackt 73,3 MB). Übersetzt über Englisch: Deutsch → Englisch → Polnisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "pl",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 14,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "pl-en": "base-memory",
+    "en-pl": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/bf697ced-51fc-43c9-8600-51d7e2109505.zst",
+     "sha256": "9ba237b1684337cd937e20205d2947fec2db65c08fa17b555e52236e87a41b09",
+     "size": 1809189,
+     "name": "lex.50.50.plen.s2t.bin",
+     "richtung": "pl-en",
+     "art": "lex",
+     "sha256_entpackt": "b295dfefa7022a62e105276e8c39fdfd67bffe588f4fd78583edd4e04ee0cb3b",
+     "size_entpackt": 4964208
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/5e139d66-ff65-435b-8b43-3602b0b492cf.zst",
+     "sha256": "bac2aaa11d0dd40aae999929702b3e97dd4c6e8780920a55edb58b40705593e5",
+     "size": 21997629,
+     "name": "model.plen.intgemm.alphas.bin",
+     "richtung": "pl-en",
+     "art": "model",
+     "sha256_entpackt": "06dbab3baa3bbceab746bc6a3bba807878f38536382c03acddf59d3edf3b5d94",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/a28acc03-8d4b-468e-a781-67f395ce66c6.zst",
+     "sha256": "7926a0be1849310fe58241d9b9539fe65f796dffcc7a8c52daa4a78234ebb2c0",
+     "size": 351738,
+     "name": "vocab.plen.spm",
+     "richtung": "pl-en",
+     "art": "vocab",
+     "sha256_entpackt": "2000f182efa8ce5f69bc3f9e574666b5bc2c0af684eedd32f69d15aa9021ea85",
+     "size_entpackt": 821612
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/0c4c3c04-92c0-495d-9216-5ee715575bc1.zst",
+     "sha256": "9934637772a0408e97b767b87580bd56678bbde6a1b9f73afd503aad174cba60",
+     "size": 1379394,
+     "name": "lex.50.50.enpl.s2t.bin",
+     "richtung": "en-pl",
+     "art": "lex",
+     "sha256_entpackt": "d7d7b364673f633763c9f8f2e8ee9c7a184e92f4086e8b84abe870a2a8dbe5d5",
+     "size_entpackt": 3540052
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/251fa2ec-4d4e-4c44-8520-8c5c35d967a0.zst",
+     "sha256": "4c3e2a71b7f801eeb81394b3b4a66189b4ee850cf7202855157776c7fa55bf0b",
+     "size": 21869196,
+     "name": "model.enpl.intgemm.alphas.bin",
+     "richtung": "en-pl",
+     "art": "model",
+     "sha256_entpackt": "b0b59716bcc8f46b8dc6ab5c32a2732acaad42a5a6d9ae9b472526a1bb0d71d4",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/900a6ffd-7ef3-4e05-8a2b-236d4ef616d3.zst",
+     "sha256": "7926a0be1849310fe58241d9b9539fe65f796dffcc7a8c52daa4a78234ebb2c0",
+     "size": 351738,
+     "name": "vocab.enpl.spm",
+     "richtung": "en-pl",
+     "art": "vocab",
+     "sha256_entpackt": "2000f182efa8ce5f69bc3f9e574666b5bc2c0af684eedd32f69d15aa9021ea85",
+     "size_entpackt": 821612
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-tr",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Türkisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Türkisch (28,7 MB, entpackt 43,8 MB). Übersetzt über Englisch: Deutsch → Englisch → Türkisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "tr",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 15,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "tr-en": "tiny",
+    "en-tr": "tiny"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/f3f6dfe9-476d-4d7b-a66e-37180d0164c1.zst",
+     "sha256": "e86a893872b19a02286b260b189c1c98c602b09eea2e05e8eb0af8d389bb7844",
+     "size": 1817316,
+     "name": "lex.50.50.tren.s2t.bin",
+     "richtung": "tr-en",
+     "art": "lex",
+     "sha256_entpackt": "d3374ab5267a73ee1aa1d926a298bd349426835f40856991ee959bc5cd4f9fce",
+     "size_entpackt": 4662492
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/89d75d11-df6a-4974-ae4a-0e3fb549ff80.zst",
+     "sha256": "7797f95b4b44a62de8ff4233530e7b752e62d90aa17622a63631e7e706891be1",
+     "size": 11959737,
+     "name": "model.tren.intgemm.alphas.bin",
+     "richtung": "tr-en",
+     "art": "model",
+     "sha256_entpackt": "bd18594ac5a7f1d9997e7ea5bd80272082219cf8b1ce604766e4f207eb86abbf",
+     "size_entpackt": 17140836
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/7179995b-36d8-4a3d-bf3c-4cf8afb554cc.zst",
+     "sha256": "e3b7133eb69572fc04634c0d0ec5926657fa5eb36d31d715781fe3413abed368",
+     "size": 349554,
+     "name": "vocab.tren.spm",
+     "richtung": "tr-en",
+     "art": "vocab",
+     "sha256_entpackt": "ed328e589a3ccd70fd3ce7773fc3c01d8b7b18c687464cacf17fd40a8c0daadd",
+     "size_entpackt": 811353
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/4eeb0e3d-4c49-443c-9c14-910e73c8327c.zst",
+     "sha256": "788b3ef3a65fc604354942cccd9492ffb80472d0680bb9f2a47fd707a02e5801",
+     "size": 1142021,
+     "name": "lex.50.50.entr.s2t.bin",
+     "richtung": "en-tr",
+     "art": "lex",
+     "sha256_entpackt": "3aba0be842bd4c192659c781e6fdce8eb9b2b1fff29a40d22f75da369d59f46f",
+     "size_entpackt": 3261300
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/b62e0867-6109-42e0-8712-d776a41a8773.zst",
+     "sha256": "c76db256457a62adfcc138e0e506901ad5e2c7000fd3c7e2cfa6a19f022eb1af",
+     "size": 13065518,
+     "name": "model.entr.intgemm.alphas.bin",
+     "richtung": "en-tr",
+     "art": "model",
+     "sha256_entpackt": "ea3cd4ee09de190df265c78d84260e277a9a8a3ddff05eb55d72afe7fc0fdbf4",
+     "size_entpackt": 17141051
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/a7764c47-aaa1-4642-a9b9-c7f9dadb1bde.zst",
+     "sha256": "263c27a85922e52099a0c6e12ff3599d72ce870d2255b0af1a693a1213802497",
+     "size": 335980,
+     "name": "vocab.entr.spm",
+     "richtung": "en-tr",
+     "art": "vocab",
+     "sha256_entpackt": "a220363d60391f7ce3df8ec9785424dbc00c24d5786d1a4308cf8ca3ed3385c2",
+     "size_entpackt": 798793
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-uk",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Ukrainisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Ukrainisch (37,9 MB, entpackt 57,5 MB). Übersetzt über Englisch: Deutsch → Englisch → Ukrainisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "uk",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 16,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "uk-en": "tiny",
+    "en-uk": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/f2f178de-95be-447e-8c1c-18a8c52b7972.zst",
+     "sha256": "3e4c7f4c847aba15f6bf190eea994a02faabef63ff5bc46a860045d6bfebaa30",
+     "size": 1326961,
+     "name": "lex.50.50.uken.s2t.bin",
+     "richtung": "uk-en",
+     "art": "lex",
+     "sha256_entpackt": "32b5e0df493671a223cb5cb32430181cbb7fe6b5562c91dbc3d35410d37e5ff6",
+     "size_entpackt": 3914120
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/9d2ac72f-05c7-4054-b960-ee1835831e6c.zst",
+     "sha256": "e396481ae9e04d359a46772ec222a164738dc2f5eac7cdb7df380940a2194df4",
+     "size": 12465964,
+     "name": "model.uken.intgemm.alphas.bin",
+     "richtung": "uk-en",
+     "art": "model",
+     "sha256_entpackt": "2e7b8bc9d2569d8b4ae244e964cdc343a0aa3735cc83ecb664be84a37cb45f48",
+     "size_entpackt": 17141051
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/38730585-56ad-4a6a-a1a0-f3bc638ab0a6.zst",
+     "sha256": "4e901bd72e6b8ea9cb4d772bf599bb961cbb950458bd8db915f9a367c58db85b",
+     "size": 344405,
+     "name": "vocab.uken.spm",
+     "richtung": "uk-en",
+     "art": "vocab",
+     "sha256_entpackt": "8b51480dfc4ca2d7a08d2bfdaa9e57353ca97e6cf3d5f9aba4c0179d3665bfc0",
+     "size_entpackt": 886410
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/dc8eb360-c8ce-48e0-adfa-76c3d202fe2b.zst",
+     "sha256": "0996c9dab7edb0ea89acd854dcc5346647945a220436b454c5cd477068ae7048",
+     "size": 1140141,
+     "name": "lex.50.50.enuk.s2t.bin",
+     "richtung": "en-uk",
+     "art": "lex",
+     "sha256_entpackt": "dbfd4f8dc95da9c575164f7fc95ef00a2fb5f7d9f51b656559f99eeebdb57c87",
+     "size_entpackt": 3054364
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/ef729bdb-748a-4a9a-9587-7d4209abf966.zst",
+     "sha256": "ff694d02907bdb7036b291d24e32600ee3c415aca70ffde5346bd6e130ba110b",
+     "size": 22275099,
+     "name": "model.enuk.intgemm.alphas.bin",
+     "richtung": "en-uk",
+     "art": "model",
+     "sha256_entpackt": "ed8bb4a811e1c45a259e91052080d25e5c8b4e2df0e59cb1521c04a57855ef97",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/3220a17f-a05d-4a90-8b31-6be582725582.zst",
+     "sha256": "888881477ce96954928a993c7df7d942a712b668a701dea01a0b5e76a46773f8",
+     "size": 363469,
+     "name": "vocab.enuk.spm",
+     "richtung": "en-uk",
+     "art": "vocab",
+     "sha256_entpackt": "4dd6a91feff71e745395dcc0d52f885848ca0d843d5f70628ca51b3be1b70b45",
+     "size_entpackt": 922077
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-ru",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Russisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Russisch (55,2 MB, entpackt 83,6 MB). Übersetzt über Englisch: Deutsch → Englisch → Russisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.1",
+   "language": "ru",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 17,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "ru-en": "base-memory",
+    "en-ru": "base"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/20260901210123--a88cb304-587e-4b4f-8ae2-14c56187aa8d--7ca1a627-9daa-4458-b7a1-d06b83fd952b.zst",
+     "sha256": "e22557093855eb6e81170ffd91512fa49eac4bd17ffb1159eedc4339c6638aca",
+     "size": 1553356,
+     "name": "lex.50.50.ruen.s2t.bin",
+     "richtung": "ru-en",
+     "art": "lex",
+     "sha256_entpackt": "c944e753f298bbdf6506388de7257fb48cbd12c83e2807e2c284fc323771895b",
+     "size_entpackt": 4397908
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/20260901210120--f62bc4c8-4ab7-4393-ba90-c6424e407eed--df7c8cfe-6ab9-457c-940a-d4436ed73b9f.zst",
+     "sha256": "7ea801682242498cb1ab3fcd7c17ed78d27849608cb9277781d27fe963b0c8bc",
+     "size": 22222762,
+     "name": "model.ruen.intgemm.alphas.bin",
+     "richtung": "ru-en",
+     "art": "model",
+     "sha256_entpackt": "aa0efa194b3dbd2da129ba0b8db8ef139126cb0914e57072f62061294746f1e2",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/20260901210122--ae25ce40-fafe-4007-b46e-a6102be02380--869477ea-0384-4cda-be95-823dfc66f128.zst",
+     "sha256": "db7d5931908ba7597ec12fcbab9109c5e254c582b1fe515e7d76ab2cd36388c6",
+     "size": 366313,
+     "name": "vocab.ruen.spm",
+     "richtung": "ru-en",
+     "art": "vocab",
+     "sha256_entpackt": "de8af5f87e231ee4016cec4bb482e6b584cb1ca34dcb624fc7b8398f25bb35df",
+     "size_entpackt": 952371
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/001d4c2d-b97f-454c-95c5-f02a436e4640.zst",
+     "sha256": "d5a33e067e7a7b2a1168f70d403424c4e68c539c333837bde05b150f83c39e8b",
+     "size": 990112,
+     "name": "lex.50.50.enru.s2t.bin",
+     "richtung": "en-ru",
+     "art": "lex",
+     "sha256_entpackt": "3587f93c10c1d457f874c2ba7ff4d5e2686fdaf7f3fd179cfefeacab3c6990b9",
+     "size_entpackt": 2768468
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/935dd36c-6429-4686-a3c3-074aa1873cf2.zst",
+     "sha256": "8a9ee496752361b7d7dd449dab046929880d21ab3ebcd2a261f076441d52dc30",
+     "size": 29744901,
+     "name": "model.enru.intgemm.alphas.bin",
+     "richtung": "en-ru",
+     "art": "model",
+     "sha256_entpackt": "0ef9a209c5edc46692750e7505b3695655b1c7c3ec73058b641201ef18c481ce",
+     "size_entpackt": 42992955
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/13e4cd3b-1643-4fff-ac27-72c8732d1479.zst",
+     "sha256": "088a38d8b5faf6315b284e3088714f70a8c79438496b15826b6c62496503c447",
+     "size": 345737,
+     "name": "vocab.enru.spm",
+     "richtung": "en-ru",
+     "art": "vocab",
+     "sha256_entpackt": "56ee63e14e8cb926c394242adc3ed7cc602644c3d33058cff2ce2959d52a6258",
+     "size_entpackt": 904455
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-ar",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Arabisch"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Arabisch (48,6 MB, entpackt 72,6 MB). Übersetzt über Englisch: Deutsch → Englisch → Arabisch und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "ar",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 18,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "ar-en": "base-memory",
+    "en-ar": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/5fef8e32-9215-4eda-b63d-b4105b9820f6.zst",
+     "sha256": "0dc3d51a8e41da0ee6f53784e04b2cd044e20e15f15b09aa9c1d96047de803b4",
+     "size": 1623998,
+     "name": "lex.50.50.aren.s2t.bin",
+     "richtung": "ar-en",
+     "art": "lex",
+     "sha256_entpackt": "4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081",
+     "size_entpackt": 4627200
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/c1fc44d3-7b80-415e-9b74-57c4ee027559.zst",
+     "sha256": "beed6b0da7378dfe256a9c0604a0d07dcb2b9ad4ce5295ac1ea6f1c5815eed65",
+     "size": 22770191,
+     "name": "model.aren.intgemm.alphas.bin",
+     "richtung": "ar-en",
+     "art": "model",
+     "sha256_entpackt": "7b7af0282dc5f4d8805b9a298c2fa828967e3f09ca10f1942ebeea0b2cfc12fa",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/324af319-7174-4574-a0e5-dc047a78aa33.zst",
+     "sha256": "4e7256a9b84ae2773a5b32a234418d1c111a018b9e1bf2580ad83972d5166687",
+     "size": 349058,
+     "name": "vocab.aren.spm",
+     "richtung": "ar-en",
+     "art": "vocab",
+     "sha256_entpackt": "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366",
+     "size_entpackt": 860035
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/6b7c1061-729a-44e3-858d-409a7061a704.zst",
+     "sha256": "f5fe1d8d145e38b4c6fd9f7a35d0d5779388fa135743561e1d25e982d7191222",
+     "size": 1204697,
+     "name": "lex.50.50.enar.s2t.bin",
+     "richtung": "en-ar",
+     "art": "lex",
+     "sha256_entpackt": "2b7194817c5dd9225ca90c0d908cc92e1d6d1f45625781a5feb037ac568d6a61",
+     "size_entpackt": 3139692
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/0d56ac93-c0ac-4854-b48e-09e38d51dace.zst",
+     "sha256": "41dc919c1110508ad7f03ee53bbb28a54abd61d1b15bbc3fe51c5df5c9331016",
+     "size": 22272394,
+     "name": "model.enar.intgemm.alphas.bin",
+     "richtung": "en-ar",
+     "art": "model",
+     "sha256_entpackt": "ae659d7045fc2e5d6ba50583586a5d94ee4358d92c019847e37b57a0e627faa8",
+     "size_entpackt": 31561787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/371728a2-8c02-4528-bd76-4cd1c4e8f05e.zst",
+     "sha256": "9f68a65a64d4c64ea41d94024160e1443ff51b6c7ba0a2f93e7702beaa0b1d25",
+     "size": 351089,
+     "name": "vocab.enar.spm",
+     "richtung": "en-ar",
+     "art": "vocab",
+     "sha256_entpackt": "8d93c54aa5e2044c416ec680b5ff9af0227bd698521666e8b1a1ea1b041fbae8",
+     "size_entpackt": 863591
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  },
+  {
+   "id": "uebersetzer-zh-hans",
+   "module": "funkloch-uebersetzer",
+   "name": {
+    "de": "Übersetzer: Chinesisch (vereinfacht)"
+   },
+   "description": {
+    "de": "Deutsch ⇄ Chinesisch (vereinfacht) (83,7 MB, entpackt 122,0 MB). Übersetzt über Englisch: Deutsch → Englisch → Chinesisch (vereinfacht) und zurück; dafür wird das Deutsch-Paket gebraucht. Maschinenübersetzung: Fehler sind möglich, bei Gesundheit und Notfällen nicht darauf verlassen."
+   },
+   "version": "3.0",
+   "language": "zh-Hans",
+   "group": {
+    "de": "Übersetzer"
+   },
+   "order": 19,
+   "requires": [
+    "uebersetzer-de"
+   ],
+   "bauart": {
+    "zh-Hans-en": "base",
+    "en-zh-Hans": "base-memory"
+   },
+   "files": [
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/570592b5-224e-4ad9-96cd-7a4905f0f044.zst",
+     "sha256": "a25d94a146d5d7ffbe3b8a39e05c80b4dc683fc572c7b746cae983d86c2e3b24",
+     "size": 3429363,
+     "name": "lex.50.50.zhen.s2t.bin",
+     "richtung": "zh-Hans-en",
+     "art": "lex",
+     "sha256_entpackt": "cdcad3592dc2bc4676c34c4d37203f7649ee989195cf083cbb60f1ea011f976b",
+     "size_entpackt": 9220016
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/ef9e8f1a-b8c5-4626-a134-ff74bd8628ae.zst",
+     "sha256": "3a53dee52f7fe10991438dbff166f2c805a176e4e891e2712fcee5a55e46beaf",
+     "size": 43556159,
+     "name": "model.zhen.intgemm.alphas.bin",
+     "richtung": "zh-Hans-en",
+     "art": "model",
+     "sha256_entpackt": "3535442962ec8f4a553cc19b206befcac689ee9cddaea44fa91e21527fc30ac2",
+     "size_entpackt": 59504955
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/4c5d89d3-9412-4a61-a843-dfc1ed70565d.zst",
+     "sha256": "4f9c18c3665d995845a4e3ff71476a881a2c4257a5caf88a042237f4d1f14e58",
+     "size": 611595,
+     "name": "vocab.zhen.spm",
+     "richtung": "zh-Hans-en",
+     "art": "vocab",
+     "sha256_entpackt": "dff594318ab7d8b7b60b844ab98ebe6b932ae8045fab15235404c787715965b3",
+     "size_entpackt": 1359697
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/900beaed-2dba-4a88-ad7c-852ec9e73f6a.zst",
+     "sha256": "c7e4b2ee202e6cf526d07f9c5a47b759ba32b0b42a5353d3db4ee1ff3bfb5217",
+     "size": 2499275,
+     "name": "lex.50.50.enzh.s2t.bin",
+     "richtung": "en-zh-Hans",
+     "art": "lex",
+     "sha256_entpackt": "4a5e5827788060f1d718a8132b69440929387514a045796e9b77f935db68c055",
+     "size_entpackt": 6506248
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/321191b6-2c42-4bca-84ec-b7b074b67bd6.zst",
+     "sha256": "f0c96e546b0af7c1fe84647d450b1eba0b0591c167e1ead135b334e4b54f6e08",
+     "size": 32923790,
+     "name": "model.enzh.intgemm.alphas.bin",
+     "richtung": "en-zh-Hans",
+     "art": "model",
+     "sha256_entpackt": "4e5accc141373565ddc8fa1565bceaa8d0c3482a82cab8131c719ebcc6c2157c",
+     "size_entpackt": 43849787
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/83278466-fec4-4944-a99d-c2372fa9de88.zst",
+     "sha256": "ec495ad8f0c80ba4eae5ac3b9a8e2ccb4a3a7becb1992efcfea5f4653ffdece1",
+     "size": 348078,
+     "name": "srcvocab.enzh.spm",
+     "richtung": "en-zh-Hans",
+     "art": "srcvocab",
+     "sha256_entpackt": "bd9b65504acc6d9726dd281f7defc2adb7c2c22d0688fe2f84697de25197c8c5",
+     "size_entpackt": 806952
+    },
+    {
+     "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models-v2/84236654-1b66-42fc-9ba2-74c37f27e5eb.zst",
+     "sha256": "25c6c984a7556cb6478b9f1748ff68d8fd433c0e7d472bfdbd4d64a2dffa21f1",
+     "size": 354994,
+     "name": "trgvocab.enzh.spm",
+     "richtung": "en-zh-Hans",
+     "art": "trgvocab",
+     "sha256_entpackt": "aded6993c36e440284d11cec3f6b8aef9c0e43188a772d80be342a713adf223d",
+     "size_entpackt": 772004
+    }
+   ],
+   "license": "MPL-2.0",
+   "source": "https://github.com/mozilla/translations",
+   "attribution": "Mozilla (Firefox Translations), Lizenz MPL-2.0 (mozilla.org/MPL/2.0/)"
+  }
+ ]
+}

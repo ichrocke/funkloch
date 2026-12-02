@@ -25,6 +25,7 @@ mod seiten_garten;
 mod seiten_rechner;
 mod seiten_vorrat;
 mod server;
+mod suche;
 mod tafeln;
 mod texte;
 mod vorlagen;

@@ -133,6 +133,29 @@ Schreibendes Modul (`[freigabe] pfad = "vorsorge"`, `schreibt = true`): ohne
 Zugangscode sehen andere Geräte alles nur lesend (`X-Funkloch-Nur-Lesen: 1`
 oder `--nur-lesen`); die Rechner bleiben nutzbar, weil sie nichts speichern.
 
+## Suche (`GET /api/search`, ab 0.2.0)
+
+`GET /api/search?q=…&limit=…` liefert das einheitliche Suchformat Version 1
+(`docs/suche.md`): `[{"title","snippet","url","art"}]`; `/health` meldet `"suche": 1`.
+Code in `src/suche.rs`, gemeinsame Bausteine in `funkloch_core::suche`.
+
+| Quelle | `art` | `url` | Durchsucht |
+|---|---|---|---|
+| Checklisten | `checkliste` | `/liste/<id>` | Titel und alle Zeilen (Punkte, Zwischenüberschriften) |
+| Vorräte | `vorrat` | `/vorrat` | Name, Menge/Einheit, Kategorie, Ort, Notiz |
+| Geräte (Energie-Rechner) | `geraet` | `/energie` | Name |
+| Funk-Seiten | `funk` | `/funk`, `/funk/buchstabieren`, `/funk/morse`, `/funk/frequenzen` | Seitentitel, Einleitung und feste Stichwörter für die Tabellen (PMR446, CB, Freenet, LPD, ICAO, DIN 5009 …); einzelne Tabellenzeilen werden nicht einzeln gefunden |
+| Garten | `garten` | `/garten/kalender` | Name der Kultur, Hinweis (Auszug nennt Aussaat und Erntezeit) |
+
+Anker gibt es auf den Seiten nicht, die Adressen führen auf die Seite. Alle Wörter müssen
+vorkommen, umlauttolerant (`Müller` = `Mueller`). Treffer mit passendem Titel stehen vor
+Treffern nur im Text, sonst in der Reihenfolge der Tabelle. `q` leer → `[]`, über 200 Zeichen
+gekürzt; `limit` Standard 20, auf 1 bis 50 begrenzt. Nicht lesbare Dateien (`vorrat.toml`,
+`energie.toml`, einzelne Checklisten) fehlen still in den Treffern; die Fehlermeldung steht auf
+den Seiten. Nur GET, schreibt nichts, kein Token, gleiche `Host`-Prüfung; die Antwort ist JSON
+(`no-store`), Nutzertext steht unverändert darin (der Launcher setzt ihn nie als HTML ein).
+Auch im Nur-Lesen-Modus und für andere Geräte über die Freigabe nutzbar, wie alle Lesen-Seiten.
+
 ## Was bewusst fehlt
 
 - Keine medizinischen Ratschläge, keine Dosierungen, keine Anleitung zur

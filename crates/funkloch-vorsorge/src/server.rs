@@ -27,6 +27,7 @@ use crate::seiten_funk;
 use crate::seiten_garten;
 use crate::seiten_rechner::{self, Eingabe, EnergieFelder, Geraete, WasserFelder, WasserVorrat};
 use crate::seiten_vorrat::{self, Ansicht, Werte, WOCHEN_MAX, WOCHEN_STANDARD};
+use crate::suche;
 use crate::texte::{dekodieren, paare, Texts};
 use crate::vorlagen;
 use crate::vorrat::{self, Sortierung};
@@ -388,8 +389,23 @@ impl App {
             }
             ["health"] => Antwort::json(
                 200,
-                &json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }),
+                &json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION"), "suche": 1 }),
             ),
+            ["api", "search"] => {
+                let max = funkloch_core::suche::limit(q("limit"));
+                let v: Vec<_> = suche::suchen(&self.ablage, c.t, q("q").unwrap_or(""), max)
+                    .into_iter()
+                    .map(|h| {
+                        json!({
+                            "title": h.title,
+                            "snippet": h.snippet,
+                            "url": c.url(&h.pfad),
+                            "art": h.art,
+                        })
+                    })
+                    .collect();
+                Antwort::json(200, &serde_json::Value::Array(v))
+            }
             ["static", "theme.css"] => {
                 Antwort::neu(200, "text/css; charset=utf-8", self.theme_css.as_bytes())
             }
@@ -1961,5 +1977,187 @@ mod tests {
         let ziel = r.kopfzeile("Location").unwrap().to_string();
         assert_eq!(ziel, format!("/liste/{}", kodieren("Ärger & Co.md")));
         assert_eq!(get(&a, &ziel).status, 200);
+    }
+
+    fn suche(a: &App, url: &str) -> (u16, serde_json::Value) {
+        let r = get(a, url);
+        let v = serde_json::from_slice(&r.inhalt).unwrap_or(serde_json::Value::Null);
+        (r.status, v)
+    }
+
+    fn mit_inhalt(basis: &str) -> (tempfile::TempDir, App) {
+        let (d, a) = app(false, basis);
+        let l = Checkliste::neu("Notgepäck für Müllers", ["Taschenlampe", "Powerbank laden"]);
+        a.ablage.liste_anlegen("Notgepäck für Müllers", &l).unwrap();
+        a.ablage
+            .datei_schreiben(
+                "vorrat.toml",
+                "",
+                "[[eintrag]]\nname = \"Trinkwasser\"\nmenge = 12\neinheit = \"Liter\"\n\
+                 ort = \"Keller\"\nnotiz = \"6 Flaschen\"\n",
+            )
+            .unwrap();
+        a.ablage
+            .datei_schreiben(
+                "energie.toml",
+                "",
+                "[[geraet]]\nname = \"Kurbelradio\"\nwatt = 3\nstunden_je_tag = 4\n",
+            )
+            .unwrap();
+        (d, a)
+    }
+
+    fn titel(v: &serde_json::Value) -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|h| h["title"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn suche_findet_alle_quellen() {
+        let (_d, a) = mit_inhalt("");
+        // Checkliste: im Titel (Umlaut-Schreibweise egal) und in den Punkten.
+        let (status, v) = suche(&a, "/api/search?q=muellers");
+        assert_eq!(status, 200);
+        assert_eq!(v[0]["art"], "checkliste");
+        assert_eq!(v[0]["title"], "Notgepäck für Müllers");
+        assert_eq!(
+            v[0]["url"],
+            "/liste/Notgep%C3%A4ck%20f%C3%BCr%20M%C3%BCllers.md"
+        );
+        let (_, v) = suche(&a, "/api/search?q=powerbank");
+        assert_eq!(
+            v,
+            serde_json::json!([{
+                "title": "Notgepäck für Müllers",
+                "snippet": "Powerbank laden",
+                "url": "/liste/Notgep%C3%A4ck%20f%C3%BCr%20M%C3%BCllers.md",
+                "art": "checkliste",
+            }])
+        );
+        // Vorrat: Name, Ort, Notiz.
+        for q in ["trinkwasser", "keller", "flaschen"] {
+            let (_, v) = suche(&a, &format!("/api/search?q={q}"));
+            let h = v.as_array().unwrap().iter().find(|h| h["art"] == "vorrat");
+            let h = h.unwrap_or_else(|| panic!("{q}"));
+            assert_eq!(h["title"], "Trinkwasser");
+            assert_eq!(h["snippet"], "12 Liter · Keller · 6 Flaschen");
+            assert_eq!(h["url"], "/vorrat");
+        }
+        // Gerät.
+        let (_, v) = suche(&a, "/api/search?q=kurbel");
+        assert_eq!(v[0]["art"], "geraet");
+        assert_eq!(v[0]["url"], "/energie");
+        // Funk-Seiten über Stichwörter der Tabellen.
+        let (_, v) = suche(&a, "/api/search?q=PMR446");
+        assert_eq!(v[0]["art"], "funk");
+        assert_eq!(v[0]["url"], "/funk/frequenzen");
+        let (_, v) = suche(&a, "/api/search?q=icao");
+        assert_eq!(v[0]["url"], "/funk/buchstabieren");
+        // Garten: Kulturen mit Zeiten.
+        let (_, v) = suche(&a, "/api/search?q=tomaten");
+        let h = &v[0];
+        assert_eq!(
+            (h["art"].as_str(), h["url"].as_str()),
+            (Some("garten"), Some("/garten/kalender"))
+        );
+        assert!(h["snippet"].as_str().unwrap().contains("Ernte"), "{h}");
+    }
+
+    #[test]
+    fn suche_mehrere_woerter_und_reihenfolge() {
+        let (_d, a) = mit_inhalt("");
+        // Alle Wörter müssen vorkommen (hier über Name und Ort verteilt).
+        assert_eq!(
+            titel(&suche(&a, "/api/search?q=wasser+keller").1),
+            ["Trinkwasser"]
+        );
+        assert!(suche(&a, "/api/search?q=wasser+dachboden")
+            .1
+            .as_array()
+            .unwrap()
+            .is_empty());
+        // Treffer mit passendem Titel stehen vor Treffern nur im Text.
+        let (_, v) = suche(&a, "/api/search?q=laden");
+        assert_eq!(v[0]["art"], "checkliste");
+        let (_, v) = suche(&a, "/api/search?q=trinkwasser");
+        assert_eq!(v[0]["title"], "Trinkwasser");
+    }
+
+    #[test]
+    fn suche_grenzen() {
+        let (_d, a) = mit_inhalt("");
+        for url in [
+            "/api/search",
+            "/api/search?q=",
+            "/api/search?q=+%20",
+            "/api/search?q=nirgendwo",
+        ] {
+            assert_eq!(suche(&a, url), (200, serde_json::json!([])), "{url}");
+        }
+        let alle = suche(&a, "/api/search?q=e&limit=50").1;
+        assert!(alle.as_array().unwrap().len() > 3);
+        assert_eq!(
+            suche(&a, "/api/search?q=e&limit=2")
+                .1
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(
+            suche(&a, "/api/search?q=e&limit=0")
+                .1
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(
+            suche(&a, "/api/search?q=e&limit=99999")
+                .1
+                .as_array()
+                .unwrap()
+                .len()
+                <= 50
+        );
+        assert_eq!(suche(&a, "/api/search?q=e&limit=abc").0, 200);
+        let lang = "a".repeat(5000);
+        assert_eq!(suche(&a, &format!("/api/search?q={lang}")).0, 200);
+        // Host-Regel wie überall; schreibend nicht möglich.
+        let t = a.texte();
+        let r = a.handle(
+            &t,
+            "GET",
+            "/api/search?q=a",
+            &[("Host", "evil.example")],
+            b"",
+        );
+        assert_eq!(r.status, 403);
+        let k = format!("token={}", a.token);
+        let r = a.handle(&t, "POST", "/api/search?q=a", &[HOST, FORM], k.as_bytes());
+        assert_ne!(r.status, 200);
+        // Eine kaputte Datei bricht die Suche nicht ab.
+        std::fs::write(a.ablage.ordner().join("vorrat.toml"), "kein [toml").unwrap();
+        assert_eq!(titel(&suche(&a, "/api/search?q=kurbel").1), ["Kurbelradio"]);
+    }
+
+    #[test]
+    fn suche_mit_praefix_und_health() {
+        let (_d, a) = mit_inhalt("/vorsorge");
+        let (_, v) = suche(&a, "/api/search?q=trinkwasser");
+        assert_eq!(v[0]["url"], "/vorsorge/vorrat");
+        let (_, v) = suche(&a, "/vorsorge/api/search?q=morse");
+        assert_eq!(v[0]["url"], "/vorsorge/funk/morse");
+        let (_, v) = suche(&a, "/api/search?q=powerbank");
+        assert!(v[0]["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("/vorsorge/liste/"));
+        let (_, h) = suche(&a, "/health");
+        assert_eq!(h["suche"], 1);
+        assert_eq!(h["status"], "ok");
     }
 }

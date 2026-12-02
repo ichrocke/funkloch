@@ -505,3 +505,8 @@ vorsorge-phase-vorziehen-text = Jungpflanzen vor dem Pflanzen anziehen (Fensterb
 vorsorge-phase-aussaat-text = Samen direkt ins Beet säen
 vorsorge-phase-pflanzen-text = Jungpflanzen, Knollen oder Zehen ins Beet setzen
 vorsorge-phase-ernte-text = Ernten
+
+# Suche (GET /api/search): Auszüge der Gartenkulturen
+vorsorge-suche-aussaat = Aussaat
+vorsorge-suche-ernte = Ernte
+vorsorge-suche-monate = Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez

@@ -154,9 +154,17 @@ pub fn auszug(text: &str, pos: usize) -> String {
         pos -= 1;
     }
     let mut start = pos;
-    for _ in 0..VOR {
+    // Mitten in einer Zeile abgeschnitten (nicht am Zeilenanfang) → „…“ davor.
+    let mut mitten = false;
+    for n in 0..=VOR {
         match text[..start].char_indices().next_back() {
-            Some((i, c)) if c != '\n' => start = i,
+            Some((i, c)) if c != '\n' => {
+                if n == VOR {
+                    mitten = true;
+                    break;
+                }
+                start = i;
+            }
             _ => break,
         }
     }
@@ -166,7 +174,7 @@ pub fn auszug(text: &str, pos: usize) -> String {
         .map(|c| if c.is_whitespace() { ' ' } else { c })
         .collect();
     let mut out = String::new();
-    if start > 0 {
+    if mitten {
         out.push('…');
     }
     out.push_str(&zeile.split_whitespace().collect::<Vec<_>>().join(" "));
@@ -220,6 +228,8 @@ mod tests {
             "Öl wechseln"
         );
         assert_eq!(a.auszug("ganz anderer Text"), "ganz anderer Text");
+        // Zeilenanfang: kein „…“ davor.
+        assert_eq!(a.auszug("Eins\nWasser holen"), "Wasser holen");
         assert!(auszug(&"ä".repeat(1000), 301).chars().count() <= MAX_AUSZUG);
     }
 }

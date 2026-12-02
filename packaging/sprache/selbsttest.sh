@@ -11,7 +11,7 @@
 # Prüft: eSpeak gibt für „Guten Morgen“ IPA aus (und liest UTF-8 von stdin);
 # whisper-server startet auf 127.0.0.1, erkennt testdaten/probe-de.wav,
 # /load ist abgeschaltet; sherpa-onnx erzeugt aus eSpeak-Phonemen eine WAV,
-# die whisper-server wieder als „Guten Morgen“ erkennt (Rundlauf).
+# die whisper-server wieder erkennt (Rundlauf).
 set -euo pipefail
 hier="$(cd "$(dirname "$0")" && pwd)"
 o="$(cd "${1:?Aufruf: selbsttest.sh <ordner> <testdaten> [sprache-selbsttest]}" && pwd)"
@@ -62,12 +62,12 @@ if [ "$code" = 200 ]; then echo "FEHLER: /load antwortet 200" >&2; fehler=1; els
 if [ -n "$st" ]; then
   echo "== sherpa-onnx (Vorlesen)"
   "$py" -I "$hier/selbsttest/stimme.py" phoneme "$o/espeak/espeak-ng$exe" "$o/espeak" de \
-    "$t/stimme/cluster.json" "Guten Morgen." phoneme.txt
+    "$t/stimme/cluster.json" "Guten Morgen. Das Wasser im Keller ist sauber." phoneme.txt
   "$st" "$t/stimme/model.onnx" "$t/stimme/tokens.txt" phoneme.txt tts.wav | tee tts.txt
   ls -l tts.wav
   curl -sS "http://127.0.0.1:$port/inference" -F file=@tts.wav -F language=de -F response_format=json | tee rundlauf.txt
   echo
-  pruefe "Rundlauf Vorlesen -> Spracheingabe" rundlauf.txt "guten" "morgen"
+  pruefe "Rundlauf Vorlesen -> Spracheingabe" rundlauf.txt "morgen" "wasser" "sauber"
 fi
 
 kill $pid 2>/dev/null || true

@@ -492,12 +492,13 @@ fn search_with_broken_pack_and_data_dir() {
 }
 
 #[test]
-fn broken_address_pack_is_skipped() {
-    // Ein unbrauchbares Adresspaket (auch in einem Ordner) wird nicht als Karte
-    // geöffnet und stört weder den Start noch die Suche.
+fn unknown_pack_type_is_skipped() {
+    // Eine Datei eines unbekannten Pakettyps (hier `.adressen`, gibt es nicht
+    // mehr; auch in einem Ordner) wird nicht als Karte geöffnet und stört
+    // weder den Start noch die Suche.
     let dir = tempfile::tempdir().unwrap();
     let karte = pack(dir.path(), "stadt.pmtiles", 5000);
-    std::fs::write(dir.path().join("stadt.adressen"), b"kein Adresspaket").unwrap();
+    std::fs::write(dir.path().join("stadt.adressen"), b"kein Kartenpaket").unwrap();
     let m = Modul::start(&[
         "--pack",
         karte.to_str().unwrap(),

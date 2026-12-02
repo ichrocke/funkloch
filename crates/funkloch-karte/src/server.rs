@@ -11,7 +11,6 @@ use serde_json::json;
 
 use crate::assets::{self, Asset};
 use crate::eigene_orte::{self, EigeneOrte};
-use crate::hausnummern::{self, AdressTreffer, Adressbestand, Zeile};
 use crate::koordinaten;
 use crate::messen;
 use crate::orte::{self, Kind, Orte};
@@ -82,8 +81,6 @@ pub struct App {
     pub orte: Orte,
     /// Straßenverzeichnis (danach im Hintergrund aufgebaut).
     pub strassen: Strassen,
-    /// Adresspakete für die Hausnummernsuche (im Hintergrund geöffnet).
-    pub adressen: Adressbestand,
     /// Eigene Orte (im Datenordner; ohne Ordner nicht verfügbar).
     pub eigene: EigeneOrte,
     /// Sitzungs-Token für schreibende Anfragen (steht in der Seite).
@@ -98,14 +95,6 @@ pub struct App {
     street_in_template: String,
     street_in_short_template: String,
     district_template: String,
-    /// „Adresse“, „Adresse in {$ort}“, „in {$ort}“, Ausweichtreffer.
-    address_label: String,
-    address_in_template: String,
-    address_in_short_template: String,
-    address_other_template: String,
-    address_other_in_template: String,
-    /// Lizenzseite: Abschnitt über die Adresspakete (Titel, Text, Angabe je Datei).
-    lizenz_adressen: [String; 3],
     /// Koordinaten: Zusatz in der Trefferliste je Form (Dezimal, GMS, UTM, MGRS)
     /// und Hinweis für Polargebiete.
     koord_texte: [String; 5],
@@ -246,7 +235,6 @@ impl App {
         App {
             orte: Orte::default(),
             strassen: Strassen::default(),
-            adressen: Adressbestand::default(),
             eigene: EigeneOrte::oeffnen(None),
             token,
             kind_labels,
@@ -256,16 +244,6 @@ impl App {
             street_in_template: texts.tr("karte-strasse-in"),
             street_in_short_template: texts.tr("karte-strasse-in-kurz"),
             district_template: texts.tr("karte-ortsteil-name"),
-            address_label: texts.tr("karte-art-adresse"),
-            address_in_template: texts.tr("karte-adresse-in"),
-            address_in_short_template: texts.tr("karte-adresse-in-kurz"),
-            address_other_template: texts.tr("karte-adresse-ausweich"),
-            address_other_in_template: texts.tr("karte-adresse-ausweich-in"),
-            lizenz_adressen: [
-                texts.tr("lizenzen-adressen-titel"),
-                texts.tr("lizenzen-adressen-text"),
-                texts.tr("lizenzen-adressen-angabe"),
-            ],
             eigene_texte: [
                 "karte-eigene-kaputt",
                 "karte-eigene-nur-lesen",
@@ -401,9 +379,7 @@ impl App {
             "/lizenzen" => Reply::bytes(
                 200,
                 "text/html; charset=utf-8",
-                self.lizenzen_html
-                    .replace("<!--adressen-->", &self.lizenzen_adressen())
-                    .into_bytes(),
+                self.lizenzen_html.clone().into_bytes(),
             ),
             "/lizenzen.txt" => Reply::bytes(
                 200,
@@ -527,90 +503,6 @@ impl App {
         )
     }
 
-    /// Ort einer Adresse: „33602 Bielefeld“ (PLZ und Ort aus dem Adresspaket;
-    /// ohne Ort der Ort der Straße).
-    fn address_place(&self, a: &AdressTreffer) -> Option<String> {
-        let ort = if a.ort.is_empty() {
-            self.street_place(&a.strasse)
-        } else {
-            Some(a.ort.clone())
-        };
-        match (a.plz.is_empty(), ort) {
-            (false, Some(o)) => Some(format!("{} {o}", a.plz)),
-            (false, None) => Some(a.plz.clone()),
-            (true, o) => o,
-        }
-    }
-
-    /// Beschreibung einer Adresse: „Adresse in 33602 Bielefeld“ bzw. beim
-    /// Ausweichtreffer „Nr. 12 nicht gefunden – nächste: 10, 33602 Bielefeld“.
-    fn address_snippet(&self, a: &AdressTreffer) -> String {
-        let ort = self.address_place(a);
-        if a.ausweich() {
-            let t = match &ort {
-                Some(o) => self.address_other_in_template.replace("{$ort}", o),
-                None => self.address_other_template.clone(),
-            };
-            return t
-                .replace("{$gesucht}", &a.gesucht)
-                .replace("{$nummer}", &a.nummer);
-        }
-        match ort {
-            Some(o) => self.address_in_template.replace("{$ort}", &o),
-            None => self.address_label.clone(),
-        }
-    }
-
-    /// Kurzform für schmale Bildschirme („in 33602 Bielefeld“); Ausweichtreffer
-    /// behalten den ganzen Hinweis.
-    fn address_snippet_short(&self, a: &AdressTreffer) -> Option<String> {
-        if a.ausweich() {
-            return None;
-        }
-        self.address_place(a)
-            .map(|o| self.address_in_short_template.replace("{$ort}", &o))
-    }
-
-    /// Adresse der Kartenansicht für eine Adresse: Mitte und Markierung auf dem Haus.
-    fn address_url(&self, a: &AdressTreffer) -> String {
-        format!(
-            "{}?ziel={:.5},{:.5}#{}/{:.5}/{:.5}",
-            self.base,
-            a.lat,
-            a.lon,
-            a.zoom(),
-            a.lat,
-            a.lon
-        )
-    }
-
-    /// Abschnitt der Lizenzseite über die geöffneten Adresspakete (leer ohne).
-    fn lizenzen_adressen(&self) -> String {
-        let koepfe = self.adressen.koepfe();
-        if koepfe.is_empty() {
-            return String::new();
-        }
-        let [titel, text, angabe] = &self.lizenz_adressen;
-        let mut out = format!(
-            "<section>\n<h2>{}</h2>\n<p>{}</p>\n<ul class=\"liste\">",
-            html(titel),
-            html(text)
-        );
-        for (datei, k) in koepfe {
-            let a = angabe
-                .replace("{$gebiet}", &k.gebiet)
-                .replace("{$stand}", &datum(&k.stand))
-                .replace("{$lizenz}", &k.lizenz);
-            out.push_str(&format!(
-                "<li><span class=\"wert\">{}</span><br><span class=\"neben\">{}</span></li>",
-                html(&datei),
-                html(&a)
-            ));
-        }
-        out.push_str("</ul>\n</section>");
-        out
-    }
-
     /// `/api/search?q=…` (einheitliches Format, §6) und `/api/orte?q=…` (für
     /// die eigene Oberfläche, mit Koordinaten und Zoomstufe). Orte stehen vorn,
     /// Straßen dahinter; `bei=breite,länge` (Kartenmitte) ordnet Straßen nach Nähe.
@@ -644,12 +536,18 @@ impl App {
             return reply.header("Cache-Control", "no-store");
         };
         let q: String = q.chars().take(100).collect();
-        let places = index.search(&q, limit);
-        let streets = self.strassen.search(&q, center, limit);
-        // Hausnummern (nur mit Adresspaket und Zahl in der Eingabe); ohne
-        // Treffer bleibt die Liste wie ohne Hausnummernsuche.
-        let adr = self.adressen.suchen(&self.strassen, &q, center);
-        let zeilen = hausnummern::zusammenstellen(places, streets, adr, limit, STREET_SLOTS);
+        let mut places = index.search(&q, limit);
+        let mut streets = self.strassen.search(&q, center, limit);
+        // Findet die Eingabe keine Straße, aber endet auf eine Hausnummer
+        // („Niederwall 23“), wird die Straße ohne die Nummer gesucht.
+        if streets.is_empty() {
+            if let Some(ohne) = ohne_hausnummer(&q) {
+                streets = self.strassen.search(ohne, center, limit);
+            }
+        }
+        let reserve = streets.len().min(STREET_SLOTS.min(limit / 2));
+        places.truncate(limit - reserve);
+        let streets = &streets[..streets.len().min(limit - places.len())];
         let ready = match self.strassen.status() {
             strassen::Status::Ready => "bereit",
             strassen::Status::Building => "aufbau",
@@ -673,29 +571,25 @@ impl App {
             }
         };
         let body = if unified {
-            let v: Vec<serde_json::Value> = zeilen
+            let mut v: Vec<serde_json::Value> = places
                 .iter()
-                .map(|z| match z {
-                    Zeile::Ort(h) => json!({
+                .map(|h| {
+                    json!({
                         "title": h.name,
                         "snippet": self.snippet(h),
                         "url": self.place_url(h),
                         "art": "ort",
-                    }),
-                    Zeile::Strasse(h) => json!({
-                        "title": h.name,
-                        "snippet": self.street_snippet(h),
-                        "url": self.street_url(h),
-                        "art": "strasse",
-                    }),
-                    Zeile::Adresse(a) => json!({
-                        "title": a.titel(),
-                        "snippet": self.address_snippet(a),
-                        "url": self.address_url(a),
-                        "art": "adresse",
-                    }),
+                    })
                 })
                 .collect();
+            v.extend(streets.iter().map(|h| {
+                json!({
+                    "title": h.name,
+                    "snippet": self.street_snippet(h),
+                    "url": self.street_url(h),
+                    "art": "strasse",
+                })
+            }));
             let mut v: Vec<serde_json::Value> = eigene
                 .iter()
                 .map(
@@ -707,10 +601,10 @@ impl App {
             json!(v)
         } else {
             let r5 = |x: f64| (x * 1e5).round() / 1e5;
-            let v: Vec<serde_json::Value> = zeilen
+            let mut v: Vec<serde_json::Value> = places
                 .iter()
-                .map(|z| match z {
-                    Zeile::Ort(h) => json!({
+                .map(|h| {
+                    json!({
                         "art": "ort",
                         "name": h.name,
                         "zusatz": self.snippet(h),
@@ -718,41 +612,23 @@ impl App {
                         "lat": r5(h.lat),
                         "zoom": h.zoom,
                         "url": self.place_url(h),
-                    }),
-                    Zeile::Strasse(h) => json!({
-                        "art": "strasse",
-                        "name": h.name,
-                        "zusatz": self.street_snippet(h),
-                        "kurz": self.street_snippet_short(h),
-                        "lon": r5(h.lon),
-                        "lat": r5(h.lat),
-                        "zoom": h.zoom(),
-                        "zmax": h.zmax,
-                        "bbox": h.bbox.map(r5),
-                        "url": self.street_url(h),
-                    }),
-                    Zeile::Adresse(a) => {
-                        let mut o = json!({
-                            "art": "adresse",
-                            "name": a.titel(),
-                            "zusatz": self.address_snippet(a),
-                            "lon": r5(a.lon),
-                            "lat": r5(a.lat),
-                            "zoom": a.zoom(),
-                            "zmax": a.strasse.zmax,
-                            "url": self.address_url(a),
-                            "strasse": a.name,
-                            "nummer": a.nummer,
-                            "gesucht": a.gesucht,
-                            "guete": guete_name(a.guete),
-                        });
-                        if let Some(k) = self.address_snippet_short(a) {
-                            o["kurz"] = k.into();
-                        }
-                        o
-                    }
+                    })
                 })
                 .collect();
+            v.extend(streets.iter().map(|h| {
+                json!({
+                    "art": "strasse",
+                    "name": h.name,
+                    "zusatz": self.street_snippet(h),
+                    "kurz": self.street_snippet_short(h),
+                    "lon": r5(h.lon),
+                    "lat": r5(h.lat),
+                    "zoom": h.zoom(),
+                    "zmax": h.zmax,
+                    "bbox": h.bbox.map(r5),
+                    "url": self.street_url(h),
+                })
+            }));
             let mut v: Vec<serde_json::Value> = eigene
                 .iter()
                 .map(|o| {
@@ -1245,31 +1121,23 @@ pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
     ),
 ];
 
-/// Güte eines Adresstreffers für die Oberfläche.
-fn guete_name(g: crate::adressen::Guete) -> &'static str {
-    use crate::adressen::Guete;
-    match g {
-        Guete::Genau => "genau",
-        Guete::GleicheZahl => "gleiche-zahl",
-        Guete::Enthalten => "enthalten",
-        Guete::Naechste(_) => "naechste",
+/// Eingabe ohne angehängte Hausnummer: „Niederwall 23“, „Niederwall Nr. 12a“
+/// und „Niederwall 23, 33602 Bielefeld“ ergeben „Niederwall“. `None`, wenn
+/// keine Nummer am Ende steht oder nichts übrig bliebe. Die Karte kennt keine
+/// Hausnummern; so findet die Suche wenigstens die Straße.
+fn ohne_hausnummer(q: &str) -> Option<&str> {
+    let kopf = q.split(',').next().unwrap_or(q).trim();
+    let (rest, nummer) = kopf.rsplit_once(char::is_whitespace)?;
+    if !nummer.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
     }
-}
-
-/// „2026-11-30T21:21:02Z“ → „30.11.2026“; anderes unverändert.
-fn datum(stand: &str) -> String {
-    let b = stand.as_bytes();
-    let ok = b.len() >= 10
-        && b[4] == b'-'
-        && b[7] == b'-'
-        && [0, 1, 2, 3, 5, 6, 8, 9]
-            .iter()
-            .all(|&i| b[i].is_ascii_digit());
-    if ok {
-        format!("{}.{}.{}", &stand[8..10], &stand[5..7], &stand[..4])
-    } else {
-        stand.to_string()
-    }
+    let rest = rest.trim_end();
+    let rest = rest
+        .strip_suffix("Nr.")
+        .or_else(|| rest.strip_suffix("nr."))
+        .or_else(|| rest.strip_suffix("Nr"))
+        .map_or(rest, str::trim_end);
+    (!rest.is_empty()).then_some(rest)
 }
 
 fn lizenzen(texts: &Texts, base: &str, packs: &[Pack]) -> String {
@@ -1849,9 +1717,19 @@ mod tests {
     }
 
     #[test]
-    fn addresses_in_search_and_license_page() {
-        use crate::adressen::{schreiben, Adresse, Adressen, Kopf, Quelle, Sammler};
-        use crate::hausnummern::{Adressbestand, Quelle as Paket};
+    fn hausnummer_im_suchtext() {
+        assert_eq!(ohne_hausnummer("Niederwall 23"), Some("Niederwall"));
+        assert_eq!(ohne_hausnummer("Niederwall Nr. 12a"), Some("Niederwall"));
+        assert_eq!(ohne_hausnummer("Niederwall 3-5"), Some("Niederwall"));
+        assert_eq!(
+            ohne_hausnummer("Detmolder Straße 23, 33602 Bielefeld"),
+            Some("Detmolder Straße")
+        );
+        assert_eq!(ohne_hausnummer("Niederwall"), None);
+        assert_eq!(ohne_hausnummer("Straße des 17. Juni"), None);
+        assert_eq!(ohne_hausnummer("23"), None);
+        assert_eq!(ohne_hausnummer("Nr. 23"), None);
+        // Über die Suche: ohne Treffer für die ganze Eingabe wird die Straße gefunden.
         let (t, _) = Texts::load("de");
         let mut a = App::new(Vec::new(), &t, 8123, false, "/karte/");
         let h = [("Host", "127.0.0.1:8123")];
@@ -1861,93 +1739,17 @@ mod tests {
             &[("Hauptstraße", &[(8.515, 51.986), (8.517, 51.988)])],
             15,
         )]);
-        let ohne = |a: &App, q: &str| body_json(a.handle("GET", q, &h)).1;
-        let vorher = ohne(&a, "/api/orte?q=Hauptstra%C3%9Fe+3");
-        let mut s = Sammler::new();
-        for (nr, plz, ort, lon) in [
-            ("1", "33647", "Bielefeld", 8.5155),
-            ("3", "33647", "Bielefeld", 8.516),
-            ("3", "", "", 8.5169),
+        for q in [
+            "Hauptstra%C3%9Fe",
+            "Hauptstra%C3%9Fe+12",
+            "Hauptstra%C3%9Fe+Nr.+12a%2C+Biele",
         ] {
-            s.hinzufuegen(&Adresse {
-                strasse: "Hauptstraße",
-                nummer: nr,
-                plz,
-                ort,
-                lon,
-                lat: 51.987,
-                quelle: Quelle::Punkt,
-            })
-            .unwrap();
+            let (s, v) = body_json(a.handle("GET", &format!("/api/orte?q={q}"), &h));
+            assert_eq!(s, 200);
+            let tr = v["treffer"].as_array().unwrap();
+            assert_eq!(tr.len(), 1, "{q}: {v}");
+            assert_eq!(tr[0]["name"], "Hauptstraße", "{q}");
         }
-        let kopf = Kopf {
-            gebiet: "detmold-regbez".into(),
-            stand: "2026-11-30T21:21:02Z".into(),
-            lizenz: crate::adressen::LIZENZ_OSM.into(),
-            ..Kopf::default()
-        };
-        let mut b = Vec::new();
-        schreiben(&mut b, &kopf, s).unwrap();
-        // Ohne Adresspaket: Straße wie bisher (auch mit Nummer nichts anderes).
-        assert!(!a.lizenzen_adressen().contains("detmold"));
-        a.adressen = Adressbestand::mit(vec![Paket {
-            datei: "detmold.adressen".into(),
-            adressen: Adressen::aus_bytes(b).unwrap(),
-        }]);
-        let (_, v) = body_json(a.handle("GET", "/api/orte?q=Hauptstr.+3", &h));
-        let tr = v["treffer"].as_array().unwrap();
-        assert_eq!(tr.len(), 2, "{v}");
-        // Gruppe ohne PLZ steht im Adresspaket vorn; für den Test die mit PLZ zuerst.
-        let mut tr = tr.clone();
-        tr.sort_by_key(|x| x["zusatz"].as_str().unwrap().len());
-        assert_eq!(tr[0]["art"], "adresse");
-        assert_eq!(tr[0]["name"], "Hauptstraße 3");
-        assert_eq!(tr[0]["zusatz"], "Adresse in 33647 Bielefeld");
-        assert_eq!(tr[0]["kurz"], "in 33647 Bielefeld");
-        assert_eq!(tr[0]["guete"], "genau");
-        assert_eq!(tr[0]["zoom"], 17);
-        assert_eq!(
-            tr[0]["url"],
-            "/karte/?ziel=51.98700,8.51600#17/51.98700/8.51600"
-        );
-        // Ohne PLZ und Ort: Ort der Straße.
-        assert_eq!(tr[1]["zusatz"], "Adresse in Bielefeld-Brackwede");
-        assert_eq!(tr[1]["kurz"], "in Bielefeld-Brackwede");
-        // Ausweichtreffer klar gekennzeichnet.
-        let (_, v) = body_json(a.handle("GET", "/api/search?q=Hauptstra%C3%9Fe+2", &h));
-        assert_eq!(
-            v,
-            json!([{
-                "title": "Hauptstraße 1",
-                "snippet": "Nr. 2 nicht gefunden – nächste: 1, 33647 Bielefeld",
-                "url": "/karte/?ziel=51.98700,8.51550#17/51.98700/8.51550",
-                "art": "adresse",
-            }])
-        );
-        // Ohne Hausnummer in der Eingabe: wie vorher.
-        assert_eq!(ohne(&a, "/api/orte?q=Hauptstra%C3%9Fe"), {
-            let mut b = App::new(Vec::new(), &t, 8123, false, "/karte/");
-            b.orte = Orte::ready(sample_index());
-            b.strassen = Strassen::ready(vec![crate::strassen::test_index(
-                &sample_index(),
-                &[("Hauptstraße", &[(8.515, 51.986), (8.517, 51.988)])],
-                15,
-            )]);
-            ohne(&b, "/api/orte?q=Hauptstra%C3%9Fe")
-        });
-        assert_eq!(
-            vorher["treffer"],
-            json!([]),
-            "bisher kein Treffer mit Nummer"
-        );
-        // Lizenzseite nennt Gebiet und Datenstand.
-        let r = a.handle("GET", "/lizenzen", &h);
-        let Body::Bytes(b) = r.body else { panic!() };
-        let seite = String::from_utf8(b.to_vec()).unwrap();
-        assert!(seite.contains("detmold.adressen"));
-        assert!(seite.contains("Gebiet detmold-regbez · Datenstand 30.11.2026"));
-        assert!(!seite.contains("<!--adressen-->"));
-        assert_eq!(datum("kaputt"), "kaputt");
     }
 
     #[test]

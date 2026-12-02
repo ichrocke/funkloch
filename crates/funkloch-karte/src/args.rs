@@ -12,8 +12,7 @@ pub struct Args {
     pub bind: IpAddr,
     /// Port; 0 = einen freien Port suchen.
     pub port: u16,
-    /// Kartenpakete: `.pmtiles`-Dateien oder Ordner, die solche enthalten;
-    /// dazu Adresspakete (`.adressen`, siehe [`crate::hausnummern::trennen`]).
+    /// Kartenpakete: `.pmtiles`-Dateien oder Ordner, die solche enthalten.
     pub packs: Vec<PathBuf>,
     /// Sprache der Oberfläche.
     pub lang: String,
@@ -61,8 +60,7 @@ Aufruf:
                     0.0.0.0 = im lokalen Netz sichtbar)
   --port <port>     Port (Standard 0 = freien Port suchen)
   --pack <pfad>     Kartenpaket: .pmtiles-Datei oder Ordner mit .pmtiles-Dateien
-                    (mehrfach möglich); .adressen-Dateien (auch in Ordnern) sind
-                    Adresspakete für die Suche mit Hausnummer
+                    (mehrfach möglich)
   --lang <sprache>  Sprache der Oberfläche (Standard de)
   --base-path <pfad>
                     Pfadpräfix hinter einem Reverse-Proxy (Standard /, z. B. /karte);

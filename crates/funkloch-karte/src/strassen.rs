@@ -1990,17 +1990,6 @@ impl StreetHit {
             .then(a.lon.total_cmp(&b.lon))
     }
 
-    /// Passt der ganze Name (nicht nur ein Anfang oder ein späteres Wort)?
-    pub fn ganzer_name(&self) -> bool {
-        self.rank.0 == 0
-    }
-
-    /// Passt die Eingabe am Anfang des Namens (nicht erst bei einem späteren
-    /// Wort wie „Weg“ in „Van-Randenborgh-Weg“)?
-    pub fn am_anfang(&self) -> bool {
-        self.rank.2 == 0
-    }
-
     /// Zoomstufe, auf der die ganze Straße zu sehen ist, höchstens die höchste
     /// Zoomstufe des Pakets (darüber würde nur vergrößert). Die Oberfläche passt
     /// selbst an die Ausdehnung an und nimmt dies als Obergrenze.
@@ -2020,7 +2009,7 @@ impl StreetHit {
 /// Doppelte Treffer aus mehreren Paketen (gleicher Name, gleicher Ort, nahe)
 /// oder Stücke derselben Straße, die in der Liste gleich aussähen (gleicher Ort
 /// und Ortsteil, unter 10 km entfernt): nur der erste bleibt.
-pub(crate) fn same(a: &StreetHit, b: &StreetHit) -> bool {
+fn same(a: &StreetHit, b: &StreetHit) -> bool {
     let d = dist_km((a.lon, a.lat), (b.lon, b.lat));
     a.name == b.name
         && a.place == b.place

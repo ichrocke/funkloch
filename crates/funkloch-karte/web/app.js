@@ -227,8 +227,7 @@ function enthalten(p, lon, lat) {
 // Zum Ort springen. Zeigt die Auswahl ein Paket ohne diesen Ort, wird auf
 // „Alle zusammen“ gewechselt. Die Zoomstufe begrenzt schon der Server auf die
 // vorhandenen Daten. Straßen: Ausschnitt auf die ganze Straße, Markierung auf
-// dem Punkt der Straße. Adressen: Mitte auf dem Haus, Zoomstufe vom Server
-// (17, höchstens zwei Stufen über dem Paket; hier zusätzlich `maxZoom`).
+// dem Punkt der Straße.
 async function springe(t) {
   if (!map) return;
   if (auswahl !== 'alle' && info.karten.length > 1 && !aktuell.some((p) => enthalten(p, t.lon, t.lat))) {
@@ -293,8 +292,8 @@ function sucheEinrichten() {
     input.removeAttribute('aria-activedescendant');
   }
 
-  // Zeilen: Orte, Straßen (Zusatz „Straße in …“) und Adressen („Adresse in …“)
-  // in der Reihenfolge des Servers, Trennlinie beim Wechsel der Art; darunter
+  // Zeilen: Orte, Straßen (Zusatz „Straße in …“) usw. in der Reihenfolge des
+  // Servers, Trennlinie beim Wechsel der Art; darunter
   // ggf. dezent „Straßen werden vorbereitet …“.
   function show(hits, strassen) {
     list.textContent = '';
@@ -306,11 +305,8 @@ function sucheEinrichten() {
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', 'false');
       // Art als Klasse (Orte ohne); Trennlinie, wo die Art wechselt.
-      // Adressen: Ausweichtreffer („Nr. 12 nicht gefunden – nächste: 10“)
-      // zusätzlich als „ausweich“.
       const klassen = [];
       if (h.art !== 'ort') klassen.push(h.art);
-      if (h.art === 'adresse' && h.guete === 'naechste') klassen.push('ausweich');
       if (i > 0 && hits[i - 1].art !== h.art) klassen.push('trenner');
       if (klassen.length) li.className = klassen.join(' ');
       const name = document.createElement('span');

@@ -14,7 +14,6 @@ members = [
     "crates/funkloch-ki",
     "crates/funkloch-zim",
     "tools/funkloch-pack",
-    "tools/funkloch-adressen",
 ]
 
 # Hinweis: Absichtlich KEINE gemeinsame Version. Jedes ausgelieferte Programm
@@ -90,10 +89,6 @@ libc = { version = "0.2", default-features = false, features = ["std"] }
 if-addrs = { version = "0.15", default-features = false }
 # mDNS-Name funkloch.local und Dienst _http._tcp (ohne tokio, ohne Systemdienst; ohne async/log)
 mdns-sd = { version = "0.22", default-features = false }
-
-# Adresspakete bauen (nur tools/funkloch-adressen, nicht im Karten-Modul):
-# OSM-PBF lesen, reines Rust (MIT OR Apache-2.0), zlib über flate2/miniz_oxide.
-osmpbf = { version = "0.3.8", default-features = false, features = ["rust-zlib"] }
 
 # Werkzeuge / GUI
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }

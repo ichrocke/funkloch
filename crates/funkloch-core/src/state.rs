@@ -73,6 +73,11 @@ pub struct Settings {
     /// Die Umgebungsvariable `FUNKLOCH_GRAFIKKARTE` geht vor.
     #[serde(default)]
     pub gpu: GpuChoice,
+    /// „Suche über alles“: nicht laufende, suchfähige Programme für die Suche
+    /// im Hintergrund starten (ohne Browserfenster). Standard: aus – dann
+    /// bietet die Trefferliste „starten und durchsuchen“ an.
+    #[serde(default)]
+    pub suche_starten: bool,
 }
 
 /// Einstellungen der Freigabe im Heimnetz.
@@ -156,6 +161,7 @@ impl Default for Settings {
             theme: ThemeChoice::System,
             freigabe: ShareSettings::default(),
             gpu: GpuChoice::Auto,
+            suche_starten: false,
         }
     }
 }

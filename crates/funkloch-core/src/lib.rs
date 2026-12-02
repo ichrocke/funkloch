@@ -18,6 +18,7 @@
 //! - [`stick`] – Spiegel schreiben (Funkloch auf einen USB-Stick)
 //! - [`split`] – große Dateien für FAT32-Sticks in Teile aufteilen und zusammensetzen
 //! - [`suche`] – gemeinsame Bausteine für `GET /api/search`
+//! - [`sammler`] – „Suche über alles“: laufende Module abfragen und Treffer sammeln
 //! - [`manifest`] – `module.toml`
 //! - [`share`] – Freigabe im Heimnetz (`funkloch-freigabe`)
 //! - [`i18n`] – Übersetzungen (Fluent)
@@ -43,6 +44,7 @@ pub mod names;
 pub mod net;
 pub mod paths;
 pub mod platform;
+pub mod sammler;
 pub mod selfupdate;
 pub mod share;
 pub mod sicherung;

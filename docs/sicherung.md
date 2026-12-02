@@ -9,7 +9,7 @@ Launcher → **Einstellungen → Eigene Daten**: „Eigene Daten sichern …“ 
 | Gesichert | Wo |
 |---|---|
 | Alles, was Programme selbst speichern: Notizen, Vorsorge-Checklisten und Vorräte, eigene Orte der Karte, Aushänge des Bretts, ein künftiger Tresor (er ist selbst verschlüsselt und wird einfach mitkopiert) | `<datenverzeichnis>/moduldaten/<modul-id>/…` |
-| Unkritische Einstellungen: Updates beim Start, Standardquelle, Aussehen, Grafikkarte für die KI, Port der Freigabe | aus `state.json`, im Kopf der Sicherung |
+| Unkritische Einstellungen: Updates beim Start, Standardquelle, Aussehen, Grafikkarte für die KI, Port der Freigabe, „Für die Suche Programme im Hintergrund starten“ | aus `state.json`, im Kopf der Sicherung |
 
 Bewusst **nicht** gesichert:
 
@@ -59,6 +59,7 @@ default_source = true
 theme = "dark"
 gpu = "auto"
 freigabe_port = 8080
+suche_starten = false
 ```
 
 Geschrieben wird erst `<name>.zip.part`, dann umbenannt. Ein Programm, das während des

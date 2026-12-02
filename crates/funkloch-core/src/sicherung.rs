@@ -127,6 +127,9 @@ pub struct Einstellungen {
     /// Port der Freigabe.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub freigabe_port: Option<u16>,
+    /// Für die Suche Programme im Hintergrund starten.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suche_starten: Option<bool>,
 }
 
 impl Einstellungen {
@@ -139,6 +142,7 @@ impl Einstellungen {
             theme: Some(settings.theme),
             gpu: Some(settings.gpu),
             freigabe_port: Some(settings.freigabe.port),
+            suche_starten: Some(settings.suche_starten),
         }
     }
 
@@ -158,6 +162,9 @@ impl Einstellungen {
         }
         if let Some(v) = self.freigabe_port.filter(|p| *p != 0) {
             settings.freigabe.port = v;
+        }
+        if let Some(v) = self.suche_starten {
+            settings.suche_starten = v;
         }
     }
 }
@@ -1070,6 +1077,7 @@ mod tests {
 
         let mut settings = Settings {
             theme: ThemeChoice::Dark,
+            suche_starten: true,
             ..Settings::default()
         };
         settings.freigabe.code = Some("geheim".into());
@@ -1135,6 +1143,7 @@ mod tests {
         let e = w.einstellungen.unwrap();
         e.anwenden(&mut s2);
         assert_eq!(s2.theme, ThemeChoice::Dark);
+        assert!(s2.suche_starten);
         assert_eq!(s2.freigabe.port, 8099);
         assert_eq!(s2.freigabe.code.as_deref(), Some("anderer"));
 

@@ -65,6 +65,9 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "10.13"
   # "true" bei jedem Lauf ohne Tag (siehe oben): nichts signieren, nichts veröffentlichen.
   PROBELAUF: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
+  # Dasselbe für packaging/modul-info.py: min_launcher über der Launcher-Version nur als
+  # Warnung (die Launcher-Version hebt erst das echte Release an).
+  FUNKLOCH_PROBELAUF: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
 
 jobs:
   version:
@@ -83,6 +86,9 @@ jobs:
       - id: v
         name: Tag muss zur Launcher-Version passen
         run: |
+          # Ohne pipefail bliebe ein Fehler von modul-info.py unbemerkt und alle
+          # Modulversionen leer (fiel erst beim Katalog auf: „Der Name „“ ist nicht erlaubt“).
+          set -o pipefail
           packaging/modul-info.py --env | tee versionen.txt
           . ./versionen.txt
           tag="${GITHUB_REF_NAME}"

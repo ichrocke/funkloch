@@ -112,6 +112,16 @@ def lesen():
                 "von der Form X.Y.Z (steht in crates/%s/Cargo.toml)" % (name, name)
             )
         if als_zahlen(mini) > als_zahlen(werte[LAUNCHER]["version"]):
+            # Probelauf des Release-Workflows (FUNKLOCH_PROBELAUF=true): Die Launcher-Version
+            # hebt erst das echte Release an – nur warnen, damit der Probelauf alles baut.
+            if os.environ.get("FUNKLOCH_PROBELAUF") == "true":
+                print(
+                    "Warnung (Probelauf): %s: min_launcher %s ist höher als die "
+                    "Launcher-Version %s" % (name, mini, werte[LAUNCHER]["version"]),
+                    file=sys.stderr,
+                )
+                werte[name]["min_launcher"] = mini
+                continue
             fehler(
                 "%s: min_launcher %s ist höher als die Launcher-Version %s – "
                 "erst den Launcher erhöhen"

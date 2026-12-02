@@ -255,7 +255,11 @@ jobs:
     needs: [version, licenses, sprache-dateien]
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: true
+      # false: Bricht ein Bau ab, laufen die anderen Plattformen weiter, damit ein Lauf alle
+      # Fehler zeigt (im Lauf v0.4.0 brach ein Linux-Fehler sonst alle anderen ab und die
+      # nächsten Fehler zeigten sich erst im nächsten Versuch). Das Release scheitert
+      # ohnehin (`needs: build`); Preis: die teuren Bauten laufen zu Ende.
+      fail-fast: false
       matrix:
         include:
           - platform: linux-x86_64

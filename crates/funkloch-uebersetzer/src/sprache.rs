@@ -141,6 +141,12 @@ fn agent(antwort: Duration, inhalt: Option<Duration>) -> ureq::Agent {
 
 fn fehler_aus(e: ureq::Error) -> Fehler {
     match e {
+        // Kommt schon die Verbindung nicht zustande, läuft dort nichts (mehr). Unter Windows
+        // wird ein geschlossener Port nicht sofort abgewiesen, sondern läuft ins Zeitlimit –
+        // für die Oberfläche ist das dasselbe wie „nicht erreichbar“.
+        ureq::Error::Timeout(ureq::Timeout::Connect) => {
+            Fehler::NichtErreichbar("keine Verbindung (Zeitlimit beim Verbinden)".into())
+        }
         ureq::Error::Timeout(_) => Fehler::Zeitlimit,
         e => Fehler::NichtErreichbar(e.to_string()),
     }

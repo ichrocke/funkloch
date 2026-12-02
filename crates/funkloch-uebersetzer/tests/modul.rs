@@ -1189,12 +1189,9 @@ fn sprache_nicht_da() {
     drop(m);
 
     // Adresse bekannt, aber Funkloch Sprache wurde beendet
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let m = mit_sprache(&format!("http://127.0.0.1:{port}/"), &[]);
+    // Fester, praktisch nie belegter Port: Ein eben freigegebener zufälliger Port wird unter
+    // Windows sofort neu vergeben.
+    let m = mit_sprache("http://127.0.0.1:1/", &[]);
     let j = m.get("/api/sprache/faehigkeiten").json();
     assert_eq!(j["grund"], "weg");
     let r = post_sprache(

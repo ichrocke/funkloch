@@ -13,6 +13,8 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.3.6] – 2026-12-02
+
 - Vorsorge 0.1.1, Notizen 0.1.4, Freigabe 0.1.6, KI 0.1.6: Die Signalwache startet vor der Bereitmeldung. Vorher brach ein SIGTERM unmittelbar nach „ready“ das Programm hart ab, statt es sauber zu beenden (in der CI unter Linux als gelegentlich scheiternder Test aufgefallen). In Karte und Brett steht dieselbe Reihenfolge noch; sie folgt mit deren nächster Version.
 - Notfall-Paket `notfall-de` 2026-12b (Stand 02.12.2026): die neun neuen Seiten („Weitere Lagen“, „Draußen zurechtkommen“) sind veröffentlicht – Datei `notfall-de-2026-12b.zim` und Druck-PDF auf der Webseite, Katalogeintrag mit neuer Version, Größe und Prüfsumme. Die bisherige Datei `notfall-de-2026-12.zim` bleibt für ältere Kataloge liegen. Die Knoten-Seite bleibt als Entwurf gekennzeichnet (nicht praktisch nachgebunden).
 - Funkloch Vorsorge 0.1.1 und Funkloch Notizen 0.1.4, fachliche Prüfung gegen BBK und Umweltbundesamt (Abruf 02.12.2026, eigene Formulierungen, Quellen in `docs/vorsorge.md` und auf den Seiten): 2 l Trinken/Kochen je Person und Tag und 10 Tage Vorrat sind belegt (BBK); Stromerzeuger nur im Freien und Abkochen (einmal sprudelnd, etwa 10 Minuten abkühlen) sind belegt (BBK, UBA). Der Hygiene-Wert (2 l), der Akku-Abschlag (20 %), die Zellspannung (3,7 V) und die 8 Wochen Vorwarnzeit haben keine amtliche Quelle und heißen jetzt „Annahme“ statt „Richtwert“. Vorlagen Notgepäck, Hausvorrat, Stromausfall und Dokumente an die BBK-Checklisten angepasst und ohne Entwurfsmarke mit Quellenzeile; „Auto“ bleibt Entwurf. Notizen-Vorlagen ergänzt (Notfallkontakte: 115, 116117, Anlaufstellen, Giftnotruf u. a.; Dokumente, Gesundheit, Kommunikationsplan); „Lagebuch“ ohne amtliche Entsprechung unverändert.

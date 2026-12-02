@@ -1,7 +1,92 @@
-# Suche über alles (Entwurf)
+# Suche über alles
 
-Stand: Entwurf, noch nichts umgesetzt. Ziel: ein Suchfeld, das Inhalte aller
-installierten Programme zugleich durchsucht (Wiki, Karte, Notizen, Vorsorge, Brett).
+Stand 2026-12-02: Pakete 1 bis 6 umgesetzt (unveröffentlicht, auf `main`). Alle fünf
+Module mit Inhalten bieten `GET /api/search` im Format 1, der Launcher hat oben im
+Hauptfenster ein Suchfeld, das die laufenden Programme zugleich durchsucht (Kern
+`funkloch_core::sammler`, Oberfläche `crates/funkloch-launcher/src/app/suche.rs`).
+Offen: Paket 7 (Freigabe-Suche für Handy und Browser) und der Abnahme-Teil von Paket 8.
+Abschnitte 1 bis 3 sind der ursprüngliche Entwurf; was davon wie umgesetzt ist, steht
+in **Abschnitt 0**.
+
+## 0. Umgesetzt
+
+### Antworten der Module (Format 1)
+
+| Modul | `url` (mit `--base-path`-Präfix) | Werte von `art` |
+|---|---|---|
+| Wiki 0.3.3 | `/wiki/lesen/…` | `artikel` |
+| Karte 0.2.5 | `/karte/?ziel=lat,lon#z/lat/lon` | `ort`, `strasse`, `eigener-ort` (`adresse` wird entfernt; der Launcher zeigt ihn wie jeden unbekannten Wert ohne Kennzeichen) |
+| Notizen 0.1.5 | `/notizen/notiz/<datei>.md` | `notiz` |
+| Vorsorge 0.2.0 | `/vorsorge/liste/<id>`, `/vorsorge/vorrat`, `/vorsorge/energie`, `/vorsorge/funk…`, `/vorsorge/garten/kalender` | `checkliste`, `vorrat`, `geraet`, `funk`, `garten` |
+| Brett 0.2.0 | `/brett/` (Aushang), `/brett/ablage` (Datei) | `aushang`, `datei` |
+
+Alle melden `"suche": 1` in `/health` und tragen `suche = true` in `module.toml`.
+Ohne Freigabe-Angabe fehlt das Präfix; der Launcher startet Module mit
+`[freigabe]`-Abschnitt aber immer mit `--base-path`. Die Module nehmen Pfade mit und
+ohne Präfix an.
+
+### Sammler (Kern, `funkloch_core::sammler`)
+
+- Gefragt werden nur **laufende** Programme mit `suche = true` in ihrer
+  installierten `module.toml` (und startbar, also mit passendem Paket). Basis ist die
+  Adresse aus der `ready`-Zeile (`ModuleProcess::url`, z. B. `http://127.0.0.1:53412/`);
+  die Anfrage geht an `<basis ohne Pfad>/api/search?q=…&limit=50`.
+- Je Programm ein Thread, HTTP über `ureq` (wie `net.rs`, keine neue Abhängigkeit):
+  Verbindung höchstens 1 s, ganze Anfrage höchstens 2,5 s, Antwort höchstens 256 KiB,
+  keine Weiterleitungen, kein Proxy aus der Umgebung.
+- Schutz: Basis nur `http://127.0.0.1:<port>` oder `http://[::1]:<port>` (sonst
+  Fehler „Adresse“). Jeder Treffer: `url` muss mit `/` beginnen, kein `//`, kein `\`,
+  keine Steuer- oder Leerzeichen, höchstens 2048 Zeichen; die Zieladresse
+  (Basis + Pfad, über `Url::join`) muss auf denselben Rechner und Port zeigen – sonst
+  fällt der Treffer weg (gezählt als „verworfen“). `title`/`snippet` werden eine
+  Zeile Klartext (Steuerzeichen → Leerzeichen, Richtungszeichen entfernt) und auf
+  200/300 Zeichen gekürzt; leerer Titel → verworfen. `art` gilt nur als Schlüssel aus
+  `a-z`, `0-9`, `-` (bis 32 Zeichen). Höchstens 50 Treffer je Programm. HTML wird
+  nirgends gerendert (egui zeigt Text).
+- Status: 200 → Treffer; 503 → „noch nicht bereit“ mit Frist aus `Retry-After`
+  (1 bis 30 s, sonst 2 s); 404 → „kennt die Suche nicht“ (Gruppe fällt weg); anderer
+  Status, kaputtes JSON, zu große Antwort, Zeitlimit, keine Verbindung → Gruppe mit
+  Fehler. Nie ein Absturz.
+- Reihenfolge der Gruppen fest: Notizen, Vorsorge, Brett, Karte, Wiki, dann andere
+  (nach Kennung). Der im Entwurf erwogene Vorrang für genau passende Titel ist
+  **nicht** umgesetzt – eigene Inhalte stehen immer oben.
+- `Sammler` nummeriert die Anfragen; Antworten einer älteren Nummer werden beim
+  Abholen verworfen. `sammeln()` ist die blockierende Fassung (Tests, Beispiel
+  `cargo run -p funkloch-core --example sammler -- <text> <modul>=<adresse> …`).
+
+### Oberfläche (Launcher)
+
+- Suchfeld oben im Hauptfenster auf jeder Seite, Hinweis „Alles durchsuchen …
+  (Strg+K)“ (macOS „Cmd+K“). Strg/Cmd+K setzt den Fokus. Leer und fokussiert: eine
+  Zeile, welche Programme durchsucht werden. Gesucht wird 250 ms nach dem letzten
+  Tastendruck oder sofort mit Enter; steht Text im Feld, zeigt der Hauptbereich die
+  Trefferliste statt der Seite. Esc oder „Leeren“ schließt.
+- Trefferliste: je Programm Kopf (Name, Trefferzahl), darunter je Treffer Titel,
+  Auszug (eine Zeile, gekürzt) und rechts das Kennzeichen der Art als Text (Artikel,
+  Ort, Straße, Eigener Ort, Notiz, Checkliste, Vorrat, Gerät, Funk, Garten, Aushang,
+  Datei; unbekannte Arten ohne Kennzeichen). Zunächst 5 Treffer, dann „Alle N
+  anzeigen“. Pfeiltasten wählen (Treffer, „Alle anzeigen“, „starten und
+  durchsuchen“), Enter öffnet, Klick ebenso. Öffnen: Browser auf die Zieladresse
+  (`browser.rs`, wie beim normalen Starten).
+- Zustände: sucht · Treffer · „Nichts gefunden für …“ (und „Keine Treffer in …“ für
+  Programme ohne Treffer, wenn andere welche haben) · „<Programm> ist nicht gestartet
+  – starten und durchsuchen“ · „<Programm> wird gestartet …“ · „<Programm> bereitet
+  die Suche noch vor …“ (503; nach der Frist wird noch einmal gefragt, höchstens 15
+  Mal) · „<Programm> antwortet nicht (<Grund>)“.
+- „starten und durchsuchen“ startet das Programm **ohne Browserfenster**; sobald es
+  läuft, wird es gefragt. Ebenso wird ein Programm gefragt, das während einer Suche
+  von Hand gestartet wird oder mit neuer Adresse neu startet.
+- Einstellung **„Für die Suche Programme im Hintergrund starten“** (Einstellungen →
+  Suche, `state.json` `settings.suche_starten`, Standard aus; wird in Sicherungen
+  mitgenommen). An: Jede neue Suche startet fehlende suchfähige Programme selbst,
+  ohne Browserfenster. Sie laufen weiter, bis man sie beendet oder Funkloch schließt.
+- Das Feld in der Bibliothek heißt jetzt „Programme und Pakete suchen …“ und sucht
+  weiter nur in der Liste (Strg/Cmd+F).
+- Bildschirmfotos: `--zustand suche-treffer|suche-nicht-gestartet|suche-keine|suche-leer`
+  (künstliche Antworten).
+- Nicht umgesetzt: Tab springt zur nächsten Gruppe; „Kein Paket installiert –
+  Katalog öffnen“ (Programme ohne passendes Paket werden einfach nicht gefragt);
+  Hervorheben der Fundstelle im Auszug.
 
 ## 1. Ist-Stand
 
@@ -118,7 +203,7 @@ GET <modul>/api/search?q=<text>&limit=<n>
 | `title` | ja | Klartext, höchstens 200 Zeichen, kein HTML |
 | `snippet` | ja (darf `""` sein) | Klartext, höchstens 300 Zeichen, kein HTML; Treffer im Text hervorzuheben ist Sache des Launchers |
 | `url` | ja | Pfad mit führendem `/` und `--base-path`-Präfix, ohne Rechner (Launcher setzt die `ready`-Adresse davor, die Freigabe den eigenen Rechner); kein `javascript:`/`//` |
-| `art` | nein | kurzer Schlüssel aus fester Liste, z. B. `artikel`, `ort`, `strasse`, `notiz`, `checkliste`, `vorrat`, `tafel`, `aushang`, `datei`; unbekannte Werte zeigt der Launcher ohne Symbol |
+| `art` | nein | kurzer Schlüssel aus fester Liste (tatsächliche Werte siehe Abschnitt 0: `artikel`, `ort`, `strasse`, `eigener-ort`, `notiz`, `checkliste`, `vorrat`, `geraet`, `funk`, `garten`, `aushang`, `datei`); unbekannte Werte zeigt der Launcher ohne Kennzeichen |
 
 - `q`: leer oder nur Leerzeichen → `200 []`; über 200 Zeichen wird gekürzt.
 - `limit`: Standard 20, 1 bis 50 (Notizen erlaubt heute bis 5000; für den Sammler gilt 50;
@@ -136,7 +221,7 @@ GET <modul>/api/search?q=<text>&limit=<n>
   in `module.toml`, damit der Launcher vor dem Start weiß, ob sich ein Start lohnt.
 - Nur lesen, kein Token, keine Änderung von Daten; gleiche Host-Prüfung wie überall.
 
-Neue Treffer aus **Vorsorge**: Titel und Inhalt von Checklisten (`checkliste`, URL
+Neue Treffer aus **Vorsorge** (Entwurf; umgesetzt mit anderen Routen und Arten, siehe Abschnitt 0): Titel und Inhalt von Checklisten (`checkliste`, URL
 `/vorsorge/checklisten/<id>`), Vorratseinträge (`vorrat`), Tafeln und Seiten (Funk:
 Buchstabieralphabet, Morse, Frequenzen; Garten: Kalender) über eine feste, kleine
 Liste von Seitentiteln mit Stichwörtern (`tafel`). **Brett**: Aushänge (Text als

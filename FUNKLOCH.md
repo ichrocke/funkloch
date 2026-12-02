@@ -304,13 +304,13 @@ funkloch-wiki --bind 127.0.0.1 --port 0 \
   `{"event":"ready","url":"http://127.0.0.1:53412/"}`
 - Der Launcher öffnet diese URL im Standardbrowser.
 - Pflicht-Endpunkt `GET /health` → `200 {"status":"ok","version":"0.1.0"}`.
-- Optional (für die übergreifende Suche, Entwurf `docs/suche.md`): `GET /api/search?q=…[&limit=n]`
+- Optional (für die übergreifende Suche, `docs/suche.md`): `GET /api/search?q=…[&limit=n]`
   → einheitliches JSON (Format 1) `[{ "title": "…", "snippet": "…", "url": "…", "art": "…" }]`;
-  `art` ist optional (z. B. `artikel`, `ort`, `strasse`, `eigener-ort`, `notiz`),
+  `art` ist optional (z. B. `artikel`, `ort`, `strasse`, `eigener-ort`, `notiz`, `checkliste`, `aushang`),
   `limit` 1 bis 50 (Standard 20), `q` höchstens 200 Zeichen. Wer es anbietet, meldet in `/health`
   `"suche": 1` und setzt `suche = true` in `module.toml` (wird aus
-  `[package.metadata.funkloch] suche = true` in `Cargo.toml` erzeugt). Wiki, Karte und
-  Notizen bieten es an.
+  `[package.metadata.funkloch] suche = true` in `Cargo.toml` erzeugt). Wiki, Karte,
+  Notizen, Vorsorge und Brett bieten es an.
 - Beenden: Launcher beendet den Prozess sauber (SIGTERM bzw. unter Windows Prozess-Beenden);
   das Modul darf keine Daten verlieren.
   **Umgesetzt (M2):** Der Launcher startet Module mit einer Pipe als stdin und schließt sie
@@ -403,7 +403,7 @@ Katalog und Bibliothek sind gleich aufgebaut (umgesetzt 2026-12-01): links eine 
 Programmliste (Name ohne „Funkloch“, Zahl der Inhalte, Marke installiert/läuft/Update),
 rechts nur das gewählte Programm – Kopf mit Hauptaktion und Info, darunter die Inhalte
 in Gruppen (Katalogfeld `group`, standardmäßig eingeklappt; bis fünf Inhalte oder eine
-Gruppe: ohne Gliederung). Ein Suchfeld über beiden Spalten (Strg/Cmd+F, Esc leert); mit
+Gruppe: ohne Gliederung). Ein Suchfeld über beiden Spalten („Programme und Pakete suchen“, Strg/Cmd+F, Esc leert); mit
 Suche zeigt die Liste Trefferzahlen, oben „Alle Treffer“, Gruppen klappen auf. Mehrere
 Quellen werden zusammengeführt: je ID gilt der gültige Eintrag mit der höchsten Version,
 bei Gleichstand der von einem Stick, auf dem die Dateien liegen, sonst die zuerst genannte
@@ -414,6 +414,14 @@ Bibliothek beim Programm „Freigabe“.
 3. **Downloads:** Fortschritt, Pausieren/Fortsetzen (HTTP-Range-Resume), Fehler verständlich auf Deutsch.
 4. **Quellen:** Katalog-URL(s) und lokale Ordner (USB-Stick) hinzufügen/entfernen.
 5. **Einstellungen:** Datenverzeichnis, Sprache, LAN-Freigabe an/aus.
+
+Suche über alles (umgesetzt 2026-12-02, `docs/suche.md`): Suchfeld oben im Hauptfenster
+auf jeder Seite (Strg/Cmd+K). Der Launcher fragt die laufenden Programme mit
+`suche = true` parallel über `GET /api/search` (Kern `funkloch_core::sammler`: nur
+Loopback, 2,5 s, 256 KiB, `url` nur als relativer Pfad) und zeigt die Treffer nach
+Programm gruppiert (Notizen, Vorsorge, Brett, Karte, Wiki; je 5, dann „Alle N“).
+Nicht laufende Programme: „starten und durchsuchen“ (ohne Browserfenster); Einstellung
+„Für die Suche Programme im Hintergrund starten“ (Standard aus).
 
 Aufbau (Design „Topografie“): Seitenleiste links mit Logo, den Bereichen Bibliothek,
 Katalog, Bereitschaft, USB-Stick, Quellen und Einstellungen (Strich-Symbole, `icons.rs`) und unten dem

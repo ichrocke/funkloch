@@ -77,6 +77,12 @@ das ganze Projekt.
   Prüfung (01.12.2026). Alles ohne Speichern, daher auch im Nur-Lesen-Modus nutzbar; Tafeln
   und Morsetabelle sind auf je einer A4-Seite druckbar (der Druck des Moduls ist jetzt auf
   A4 eingestellt).
+- Funkloch Vorsorge, Feinschliff: Rückfrage „Wirklich entfernen?“ (ohne JavaScript) vor dem
+  Entfernen eines Listenpunkts, dem Löschen eines Vorratseintrags und dem Entfernen eines
+  Geräts; Einzahl und Mehrzahl in den Rechnungen („1 Tag“, „1 Stunde“, „1 Person“, „1,5 Tage“)
+  über Fluent-Mehrzahlformen; nicht lesbare `vorrat.toml`/`energie.toml` zeigen einen deutschen
+  Satz mit Hilfe, der technische Grund steht klein als „Technische Angabe“. Der Verweis
+  „Notfall-Paket (Funkloch Wiki)“ bleibt bewusst Text.
 - Funkloch Vorsorge: Crate im Workspace, Oberflächentexte in `i18n/vorsorge.de.ftl`,
   Lizenzhinweis der eingebetteten Schriften in `crates/funkloch-vorsorge/assets/THIRD-PARTY.txt`,
   Beschreibung in `docs/vorsorge.md`. Paketierung, Katalog, Launcher-Symbol und Freigabe-Symbol

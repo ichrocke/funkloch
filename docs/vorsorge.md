@@ -71,6 +71,17 @@ lässt (kein UTF-8, kein gültiges TOML, unbekannte Felder), wird angezeigt bzw.
 gemeldet, aber **nie überschrieben**. Kommentare in den TOML-Dateien gehen beim
 Speichern über die Oberfläche verloren (steht im Dateikopf).
 
+Bei einer nicht lesbaren Datei steht ein deutscher Satz (Datei genannt, „es wurde
+nichts verändert“, was man tun kann); der Grund des TOML-Lesers (meist englisch) steht
+nur klein darunter als „Technische Angabe“.
+
+**Rückfragen:** „Entfernen“ eines Listenpunkts, „Eintrag löschen“ (Vorräte) und
+„Entfernen“ eines Geräts löschen nicht sofort. Sie führen auf eine Seite „Wirklich
+entfernen?“ (ohne JavaScript, wie beim Löschen einer ganzen Liste): erst der Knopf
+„Ja, …“ schreibt, „Abbrechen“ ist ein Link zurück. Die Rückfrage trägt die Fassung der
+Datei; ist sie inzwischen geändert, wird nichts geschrieben. Beim Listenpunkt werden
+die gesetzten Haken vorher gespeichert.
+
 ## Heimnetz
 
 Schreibendes Modul (`[freigabe] pfad = "vorsorge"`, `schreibt = true`): ohne

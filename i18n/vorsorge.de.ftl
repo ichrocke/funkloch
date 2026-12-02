@@ -77,6 +77,11 @@ vorsorge-loeschen-frage = Die Liste „{ $titel }“ löschen?
 vorsorge-loeschen-papierkorb = Die Datei wird in den Ordner „papierkorb“ im Datenordner verschoben und nicht endgültig gelöscht.
 vorsorge-loeschen-ja = Ja, löschen
 vorsorge-geloescht = Die Liste liegt jetzt im Ordner „papierkorb“.
+vorsorge-punkt-entfernen-titel = Punkt entfernen
+vorsorge-punkt-entfernen-frage = Den Punkt „{ $punkt }“ aus der Liste „{ $liste }“ entfernen?
+vorsorge-punkt-entfernen-hinweis = Der Punkt wird aus der Datei gestrichen. Zum Wiederholen musst du ihn neu eintippen.
+vorsorge-punkt-entfernen-ja = Ja, entfernen
+vorsorge-punkt-entfernt = Der Punkt ist entfernt.
 
 ## Vorräte
 
@@ -90,6 +95,9 @@ vorsorge-speichern = Speichern
 vorsorge-aendern = Ändern
 vorsorge-eintrag-loeschen = Eintrag löschen
 vorsorge-eintrag-geloescht = Der Eintrag ist gelöscht.
+vorsorge-eintrag-loeschen-frage = Den Eintrag „{ $name }“ löschen?
+vorsorge-eintrag-loeschen-hinweis = Der Eintrag wird aus der Datei vorrat.toml gestrichen. Zum Wiederholen musst du ihn neu eintragen.
+vorsorge-eintrag-loeschen-ja = Ja, löschen
 vorsorge-gespeichert = Gespeichert.
 vorsorge-eintraege = { $anzahl ->
         [0] keine Einträge
@@ -136,17 +144,25 @@ vorsorge-vorrat-bald = { $anzahl ->
     }
 vorsorge-summen = Summen je Kategorie
 vorsorge-summen-hinweis = Verschiedene Einheiten werden nicht verrechnet. „Haltbar bis“ gilt bis zum Ende des Monats; „abgelaufen“ heißt nur, dass das Datum vorbei ist.
-vorsorge-vorrat-unlesbar = Die Datei mit den Vorräten lässt sich nicht lesen:
-vorsorge-vorrat-unlesbar-text = An der Datei wird nichts überschrieben. Öffne sie mit einem Texteditor und behebe die genannte Stelle; danach die Seite neu laden.
 
 ## Rechner (gemeinsam)
 
 vorsorge-rechnen = Rechnen
 vorsorge-rechnung = So wurde gerechnet
 vorsorge-rechner-unvollstaendig = Bitte alle Felder ausfüllen.
-vorsorge-tage = { $tage } Tage
-vorsorge-stunden = { $stunden } Stunden
-vorsorge-stunden-je-tag = { $stunden } Stunden je Tag
+# Mehrzahl: `$anzahl` ist die Zahl (wählt die Form), `$text` die schon mit Komma geschriebene Anzeige.
+vorsorge-tage = { $anzahl ->
+        [one] { $text } Tag
+       *[other] { $text } Tage
+    }
+vorsorge-stunden = { $anzahl ->
+        [one] { $text } Stunde
+       *[other] { $text } Stunden
+    }
+vorsorge-stunden-je-tag = { $anzahl ->
+        [one] { $text } Stunde je Tag
+       *[other] { $text } Stunden je Tag
+    }
 vorsorge-wh-je-tag = { $wh } Wh je Tag
 
 ## Wasser-Rechner
@@ -157,7 +173,13 @@ vorsorge-rechner-tage = Tage
 vorsorge-rechner-trinken = Trinken und Kochen (Liter je Person und Tag)
 vorsorge-rechner-hygiene = Hygiene (Liter je Person und Tag)
 vorsorge-wasser-bedarf = Bedarf
-vorsorge-wasser-bedarf-text = für { $personen } Personen und { $tage } Tage
+vorsorge-wasser-bedarf-text = für { $personen_anzahl ->
+        [one] { $personen } Person
+       *[other] { $personen } Personen
+    } und { $tage_anzahl ->
+        [one] { $tage } Tag
+       *[other] { $tage } Tage
+    }
 vorsorge-wasser-zusammen = Zusammen
 vorsorge-wasser-rechnung-text = Gerechnet wird: Personen × Tage × Liter je Person und Tag.
 vorsorge-wasser-vergleich = Vergleich mit dem Vorrat
@@ -188,9 +210,13 @@ vorsorge-energie-watt = Watt
 vorsorge-energie-stunden = Stunden je Tag
 vorsorge-energie-wh = Wattstunden je Tag
 vorsorge-energie-geraet-neu = Gerät eintragen
+vorsorge-energie-geraet-entfernen-titel = Gerät entfernen
+vorsorge-energie-geraet-entfernen-frage = Das Gerät „{ $name }“ aus der Liste entfernen?
+vorsorge-energie-geraet-entfernen-hinweis = Das Gerät wird aus der Datei energie.toml gestrichen. Zum Wiederholen musst du es neu eintragen.
+vorsorge-energie-geraet-entfernen-ja = Ja, entfernen
+vorsorge-energie-geraet-entfernt = Das Gerät ist entfernt.
 vorsorge-energie-watt-hilfe = Die Watt-Angabe steht auf dem Typenschild oder Netzteil des Geräts.
 vorsorge-energie-bedarf-text = brauchen alle Geräte zusammen je Tag (Watt × Stunden je Tag)
-vorsorge-energie-unlesbar = Die Datei mit den Geräten lässt sich nicht lesen:
 vorsorge-energie-eingabe-akku = Akku oder Powerbank
 vorsorge-energie-eingabe-erzeuger = Stromerzeuger
 vorsorge-rechner-wh = Kapazität in Wattstunden (Wh)
@@ -233,7 +259,10 @@ vorsorge-fehler-name = Bitte einen Namen eintragen.
 vorsorge-fehler-zahl = Das ist keine Zahl. Erlaubt sind Zahlen ab 0, zum Beispiel 12 oder 1,5.
 vorsorge-fehler-stunden = Stunden je Tag müssen zwischen 0 und 24 liegen.
 vorsorge-fehler-haltbar =„Haltbar bis“ bitte als Monat und Jahr angeben, zum Beispiel 03/2027.
-vorsorge-fehler-unlesbar =Die Datei lässt sich nicht lesen: { $grund }
+vorsorge-datei-unlesbar = Die Datei „{ $datei }“ lässt sich nicht lesen. Es wurde nichts verändert.
+vorsorge-datei-unlesbar-allgemein = Eine Datei im Datenordner lässt sich nicht lesen. Es wurde nichts verändert.
+vorsorge-datei-unlesbar-hilfe = Die Datei liegt im Datenordner dieses Moduls. Öffne sie mit einem Texteditor und behebe die Stelle, die unter „Technische Angabe“ steht; danach lade die Seite neu. Wenn du neu anfangen willst, benenne die Datei um oder verschiebe sie: Beim nächsten Eintrag wird eine neue angelegt, die alte bleibt erhalten.
+vorsorge-technische-angabe = Technische Angabe (vom Programm, oft auf Englisch):
 vorsorge-fehler-datei = Fehler beim Lesen oder Schreiben: { $grund }
 
 ## Funk

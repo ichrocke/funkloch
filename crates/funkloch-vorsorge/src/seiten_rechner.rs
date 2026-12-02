@@ -6,7 +6,7 @@ use funkloch_core::i18n::Arg;
 
 use crate::listen::MAX_TEXT;
 use crate::rechnen::{self, Geraet, WasserEingabe};
-use crate::seiten::{drucken, meldung, rahmen, Bereich, Ctx};
+use crate::seiten::{datei_unlesbar, drucken, meldung, rahmen, Bereich, Ctx};
 use crate::texte::html;
 use crate::vorrat::Eintrag;
 use crate::zahl;
@@ -151,7 +151,9 @@ fn wasser_ergebnis(c: &Ctx<'_>, f: &WasserFelder, vorrat: &WasserVorrat<'_>) -> 
                 "vorsorge-wasser-bedarf-text",
                 &[
                     ("personen", Arg::from(z(personen))),
-                    ("tage", Arg::from(z(tage)))
+                    ("personen_anzahl", angezeigt(personen)),
+                    ("tage", Arg::from(z(tage))),
+                    ("tage_anzahl", angezeigt(tage))
                 ]
             )
         ),
@@ -237,7 +239,7 @@ fn wasser_ergebnis(c: &Ctx<'_>, f: &WasserFelder, vorrat: &WasserVorrat<'_>) -> 
                     &format!("{} − {} = {}", l(*liter), l(b.gesamt), l(v.uebrig)),
                 ));
             }
-            let tage_text = |t: f64| c.t.tr_args("vorsorge-tage", &[("tage", Arg::from(z(t)))]);
+            let tage_text = |t: f64| einheit(c, "vorsorge-tage", t);
             if let Some(t) = v.tage {
                 h.push_str(&zeile(
                     &c.tr("vorsorge-wasser-reichweite"),
@@ -344,8 +346,26 @@ impl EnergieFelder {
 pub enum Geraete<'a> {
     /// Die Datei lässt sich nicht lesen (mit Grund).
     Unlesbar(&'a str),
-    /// Geräte und Fassung der Datei.
-    Liste(&'a [Geraet], &'a str),
+    /// Die Geräte.
+    Liste(&'a [Geraet]),
+}
+
+/// Zahl mit Einheit in der richtigen Einzahl oder Mehrzahl („1 Tag“, „1,5 Tage“).
+/// `anzahl` wählt die Form, `text` ist die Zahl, wie man sie im Deutschen schreibt.
+fn einheit(c: &Ctx<'_>, schluessel: &str, wert: f64) -> String {
+    c.t.tr_args(
+        schluessel,
+        &[
+            ("anzahl", angezeigt(wert)),
+            ("text", Arg::from(zahl::kurz(wert))),
+        ],
+    )
+}
+
+/// Der Wert so gerundet, wie er angezeigt wird: 1,004 steht als „1“ da und
+/// bekommt darum auch die Einzahl.
+fn angezeigt(wert: f64) -> Arg {
+    Arg::Num(zahl::kurz(wert).replace(',', ".").parse().unwrap_or(wert))
 }
 
 fn wh(z: f64) -> String {
@@ -358,10 +378,8 @@ fn energie_ergebnis(c: &Ctx<'_>, bedarf: Option<f64>, f: &EnergieFelder) -> Stri
         h.push_str(&meldung(&c.t.tr("vorsorge-fehler-zahl"), true));
     }
     let z = zahl::kurz;
-    let tage_text = |t: f64| c.t.tr_args("vorsorge-tage", &[("tage", Arg::from(z(t)))]);
-    let stunden_text = |s: f64| {
-        c.t.tr_args("vorsorge-stunden", &[("stunden", Arg::from(z(s)))])
-    };
+    let tage_text = |t: f64| einheit(c, "vorsorge-tage", t);
+    let stunden_text = |s: f64| einheit(c, "vorsorge-stunden", s);
 
     // Akku oder Powerbank
     h.push_str(&format!("<h2>{}</h2>", c.tr("vorsorge-energie-akku")));
@@ -468,10 +486,7 @@ fn energie_ergebnis(c: &Ctx<'_>, bedarf: Option<f64>, f: &EnergieFelder) -> Stri
                     &format!(
                         "{} ÷ {} = {}",
                         stunden_text(stunden),
-                        c.t.tr_args(
-                            "vorsorge-stunden-je-tag",
-                            &[("stunden", Arg::from(z(betrieb)))]
-                        ),
+                        einheit(c, "vorsorge-stunden-je-tag", betrieb),
                         tage_text(tage)
                     ),
                 ));
@@ -511,14 +526,9 @@ pub fn energie(
     let mut bedarf = None;
     match geraete {
         Geraete::Unlesbar(grund) => {
-            h.push_str(&format!(
-                "<div class=\"hinweis warn\"><p>{}</p><pre class=\"grund\">{}</pre><p>{}</p></div>",
-                c.tr("vorsorge-energie-unlesbar"),
-                html(grund),
-                c.tr("vorsorge-vorrat-unlesbar-text"),
-            ));
+            h.push_str(&datei_unlesbar(c, Some(crate::energie::DATEI), grund));
         }
-        Geraete::Liste(liste, fassung) => {
+        Geraete::Liste(liste) => {
             if liste.is_empty() {
                 h.push_str(&format!(
                     "<p class=\"nichts\">{}</p>",
@@ -541,11 +551,8 @@ pub fn energie(
                         String::new()
                     } else {
                         format!(
-                            "<td class=\"kein-druck aktion\"><form class=\"inline\" method=\"post\" action=\"{}\">{}{abfrage}\
-<input type=\"hidden\" name=\"fassung\" value=\"{}\"><button type=\"submit\" class=\"link\" aria-label=\"{}\">{}</button></form></td>",
-                            html(&c.url(&format!("/energie/geraet/{nr}/loeschen"))),
-                            c.token_feld(),
-                            html(fassung),
+                            "<td class=\"kein-druck aktion\"><a class=\"link entfernen\" href=\"{}\" aria-label=\"{}\">{}</a></td>",
+                            html(&c.url(&format!("/energie/geraet/{nr}/loeschen?{}", f.abfrage()))),
                             c.tr_args("vorsorge-entfernen-label", &[("punkt", Arg::from(g.name.as_str()))]),
                             c.tr("vorsorge-entfernen"),
                         )

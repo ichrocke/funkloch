@@ -20,7 +20,7 @@ use crate::ablage::{Ablage, Fehler, MAX_GROESSE};
 use crate::datum::Datum;
 use crate::energie;
 use crate::http::{favicon, gleich, neues_token, Antwort, Headers};
-use crate::listen::{saeubern, Checkliste};
+use crate::listen::{saeubern, Checkliste, Teil};
 use crate::rechnen;
 use crate::seiten::{self, Ctx};
 use crate::seiten_funk;
@@ -300,10 +300,7 @@ impl App {
             Fehler::ZuGross => (413, c.t.tr("vorsorge-fehler-zu-gross")),
             Fehler::KeinUtf8 => (409, c.t.tr("vorsorge-fehler-kein-utf8")),
             Fehler::Konflikt => (409, c.t.tr("vorsorge-fehler-konflikt")),
-            Fehler::Unlesbar(g) => (
-                409,
-                c.t.tr_args("vorsorge-fehler-unlesbar", &[("grund", Arg::from(g))]),
-            ),
+            Fehler::Unlesbar(g) => return Antwort::html(409, seiten::fehler_unlesbar(c, g)),
             Fehler::Io(io) => {
                 eprintln!("funkloch-vorsorge: Dateifehler: {io}");
                 (
@@ -329,7 +326,7 @@ impl App {
         let kein_utf8 = c.t.tr("vorsorge-fehler-kein-utf8");
         let geladen = energie::laden(&self.ablage);
         let geraete = match &geladen {
-            Ok((liste, fassung)) => Geraete::Liste(liste, fassung),
+            Ok((liste, _)) => Geraete::Liste(liste),
             Err(Fehler::Unlesbar(g)) => Geraete::Unlesbar(g),
             Err(Fehler::KeinUtf8) => Geraete::Unlesbar(&kein_utf8),
             Err(e) => return self.fehler_antwort(c, e),
@@ -454,9 +451,59 @@ impl App {
             ),
             ["funk", "frequenzen"] => Antwort::html(200, seiten_funk::frequenzen(c)),
             ["energie"] => {
-                let hinweis = q("gespeichert").map(|_| c.t.tr("vorsorge-gespeichert"));
+                let hinweis = if q("gespeichert").is_some() {
+                    Some(c.t.tr("vorsorge-gespeichert"))
+                } else if q("entfernt").is_some() {
+                    Some(c.t.tr("vorsorge-energie-geraet-entfernt"))
+                } else {
+                    None
+                };
                 let hinweis = hinweis.as_deref().map(|m| (m, false));
                 self.energie_seite(c, &energie_felder(abfrage), hinweis, 200)
+            }
+            ["energie", "geraet", nr, "loeschen"] => {
+                if c.nur_lesen {
+                    return gesperrt();
+                }
+                let Ok(nr) = nr.parse::<usize>() else {
+                    return self.fehlerseite(c, 404, "vorsorge-fehler-seite");
+                };
+                let felder = energie_felder(abfrage);
+                match energie::laden(&self.ablage) {
+                    Ok((liste, fassung)) => match liste.get(nr) {
+                        Some(g) => {
+                            let frage = c.t.tr_args(
+                                "vorsorge-energie-geraet-entfernen-frage",
+                                &[("name", Arg::from(g.name.as_str()))],
+                            );
+                            let versteckt = format!(
+                                "{}<input type=\"hidden\" name=\"abfrage\" value=\"{}\">",
+                                seiten::fassung_feld(&fassung),
+                                crate::texte::html(&felder.abfrage()),
+                            );
+                            Antwort::html(
+                                200,
+                                seiten::rueckfrage(
+                                    c,
+                                    &seiten::Rueckfrage {
+                                        bereich: seiten::Bereich::Energie,
+                                        titel: &c.t.tr("vorsorge-energie-geraet-entfernen-titel"),
+                                        frage: &frage,
+                                        hinweis: &c
+                                            .t
+                                            .tr("vorsorge-energie-geraet-entfernen-hinweis"),
+                                        aktion: &c.url(&format!("/energie/geraet/{nr}/loeschen")),
+                                        felder: &versteckt,
+                                        ja: &c.t.tr("vorsorge-energie-geraet-entfernen-ja"),
+                                        zurueck: &c.url(&format!("/energie?{}", felder.abfrage())),
+                                    },
+                                ),
+                            )
+                        }
+                        None => self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden"),
+                    },
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
             }
             ["vorrat"] => {
                 let hinweis = if q("gespeichert").is_some() {
@@ -484,6 +531,85 @@ impl App {
                         ),
                         None => self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden"),
                     },
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
+            ["vorrat", nr, "loeschen"] => {
+                if c.nur_lesen {
+                    return gesperrt();
+                }
+                let Ok(nr) = nr.parse::<usize>() else {
+                    return self.fehlerseite(c, 404, "vorsorge-fehler-seite");
+                };
+                match vorrat::laden(&self.ablage) {
+                    Ok((v, fassung)) => match v.eintraege.get(nr) {
+                        Some(e) => {
+                            let frage = c.t.tr_args(
+                                "vorsorge-eintrag-loeschen-frage",
+                                &[("name", Arg::from(e.name.as_str()))],
+                            );
+                            Antwort::html(
+                                200,
+                                seiten::rueckfrage(
+                                    c,
+                                    &seiten::Rueckfrage {
+                                        bereich: seiten::Bereich::Vorrat,
+                                        titel: &c.t.tr("vorsorge-eintrag-loeschen"),
+                                        frage: &frage,
+                                        hinweis: &c.t.tr("vorsorge-eintrag-loeschen-hinweis"),
+                                        aktion: &c.url(&format!("/vorrat/{nr}/loeschen")),
+                                        felder: &seiten::fassung_feld(&fassung),
+                                        ja: &c.t.tr("vorsorge-eintrag-loeschen-ja"),
+                                        zurueck: &c.url(&format!("/vorrat/{nr}")),
+                                    },
+                                ),
+                            )
+                        }
+                        None => self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden"),
+                    },
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
+            ["liste", id, "entfernen", nr] => {
+                if c.nur_lesen {
+                    return gesperrt();
+                }
+                let Ok(nr) = nr.parse::<usize>() else {
+                    return self.fehlerseite(c, 404, "vorsorge-fehler-seite");
+                };
+                match self.ablage.liste_lesen(id) {
+                    Ok(l) => {
+                        let punkt = l.liste.teile().into_iter().find_map(|t| match t {
+                            Teil::Punkt(n, p) if n == nr => Some(p.text),
+                            _ => None,
+                        });
+                        let Some(punkt) = punkt else {
+                            return self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden");
+                        };
+                        let frage = c.t.tr_args(
+                            "vorsorge-punkt-entfernen-frage",
+                            &[
+                                ("punkt", Arg::from(punkt)),
+                                ("liste", Arg::from(l.titel.as_str())),
+                            ],
+                        );
+                        Antwort::html(
+                            200,
+                            seiten::rueckfrage(
+                                c,
+                                &seiten::Rueckfrage {
+                                    bereich: seiten::Bereich::Checklisten,
+                                    titel: &c.t.tr("vorsorge-punkt-entfernen-titel"),
+                                    frage: &frage,
+                                    hinweis: &c.t.tr("vorsorge-punkt-entfernen-hinweis"),
+                                    aktion: &c.liste_url(id, &format!("/entfernen/{nr}")),
+                                    felder: &seiten::fassung_feld(&l.fassung),
+                                    ja: &c.t.tr("vorsorge-punkt-entfernen-ja"),
+                                    zurueck: &c.liste_url(id, ""),
+                                },
+                            ),
+                        )
+                    }
                     Err(e) => self.fehler_antwort(c, &e),
                 }
             }
@@ -566,10 +692,15 @@ impl App {
                         }
                     },
                 };
+                let was = if matches!(teile, [_, _, _, _]) {
+                    "entfernt"
+                } else {
+                    "gespeichert"
+                };
                 match ergebnis {
-                    Ok(()) => Antwort::weiter(
-                        c.url(&format!("/energie?gespeichert=1&{}", felder.abfrage())),
-                    ),
+                    Ok(()) => {
+                        Antwort::weiter(c.url(&format!("/energie?{was}=1&{}", felder.abfrage())))
+                    }
                     Err(Fehler::Konflikt) => {
                         let m = c.t.tr("vorsorge-fehler-konflikt");
                         self.energie_seite(c, &felder, Some((&m, true)), 409)
@@ -679,9 +810,6 @@ impl App {
                             .filter_map(|(_, v)| v.parse().ok())
                             .collect();
                         l.haken_setzen(&haken);
-                        if let Some(nr) = f("entfernen").and_then(|v| v.parse().ok()) {
-                            l.entfernen(nr);
-                        }
                         true
                     }
                     "ergaenzen" => l.ergaenzen(f("text").unwrap_or("")),
@@ -691,8 +819,43 @@ impl App {
                     }
                 });
                 match ergebnis {
+                    // „Entfernen“ neben einem Punkt: die Haken sind gespeichert, entfernt
+                    // wird erst nach der Rückfrage.
+                    Ok(()) if *aktion == "speichern" && f("entfernen").is_some() => {
+                        let nr = f("entfernen").and_then(|v| v.parse::<usize>().ok());
+                        match nr {
+                            Some(nr) => {
+                                Antwort::weiter(c.liste_url(id, &format!("/entfernen/{nr}")))
+                            }
+                            None => self.fehlerseite(c, 404, "vorsorge-fehler-seite"),
+                        }
+                    }
                     Ok(()) => Antwort::weiter(c.liste_url(id, "")),
                     // Inzwischen geändert: aktuelle Liste zeigen, nichts schreiben.
+                    Err(Fehler::Konflikt) => match self.ablage.liste_lesen(id) {
+                        Ok(l) => {
+                            let m = c.t.tr("vorsorge-fehler-konflikt");
+                            Antwort::html(409, seiten::liste(c, &l, Some((&m, true))))
+                        }
+                        Err(e) => self.fehler_antwort(c, &e),
+                    },
+                    Err(e) => self.fehler_antwort(c, &e),
+                }
+            }
+            ["liste", id, "entfernen", nr] => {
+                let Ok(nr) = nr.parse::<usize>() else {
+                    return self.fehlerseite(c, 404, "vorsorge-fehler-seite");
+                };
+                let mut gefunden = false;
+                let ergebnis = self
+                    .ablage
+                    .liste_aendern(id, f("fassung").unwrap_or(""), |l| {
+                        gefunden = l.entfernen(nr);
+                        gefunden
+                    });
+                match ergebnis {
+                    Ok(()) if gefunden => Antwort::weiter(c.liste_url(id, "")),
+                    Ok(()) => self.fehlerseite(c, 404, "vorsorge-fehler-nicht-gefunden"),
                     Err(Fehler::Konflikt) => match self.ablage.liste_lesen(id) {
                         Ok(l) => {
                             let m = c.t.tr("vorsorge-fehler-konflikt");
@@ -911,11 +1074,38 @@ mod tests {
         let s = body(&get(&a, "/liste/Unser%20Auto.md"));
         assert!(s.contains("Kindersitz &lt;b&gt;") && !s.contains("Kindersitz <b>"));
         let f = fassung(&a, id);
-        post(
+        // „Entfernen“ speichert die Haken, entfernt aber noch nichts: erst Rückfrage.
+        let r = post(
             &a,
             "/liste/Unser%20Auto.md/speichern",
             &format!("fassung={f}&p=0&p=2&entfernen=12"),
         );
+        assert_eq!(
+            r.kopfzeile("Location"),
+            Some("/liste/Unser%20Auto.md/entfernen/12")
+        );
+        assert!(datei(&a, id).contains("Kindersitz"));
+        assert_eq!(datei(&a, id).matches("- [x]").count(), 2);
+        let frage = body(&get(&a, "/liste/Unser%20Auto.md/entfernen/12"));
+        assert!(frage.contains("Kindersitz &lt;b&gt;") && frage.contains("Ja, entfernen"));
+        assert!(frage.contains("Abbrechen"));
+        assert_eq!(get(&a, "/liste/Unser%20Auto.md/entfernen/99").status, 404);
+        assert_eq!(get(&a, "/liste/Unser%20Auto.md/entfernen/x").status, 404);
+        // Abbrechen ist nur ein Link: die Datei bleibt, wie sie ist.
+        assert!(frage.contains("href=\"/liste/Unser%20Auto.md\""));
+        assert!(datei(&a, id).contains("Kindersitz"));
+        // Veraltete Fassung: nichts passiert.
+        let r = post(&a, "/liste/Unser%20Auto.md/entfernen/12", "fassung=alt");
+        assert_eq!(r.status, 409);
+        assert!(datei(&a, id).contains("Kindersitz"));
+        // Bestätigt.
+        let f = fassung(&a, id);
+        let r = post(
+            &a,
+            "/liste/Unser%20Auto.md/entfernen/12",
+            &format!("fassung={f}"),
+        );
+        assert_eq!(r.kopfzeile("Location"), Some("/liste/Unser%20Auto.md"));
         let text = datei(&a, id);
         assert!(!text.contains("Kindersitz"));
         assert_eq!(
@@ -1236,8 +1426,16 @@ mod tests {
         let r = get(&a, "/vorrat");
         assert_eq!(r.status, 200);
         let s = body(&r);
-        assert!(s.contains("lässt sich nicht lesen") && s.contains("nichts überschrieben"));
+        // Deutscher Satz, Datei genannt, technischer Grund nur klein darunter.
+        assert!(s.contains("Die Datei „vorrat.toml“ lässt sich nicht lesen"));
+        assert!(s.contains("Es wurde nichts verändert") && s.contains("benenne die Datei um"));
+        assert!(s.contains("Technische Angabe") && s.contains("class=\"grund technik\""));
         assert!(s.contains("menge") && !s.contains("method=\"post\""));
+        let s = body(&post(&a, "/vorrat/neu", "name=Neu"));
+        assert!(s.contains("Eine Datei im Datenordner lässt sich nicht lesen"));
+        assert!(
+            s.contains("Technische Angabe") && !s.contains("Die Datei lässt sich nicht lesen:")
+        );
         assert_eq!(post(&a, "/vorrat/neu", "name=Neu").status, 409);
         assert_eq!(post(&a, "/vorrat/0/loeschen", "fassung=x").status, 409);
         assert_eq!(get(&a, "/vorrat/0").status, 409);
@@ -1360,12 +1558,25 @@ mod tests {
             post(&a, "/energie/geraet/0/loeschen", "fassung=alt").status,
             409
         );
+        // Rückfrage zuerst: die Seite löscht nichts, die Eingaben des Rechners reisen mit.
+        let frage = body(&get(&a, "/energie/geraet/0/loeschen?wh=100&abschlag=20"));
+        assert!(frage.contains("Radio") && frage.contains("Ja, entfernen"));
+        assert!(frage.contains("name=\"abfrage\" value=\"wh=100&amp;") && frage.contains(&fassung));
+        assert!(frage.contains("abschlag=20") && frage.contains("href=\"/energie?wh=100&amp;"));
+        assert_eq!(get(&a, "/energie/geraet/9/loeschen").status, 404);
+        assert!(body(&get(&a, "/energie")).contains("Radio"));
+        assert!(!body(&get(&a, "/energie")).contains("action=\"/energie/geraet/0/loeschen\""));
         let r = post(
             &a,
             "/energie/geraet/0/loeschen",
             &format!("fassung={fassung}"),
         );
         assert_eq!(r.status, 303);
+        assert!(r
+            .kopfzeile("Location")
+            .unwrap()
+            .starts_with("/energie?entfernt=1"));
+        assert!(body(&get(&a, "/energie?entfernt=1")).contains("Das Gerät ist entfernt."));
         let s = body(&get(&a, "/energie"));
         assert!(!s.contains("Radio") && s.contains("40 Wh"));
 
@@ -1397,6 +1608,52 @@ mod tests {
             std::fs::read_to_string(&pfad).unwrap(),
             "[[geraet]]\nname = \"x\"\n"
         );
+    }
+
+    #[test]
+    fn rueckfrage_vorrat_und_nur_lesen() {
+        let (_d, a) = app(false, "");
+        vorrat_fuellen(&a);
+        let f = vorrat_fassung(&a);
+        // Die Bearbeiten-Seite löscht nicht mehr direkt, sie verweist auf die Rückfrage.
+        let s = body(&get(&a, "/vorrat/1"));
+        assert!(
+            s.contains("href=\"/vorrat/1/loeschen\"")
+                && !s.contains("<form method=\"post\" action=\"/vorrat/1/loeschen\"")
+        );
+        let frage = body(&get(&a, "/vorrat/1/loeschen"));
+        assert!(frage.contains("löschen?") && frage.contains("Ja, löschen") && frage.contains(&f));
+        assert!(frage.contains("href=\"/vorrat/1\""));
+        assert_eq!(get(&a, "/vorrat/99/loeschen").status, 404);
+        assert!(body(&get(&a, "/vorrat")).contains("4 Einträge"));
+        // Erst die Bestätigung schreibt.
+        let r = post(&a, "/vorrat/1/loeschen", &format!("fassung={f}"));
+        assert_eq!(r.kopfzeile("Location"), Some("/vorrat?entfernt=1"));
+        assert!(body(&get(&a, "/vorrat")).contains("3 Einträge"));
+        // Nur lesen: die Rückfragen sind gesperrt.
+        let t = a.texte();
+        let kopf = [HOST, FORM, (NUR_LESEN_KOPF, "1")];
+        for pfad in ["/vorrat/0/loeschen", "/energie/geraet/0/loeschen"] {
+            assert_eq!(a.handle(&t, "GET", pfad, &kopf, b"").status, 403, "{pfad}");
+        }
+    }
+
+    #[test]
+    fn einzahl_und_mehrzahl() {
+        let (_d, a) = app(false, "");
+        let s = body(&get(&a, "/wasser?personen=1&tage=1&trinken=2&hygiene=1"));
+        assert!(s.contains("für 1 Person und 1 Tag") && !s.contains("1 Personen"));
+        let s = body(&get(&a, "/wasser?personen=2&tage=1,5&trinken=2&hygiene=1"));
+        assert!(s.contains("für 2 Personen und 1,5 Tage"));
+        let s = body(&get(&a, "/wasser?personen=1&tage=0&trinken=2&hygiene=1"));
+        assert!(s.contains("für 1 Person und 0 Tage"));
+        // Energie: genau ein Tag Reichweite, eine Stunde Laufzeit.
+        let s = body(&get(
+            &a,
+            "/energie?wh=100&abschlag=0&tank=2&verbrauch=2&betrieb=1",
+        ));
+        assert!(s.contains("1 Stunde") && !s.contains("1 Stunden"), "{s}");
+        assert!(!s.contains("1 Tage"));
     }
 
     fn html_text(s: &str) -> String {

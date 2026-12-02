@@ -529,3 +529,83 @@ pub fn liste_loeschen_frage(c: &Ctx<'_>, id: &str, titel: &str) -> String {
     );
     rahmen(c, titel, Bereich::Checklisten, &h)
 }
+
+// ---------------------------------------------------------------------------
+// Gemeinsame Bausteine: nicht lesbare Dateien und Rückfragen
+
+/// Kasten für eine Datei, die sich nicht lesen lässt: ein deutscher Satz (was
+/// passiert ist, dass nichts verändert wurde), was man tun kann, und der
+/// Grund des Einlesens nur klein darunter als „Technische Angabe“.
+pub(crate) fn datei_unlesbar(c: &Ctx<'_>, datei: Option<&str>, grund: &str) -> String {
+    let satz = match datei {
+        Some(d) => c.tr_args("vorsorge-datei-unlesbar", &[("datei", Arg::from(d))]),
+        None => c.tr("vorsorge-datei-unlesbar-allgemein"),
+    };
+    format!(
+        "<div class=\"hinweis warn\"><p>{satz}</p><p>{}</p>\
+<p class=\"technik\">{}</p><pre class=\"grund technik\">{}</pre></div>",
+        c.tr("vorsorge-datei-unlesbar-hilfe"),
+        c.tr("vorsorge-technische-angabe"),
+        html(grund),
+    )
+}
+
+/// Fehlerseite mit technischer Angabe (klein unter dem deutschen Satz).
+pub fn fehler_unlesbar(c: &Ctx<'_>, grund: &str) -> String {
+    let haupt = format!(
+        "<h1>{}</h1>{}<p><a href=\"{}\">{}</a></p>",
+        c.tr("vorsorge-fehler-titel"),
+        datei_unlesbar(c, None, grund),
+        html(&c.url("/")),
+        c.tr("vorsorge-zur-startseite"),
+    );
+    rahmen(c, &c.t.tr("vorsorge-fehler-titel"), Bereich::Start, &haupt)
+}
+
+/// Rückfrage „Wirklich entfernen?“ ohne JavaScript: eine Seite mit Bestätigen
+/// (schreibt per `POST`) und Abbrechen (Link zurück).
+pub struct Rueckfrage<'a> {
+    /// Bereich der Seite (für die Kopfleiste).
+    pub bereich: Bereich,
+    /// Überschrift.
+    pub titel: &'a str,
+    /// Die Frage.
+    pub frage: &'a str,
+    /// Kleiner Hinweis darunter.
+    pub hinweis: &'a str,
+    /// Adresse für `POST`.
+    pub aktion: &'a str,
+    /// Weitere versteckte Felder (fertiges HTML, z. B. `fassung`).
+    pub felder: &'a str,
+    /// Beschriftung des Bestätigen-Knopfs.
+    pub ja: &'a str,
+    /// Adresse für „Abbrechen“.
+    pub zurueck: &'a str,
+}
+
+/// Seite „Wirklich entfernen?“ für Listenpunkt, Vorratseintrag und Gerät.
+pub fn rueckfrage(c: &Ctx<'_>, r: &Rueckfrage<'_>) -> String {
+    let h = format!(
+        "<h1>{}</h1><p>{}</p><p class=\"neben\">{}</p>\
+<form method=\"post\" action=\"{}\">{}{}<p class=\"knoepfe\">\
+<button type=\"submit\" class=\"warn-knopf\">{}</button><a class=\"button\" href=\"{}\">{}</a></p></form>",
+        html(r.titel),
+        html(r.frage),
+        html(r.hinweis),
+        html(r.aktion),
+        c.token_feld(),
+        r.felder,
+        html(r.ja),
+        html(r.zurueck),
+        c.tr("vorsorge-abbrechen"),
+    );
+    rahmen(c, r.titel, r.bereich, &h)
+}
+
+/// Verstecktes Feld `fassung`.
+pub(crate) fn fassung_feld(fassung: &str) -> String {
+    format!(
+        "<input type=\"hidden\" name=\"fassung\" value=\"{}\">",
+        html(fassung)
+    )
+}

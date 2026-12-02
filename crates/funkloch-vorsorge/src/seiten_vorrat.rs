@@ -4,7 +4,7 @@ use funkloch_core::i18n::Arg;
 
 use crate::datum::{zustand, Zustand};
 use crate::listen::MAX_TEXT;
-use crate::seiten::{drucken, meldung, rahmen, Bereich, Ctx};
+use crate::seiten::{datei_unlesbar, drucken, meldung, rahmen, Bereich, Ctx};
 use crate::texte::html;
 use crate::vorrat::{sortiert, summen, Eintrag, Sortierung, Vorrat, DATEI};
 use crate::zahl;
@@ -366,12 +366,9 @@ pub fn uebersicht(c: &Ctx<'_>, a: &Ansicht<'_>) -> String {
 /// Die Datei lässt sich nicht lesen: Grund nennen, nichts anfassen.
 pub fn unlesbar(c: &Ctx<'_>, grund: &str) -> String {
     let h = format!(
-        "<h1>{}</h1><div class=\"hinweis warn\"><p>{}</p><pre class=\"grund\">{}</pre><p>{}</p></div>\
-<p class=\"neben\">{} <span class=\"wert\">{DATEI}</span></p>",
+        "<h1>{}</h1>{}<p class=\"neben\">{} <span class=\"wert\">{DATEI}</span></p>",
         c.tr("vorsorge-vorrat-titel"),
-        c.tr("vorsorge-vorrat-unlesbar"),
-        html(grund),
-        c.tr("vorsorge-vorrat-unlesbar-text"),
+        datei_unlesbar(c, Some(DATEI), grund),
         c.tr("vorsorge-datei"),
     );
     rahmen(c, &c.t.tr("vorsorge-vorrat-titel"), Bereich::Vorrat, &h)
@@ -402,8 +399,7 @@ pub fn bearbeiten(
     h.push_str(&format!(
         "<form class=\"eintrag\" method=\"post\" action=\"{}\">{}{fassung}{}\
 <p class=\"knoepfe\"><button type=\"submit\" class=\"primary\">{}</button><a class=\"button\" href=\"{}\">{}</a></p></form>\
-<div class=\"unten\"><form method=\"post\" action=\"{}\">{}{fassung}\
-<button type=\"submit\" class=\"warn-knopf\">{}</button></form></div>",
+<div class=\"unten\"><a class=\"button warn-knopf\" href=\"{}\">{}</a></div>",
         html(&c.url(&format!("/vorrat/{nr}/speichern"))),
         c.token_feld(),
         felder(c, w, v),
@@ -411,7 +407,6 @@ pub fn bearbeiten(
         html(&c.url("/vorrat")),
         c.tr("vorsorge-abbrechen"),
         html(&c.url(&format!("/vorrat/{nr}/loeschen"))),
-        c.token_feld(),
         c.tr("vorsorge-eintrag-loeschen"),
     ));
     rahmen(c, &c.t.tr("vorsorge-vorrat-aendern"), Bereich::Vorrat, &h)

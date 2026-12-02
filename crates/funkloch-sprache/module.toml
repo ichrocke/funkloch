@@ -1,0 +1,20 @@
+# Modulbeschreibung (FUNKLOCH.md §6). Beim Release erzeugt
+# packaging/sprache/make-sprache-module.sh diese Datei aus der Modulliste und
+# den Crate-Metadaten ([package.metadata.funkloch…] in Cargo.toml); sie steht
+# hier als Vorlage und wird in den Tests gegen funkloch_core::manifest, die
+# Crate-Version und die Metadaten geprüft.
+#
+# accepts_packs = []: Der Launcher übergibt dann alle Dateien der Pakete, die
+# im Katalog diesem Modul zugeordnet sind (`"module": "funkloch-sprache"`),
+# je Datei als --pack (Whisper-Modelle und die Dateien der Stimmen).
+id = "funkloch-sprache"
+version = "0.1.0"
+executable = "funkloch-sprache"
+accepts_packs = []
+needs_packs = false
+data_dir = false
+
+[freigabe]
+pfad = "sprache"
+name = "Funkloch Sprache"
+schreibt = false

@@ -1,0 +1,59 @@
+[package]
+name = "funkloch-sprache"
+description = "Funkloch Sprache: Spracheingabe (whisper.cpp) und Vorlesen (sherpa-onnx mit Piper-Stimmen) offline, im Browser bedient"
+# Module haben eigene Versionsstände (nicht version.workspace).
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+# needs_packs/data_dir/freigabe landen in module.toml (packaging/sprache/make-sprache-module.sh).
+# Kein Datenordner: Die Pakete (Whisper-Modelle, Stimmen) werden direkt aus dem
+# Paketordner des Launchers gelesen, es gibt keinen Zwischenspeicher.
+# min_launcher 0.3.8: Pakete werden über `#datei=` benannt (FUNKLOCH.md §5).
+[package.metadata.funkloch]
+min_launcher = "0.3.8"
+needs_packs = false
+data_dir = false
+
+# Rechnet nur, speichert nichts: über die Freigabe auch ohne Zugangscode nutzbar.
+[package.metadata.funkloch.freigabe]
+pfad = "sprache"
+name = "Funkloch Sprache"
+schreibt = false
+
+[features]
+default = []
+# Vorlesen mit sherpa-onnx (statisch gelinkt, mit onnxruntime). Nur mit
+# gesetztem SHERPA_ONNX_LIB_DIR bauen (packaging/sprache/sherpa-holen.sh) –
+# build.rs bricht sonst ab, weil sherpa-onnx-sys die Bibliotheken ohne
+# Prüfsumme aus dem Netz laden würde. Ohne dieses Feature meldet das Modul
+# beim Vorlesen „nicht eingebaut“; Spracheingabe geht immer.
+tts = ["dep:sherpa-onnx-sys"]
+
+[dependencies]
+funkloch-core.workspace = true
+serde_json.workspace = true
+tiny_http.workspace = true
+ctrlc.workspace = true
+getrandom.workspace = true
+icu_normalizer.workspace = true
+# Rückfall für Audioformate, die der Browser nicht selbst umwandelt (MPL-2.0, reines Rust).
+symphonia = { version = "0.6.1", default-features = false, features = ["wav", "pcm", "mp3", "aac", "isomp4", "flac", "ogg", "vorbis"] }
+sherpa-onnx-sys = { version = "=2.0.3", default-features = false, features = ["static"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_SystemInformation",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true

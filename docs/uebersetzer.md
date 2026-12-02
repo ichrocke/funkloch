@@ -735,6 +735,147 @@ ganz weg. Das Modul selbst braucht ~24 MB.
 - **Abnahme:** Modul + `uebersetzer-de`, `/health`, `/api/sprachen`, Übersetzung de→en,
   `/uebersetzer/` über die Freigabe (`docs/abnahme.md`).
 
+### Diktieren und Vorlesen (Anbindung an Funkloch Sprache, Stand 2026-12-02)
+
+Arbeitspaket 7 aus `docs/sprache.md`. Am Quellfeld steht **„Diktieren“**, am Zielfeld
+**„Vorlesen“**, darunter auf Wunsch ein **Gesprächsmodus**.
+
+**Architektur: Weiterleitung Server zu Server (wie KI → Wiki).** Der Browser spricht nur mit
+dem Übersetzer; der reicht drei feste Anfragen über Loopback an Funkloch Sprache weiter.
+Verworfen: Der Browser spricht direkt mit beiden Modulen. Am Rechner sind das zwei
+Loopback-Ports, also zwei Herkünfte – das bräuchte CORS, und beide Module lehnen fremde
+Herkunft bewusst ab (`Origin`-Prüfung, eigener Kopf, `connect-src 'self'`). Nur über die
+Freigabe (gleicher Host, Pfade `/uebersetzer/` und `/sprache/`) ginge es ohne CORS; dann
+verhielte sich der Übersetzer am Rechner und am Handy verschieden. Die Weiterleitung geht an
+beiden Orten gleich (Handy → Freigabe → Übersetzer → Sprache), ohne die Schutzregeln eines
+Moduls aufzuweichen.
+
+| Route im Übersetzer | Ziel in Funkloch Sprache | |
+|---|---|---|
+| `GET /api/sprache/faehigkeiten` | `GET /api/faehigkeiten` | immer 200: `{"verbunden":true,"fern":…,"faehigkeiten":{…}}` oder `{"verbunden":false,"fern":…,"grund":"fehlt"\|"weg"}` |
+| `POST /api/sprache/tts` (JSON) | `POST /api/tts` | WAV; nur `text`, `sprache`, `stimme`, `tempo` gehen weiter (neu gebaut), Köpfe `X-Funkloch-Stimme`, `-Dauer-Ms`, `-Saetze`, `-Rechenzeit-Ms`, `-Gesamt-Ms` |
+| `POST /api/sprache/stt?sprache=…&modell=…` (Audio) | `POST /api/stt` | NDJSON-Strom, Zeile für Zeile durchgereicht (jede Zeile neu als JSON geschrieben) |
+
+- **Schutz wie sonst:** `POST` nur mit `X-Funkloch-Uebersetzer: 1`, Herkunft wie bei
+  `/api/uebersetzen` (hinter der Freigabe `X-Forwarded-Host`), Inhaltstyp JSON bzw. `audio/*`,
+  `video/*`, `application/octet-stream`. Strenge CSP, jetzt mit `media-src blob:` zum Abspielen.
+- **Keine offene Weiterleitung:** Ziel nur die Adresse aus `--sprache-url`, und die muss
+  `http://` auf **diesem Rechner** sein (Loopback-IP oder `localhost`, ohne Anmeldedaten,
+  Abfrage, Anker, `..`; sonst Ende mit 2). Pfade fest, Abfrage aus `sprache` (Code) und
+  `modell` (`auto|klein|mittel|gross`) neu gebaut, keine Weiterleitungen (ureq ohne TLS,
+  `max_redirects 0`, kein Proxy).
+- **Grenzen wie im Sprach-Modul:** 5000 Zeichen, 64 KiB JSON, 20 MB Audio (zu große
+  Längenangabe → 413, ohne den Körper zu lesen), Antwort-WAV höchstens 40 MB, JSON-Antworten
+  und NDJSON-Zeilen höchstens 256 KiB. Höchstens **4 Weiterleitungen zugleich** (sonst 503
+  `fehler-sprache-belegt`), damit Threads fürs Übersetzen frei bleiben; die eigentliche Last
+  begrenzt Funkloch Sprache (je Art eine Aufgabe, zwei wartende, 503 mit `Retry-After` geht
+  durch). Zeitlimits: Verbindung 2 s, Fähigkeiten 5 s, Vorlesen 120 s, Erkennen Kopf 30 s und
+  Strom bis 30 min (Funkloch Sprache schickt alle 5 s ein Lebenszeichen, deshalb bricht die
+  Freigabe nicht nach 30 s ab).
+- **Fern:** Kommt die Anfrage über die Freigabe oder aus dem Netz, setzt der Übersetzer zum
+  Sprach-Modul `X-Forwarded-Host` – Funkloch Sprache lässt dann das große Erkennungsmodell
+  nicht zu, wie bei direktem Zugriff.
+- **Fehler:** Kein `--sprache-url` → 503 `fehler-sprache-fehlt`; nicht erreichbar → 502
+  `fehler-sprache-weg`; Zeitlimit → 504; unbrauchbare Antwort → 502 `fehler-sprache-antwort`;
+  bricht der Strom mittendrin ab, kommt eine Zeile `{"art":"fehler",…}`. Fehler-JSON des
+  Sprach-Moduls (z. B. 409 „keine Stimme“) geht mit seinem Status durch.
+- Nichts wird gespeichert; `schreibt` bleibt `false`. Übersetzen läuft weiter, wenn Funkloch
+  Sprache fehlt.
+
+**Wie die Module einander finden.** Eingebaute Helfer-Vorgabe im Launcher
+(`launch::BUILTIN_HELPERS`): `funkloch-uebersetzer` → `funkloch-sprache` mit `--sprache-url`,
+genau wie `funkloch-ki` → `funkloch-wiki`. Läuft Funkloch Sprache beim Start des
+Übersetzers, hängt der Launcher die Adresse an. **Neu (Launcher, `launch::start_alongside`):**
+Klickt man „Starten“ beim Übersetzer und ist Funkloch Sprache installiert **und hat Pakete**,
+startet der Launcher es zuerst **ohne Browserfenster** mit und den Übersetzer nach dessen
+`ready`-Zeile (Funkloch Sprache meldet sich sofort und lädt Modelle erst bei Bedarf). Scheitert
+der Start, startet der Übersetzer ohne. Startet Funkloch Sprache erst später, bietet die
+Bibliothek wie bei der KI „Neu starten, um Funkloch Sprache zu nutzen“ an (ein Neustart des
+Übersetzers ist billig). Das Wiki wird bewusst nicht mitgestartet. Mitgestartetes bleibt
+laufen, bis man es in der Bibliothek beendet (oder Funkloch schließt).
+
+**Was der Übersetzer zeigt, wenn etwas fehlt** (Knöpfe ausgegraut, Hinweis darunter):
+Funkloch Sprache nicht installiert oder lief beim Start nicht („… installieren und den
+Übersetzer neu starten“), beendet („antwortet nicht mehr … starten und danach den Übersetzer
+neu starten“), über die Freigabe zusätzlich „Über das Heimnetz geht das nur mit Programmen,
+die am Rechner gestartet sind“. Kein Erkennungsmodell → nur Diktieren aus. Keine Stimme für
+die Zielsprache → „Für Englisch ist keine Stimme installiert: Im Katalog bei Funkloch Sprache
+die ‚Stimme Englisch‘ laden …“; Türkisch und Chinesisch → der Grund von Funkloch Sprache;
+Qualitätshinweis einer Stimme (Arabisch „Beta – schwache Qualität …“) steht unter dem Knopf.
+
+**Oberfläche.** „Diktieren“: am Rechner Mikrofon (sicherer Kontext, Knopf wird „Aufnahme
+beenden“ mit Uhr), sonst öffnet er die Aufnahme-App/Dateiauswahl (`accept="audio/*"
+capture`). Der Browser wandelt in 16-kHz-WAV, Sprache der Erkennung = gewählte Quellsprache,
+erkannter Text kommt ins Quellfeld (an vorhandenen Text angehängt), dann wird übersetzt.
+„Vorlesen“: Übersetzung in Sätzen, je Stück eine WAV, nahtlos nacheinander, Knopf wird
+„Stopp“; neues Ergebnis oder andere Zielsprache beendet das Vorlesen. **Gesprächsmodus**
+(Knopf „Gespräch“, nur wenn wenigstens eine Richtung ganz geht): zwei große Knöpfe „Deutsch
+sprechen“ / „Englisch sprechen“, die ihre Seite behalten. Tippen, sprechen, noch einmal
+tippen → erkennen, übersetzen, vorlesen; spricht die andere Seite, werden die Sprachen vorher
+getauscht. Ein Knopf ist aus (mit Grund), wenn seine Richtung nicht geht.
+
+**Geteilter Browser-Code:** `crates/funkloch-core/web/ton.js` (`funkloch_core::web::TON_JS`,
+global `FunklochTon`: Mikrofon-Aufnahme, Umwandlung in 16-kHz-WAV mit Rückfall auf die
+Originaldatei, NDJSON lesen, Sätze teilen, Vorleser mit Stopp). Beide Module betten die Datei
+beim Bauen ein und liefern sie selbst als `static/ton.js` aus. Verworfen: Der Übersetzer lädt
+das Skript zur Laufzeit vom Sprach-Modul – das wäre eine fremde Herkunft (CSP
+`script-src 'self'`), ginge nur, solange Funkloch Sprache läuft, und koppelte die Versionen
+zur Laufzeit. Eine Änderung an `ton.js` ist eine Änderung am Kern (`versionen-pruefen.sh`
+warnt) und betrifft beide Module.
+
+**Versionen und Verträglichkeit:** Übersetzer 0.1.0 und Sprache 0.1.0 waren nie veröffentlicht
+und bleiben 0.1.0; Launcher bleibt 0.4.0. `min_launcher` bleibt (Übersetzer 0.3.8, Sprache
+0.4.0): Ein älterer Launcher gibt kein `--sprache-url` mit – der Übersetzer läuft dann ohne
+Diktieren/Vorlesen mit Hinweis. Der neue Launcher gibt die Option nur einem Übersetzer, und
+jeder Übersetzer 0.1.0 kennt sie. `module.toml`, `packaging/module.list`, `catalog/` und
+`release.yml` sind unverändert (Vorgabe im Launcher statt `uses`).
+
+**Tests:** `cargo test -p funkloch-uebersetzer` – Einheitentests (Adressprüfung, Neubau der
+Anfragen, Platzgrenze, nicht erreichbar) und Ende-zu-Ende mit
+`examples/sprache-attrappe.rs` (Fähigkeiten, WAV, NDJSON in Teilen, Modi `belegt`, `kaputt`,
+`abbruch`): `sprache_faehigkeiten_vorlesen_und_diktieren` (nur geprüfte Felder und Köpfe,
+neu gebaute Abfrage, erste Zeile lange vor dem Ergebnis, Schutzköpfe, 413 ohne Lesen),
+`sprache_hinter_der_freigabe_mit_praefix` (fern, Präfix, fremde Herkunft),
+`sprache_nicht_da` (ohne Adresse, beendet), `sprache_fehler_belegt_kaputt_abbruch`,
+`sprache_url_nur_dieser_rechner`. Kern: `launch::start_alongside`, Helfer-Vorgabe, `ton.js`.
+
+**Echter Durchgang** (Mac M3 Pro, Release-Bau, Sprache mit `--features tts`, `whisper-server`
+mit Metal, Modell „mittel“ = `ggml-small-q5_1`, Stimmen Kerstin/LJ Speech/Siwis, echter
+`bergamot-worker`, Pakete de-en/en-de/en-fr/fr-en; nur über die Schnittstellen des
+Übersetzers; Zeiten je Schritt als Ende-zu-Ende-Zeit des Aufrufs):
+
+| Schritt | Ergebnis (wörtlich) | Zeit |
+|---|---|---|
+| Diktieren `hoerproben/modul/de.wav` (3,7 s, de) | „Bitte be ihnen sie warme Decken und in Quaster zum Gemeinde aus.“ | 0,58 s |
+| Übersetzen de→en | „Please make them warm blankets and in Quaster to the community.“ | 0,35 s |
+| Vorlesen en (LJ Speech, 3,6 s Ton) | `uebersetzung-en.wav`, 159 668 Bytes | 0,62 s |
+| Rundlauf: Diktieren der WAV (en) | „Please make them warm blankets and inquire stir to the community.“ | 0,32 s |
+| Übersetzen de→fr (über en) | „S'il vous plaît, faites-leur des couvertures chaudes et dans Quaster à la communauté.“ | 0,36 s |
+| Vorlesen fr (Siwis, 4,1 s Ton) | `uebersetzung-fr.wav`, 181 540 Bytes | 0,48 s |
+| Rundlauf: Diktieren der WAV (fr) | „S'il vous plaît, faites leur découverture chaude et d'en caster à la communauté.“ | 0,37 s |
+
+Die deutsche Probe (gesprochen: „Bitte bringen Sie warme Decken und Trinkwasser zum
+Gemeindehaus.“, synthetisch) erkennt das Modell „mittel“ schlecht; eine frisch mit Kerstin
+vorgelesene Fassung ebenso („Bitte be ihnen sie warme Decken und ihn quasi zum Gemeinden
+aus.“). Englisch und Französisch kommen im Rundlauf fast wortgleich zurück. Derselbe Ablauf
+über die **echte Freigabe** aus `target` (`--dienst uebersetzer=…`, Pfad `/uebersetzer/`):
+`fern=true`, Diktieren 0,36 s, Vorlesen en 0,54 s, Rundlauf en wortgleich („Please make them
+warm blankets and almost out to church.“), fr 0,42 s / 0,37 s wortgleich, gesamt 2,3 s.
+**Im Browser** (Chrome ohne Fenster, Schein-Mikrofon mit der Kerstin-WAV, per DevTools
+gesteuert): Diktieren mit Mikrofon → Text, Übersetzung, „Erkannt: 4,3 s Aufnahme in 0,6 s“;
+Vorlesen mit Stopp-Knopf; Gesprächsmodus beide Seiten (Seite b tauscht die Sprachen, die
+Knöpfe bleiben an ihrer Stelle, die Übersetzung wird vorgelesen); Datei-Weg mit einer M4A
+(22 KB) → im Browser zu WAV (131 742 Bytes) → Französisch erkannt und nach Deutsch übersetzt.
+
+### Ungeprüft (Diktieren und Vorlesen)
+
+- Echtes Mikrofon (nur Chromes Schein-Mikrofon) und echtes Handy über die Freigabe (iOS
+  Safari/Android Chrome: Aufnahme-App, `decodeAudioData` ihrer Formate, Abspielen von
+  `blob:`-Ton nach einer Pause ohne erneutes Tippen im Gesprächsmodus).
+- Windows und Linux Ende zu Ende (Rust-Teil plattformneutral; nur macOS arm64 gelaufen).
+- Das Mitstarten im Launcher ist nur durch Lesen und Kompilieren geprüft, nicht in der
+  laufenden Oberfläche (die Entscheidung `start_alongside` hat Einheitentests).
+
 ### Ungeprüft
 
 - Windows und Linux mit dem echten Worker (nur macOS arm64 Ende zu Ende; der Rust-Teil ist

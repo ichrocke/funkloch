@@ -295,9 +295,12 @@ schreibt = false                   # optional, Standard false; true = ändert Da
   Moduls, hängt der Launcher `<arg> <ready-Adresse des Helfers>` an (Adresse ohne
   `--base-path`-Präfix; Pfade mit und ohne Präfix gehen). `arg` beginnt mit `--` (a–z, 0–9, `-`),
   nicht `--bind/--port/--pack/--lang/--daten/--base-path`. Eingebaute Vorgabe ohne das Feld:
-  `funkloch-ki` → `funkloch-wiki` mit `--wiki-url`. Startet oder stoppt der Helfer später, läuft
+  `funkloch-ki` → `funkloch-wiki` mit `--wiki-url`, `funkloch-uebersetzer` → `funkloch-sprache`
+  mit `--sprache-url` (Diktieren und Vorlesen). Startet oder stoppt der Helfer später, läuft
   das Modul unverändert weiter; die Bibliothekszeile sagt, ob es nachschlägt, und der
-  Info-Bereich bietet „Neu starten, um Wikipedia zu nutzen“ an.
+  Info-Bereich bietet „Neu starten, um Wikipedia zu nutzen“ an. Leichte Helfer
+  (`launch::start_alongside`, derzeit nur Funkloch Sprache) startet der Launcher beim Start
+  des Moduls ohne Browserfenster mit, wenn sie installiert sind und Pakete haben.
 
 **Start durch den Launcher:**
 

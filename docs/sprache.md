@@ -2,7 +2,7 @@
 
 Das Modul (Arbeitspakete 3–6) ist gebaut und **eingebunden**: Modulliste, Release-Workflow
 und Katalog (ab dem nächsten Release) – siehe Abschnitte **„Modul“** und **„Einbindung“** am
-Ende. Noch offen: Anbindung an den Übersetzer (Arbeitspaket 7). Diese Seite hält fest, was geprüft wurde, was auf einem Mac
+Ende. Auch die Anbindung an den Übersetzer (Arbeitspaket 7) ist umgesetzt: „Diktieren“ und „Vorlesen“ im Übersetzer, siehe `docs/uebersetzer.md`, Abschnitt „Diktieren und Vorlesen“. Diese Seite hält fest, was geprüft wurde, was auf einem Mac
 (Apple M3 Pro, 18 GB) tatsächlich lief, und wie das Modul „Funkloch Sprache“
 (`funkloch-sprache`) gebaut werden sollte: **Spracheingabe** (Sprache → Text, STT) und
 **Vorlesen** (Text → Sprache, TTS), offline, auch als Dienst für andere Module (zuerst den
@@ -320,6 +320,7 @@ Umgesetzt in Arbeitspaket 1, siehe Abschnitt **„Bau“** unten.
    und Vorlesen; Handytest über die Freigabe. *(3–6 umgesetzt bis auf den Handytest, siehe
    „Modul“.)*
 7. **Anbindung:** Launcher reicht `--sprache-url` weiter; Übersetzer „Vorlesen“/„Diktieren“.
+   *(Umgesetzt, siehe „Anbindung an den Übersetzer“ unten.)*
 
 ## Bau (Arbeitspaket 1)
 
@@ -717,6 +718,23 @@ macOS arm64 17,1 MB (ausgepackt 41 MB). Release-Dateien von Sprache zusätzlich 
 
 Ungeprüft: echte Windows-/Linux-Rechner außerhalb der CI, echtes Mikrofon, Handys über die
 Freigabe, schwache x86-Rechner.
+
+## Anbindung an den Übersetzer (Arbeitspaket 7, umgesetzt)
+
+Ausführlich in `docs/uebersetzer.md`, Abschnitt „Diktieren und Vorlesen“. Kurz:
+
+- Wie im Entwurf oben: **Server zu Server.** Der Übersetzer bekommt vom Launcher
+  `--sprache-url <ready-Adresse>` (eingebaute Helfer-Vorgabe wie KI → Wiki) und bietet
+  `GET /api/sprache/faehigkeiten`, `POST /api/sprache/tts`, `POST /api/sprache/stt` als schmale
+  Weiterleitung an `/api/faehigkeiten`, `/api/tts`, `/api/stt` (Kopf `X-Funkloch-Sprache: 1`,
+  NDJSON Zeile für Zeile, gleiche Grenzen; über die Freigabe setzt er `X-Forwarded-Host`, damit
+  „groß“ hier gesperrt bleibt). Funkloch Sprache selbst ist dafür unverändert.
+- Der Launcher **startet Funkloch Sprache mit**, wenn man den Übersetzer startet und Sprache
+  installiert ist und Pakete hat (ohne Browserfenster, erst Sprache, dann der Übersetzer).
+  Startet es später, bietet die Bibliothek „Neu starten, um Funkloch Sprache zu nutzen“ an.
+- Die Ton-Bausteine der Oberfläche (Aufnahme, Umwandlung in 16-kHz-WAV, NDJSON, Sätze,
+  Vorleser) stehen jetzt in `crates/funkloch-core/web/ton.js`; diese Oberfläche und der
+  Übersetzer liefern sie als `static/ton.js` aus.
 
 ## Versuchsdateien
 

@@ -211,9 +211,9 @@ mit deutlichem Hinweis „Maschinenübersetzung“.
 
 ```
 Browser ──HTTP──▶ funkloch-uebersetzer (Rust, 127.0.0.1)
-                      │  stdin/stdout, Längen-präfixierte JSON-Nachrichten
+                      │  stdin/stdout, eine JSON-Zeile je Anfrage und Antwort
                       ▼
-                  bergamot-worker (C++, eigenes ~150-Zeilen-Programm auf Basis translator_cli.cpp)
+                  bergamot-worker (C++, packaging/uebersetzer/worker, auf Basis translator_cli.cpp)
 ```
 
 - **Kindprozess statt Einbinden.** Gründe: Marian bricht bei Fehlern standardmäßig mit
@@ -222,7 +222,7 @@ Browser ──HTTP──▶ funkloch-uebersetzer (Rust, 127.0.0.1)
   der C++-Bau bleibt getrennt vom Cargo-Bau (wie `llama-server` bei der KI);
   kein Port, keine Netzschnittstelle – nur Pipes. Einbinden (wie `funkloch-xapian`)
   wäre möglich, spart einen Prozess, kostet aber Absturzfestigkeit.
-- **Worker-Schnittstelle (Vorschlag):** Start `bergamot-worker --threads N`; Nachrichten
+- **Worker-Schnittstelle (ursprünglicher Vorschlag; umgesetzt ist die einfachere Form in Abschnitt 5 – Modelle werden bei Bedarf selbst geladen, kein `op`):** Start `bergamot-worker --threads N`; Nachrichten
   `{"op":"laden","id":"de-en","dateien":{…}}`, `{"op":"uebersetzen","von":"de","nach":"fr",
   "text":"…","html":false}` → `{"ok":true,"text":"…"}`; Pivot im Worker über
   `AsyncService::pivot(m1, m2, …)` (einmal Satztrennung, Ausrichtung bleibt). Modelle bleiben
@@ -261,14 +261,14 @@ Browser ──HTTP──▶ funkloch-uebersetzer (Rust, 127.0.0.1)
 
 ### Bau in der CI (je Plattform)
 
-Neues Skript `packaging/uebersetzer/bergamot-bauen.sh <plattform> <ziel>`: holt
-`mozilla/translations` am gepinnten Commit samt Submodulen, wendet die Patches an, baut
-`bergamot-worker` mit CMake, Ergebnis per `actions/cache` (Schlüssel = Commit + Skript-Hash).
+Umgesetzt in Arbeitspaket 1/2, aktueller Stand siehe **Abschnitt 5 „Bau“** (dort auch
+die endgültige BLAS-Entscheidung: kein OpenBLAS, auf x86 Linux/Windows ruy-SGEMM). Die
+Tabelle hier ist der Planungsstand vor dem Bau:
 
-| Plattform | Rechenkerne | BLAS | Stand |
+| Plattform | Rechenkerne | BLAS (Plan) | Stand vor Arbeitspaket 1 |
 |---|---|---|---|
-| macOS aarch64 | ruy | Accelerate | **gebaut und geprüft** |
-| macOS x86_64 | intgemm | Accelerate | **auf dem Mac quer gebaut** (41 s, 7,9 MB gestrippt), unter Rosetta geprüft |
+| macOS aarch64 | ruy | Accelerate | gebaut und geprüft |
+| macOS x86_64 | intgemm | Accelerate | auf dem Mac quer gebaut (41 s, 7,9 MB gestrippt), unter Rosetta geprüft |
 | Linux x86_64 | intgemm | OpenBLAS statisch (BSD-3) | nicht gebaut |
 | Linux aarch64 | ruy | ruy-SGEMM | nicht gebaut (Runner `ubuntu-24.04-arm`) |
 | Windows x86_64 | intgemm | OpenBLAS (MSVC-Bau ungetestet) | nicht gebaut, größtes Risiko |
@@ -284,6 +284,9 @@ Welche `BUILD_ARCH` für alte Intel-Macs/PCs (SSE4.1/SSSE3) nötig ist: nicht ge
 
 ### Lizenzanhänge
 
+Erledigt: `packaging/uebersetzer/LIZENZEN.txt` (erzeugt von `lizenzen-sammeln.sh` aus dem
+geholten Quellbaum; nur was laut `compile_commands.json` wirklich gelinkt wird; kein GPL, kein
+OpenBLAS). Planungsstand vorher:
 MPL-2.0 (Bergamot, Modelle – Quelltext-Ort nennen, eigene Patches offenlegen), MIT
 (Marian, intgemm, yaml-cpp, CLI11), Apache-2.0 (ruy, cpuinfo-BSD, sentencepiece), BSD
 (PCRE2 bei interner Kopie, OpenBLAS), zlib (zlib-Kopie), Abseil-Teile in sentencepiece
@@ -300,9 +303,9 @@ MPL-2.0 (Bergamot, Modelle – Quelltext-Ort nennen, eigene Patches offenlegen),
 
 ### Arbeitspakete
 
-1. **CI-Bau Bergamot** (`packaging/uebersetzer/bergamot-bauen.sh` + Patches, alle vier
+1. **CI-Bau Bergamot** (erledigt, Abschnitt 5) (`packaging/uebersetzer/bergamot-bauen.sh` + Patches, alle vier
    Plattformen in einem Test-Workflow, Ergebnis: Programm + Größe je Plattform).
-2. **Worker-Programm** `bergamot-worker` (C++, aus `translator_cli.cpp`): JSON über
+2. **Worker-Programm** (erledigt, Abschnitt 5) `bergamot-worker` (C++, aus `translator_cli.cpp`): JSON über
    stdin/stdout, laden/entladen/übersetzen/pivot, Tests mit de-en-Modell.
 3. **Modell-Pakete**: Holskript mit gepinnter Liste (SHA-256), Paketformat, Lizenzdatei,
    Katalogeinträge für de-en, en-de, und 4–6 häufige Sprachen (en, fr, es, it, pl, uk, ar, tr).
@@ -311,6 +314,160 @@ MPL-2.0 (Bergamot, Modelle – Quelltext-Ort nennen, eigene Patches offenlegen),
 5. **Oberfläche** (an die KI-Seite „Übersetzen“ angelehnt), i18n, Freigabe-Eintrag.
 6. **Einbindung**: `module.list`, `release.yml`, Lizenzanhänge, Doku, Abnahme.
    Später: WASM-Variante für die Freigabe prüfen (emsdk aus Quellen oder bewusst akzeptiert).
+
+## 5. Bau (Arbeitspakete 1 und 2, Stand 2026-12-02)
+
+Alles liegt in `packaging/uebersetzer/`; das Modul selbst (Rust) gibt es noch nicht.
+
+| Datei | Zweck |
+|---|---|
+| `bergamot-holen.sh <ordner>` | holt `mozilla/translations` `69c16b73` (nur `inference/`) und genau die nötigen Untermodule (ssplit-cpp, sentencepiece, intgemm, ruy + cpuinfo, simd_utils) per `git fetch --depth 1` am festen Commit, prüft jeden Commit-Hash, kopiert den Baum **ohne `.git`**, legt PCRE2 10.39 (Quell-Tarball, SHA-256 gepinnt) dazu und wendet die Patches an. Stempeldatei: läuft nur neu, wenn sich Skript oder Patches ändern. |
+| `patches/01…07-*.patch` | sieben kleine Korrekturen, Begründung jeweils oben in der Datei (s. u.) |
+| `bergamot-bauen.sh <plattform> <ausgabe> [arbeitsordner]` | ruft `bergamot-holen.sh`, hängt das Ziel `bergamot-worker` an `src/app/CMakeLists.txt` an, konfiguriert und baut nur dieses Ziel, strippt. Arbeitsordner Vorgabe `target/uebersetzer/` |
+| `worker/bergamot_worker.cpp` | das Hilfsprogramm (MPL-2.0, ~600 Zeilen inkl. kleinem JSON-Leser) |
+| `worker-pruefen.py <programm> <modelle>` | Selbsttest (CI und lokal) |
+| `modelle-liste.txt`, `modelle-holen.sh <ordner> <paar>…` | gepinnte Modell-Liste (Ort im Mozilla-CDN, SHA-256 der `.zst` und der entpackten Datei; derzeit de-en, en-de, en-fr, fr-en, Version 3.0) und Holskript (curl + zstd, prüft beide Hashes) |
+| `lizenzen-sammeln.sh <quelle> <datei>` → `LIZENZEN.txt` | Übersicht und Volltexte aller eingebundenen Teile |
+| `.github/workflows/uebersetzer-bau.yml` | Probebau, nur Zweig `uebersetzer-bau` und von Hand |
+
+Lokal (macOS):
+
+```
+packaging/uebersetzer/bergamot-bauen.sh macos-arm64  target/uebersetzer/aus-arm64
+packaging/uebersetzer/bergamot-bauen.sh macos-x86_64 target/uebersetzer/aus-x86_64
+lipo -create -output bergamot-worker target/uebersetzer/aus-{arm64,x86_64}/bergamot-worker
+packaging/uebersetzer/modelle-holen.sh target/uebersetzer/modelle de-en en-de en-fr
+python3 -I packaging/uebersetzer/worker-pruefen.py target/uebersetzer/aus-arm64/bergamot-worker target/uebersetzer/modelle
+```
+
+Windows: in der Git-Bash mit aktiver MSVC-Umgebung (`vcvars64` bzw. `ilammy/msvc-dev-cmd`),
+`bergamot-bauen.sh windows-x86_64 <ausgabe>` (Generator Ninja, `cl`).
+
+### Patches
+
+1. `01-marian-clang-kein-werror` – `-Wno-error` im clang-Zweig von Marian (neue Warnungen
+   in Apple clang 21; Liste steht hinter `-Werror`).
+2. `02-sentencepiece-constexpr` – `constexpr` → `const` (clang ≥ 16, Enum-Wert −1).
+3. `03-zlib-fdopen-macos` – `fdopen` nicht wegdefinieren unter macOS.
+4. `04-simd-utils-fenv` – fehlendes `#include <fenv.h>` (ARM). Datei hat CRLF; Patches
+   deshalb `-text` in `.gitattributes`, angewendet mit `patch --binary`.
+5. `05-ssplit-pcre2-weitergeben` – das PCRE2-ExternalProject von ssplit bekommt Compiler,
+   `CMAKE_OSX_ARCHITECTURES`/Mindest-macOS, `CMAKE_POLICY_VERSION_MINIMUM=3.5`; unter MSVC
+   Bibliotheksname `pcre2-8-static.lib`, statische Laufzeit, gleicher Generator, `PCRE2_STATIC`.
+6. `06-marian-revision-ohne-git` – Marian liest für `git_revision.h` `.git/logs/HEAD`; der
+   Baum hat absichtlich kein `.git` (sonst holt CMake per `git submodule update --recursive`
+   alle Untermodule nach). Revision = gepinnter Commit.
+7. `07-marian-msvc-kein-wx` – Marian baut unter MSVC mit `/WX`; MSVC 14.52 (VS 18) warnt in
+   Marian/ruy (C4068 `#pragma GCC`, C4244) → nur noch `/W4`, keine Fehler.
+
+Ohne Patch, über Schalter im Bauskript: `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` (CMake 4),
+`-DGIT_SUBMODULE=OFF`, `-DSSPLIT_USE_INTERNAL_PCRE2=ON` (keine System-PCRE2, auch nicht unter
+macOS), ARM-Definitionen `-DARM -DFMA -DSSE -flax-vector-conversions` für die Bergamot-Quellen
+(Korrektur 4 aus Abschnitt 3), `-DUSE_MKL=OFF -DUSE_FBGEMM=OFF`, `BUILD_ARCH` fest statt
+`native` (x86: `x86-64-v2` → `-msse4.1`, intgemm wählt AVX2/AVX-512 zur Laufzeit; ARM:
+`armv8-a`), Linux `-static-libstdc++ -static-libgcc`, Windows `/MT`.
+
+### BLAS-Entscheidung
+
+**Kein MKL, kein OpenBLAS.** Marian braucht neben der int8-Multiplikation (intgemm auf x86,
+ruy auf ARM) eine Gleitkomma-SGEMM. Der Marian-Fork hat dafür schon den Schalter
+`USE_RUY_SGEMM` (`tensors/cpu/prod_blas.h`, `GemmRuy`), gedacht für ARM, aber ruy hat auch
+x86-Kerne (AVX/AVX2/AVX-512, sonst Standard-C++). Auf x86 Linux und Windows wird deshalb mit
+`-DUSE_RUY=ON -DUSE_RUY_SGEMM=ON` gebaut – ohne Patch, ruy (Apache-2.0) ist ohnehin im Baum.
+Lokal geprüft als macOS-x86_64-Bau mit `UEBERSETZER_SGEMM=ruy` unter Rosetta: alle Prüfungen
+bestanden, gleiche Übersetzungen. macOS nimmt weiter Accelerate (System). Damit entfällt ein
+eigener OpenBLAS-Bau (Fortran/MSVC-Risiko, +Bauzeit) vollständig.
+
+### Ergebnis je Plattform (CI-Lauf auf GitHub, gestrippte Programme)
+
+| Plattform | Runner | Rechenkerne + SGEMM | Größe | Abhängigkeiten | Bauzeit | Selbsttest |
+|---|---|---|---|---|---|---|
+| Linux x86_64 | ubuntu-22.04, gcc 11.4 | intgemm + ruy | 12,2 MB | libc, libm (glibc ≥ 2.34) | ~4,5 min | bestanden |
+| Linux aarch64 | ubuntu-24.04-arm, gcc 13.3 | ruy + ruy | 11,2 MB | libc, libm (glibc ≥ 2.38) | ~5,5 min | bestanden |
+| macOS arm64 | macos-latest, Apple clang 21 | ruy + Accelerate | 8,0 MB | Accelerate, libc++, libiconv, libSystem | zusammen ~9 min | bestanden |
+| macOS x86_64 | (quer auf arm64) | intgemm + Accelerate | 8,8 MB | wie arm64 | | unter Rosetta: Satz übersetzt |
+| macOS universal | `lipo` | | 16,9 MB | | | |
+| Windows x86_64 | windows-latest, MSVC (VS 18) | intgemm + ruy | WINDOWS_GROESSE | WINDOWS_DEPS | WINDOWS_ZEIT | WINDOWS_TEST |
+
+Selbsttest-Ausgabe (auf allen Plattformen bisher wörtlich gleich):
+`{"id":1,"text":"The train is dropping out today because of the storm."}`.
+Die glibc-Untergrenze von Linux aarch64 (2.38) kommt vom Runner `ubuntu-24.04-arm`, wie beim
+übrigen Funkloch-Bau; Mindest-macOS ist **11.0** (die libc++ der aktuellen SDKs lehnt
+Älteres ab) – der Launcher selbst läuft ab 10.13, der Übersetzer also nicht auf
+Intel-Macs mit 10.13–10.15.
+
+### Schnittstelle `bergamot-worker`
+
+```
+bergamot-worker --modelle <ordner> [--threads N] [--max-zeichen N] [--max-modelle N]
+bergamot-worker --version
+```
+
+- `--threads` (1–64, Vorgabe 1): Rechenthreads von Bergamot; je Thread wird ein Modell-Replikat
+  mit `workspace 128` MB angelegt.
+- `--max-zeichen` (Vorgabe 5000): Grenze je Text in Unicode-Zeichen; Zeilen über
+  `12 × Grenze + 4096` Bytes werden ungelesen verworfen („Anfrage zu lang“).
+- `--max-modelle` (Vorgabe 4): so viele Sprachrichtungen bleiben geladen (zuletzt benutzte
+  zuerst behalten); ein Pivot braucht zwei.
+- stdin: je Zeile ein JSON-Objekt `{"id":…,"von":"de","nach":"en","text":"…","html":false}`
+  (UTF-8; `id` Zahl, Text oder null; `html` optional). Leerzeilen werden ohne Antwort
+  übergangen.
+- stdout: je Anfrage genau eine Zeile `{"id":…,"text":"…"}` oder `{"id":…,"fehler":"…"}`
+  (Reihenfolge wie die Anfragen, eine nach der anderen). Bei unlesbarem JSON ist `id` null.
+- `von == nach` oder Text nur aus Leerraum: Text unverändert zurück, ohne Modell.
+- Ende: EOF auf stdin → Rückgabewert 0. Fehlender Modellordner/Argumentfehler → 2.
+- Kein Netz: nur Modelldateien, stdin/stdout/stderr. Marian schreibt Fehlermeldungen
+  (mit Aufrufstapel) nach stderr.
+- Bei `html:true` wird nur die HTML-Struktur bewahrt, nichts bereinigt (`<script>` bleibt
+  stehen) – die Oberfläche muss das Ergebnis wie fremden Text behandeln.
+
+**Modell-Layout:** `<modelle>/<von>-<nach>/` mit genau einer `model.*.bin`, einer `lex.*.bin`
+und entweder einer `vocab.*.spm` oder `srcvocab.*.spm` + `trgvocab.*.spm` (CJK) – also die
+Dateinamen aus dem Mozilla-Register unverändert, z. B. `de-en/model.deen.intgemm.alphas.bin`,
+`de-en/lex.50.50.deen.s2t.bin`, `de-en/vocab.deen.spm`. Sprachcodes: Buchstaben und `-`
+(2–12 Zeichen, z. B. `zh-Hans`), keine Pfadzeichen. Gibt es `<von>-<nach>` nicht und ist
+keine Seite Englisch, wird über `<von>-en` + `en-<nach>` gepivotet (`AsyncService::pivot`,
+eine Satztrennung, HTML bleibt erhalten). Konfiguration wie Firefox (Abschnitt 3), dazu
+`check-bytearray: true`.
+
+**Fehlerbehandlung (was abgefangen ist):** Marian ruft bei Fehlern `ABORT` → standardmäßig
+`std::abort()`. Der Worker schaltet `marian::setThrowExceptionOnAbort(true)` ein; damit werden
+Fehler **im Hauptthread** zu Ausnahmen und zu Fehlerzeilen. Im Hauptthread passieren: JSON-,
+Feld-, Sprachcode-, Längen- und UTF-8-Prüfung (eigener Code), Suche der Modelldateien
+(fehlend/mehrdeutig), Einlesen aller Dateien, **Prüfung der Modelldatei**
+(`validateBinaryModel`, im Worker zusätzlich aufgerufen – abgeschnittene Datei → „Modelldatei
+unvollständig oder kaputt“), Shortlist-Kopf und -Prüfsumme (`check-bytearray`), Laden des
+SentencePiece-Vokabulars, HTML-Zerlegung (z. B. „Encountered unexpected closing tag“) und
+Satztrennung. Alles lokal geprüft (abgeschnittenes Modell, abgeschnittene Shortlist, kaputtes
+Vokabular, fehlende Dateien, kaputtes HTML) – der Worker antwortet mit Fehlerzeile und
+übersetzt danach normal weiter.
+**Nicht abfangbar:** was in den Rechenthreads von Bergamot passiert – Aufbau des
+Rechengraphen beim ersten Übersetzen mit einem Modell, das die Größenprüfung besteht, aber
+inhaltlich nicht passt; Speichermangel; Fehler beim Zurücksetzen der HTML-Tags im Rückruf.
+Dort beendet sich das Programm (Ausnahme im Thread → `std::terminate`). Der Rust-Teil muss
+das Ende des Kindprozesses erkennen, die offene Anfrage mit Fehler beantworten und den Worker
+neu starten. Modelle aus dem Katalog sind per SHA-256 geprüft, der Fall ist also selten.
+
+### Selbsttest (`worker-pruefen.py`)
+
+Prüft mit de-en: Übersetzung (Wort „storm“), `id` als Text/Zahl, fehlendes Modell, ungültiges
+JSON, Leerzeile, leerer Text, zu langer Text (3600 > 2000 Zeichen), langer Text knapp unter der
+Grenze (~1900 Zeichen, 25 Sätze vollständig), ungültiger Sprachcode, HTML, Emoji/Umlaute,
+ungültiges UTF-8, letzte Zeile ohne Zeilenende, leere Eingabe (sofort EOF), fehlender
+Modellordner. Mit en-de/en-fr/fr-en zusätzlich en→de, de→fr und fr→de über Englisch mit
+`--max-modelle 2` (Verdrängen und Neuladen). Lokal auf dem Mac (arm64, x86_64 unter Rosetta,
+x86_64 mit ruy-SGEMM) alles bestanden; Beispiele: de→fr „Pendant trois jours, chaque personne
+a besoin d’au moins 6 litres d’eau.“, fr→de „Hallo, wo ist die Station?“.
+
+### Ungeprüft / offen
+
+- Echte Intel-Macs und alte x86-CPUs ohne SSE4.1 (Bau setzt `-msse4.1`); Laufzeit auf
+  echten x86-Rechnern (nur Rosetta und CI-Runner).
+- Windows on ARM, Linux mit älterer glibc als 2.34 (x86_64) bzw. 2.38 (aarch64).
+- Speicherbedarf und Geschwindigkeit unter Linux/Windows (nur Kurztest in der CI).
+- Die CI testet nur de-en; Pivot ist nur lokal geprüft.
+- „Project version“ von Bergamot zeigt beim Bau den Funkloch-Commit (CMake liest das
+  umgebende Git-Repo) – nur eine Anzeige, ohne Wirkung auf das Programm.
 
 ## Prototyp-Dateien (nicht im Repository)
 

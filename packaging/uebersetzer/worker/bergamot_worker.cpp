@@ -55,7 +55,16 @@
 #endif
 
 namespace fs = std::filesystem;
-using namespace marian::bergamot;
+// Einzeln statt "using namespace": sonst ist "Logger" (marian:: und
+// marian::bergamot::) in Marians Makros mehrdeutig (MSVC-Fehler C2872).
+using marian::bergamot::AsyncService;
+using marian::bergamot::getMemoryBundleFromConfig;
+using marian::bergamot::MemoryBundle;
+using marian::bergamot::parseOptionsFromString;
+using marian::bergamot::Response;
+using marian::bergamot::ResponseOptions;
+using marian::bergamot::TranslationModel;
+using marian::bergamot::validateBinaryModel;
 
 namespace {
 

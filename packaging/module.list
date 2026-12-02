@@ -12,7 +12,11 @@
 #   4  Beschreibung im Katalog
 #   5  Pakettypen (accepts_packs), mit Komma getrennt; "-" = keine
 #   6  Datei mit zusätzlichen Lizenztexten, die an THIRD-PARTY-LICENSES.txt
-#      angehängt wird (Pfad ab Repo-Wurzel); "-" = keine
+#      angehängt wird (Pfad ab Repo-Wurzel); "-" = keine. Nur EINE Datei; die
+#      Schriften der Web-Oberfläche (Barlow, JetBrains Mono, SIL OFL 1.1) stehen
+#      für Freigabe, Notizen und KI in packaging/licenses/schriften-modul.txt
+#      (erzeugt von schriften-modul.sh), bei Brett, Vorsorge und Karte in deren
+#      eigener Anhangdatei, bei Wiki hinten in der Xapian-Datei
 #   7  eigenes Paketierskript (Pfad ab Repo-Wurzel), wenn das Modul mehr
 #      mitbringt als sein Programm (z. B. packaging/ki/make-ki-module.sh:
 #      llama-server samt Bibliotheken); "-" = packaging/module/make-module.sh.
@@ -25,8 +29,8 @@
 #      der Launcher sucht erst die eigene Architektur, dann universal)
 funkloch-wiki|wiki|Funkloch Wiki|Liest Wikipedia und andere ZIM-Archive offline im Browser, mit Suche im ganzen Text. Freie Software unter der GPL (wegen der Suchbibliothek Xapian).|zim|crates/funkloch-xapian/THIRD-PARTY.txt|-|universal
 funkloch-karte|karte|Funkloch Karte|Zeigt Offline-Karten (PMTiles) im Browser.|pmtiles,adressen|crates/funkloch-karte/assets/THIRD-PARTY.txt|-|universal
-funkloch-freigabe|freigabe|Funkloch Freigabe|Wiki, Karte und mehr auf Handy und Tablet im Heimnetz.|-|-|-|universal
-funkloch-ki|ki|Funkloch KI|KI-Chat, der vollständig auf deinem Rechner läuft – ohne Internet.|gguf|-|packaging/ki/make-ki-module.sh|je-architektur
-funkloch-notizen|notizen|Funkloch Notizen|Einfache Notizen, lokal gespeichert, im Browser bedient.|-|-|-|universal
+funkloch-freigabe|freigabe|Funkloch Freigabe|Wiki, Karte und mehr auf Handy und Tablet im Heimnetz.|-|packaging/licenses/schriften-modul.txt|-|universal
+funkloch-ki|ki|Funkloch KI|KI-Chat, der vollständig auf deinem Rechner läuft – ohne Internet.|gguf|packaging/licenses/schriften-modul.txt|packaging/ki/make-ki-module.sh|je-architektur
+funkloch-notizen|notizen|Funkloch Notizen|Einfache Notizen, lokal gespeichert, im Browser bedient.|-|packaging/licenses/schriften-modul.txt|-|universal
 funkloch-brett|brett|Funkloch Brett|Schwarzes Brett und Dateiablage für das Heimnetz, über die Freigabe im Browser.|-|crates/funkloch-brett/assets/THIRD-PARTY.txt|-|universal
 funkloch-vorsorge|vorsorge|Funkloch Vorsorge|Checklisten, Vorräte, Wasser- und Energie-Rechner für die private Vorsorge.|-|crates/funkloch-vorsorge/assets/THIRD-PARTY.txt|-|universal

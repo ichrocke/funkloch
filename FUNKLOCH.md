@@ -403,6 +403,12 @@ Farben weiter nur aus `design/theme.toml`; Seitenleiste, Akzent als Textfarbe un
 Höhenlinien leitet `style/topo.rs` daraus ab. Das Theme kennt zwei Akzentrollen:
 `accent` für Text, Symbole und den aktiven Bereich, die optionalen `accent_fill` und
 `on_accent_fill` für Hauptknöpfe und Balken (fehlen sie, gilt `accent`/`on_accent`).
+Module mit Web-Oberfläche betten dieselben Schriften ein; jedes Modul-Archiv nennt sie in seiner
+`THIRD-PARTY-LICENSES.txt` mit Urhebern, Quelle und vollem OFL-Text. Spalte 6 der
+`packaging/module.list` nimmt nur eine Anhangdatei: Freigabe, Notizen und KI zeigen auf
+`packaging/licenses/schriften-modul.txt` (erzeugt von `schriften-modul.sh`), Brett, Vorsorge und
+Karte führen die Schriften in ihrer eigenen Anhangdatei, Wiki hinten in
+`crates/funkloch-xapian/THIRD-PARTY.txt`.
 Abschnittstitel stehen überall in Festbreite und Großbuchstaben (`style::section_label`).
 
 Bereitschaft: Seite „Käme ich offline zurecht?“ – ein Satz als Gesamtaussage, darunter

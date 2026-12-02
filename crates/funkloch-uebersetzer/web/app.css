@@ -39,7 +39,7 @@ a.marke:hover{color:var(--accent);text-decoration:none}
 .hinweisleiste{margin:0;background:var(--surface);padding:calc(var(--space) * 0.75) calc(var(--space) * 2);border-bottom:var(--line-width) solid var(--line);font-size:var(--size-small);color:var(--text)}
 .warnleiste{border-left:calc(var(--space) / 2) solid var(--warn)}
 
-.haupt{flex:1}
+.inhalt{flex:1}
 .spalte{max-width:calc(var(--content-max) * 1.6 + var(--space) * 4);margin:0 auto;padding:calc(var(--space) * 2)}
 
 /* Sprachwahl */

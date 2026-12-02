@@ -114,8 +114,13 @@ Im Repository liegen neun neue Seiten, die **noch nicht veröffentlicht** sind:
 `lage-strahlung.md`, `lage-krankheitswelle.md`) und „Draußen zurechtkommen“
 (`draussen-wasser.md`, `draussen-waerme-unterschlupf.md`, `draussen-feuer.md`,
 `draussen-orientierung.md`, `draussen-knoten.md`). Sie sind in `paket.toml`,
-in der Übersicht und in `quellen.md` eingetragen; `quellen.md` sagt
-ausdrücklich, dass sie noch gegen keine Quelle abgeglichen sind. Themen, die
+in der Übersicht und in `quellen.md` eingetragen. Am 02.12.2026 wurden ihre
+Aussagen gegen amtliche und fachliche Quellen abgeglichen (BBK, BfS,
+vfdb/DFV, infektionsschutz.de, RKI, CDC, DAV, Landeswaldgesetze u. a.);
+Unbelegtes ist gestrichen oder entschärft, die Funde stehen je Seite in
+`quellen.md`. Ausnahme „Drei einfache Knoten“: Die Schrittfolgen sind nur
+gegen zwei Beschreibungen geprüft, nicht praktisch nachgebunden – die Seite
+trägt dazu einen eigenen Satz im Fuß und bleibt Entwurf. Themen, die
 es schon gab (Stromausfall, Hochwasser, Sturm, Hitze, Wärme ohne Heizung,
 Warnwege), wurden nicht doppelt angelegt.
 
@@ -131,8 +136,9 @@ nicht hochladen.
 Für eine Veröffentlichung nötig:
 
 1. Fachliche Prüfung der neuen Seiten durch den Inhaber (Prüfliste aus dem
-   Bericht zur Erweiterung) und Abgleich gegen Quellen; Funde in
-   `quellen.md` eintragen.
+   Bericht zur Erweiterung). Der Abgleich gegen Quellen ist erledigt
+   (`quellen.md`); offen ist noch, die Knoten einmal praktisch nach dem Text
+   zu binden.
 2. `datum` in `paket.toml` auf den neuen Stand setzen (neuer Monat → neue
    Version und neuer Dateiname) und die Zeile „Stand: …“ am Ende **jeder**
    Seite anpassen.

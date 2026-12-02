@@ -62,3 +62,9 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = []
+
+# Nur Bau-Abhängigkeit von sherpa-onnx-sys (zip → bzip2), landet in keinem ausgelieferten
+# Programm. Die bzip2-Lizenz ist eine freizügige BSD-artige Lizenz.
+[[licenses.exceptions]]
+crate = "libbz2-rs-sys"
+allow = ["bzip2-1.0.6"]

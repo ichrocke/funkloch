@@ -95,6 +95,8 @@ struct Modul {
     stdin: Option<ChildStdin>,
     port: u16,
     dir: tempfile::TempDir,
+    // Nur unter Unix gelesen.
+    #[cfg_attr(not(unix), allow(dead_code))]
     stderr: std::sync::Arc<std::sync::Mutex<String>>,
 }
 
@@ -378,6 +380,7 @@ fn lebt(pid: u32) -> bool {
 }
 
 /// Wartet, bis `f` gilt (höchstens `s` Sekunden).
+#[cfg_attr(not(unix), allow(dead_code))]
 fn warte(s: u64, mut f: impl FnMut() -> bool) -> bool {
     let t = Instant::now();
     while t.elapsed() < Duration::from_secs(s) {

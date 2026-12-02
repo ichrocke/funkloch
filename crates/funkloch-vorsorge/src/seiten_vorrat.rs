@@ -337,7 +337,7 @@ pub fn uebersicht(c: &Ctx<'_>, a: &Ansicht<'_>) -> String {
             html(&c.url("/vorrat")),
             c.tr("vorsorge-sortieren"),
             c.tr("vorsorge-vorwarnzeit"),
-            c.tr("vorsorge-richtwert"),
+            c.tr("vorsorge-annahme"),
             a.wochen,
             c.tr("vorsorge-anzeigen"),
         ));

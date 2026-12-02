@@ -1017,14 +1017,24 @@ mod tests {
     }
 
     #[test]
-    fn vorlagen_sind_als_entwurf_gekennzeichnet() {
+    fn nur_ungepruefte_vorlagen_sind_als_entwurf_gekennzeichnet() {
         let (_d, a) = app(false, "");
         let s = body(&get(&a, "/checklisten"));
         assert!(s.contains("Entwurf"));
         for v in vorlagen::alle() {
             assert!(s.contains(&format!("/vorlage/{}", v.kennung)));
             let seite = body(&get(&a, &format!("/vorlage/{}", v.kennung)));
-            assert!(seite.contains("Entwurf"), "{}", v.kennung);
+            if v.entwurf {
+                assert!(seite.contains("Entwurf"), "{}", v.kennung);
+                assert!(!seite.contains("bbk.bund.de"), "{}", v.kennung);
+            } else {
+                assert!(
+                    !seite.contains("Diese Vorlage ist ein Entwurf"),
+                    "{}",
+                    v.kennung
+                );
+                assert!(seite.contains("abgerufen am 02.12.2026") && seite.contains("bbk.bund.de"));
+            }
             assert!(seite.contains("Stand: 01.12.2026"));
             assert!(
                 seite.contains("disabled"),
@@ -1457,8 +1467,13 @@ mod tests {
         assert!(
             s.contains("name=\"trinken\" value=\"2\"") && s.contains("name=\"tage\" value=\"10\"")
         );
-        assert!(s.contains("Richtwert") && s.contains("keine amtliche Vorgabe"));
-        assert!(s.contains("abkochen") && !s.to_lowercase().contains("chlor"));
+        assert!(
+            s.contains("Richtwert")
+                && s.contains("Annahme")
+                && s.contains("Empfehlung des BBK")
+                && s.contains("bbk.bund.de")
+        );
+        assert!(s.contains("bkochen") && !s.to_lowercase().contains("chlor"));
         assert!(s.contains("1 × 10 × 2 l = 20 l") && s.contains("20 l + 20 l = 40 l"));
         assert!(s.contains("nichts in der Kategorie „Wasser“"));
 

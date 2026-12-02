@@ -1,16 +1,17 @@
 # Notgepäck
 
-- [ ] Ausweis und Kopien wichtiger Dokumente in einer wasserdichten Hülle
+- [ ] Mappe mit Ausweis und wichtigen Dokumenten (Kopien), wasserdicht verpackt
 - [ ] Bargeld in kleinen Scheinen und Münzen
-- [ ] Trinkwasser für unterwegs und etwas haltbares Essen
+- [ ] Wiederbefüllbare Trinkflasche und haltbares Essen
 - [ ] Persönliche Medikamente, die regelmäßig gebraucht werden
-- [ ] Kleines Set Verbandmaterial
+- [ ] Erste-Hilfe-Material
 - [ ] Taschenlampe mit Ersatzbatterien
 - [ ] Batterie- oder Kurbelradio
 - [ ] Geladene Powerbank mit passenden Kabeln
-- [ ] Wetterfeste Kleidung, feste Schuhe, Wechselwäsche
+- [ ] Warme Kleidung, Regenschutz, feste Schuhe, Wechselkleidung
 - [ ] Schlafsack oder Decke
-- [ ] Hygieneartikel (Seife, Zahnbürste, Toilettenpapier)
-- [ ] Taschenmesser, Feuerzeug oder Streichhölzer
-- [ ] Zettel mit wichtigen Telefonnummern und Adressen
-- [ ] Bei Bedarf: Sachen für Kinder, Ersatzbrille, Batterien für Hörgeräte, Tierbedarf
+- [ ] Hygieneartikel
+- [ ] Taschenmesser mit Dosenöffner, Essgeschirr, Feuerzeug oder Streichhölzer
+- [ ] Notizblock und Stift, Zettel mit wichtigen Telefonnummern
+- [ ] Arbeitshandschuhe, Sonnencreme, Kopfbedeckung
+- [ ] Bei Bedarf: Ersatzbrille, Batterien für Hörgeräte, Sachen für Kinder, Tierbedarf

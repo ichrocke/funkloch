@@ -50,15 +50,26 @@ impl Eingabe {
     }
 }
 
-/// Ein Zahlenfeld mit Beschriftung; `richtwert` setzt die Marke „Richtwert“.
-fn zahlfeld(c: &Ctx<'_>, name: &str, e: &Eingabe, richtwert: bool) -> String {
-    let marke = if richtwert {
-        format!(
+/// Marke eines Zahlenfelds.
+#[derive(Clone, Copy)]
+enum Marke {
+    /// Keine Marke.
+    Keine,
+    /// Richtwert, durch eine amtliche Quelle belegt.
+    Richtwert,
+    /// Eigene Annahme ohne amtliche Quelle.
+    Annahme,
+}
+
+/// Ein Zahlenfeld mit Beschriftung und der Marke „Richtwert“ oder „Annahme“.
+fn zahlfeld(c: &Ctx<'_>, name: &str, e: &Eingabe, marke: Marke) -> String {
+    let marke = match marke {
+        Marke::Keine => String::new(),
+        Marke::Richtwert => format!(
             " <span class=\"marke\">{}</span>",
             c.tr("vorsorge-richtwert")
-        )
-    } else {
-        String::new()
+        ),
+        Marke::Annahme => format!(" <span class=\"marke\">{}</span>", c.tr("vorsorge-annahme")),
     };
     format!(
         "<div class=\"feld{}\"><label for=\"r-{name}\">{}{marke}</label>\
@@ -279,18 +290,20 @@ pub fn wasser(c: &Ctx<'_>, f: &WasserFelder, vorrat: &WasserVorrat<'_>) -> Strin
 <p class=\"knoepfe ohne-js\"><button type=\"submit\" class=\"primary\">{}</button></p></form>\
 {}\
 <div class=\"hinweis\"><p>{}</p><p>{}</p></div>\
+<p class=\"quelle neben\">{}</p>\
 <div class=\"unten kein-druck\"><p class=\"knoepfe\">{}</p></div><p class=\"stand nur-druck\">{}</p>",
         c.tr("vorsorge-bereich-wasser"),
         c.tr("vorsorge-wasser-text"),
         html(&c.url("/wasser")),
-        zahlfeld(c, "personen", &f.personen, false),
-        zahlfeld(c, "tage", &f.tage, true),
-        zahlfeld(c, "trinken", &f.trinken, true),
-        zahlfeld(c, "hygiene", &f.hygiene, true),
+        zahlfeld(c, "personen", &f.personen, Marke::Keine),
+        zahlfeld(c, "tage", &f.tage, Marke::Richtwert),
+        zahlfeld(c, "trinken", &f.trinken, Marke::Richtwert),
+        zahlfeld(c, "hygiene", &f.hygiene, Marke::Annahme),
         c.tr("vorsorge-rechnen"),
         wasser_ergebnis(c, f, vorrat),
         c.tr("vorsorge-wasser-richtwert-text"),
         c.tr("vorsorge-wasser-abkochen"),
+        c.tr("vorsorge-wasser-quellen"),
         drucken(c),
         c.stand_zeile(),
     );
@@ -603,23 +616,25 @@ pub fn energie(
 <p class=\"knoepfe ohne-js\"><button type=\"submit\" class=\"primary\">{}</button></p></form>",
         html(&c.url("/energie")),
         c.tr("vorsorge-energie-eingabe-akku"),
-        zahlfeld(c, "wh", &f.wh, false),
-        zahlfeld(c, "abschlag", &f.abschlag, true),
-        zahlfeld(c, "mah", &f.mah, false),
-        zahlfeld(c, "volt", &f.volt, true),
+        zahlfeld(c, "wh", &f.wh, Marke::Keine),
+        zahlfeld(c, "abschlag", &f.abschlag, Marke::Annahme),
+        zahlfeld(c, "mah", &f.mah, Marke::Keine),
+        zahlfeld(c, "volt", &f.volt, Marke::Annahme),
         c.tr("vorsorge-energie-mah-hilfe"),
         c.tr("vorsorge-energie-eingabe-erzeuger"),
-        zahlfeld(c, "tank", &f.tank, false),
-        zahlfeld(c, "verbrauch", &f.verbrauch, false),
-        zahlfeld(c, "betrieb", &f.betrieb, false),
+        zahlfeld(c, "tank", &f.tank, Marke::Keine),
+        zahlfeld(c, "verbrauch", &f.verbrauch, Marke::Keine),
+        zahlfeld(c, "betrieb", &f.betrieb, Marke::Keine),
         c.tr("vorsorge-rechnen"),
     ));
     h.push_str(&energie_ergebnis(c, bedarf, f));
     h.push_str(&format!(
         "<div class=\"hinweis\"><p>{}</p><p>{}</p></div>\
+<p class=\"quelle neben\">{}</p>\
 <div class=\"unten kein-druck\"><p class=\"knoepfe\">{}</p><p class=\"neben\">{} <span class=\"wert\">{}</span></p></div><p class=\"stand nur-druck\">{}</p>",
         c.tr("vorsorge-energie-verluste"),
         c.tr("vorsorge-energie-erzeuger-hinweis"),
+        c.tr("vorsorge-energie-quellen"),
         drucken(c),
         c.tr("vorsorge-datei"),
         crate::energie::DATEI,

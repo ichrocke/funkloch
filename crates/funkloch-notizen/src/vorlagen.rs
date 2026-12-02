@@ -78,14 +78,18 @@ mod tests {
     }
 
     #[test]
-    fn nur_notrufnummern_vorausgefuellt() {
+    fn nur_bundesweite_amtliche_nummern_vorausgefuellt() {
         for v in VORLAGEN {
             for z in v
                 .text
                 .split(|c: char| !c.is_ascii_digit())
                 .filter(|s| s.len() >= 3)
             {
-                assert!(z == "112" || z == "110", "{}: {z}", v.kennung);
+                assert!(
+                    ["112", "110", "115", "116117"].contains(&z),
+                    "{}: {z}",
+                    v.kennung
+                );
             }
         }
     }

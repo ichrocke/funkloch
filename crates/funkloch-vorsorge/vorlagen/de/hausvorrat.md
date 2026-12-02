@@ -1,16 +1,17 @@
 # Hausvorrat für einige Tage
 
-- [ ] Trinkwasser (Menge mit dem Wasser-Rechner abschätzen)
+- [ ] Ziel gesetzt: möglichst 10 Tage, mindestens 3 Tage; danach Schritt für Schritt aufbauen
+- [ ] Trinkwasser (Menge mit dem Wasser-Rechner abschätzen), auch für Haustiere
 - [ ] Haltbare Lebensmittel, die ohne Kühlung auskommen
-- [ ] Etwas, das sich ohne Kochen essen lässt
-- [ ] Kochmöglichkeit ohne Strom und passender Brennstoff (nur so verwenden, wie der Hersteller es vorsieht)
+- [ ] Essen, das sich ohne Kochen oder mit kurzer Kochzeit zubereiten lässt
+- [ ] Kochmöglichkeit ohne Strom samt Brennstoff (in Räumen nur Geräte, die dafür zugelassen sind)
 - [ ] Dosenöffner, Geschirr, Besteck
-- [ ] Persönliche Medikamente und Verbandmaterial
-- [ ] Hygieneartikel, Toilettenpapier, Müllbeutel
-- [ ] Lampen oder Kerzen, Streichhölzer oder Feuerzeug
-- [ ] Taschenlampe und Ersatzbatterien
-- [ ] Batterie- oder Kurbelradio
-- [ ] Warme Decken und Kleidung
+- [ ] Persönliche Medikamente (bei Dauermedikation Vorrat für mindestens zehn Tage) und Verbandmaterial
+- [ ] Hygieneartikel: Seife, Zahnpflege, Toilettenpapier, stabile Müllbeutel
+- [ ] Taschenlampen mit Ersatzbatterien, Kerzen und Feuerzeug (Kerzen nie unbeaufsichtigt lassen)
+- [ ] Batterie- oder Kurbelradio und geladene Powerbank
+- [ ] Warme Decken, Kleidung, Schlafsäcke
 - [ ] Bargeld
 - [ ] Bei Bedarf: Säuglingsnahrung, besondere Kost, Tierfutter
-- [ ] Vorräte in die Vorratsliste eintragen und die Haltbarkeit im Blick behalten
+- [ ] Rauchmelder und Kohlenmonoxid-Melder vorhanden und geprüft
+- [ ] Vorräte in die Vorratsliste eintragen, regelmäßig die Haltbarkeit prüfen, Ablaufendes zuerst verbrauchen

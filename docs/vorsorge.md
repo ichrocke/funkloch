@@ -4,8 +4,10 @@ Modul `funkloch-vorsorge` (0.1.0): sechs nüchterne Werkzeuge für die private
 Vorsorge. Es läuft wie die Notizen als kleines lokales Web-Programm
 (FUNKLOCH.md §6), lädt nichts aus dem Internet und schreibt nur in seinen
 Datenordner. **Stand:** fertig gebaut und getestet, aber noch nicht im Katalog
-und nicht in Launcher, Freigabe und Paketierung eingetragen; die Vorlagen der
-Checklisten sind ein Entwurf und fachlich noch nicht geprüft.
+und nicht in Launcher, Freigabe und Paketierung eingetragen. Die Vorlagen Notgepäck,
+Hausvorrat, Stromausfall und Dokumente sowie die Richtwerte des Wasser-Rechners sind am
+02.12.2026 gegen BBK und Umweltbundesamt geprüft (siehe „Richtwerte und Quellen“); die
+Vorlage „Auto“ ist noch ein Entwurf.
 
 Aufruf von Hand:
 `funkloch-vorsorge --bind 127.0.0.1 --port 0 --lang de --daten <ordner> [--base-path /vorsorge] [--nur-lesen]`
@@ -15,7 +17,7 @@ Aufruf von Hand:
 
 | Bereich | Was er kann |
 |---|---|
-| **Checklisten** | Mitgelieferte Vorlagen (als ENTWURF gekennzeichnet, fachlich noch nicht geprüft) ansehen und drucken; daraus oder leer eigene Listen anlegen; Punkte abhaken, ergänzen, entfernen; Liste zurücksetzen, drucken, löschen (wandert in `papierkorb/`). |
+| **Checklisten** | Mitgelieferte Vorlagen (vier gegen das BBK geprüft, „Auto“ als Entwurf gekennzeichnet) ansehen und drucken; daraus oder leer eigene Listen anlegen; Punkte abhaken, ergänzen, entfernen; Liste zurücksetzen, drucken, löschen (wandert in `papierkorb/`). |
 | **Vorräte** | Einträge mit Name, Menge + Einheit, Kategorie (frei, mit Vorschlägen), Ort (frei), „haltbar bis“ (Monat/Jahr, optional), Notiz. Sortierbar (Haltbarkeit, Name, Kategorie, Ort). Zustand je Eintrag als Zeichen **und** Text: „abgelaufen“, „läuft bald ab“ (in den nächsten N Wochen, N einstellbar), „haltbar“, „ohne Angabe“. Summen je Kategorie und Einheit. Druckansicht. |
 | **Wasser-Rechner** | Personen × Tage × Liter je Person und Tag, getrennt „Trinken und Kochen“ und „Hygiene“. Vergleich mit dem Vorrat der Kategorie „Wasser“ (nur Einträge in Litern oder Millilitern; andere Einheiten werden genannt, aber nicht mitgerechnet). |
 | **Energie-Rechner** | Geräteliste (Watt × Stunden je Tag → Wattstunden je Tag); Akku/Powerbank (Wh oder mAh × Volt) → Reichweite in Tagen; Stromerzeuger (Tankinhalt ÷ Verbrauch) → Laufzeit. Jede Rechnung wird Schritt für Schritt gezeigt („So wurde gerechnet“); ein einstellbarer Abschlag steht für Verluste. |
@@ -49,17 +51,46 @@ ergänzt nur Komfort (Abhaken ohne „Speichern“, Sofort-Rechnen, Druckknopf).
 Gerechnet wird ausschließlich im Rust-Code (`rechnen.rs`, `datum.rs`), die
 Oberfläche zeigt nur an.
 
-## Richtwerte
+## Richtwerte und Quellen
 
-Richtwerte sind als solche gekennzeichnet und einstellbar: 2 Liter Wasser je
-Person und Tag zum Trinken und Kochen, 2 Liter für sparsame Hygiene, 10 Tage,
-20 % Abschlag für Verluste beim Akku, 3,7 Volt Zellspannung bei mAh-Angaben,
-8 Wochen Vorwarnzeit bei der Haltbarkeit. Die Rechner-Richtwerte stehen als
-Konstanten in `crates/funkloch-vorsorge/src/rechnen.rs`, die Vorwarnzeit in
-`seiten_vorrat.rs`. Texte amtlicher Stellen werden nicht übernommen; alle
-Formulierungen sind eigene. Die Vorlagen liegen als Markdown unter
-`crates/funkloch-vorsorge/vorlagen/de/` und lassen sich dort direkt prüfen
-und ändern.
+Geprüft am 02.12.2026; Abruf der Quellen am selben Tag. Alle Formulierungen sind eigene, es
+wurde kein Text übernommen. Die Oberfläche kennzeichnet jeden Wert als **Richtwert** (durch
+eine amtliche Quelle belegt) oder als **Annahme** (eigene Festlegung ohne Quelle). Alle
+Werte sind einstellbar. Die Konstanten stehen in `crates/funkloch-vorsorge/src/rechnen.rs`
+(Wasser, Energie) und `seiten_vorrat.rs` (Vorwarnzeit).
+
+| Wert | Stand | Quelle |
+|---|---|---|
+| 2 l je Person und Tag zum Trinken und Kochen (mindestens 1,5 l Flüssigkeit plus etwa 0,5 l zum Kochen) | Richtwert, belegt | BBK-Ratgeber [1], Seite „Essen und Trinken bevorraten“ [2] |
+| 10 Tage Vorrat, mindestens 3 Tage | Richtwert, belegt | [1], [2] |
+| 2 l Wasser je Person und Tag für Hygiene | **Annahme**: die BBK-Quellen nennen dafür keine Menge (die 15 l je Person und Tag der Trinkwassernotversorgung gelten für den Verteidigungsfall [4], nicht für den Haushaltsvorrat) | – |
+| Wasser abkochen: einmal sprudelnd aufkochen, etwa 10 Minuten abkühlen lassen | belegt (gilt, wenn das Gesundheitsamt Abkochen anordnet; bei Trübung entscheidet das Amt) | Umweltbundesamt [3], Anhang A.3 |
+| Stromerzeuger nicht in Innenräumen, sondern gut belüftet im Freien (Erstickungsgefahr durch Abgase) | belegt | BBK, „Stromausfall, Vorsorge und Selbsthilfe“ [5] |
+| 20 % Abschlag für Verluste beim Akku | **Annahme**, keine Quelle | – |
+| 3,7 V Zellspannung bei mAh-Angaben | **Annahme** (übliche Nennspannung von Lithium-Zellen), keine amtliche Quelle | – |
+| 8 Wochen Vorwarnzeit bei „läuft bald ab“ | **Annahme**, keine Quelle (das BBK rät nur zu regelmäßiger Prüfung, zum Beispiel jährlich, und zum zuerst Verbrauchen des früher Ablaufenden [2]) | – |
+
+Quellen (alle abgerufen am 02.12.2026):
+
+1. BBK, Ratgeber „Vorsorgen für Krisen und Katastrophen“, 2. Auflage 11/2025:
+   https://www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Buergerinformationen/Ratgeber/BBK-Vorsorgen-fuer-Krisen-und-Katastrophen.pdf
+2. BBK, „Essen und Trinken bevorraten“:
+   https://www.bbk.bund.de/DE/Warnung-Vorsorge/Vorsorge/So-koennen-Sie-sich-vorbereiten/Bevorraten/bevorraten_node.html
+3. Umweltbundesamt, „Vollzug der §§ 62 bis 68 TrinkwV“ (Stand 04/2026), Anhang A.3 „Empfehlung Abkochgebot“:
+   https://www.umweltbundesamt.de/system/files/document/260417_UBA_Empfehlungen_%C2%A7%C2%A762-68_nach_Freigabe_final_clean.pdf
+4. BBK, „Wassersicherstellung“:
+   https://www.bbk.bund.de/DE/Themen/Kritische-Infrastrukturen/Sektoren-Branchen/Wasser/Wassersicherstellung/wassersicherstellung_node.html
+5. BBK, „Stromausfall, Vorsorge und Selbsthilfe“ (Stand 2026):
+   https://www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Buergerinformationen/stromausfall-vorsorge-selbsthilfe.pdf
+
+**Vorlagen.** Notgepäck, Hausvorrat, Stromausfall und Dokumente sind mit den Checklisten und
+Kapiteln des BBK-Ratgebers [1] (und für den Stromausfall mit [5]) abgeglichen: Auswahl und
+Wortlaut sind eigen, die Listen sind bewusst nicht vollständig. Eigene Zusätze ohne
+BBK-Entsprechung (Wiki und Karten laden, Nachbarn absprechen) sind unbedenkliche Praxisposten.
+„Auto“ hat im BBK-Ratgeber keine Entsprechung (nur „Tank voll halten“) und bleibt Entwurf. Die
+Vorlagen liegen als Markdown unter `crates/funkloch-vorsorge/vorlagen/de/`; ob eine Vorlage
+als geprüft gilt, steht im Feld `geprueft` in `src/vorlagen.rs`. Vor einer Veröffentlichung
+Quellen erneut abrufen, denn Ratgeber werden neu aufgelegt.
 
 Eingebettete Schriften (Barlow, Barlow Condensed, JetBrains Mono, SIL OFL 1.1):
 Lizenztexte unter `/static/schriften/OFL-*.txt` und gesammelt in

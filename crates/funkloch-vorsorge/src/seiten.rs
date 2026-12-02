@@ -311,16 +311,20 @@ pub fn checklisten(
         ));
     }
     h.push_str(&format!(
-        "<h2>{} {}</h2><p class=\"neben\">{}</p><ul class=\"zeilen\">",
+        "<h2>{}</h2><p class=\"neben\">{}</p><ul class=\"zeilen\">",
         c.tr("vorsorge-vorlagen"),
-        entwurf(c),
         c.tr("vorsorge-vorlagen-text"),
     ));
     for v in vorlagen {
         h.push_str(&format!(
-            "<li><a href=\"{}\">{}</a><span class=\"wert\">{}</span></li>",
+            "<li><a href=\"{}\">{}</a>{}<span class=\"wert\">{}</span></li>",
             html(&c.url(&format!("/vorlage/{}", v.kennung))),
             html(&v.titel),
+            if v.entwurf {
+                format!(" {}", entwurf(c))
+            } else {
+                String::new()
+            },
             c.tr_args(
                 "vorsorge-punkte-anzahl",
                 &[("anzahl", Arg::from(v.liste.punkte().len()))]
@@ -401,16 +405,36 @@ fn punkte_html(c: &Ctx<'_>, liste: &Checkliste, formular: bool) -> String {
 /// Eine Vorlage ansehen, drucken, als eigene Liste übernehmen.
 pub fn vorlage(c: &Ctx<'_>, v: &Vorlage) -> String {
     let mut h = zurueck(c);
+    let (marke, hinweis) = if v.entwurf {
+        (
+            format!("{} ", entwurf(c)),
+            format!(
+                "<div class=\"hinweis\"><p>{}</p></div>",
+                c.tr("vorsorge-vorlage-hinweis")
+            ),
+        )
+    } else {
+        (
+            String::new(),
+            format!(
+                "<div class=\"hinweis\"><p>{}</p></div>",
+                c.tr("vorsorge-vorlage-geprueft")
+            ),
+        )
+    };
     h.push_str(&format!(
-        "<h1>{}</h1><p class=\"stand\">{} {} · {}</p>\
-<div class=\"hinweis\"><p>{}</p></div>",
+        "<h1>{}</h1><p class=\"stand\">{marke}{} · {}</p>{hinweis}",
         html(&v.titel),
-        entwurf(c),
         c.tr("vorsorge-vorlage"),
         c.stand_zeile(),
-        c.tr("vorsorge-vorlage-hinweis"),
     ));
     h.push_str(&punkte_html(c, &v.liste, false));
+    if !v.entwurf {
+        h.push_str(&format!(
+            "<p class=\"quelle neben\">{}</p>",
+            c.tr("vorsorge-vorlage-quellen")
+        ));
+    }
     h.push_str("<div class=\"unten kein-druck\">");
     if !c.nur_lesen {
         h.push_str(&format!(

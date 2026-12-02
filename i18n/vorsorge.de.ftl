@@ -57,8 +57,10 @@ vorsorge-anlegen = Anlegen
 vorsorge-vorlagen = Vorlagen
 vorsorge-vorlage = Vorlage
 vorsorge-entwurf = Entwurf
-vorsorge-vorlagen-text = Kurze Listen zum Übernehmen. Sie sind ein Entwurf und noch nicht fachlich geprüft.
+vorsorge-vorlagen-text = Kurze Listen zum Übernehmen. Vier davon sind mit den Ratgebern des BBK abgeglichen; „Auto“ ist noch ein Entwurf und nicht fachlich geprüft.
 vorsorge-vorlage-hinweis = Diese Vorlage ist ein Entwurf und noch nicht fachlich geprüft. Sie ist ein Anfang, keine vollständige Liste: Passe sie an deinen Haushalt an.
+vorsorge-vorlage-geprueft = Diese Vorlage ist mit den Ratgebern des BBK abgeglichen, aber keine vollständige Liste: Passe sie an deinen Haushalt an.
+vorsorge-vorlage-quellen = Quellen (abgerufen am 02.12.2026): BBK, Ratgeber „Vorsorgen für Krisen und Katastrophen“, 2. Auflage 11/2025, www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Buergerinformationen/Ratgeber/BBK-Vorsorgen-fuer-Krisen-und-Katastrophen.pdf; BBK, „Stromausfall, Vorsorge und Selbsthilfe“ (Stand 2026), www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Buergerinformationen/stromausfall-vorsorge-selbsthilfe.pdf. Auswahl und Wortlaut sind eigene.
 vorsorge-aus-vorlage = Als eigene Liste anlegen – Name
 vorsorge-alle-checklisten = Alle Checklisten
 vorsorge-punkte-anzahl = { $anzahl ->
@@ -129,6 +131,7 @@ vorsorge-sort-kategorie = Kategorie
 vorsorge-sort-ort = Ort
 vorsorge-vorwarnzeit = Vorwarnzeit in Wochen
 vorsorge-richtwert = Richtwert
+vorsorge-annahme = Annahme
 vorsorge-anzeigen = Anzeigen
 vorsorge-zustand-abgelaufen = abgelaufen
 vorsorge-zustand-bald = läuft bald ab
@@ -201,8 +204,9 @@ vorsorge-wasser-reicht-zeile = Es bleiben übrig
 vorsorge-wasser-reichweite = Der Vorrat reicht bei diesem Verbrauch für
 vorsorge-wasser-reichweite-trinken = Nur zum Trinken und Kochen reicht er für
 vorsorge-wasser-andere = Nicht mitgerechnet, weil die Einheit nicht Liter oder ml ist:
-vorsorge-wasser-richtwert-text = Die Liter je Person und Tag sind Richtwerte, keine amtliche Vorgabe und keine medizinische Empfehlung. Der Bedarf hängt von Wetter, Alter, Gesundheit und Tätigkeit ab. Stell die Werte so ein, wie es für deinen Haushalt passt.
-vorsorge-wasser-abkochen = Wasser, bei dem du nicht sicher bist, vor dem Trinken abkochen. Mehr dazu steht im Notfall-Paket (Funkloch Wiki).
+vorsorge-wasser-richtwert-text = Trinken und Kochen: 2 Liter je Person und Tag (mindestens 1,5 Liter zum Trinken, etwa 0,5 Liter zum Kochen) und möglichst 10 Tage Vorrat entsprechen der Empfehlung des BBK, schon 3 Tage helfen. Die 2 Liter für Hygiene sind eine eigene Annahme; in den BBK-Quellen steht dafür keine Menge. Der Bedarf hängt von Wetter, Alter, Gesundheit und Tätigkeit ab; das ist keine medizinische Empfehlung. Stell die Werte so ein, wie es für deinen Haushalt passt.
+vorsorge-wasser-abkochen = Ordnet das Gesundheitsamt das Abkochen von Leitungswasser an, gilt nach Empfehlung des Umweltbundesamts: einmal sprudelnd aufkochen und etwa 10 Minuten abkühlen lassen. Bei starker Trübung oder Verfärbung gelten die Hinweise des Gesundheitsamts. Mehr steht im Notfall-Paket (Funkloch Wiki).
+vorsorge-wasser-quellen = Quellen (abgerufen am 02.12.2026): BBK, Ratgeber „Vorsorgen für Krisen und Katastrophen“, 2. Auflage 11/2025, www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Buergerinformationen/Ratgeber/BBK-Vorsorgen-fuer-Krisen-und-Katastrophen.pdf; BBK, Seite „Essen und Trinken bevorraten“, www.bbk.bund.de/DE/Warnung-Vorsorge/Vorsorge/So-koennen-Sie-sich-vorbereiten/Bevorraten/bevorraten_node.html; Umweltbundesamt, „Vollzug der §§ 62 bis 68 TrinkwV“ (Stand 04/2026), Anhang A.3 „Empfehlung Abkochgebot“, www.umweltbundesamt.de/system/files/document/260417_UBA_Empfehlungen_%C2%A7%C2%A762-68_nach_Freigabe_final_clean.pdf
 
 ## Energie-Rechner
 
@@ -245,8 +249,9 @@ vorsorge-energie-erzeuger-leer = Trag oben Tankinhalt und Verbrauch ein.
 vorsorge-energie-laufzeit = Laufzeit mit einer Tankfüllung
 vorsorge-energie-laufzeit-text = läuft der Stromerzeuger mit einer Tankfüllung
 vorsorge-energie-erzeuger-tage = Das reicht für
-vorsorge-energie-verluste = Das ist eine Abschätzung. In der Praxis sind die Verluste oft höher als der Abschlag: beim Wandeln und Laden, bei Kälte und bei älteren Akkus. Plane lieber mit Reserve.
-vorsorge-energie-erzeuger-hinweis = Der Verbrauch eines Stromerzeugers hängt von der Last ab; die Angabe des Herstellers gilt für eine bestimmte Auslastung. Stromerzeuger mit Verbrennungsmotor nur im Freien betreiben.
+vorsorge-energie-verluste = Der Abschlag ist eine eigene Annahme ohne amtliche Quelle, und das Ergebnis eine Abschätzung. In der Praxis sind die Verluste oft höher: beim Wandeln und Laden, bei Kälte und bei älteren Akkus. Plane lieber mit Reserve.
+vorsorge-energie-erzeuger-hinweis = Der Verbrauch eines Stromerzeugers hängt von der Last ab; die Angabe des Herstellers gilt für eine bestimmte Auslastung. Stromerzeuger nur im Freien betreiben, an einem gut belüfteten, trockenen Platz, nie in Innenräumen (Erstickungsgefahr durch Abgase); beim Tanken nichts verschütten und heiße Teile meiden (Brandgefahr).
+vorsorge-energie-quellen = Quelle für den Satz zum Stromerzeuger (abgerufen am 02.12.2026): BBK, „Stromausfall, Vorsorge und Selbsthilfe“ (Stand 2026), www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Buergerinformationen/stromausfall-vorsorge-selbsthilfe.pdf. Abschlag und Zellspannung (3,7 V) sind eigene Annahmen ohne amtliche Quelle.
 
 ## Fehler
 

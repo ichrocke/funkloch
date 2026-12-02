@@ -76,6 +76,7 @@ textarea:focus{border-color:var(--accent);outline:none}
 .tempo input{width:100%;accent-color:var(--accent);margin:calc(var(--space) * 0.75) 0}
 .tempo output{font-family:var(--ue-mono);color:var(--text)}
 .nennung{margin-top:calc(var(--space) * 2)}
+#stimm-hinweis{margin:0 0 var(--space);padding-left:calc(var(--space) * 1.5);border-left:calc(var(--space) / 2) solid var(--warn);font-size:var(--size-small);color:var(--text)}
 #tts-hinweis{margin:0 0 var(--space);padding-left:calc(var(--space) * 1.5);border-left:calc(var(--space) / 4) solid var(--line)}
 .feldfuss{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space);margin-top:calc(var(--space) / 2);min-height:calc(var(--space) * 3)}
 .neben{color:var(--muted);font-size:var(--size-small)}

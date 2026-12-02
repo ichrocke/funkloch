@@ -1,7 +1,8 @@
 {
-  "_hinweis": "Stimmen für Funkloch Sprache (docs/sprache.md, Abschnitt „Modul“, Stimmen-Paket). Eingaben aus rhasspy/piper-voices mit fester Revision und SHA-256; stimme-umwandeln.py prüft sie und erzeugt daraus die vier Paketdateien. Felder: sprache = Funkloch-Sprachcode wie beim Übersetzer; name = Anzeigename; lizenz = SPDX-Ausdruck des Ergebnisses (rhasspy/piper-voices steht unter MIT, dazu die Kette der Trainingsdaten aus der MODEL_CARD); nennung = Text, den Modul und Katalog zeigen müssen.",
+  "_hinweis": "Stimmen für Funkloch Sprache (docs/sprache.md, Abschnitt „Modul“, Stimmen-Paket). Eingaben aus rhasspy/piper-voices mit fester Revision und SHA-256; stimme-umwandeln.py prüft sie und erzeugt daraus die vier Paketdateien. Felder: sprache = Funkloch-Sprachcode wie beim Übersetzer; name = Anzeigename; lizenz = SPDX-Ausdruck des Ergebnisses (rhasspy/piper-voices steht unter MIT, dazu die Kette der Trainingsdaten aus der MODEL_CARD); nennung = Text, den Modul und Katalog zeigen müssen. Optional: sprecher_standard = Sprecher in Mehrsprecher-Modellen (sonst Piper-Standard), hinweis = Qualitätswarnung (z. B. „Beta“), die Modul und Katalog zeigen. ausgabe = SHA-256 und Größe der vier erzeugten Dateien (stimme-umwandeln.py bricht bei Abweichung ab; katalog-erzeugen.py übernimmt sie in den Katalog); umwandlung = Fassung der Umwandlung, bei einer Änderung der Ausgabe anheben (Paketversion <revision:7>-u<umwandlung>).",
   "revision": "670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05",
   "basis": "https://huggingface.co/rhasspy/piper-voices/resolve",
+  "umwandlung": 1,
   "stimmen": [
     {
       "stimme": "de_DE-kerstin-medium",
@@ -14,6 +15,24 @@
         "onnx": "c56d70475fb99248a20e60dafbcd107475e60d7e01deec18ba65201d288d015d",
         "json": "cf620f4fa16400f7e49d16b08fda3979d50f12d245870c0657e3b2e7ebf05081",
         "model_card": "839e83403012b52b1507510f28da2e782654b25d618aa99cabae5ae1a5e1a3b3"
+      },
+      "ausgabe": {
+        "onnx": [
+          "34060a4f68ef20b92dfc824746f31cae839b52fe1432039414e287147dcfe8cf",
+          63222140
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "bd40ab0d972ec0f9d670ad4647ec2c30bd0129b4940c3d3a4c215f952747c4fb",
+          1239
+        ],
+        "model_card": [
+          "839e83403012b52b1507510f28da2e782654b25d618aa99cabae5ae1a5e1a3b3",
+          388
+        ]
       }
     },
     {
@@ -27,6 +46,243 @@
         "onnx": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
         "json": "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860",
         "model_card": "fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d"
+      },
+      "ausgabe": {
+        "onnx": [
+          "99f945d13fe503a68674380998b3ae6079bf47cee0c1336db3603e012acc01c6",
+          63531536
+        ],
+        "tokens": [
+          "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+          940
+        ],
+        "stimme": [
+          "460b7bc4ec57f50ab9ae1eb9f7eb0dc1b1531a79a9c85718864c2a133ed0b99a",
+          1036
+        ],
+        "model_card": [
+          "fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d",
+          517
+        ]
+      }
+    },
+    {
+      "stimme": "fr_FR-siwis-medium",
+      "pfad": "fr/fr_FR/siwis/medium",
+      "sprache": "fr",
+      "name": "Siwis",
+      "lizenz": "MIT AND CC-BY-4.0",
+      "nennung": "Stimme „Siwis“ (Piper, rhasspy/piper-voices): Datensatz SIWIS French Speech Synthesis Database, University of Edinburgh (CC BY 4.0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef",
+        "json": "3b3efdbcdcae930c40d8255527170ec5c87bf05e510b67f53d75fd028df40f43",
+        "model_card": "f75d76ec577b5e7a49a7462883d31ef65383022387818a9a0b75bdaf90b9010c"
+      },
+      "ausgabe": {
+        "onnx": [
+          "7a8cac5ce74bcd785e7ab9303c06039066d52a16f80f7cf20aa315a7957d2e16",
+          63222140
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "61aa265a8a1e11ad8978e70df14e302a94d55a52e3b380be753d05b3ea523ab4",
+          1276
+        ],
+        "model_card": [
+          "f75d76ec577b5e7a49a7462883d31ef65383022387818a9a0b75bdaf90b9010c",
+          502
+        ]
+      }
+    },
+    {
+      "stimme": "es_ES-sharvard-medium",
+      "pfad": "es/es_ES/sharvard/medium",
+      "sprache": "es",
+      "name": "Sharvard",
+      "sprecher_standard": 1,
+      "lizenz": "MIT AND CC-BY-3.0 AND CC-BY-4.0",
+      "nennung": "Stimme „Sharvard“, Sprecherin F (Piper, rhasspy/piper-voices): Datensatz Spanish Harvard Sentences (Sharvard), University of Edinburgh (CC BY 3.0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "234dc4cf0fdb53ccb76b9b2c4d7ef1330364762674c1b78c1b62d8608c528a54",
+        "json": "c3d92a576c2fb5ac5120c9feeb6dd09e6577a564e20c75b91981ee1ceb441a90",
+        "model_card": "05d80690fb21967f301e69a86c61b3c2320002f941a0d7f9423c805ae653b59f"
+      },
+      "ausgabe": {
+        "onnx": [
+          "08aa21ee2233c868ae5e83421ecb12402d7f7502ebcc3fdf27731497b6e9219a",
+          76753998
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "b3785aecc1fd8ede07f98d0830d23d4f92e6691067b3f4e99f61fc5d382cca84",
+          1314
+        ],
+        "model_card": [
+          "05d80690fb21967f301e69a86c61b3c2320002f941a0d7f9423c805ae653b59f",
+          882
+        ]
+      }
+    },
+    {
+      "stimme": "it_IT-paola-medium",
+      "pfad": "it/it_IT/paola/medium",
+      "sprache": "it",
+      "name": "Paola",
+      "lizenz": "MIT AND CC-BY-4.0",
+      "nennung": "Stimme „Paola“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "f9b8658aa8c01f8280aa88488f6e7643a639b6225a81514c40440a01f6364a20",
+        "json": "10e46e8534dd2d4051f1534ba6542f189f854454acea44a6d45ff464a83260fa",
+        "model_card": "5213acedfdf04bacd511b8635697741a753aac40b769e64d9c52a58b56f78950"
+      },
+      "ausgabe": {
+        "onnx": [
+          "522b5eb29a61f8b49fa70f18f3f3186aec2faec20280e89acca1b4259d8d1df0",
+          63222141
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "12653cb9cc9befec835913fc56744f11b637a30d9be47c6e9046046661b16414",
+          1231
+        ],
+        "model_card": [
+          "5213acedfdf04bacd511b8635697741a753aac40b769e64d9c52a58b56f78950",
+          452
+        ]
+      }
+    },
+    {
+      "stimme": "pl_PL-gosia-medium",
+      "pfad": "pl/pl_PL/gosia/medium",
+      "sprache": "pl",
+      "name": "Gosia",
+      "lizenz": "MIT AND CC-BY-4.0",
+      "nennung": "Stimme „Gosia“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "d322ded1f1daffeab41bbacd43d6f62ac83a4a5d4d63a297aa39f345f506b358",
+        "json": "f0cc2f4f53d60274a79bf6ec9d8d17c02e188ae3c7cc170f6d308a97526c351b",
+        "model_card": "238bae411adb04592aedec7f297270323b6f6f4a41542232cfc1c25fb61f75a9"
+      },
+      "ausgabe": {
+        "onnx": [
+          "38845fa58d890d656e4ad455ab6ddb8e35234f385c7254eca9530f65cc8866f9",
+          63222140
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "e30868d33eda216eb07ef1afe0e01ab7a547ae5d81b8763061d2d9094bdb9307",
+          1231
+        ],
+        "model_card": [
+          "238bae411adb04592aedec7f297270323b6f6f4a41542232cfc1c25fb61f75a9",
+          452
+        ]
+      }
+    },
+    {
+      "stimme": "uk_UA-lada-medium",
+      "pfad": "uk/uk_UA/lada/medium",
+      "sprache": "uk",
+      "name": "Lada",
+      "lizenz": "MIT AND Apache-2.0 AND CC-BY-4.0",
+      "nennung": "Stimme „Lada“ (Piper, rhasspy/piper-voices): Datensatz OpenTTS Lada (speech-uk/opentts-lada, Apache-2.0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "12a880820fa1088643a46c8d483624ca7df7bdca945c3496f5f9fa4386c75317",
+        "json": "75fd595669f0777880f9a0d9d6548151ffe827e799fb67a069ce50af90a1993a",
+        "model_card": "62a27a3c622e5108f7c8da5d6a73046d16ba162ebcfd4a33bc9848d7a0a499bc"
+      },
+      "ausgabe": {
+        "onnx": [
+          "b5f901dade04394ae96ee4b31e0605d76fb118076f15ac968affbecd5f23fc22",
+          63222143
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "946807b7b9e0e9f5bd1a55f846dc3cdb2a8c7278ff11457ac6f68e0e6e0919b5",
+          1261
+        ],
+        "model_card": [
+          "62a27a3c622e5108f7c8da5d6a73046d16ba162ebcfd4a33bc9848d7a0a499bc",
+          661
+        ]
+      }
+    },
+    {
+      "stimme": "ru_RU-denis-medium",
+      "pfad": "ru/ru_RU/denis/medium",
+      "sprache": "ru",
+      "name": "Denis",
+      "lizenz": "MIT",
+      "nennung": "Stimme „Denis“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell rdh (CC0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "sha256": {
+        "onnx": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841",
+        "json": "5891b94580ae739a8cdc5d17591db6800333f85164d13599aca893883d99b9eb",
+        "model_card": "917110d5056810771fd3daea2644bbadf1341816b7631f2043b33be245903432"
+      },
+      "ausgabe": {
+        "onnx": [
+          "4834628dc805fb73b0456c4b42a9ffbd6c9c05f64d868ef5627f9911a8b7069f",
+          63222141
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "0f276592b61576f8bfdcb508d6478ef8101a366a5a42e8c1a318a7e845c38c31",
+          1155
+        ],
+        "model_card": [
+          "917110d5056810771fd3daea2644bbadf1341816b7631f2043b33be245903432",
+          418
+        ]
+      }
+    },
+    {
+      "stimme": "ar_JO-clartts-medium",
+      "pfad": "ar/ar_JO/clartts/medium",
+      "sprache": "ar",
+      "name": "ClArTTS (Beta)",
+      "lizenz": "MIT AND CC-BY-4.0",
+      "nennung": "Stimme „ClArTTS“ (Piper, rhasspy/piper-voices): Datensatz ClArTTS – Classical Arabic Text-to-Speech, clartts.com (CC BY 4.0), trainiert auf dem Ausgangsmodell rdh (CC0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "hinweis": "Beta – schwache Qualität: Die Stimme ist auf klassisches Vorlesen mit Vokalzeichen trainiert. Gewöhnlicher arabischer Text ohne Vokalzeichen wird oft falsch oder unverständlich ausgesprochen. Nicht für wichtige Durchsagen verwenden.",
+      "sha256": {
+        "onnx": "51b34b7b88800a6c76ec6e7ea9a6f968b7c8a76803ca7cf4410b0fc801bc8a09",
+        "json": "45a33261eefcb92547bda8a2dd3b3071dc3be1b55a9bdaed266a0dd2deb189bd",
+        "model_card": "68b981cddd95b10f36f71ae395d7c6210d844111073fee309381e1ed023ac1f7"
+      },
+      "ausgabe": {
+        "onnx": [
+          "04c266166621884944ddf56a3e81cb740c8a17c13108a7d9d145683de5176420",
+          63222140
+        ],
+        "tokens": [
+          "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          1008
+        ],
+        "stimme": [
+          "d1b535137a6fe9ce26374fac2d07098152f21f8734452ed7a14dad7faea9713b",
+          1477
+        ],
+        "model_card": [
+          "68b981cddd95b10f36f71ae395d7c6210d844111073fee309381e1ed023ac1f7",
+          546
+        ]
       }
     }
   ]

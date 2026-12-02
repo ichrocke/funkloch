@@ -410,7 +410,7 @@ impl App {
                     let b = &s.beschreibung;
                     json!({
                         "stimme": b.stimme, "name": b.name, "lizenz": b.lizenz,
-                        "nennung": b.nennung,
+                        "nennung": b.nennung, "hinweis": b.hinweis,
                         "braucht_espeak": b.phoneme == Phoneme::Espeak,
                     })
                 })
@@ -433,7 +433,7 @@ impl App {
                     "code": b.sprache, "name": self.name(&b.sprache), "status": "bereit",
                     "grund": null,
                     "stimmen": [{ "stimme": b.stimme, "name": b.name, "lizenz": b.lizenz,
-                                  "nennung": b.nennung,
+                                  "nennung": b.nennung, "hinweis": b.hinweis,
                                   "braucht_espeak": b.phoneme == Phoneme::Espeak }],
                 }));
             }

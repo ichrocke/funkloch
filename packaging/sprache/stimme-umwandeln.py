@@ -186,6 +186,11 @@ def main(argv):
         raise SystemExit("eSpeak-Stimme fehlt in %s" % pfade["json"])
     zeilen, cluster = tokens_und_cluster(cfg)
     sprecher = int(cfg.get("num_speakers", 1))
+    # Sprecher: aus stimmen.json, wenn dort festgelegt (Mehrsprecher-Modelle wie
+    # es_ES-sharvard: Sprecherin „F“ = 1), sonst der Standard der Piper-Konfiguration.
+    standard = int(e.get("sprecher_standard", cfg.get("default_speaker_id") or 0))
+    if not 0 <= standard < max(sprecher, 1):
+        raise SystemExit("sprecher_standard %d passt nicht zu %d Sprechern" % (standard, sprecher))
     rate = int(cfg["audio"]["sample_rate"])
     inferenz = cfg.get("inference", {})
 
@@ -232,7 +237,7 @@ def main(argv):
         "espeak_stimme": espeak,
         "abtastrate": rate,
         "sprecher": sprecher,
-        "sprecher_standard": int(cfg.get("default_speaker_id", 0)),
+        "sprecher_standard": standard,
         "cluster": {k: "U+%04X" % ord(v) for k, v in cluster.items()},
         "inferenz": {
             "noise_scale": float(inferenz.get("noise_scale", 0.667)),
@@ -248,6 +253,8 @@ def main(argv):
             "piper_version": cfg.get("piper_version", ""),
         },
     }
+    if e.get("hinweis"):
+        beschreibung["hinweis"] = e["hinweis"]
     with open(ziel["stimme"], "w", encoding="utf-8", newline="\n") as f:
         json.dump(beschreibung, f, ensure_ascii=False, indent=2, sort_keys=True)
         f.write("\n")
@@ -256,8 +263,19 @@ def main(argv):
           % (name, art, rate, sprecher, entfernt))
     if cluster:
         print("Doppellaute:", " ".join("%s→U+%04X" % (k, ord(v)) for k, v in cluster.items()))
-    for p in ziel.values():
-        print("%s  %10d  %s" % (sha256(p), os.path.getsize(p), os.path.basename(p)))
+    falsch = []
+    soll = e.get("ausgabe", {})
+    for art, p in ziel.items():
+        ist = [sha256(p), os.path.getsize(p)]
+        print("%s  %10d  %s" % (ist[0], ist[1], os.path.basename(p)))
+        if art in soll and soll[art] != ist:
+            falsch.append(os.path.basename(p))
+    # stimmen.json hält unter "ausgabe" SHA-256 und Größe der vier Dateien fest
+    # (daraus entsteht der Katalog, packaging/sprache/katalog-erzeugen.py).
+    if soll and (falsch or set(soll) != set(ziel)):
+        raise SystemExit("Ausgabe weicht von stimmen.json („ausgabe“) ab: %s – "
+                         "Umwandlung geändert? Dann „ausgabe“ und „umwandlung“ in stimmen.json "
+                         "anheben (katalog-erzeugen.py --ausgabe-eintragen)" % (", ".join(falsch) or "Dateiliste"))
 
 
 if __name__ == "__main__":

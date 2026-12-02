@@ -108,6 +108,9 @@ pub struct Beschreibung {
     pub lizenz: String,
     /// Pflicht-Nennung.
     pub nennung: String,
+    /// Hinweis zur Qualität (z. B. „Beta“), leer = keiner. Optional in der
+    /// Beschreibung (seit Funkloch Sprache 0.1.0, Format bleibt 1).
+    pub hinweis: String,
 }
 
 /// Eine vollständige Stimme.
@@ -422,6 +425,13 @@ pub fn beschreibung_lesen(text: &[u8]) -> Result<Beschreibung, String> {
         ],
         lizenz: s("lizenz")?.chars().take(200).collect(),
         nennung: s("nennung")?.chars().take(2000).collect(),
+        hinweis: v["hinweis"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(500)
+            .collect(),
     })
 }
 
@@ -578,6 +588,7 @@ pub mod tests {
         // längste Folge zuerst
         assert_eq!(b.cluster[0].0, "aɪə");
         assert_eq!(b.inferenz, [0.667, 1.0, 0.8]);
+        assert_eq!(b.hinweis, "");
         let mit = |k: &str, w: Value| {
             let mut v = gut.clone();
             v[k] = w;
@@ -594,6 +605,10 @@ pub mod tests {
         assert!(mit("cluster", serde_json::json!({"aɪ": "U+0041"})).is_err());
         assert!(mit("cluster", serde_json::json!({"a": "U+E000"})).is_err());
         assert!(mit("sprecher_standard", 3.into()).is_err());
+        assert_eq!(
+            mit("hinweis", " Beta: schwach ".into()).unwrap().hinweis,
+            "Beta: schwach"
+        );
         // Zeichen-Stimmen brauchen kein eSpeak
         let mut z = gut.clone();
         z["phoneme"] = "zeichen".into();
@@ -617,5 +632,79 @@ pub mod tests {
         let p = einlesen(&pfade);
         assert!(p.stimmen.is_empty());
         assert!(p.unbrauchbar[0].1.contains("andere Stimme"));
+    }
+
+    /// Die Pakete in `catalog/catalog.base.json` (erzeugt von
+    /// `packaging/sprache/katalog-erzeugen.py`) passen zu `erkennung.json` und
+    /// `stimmen.json`, und dieses Modul erkennt jede Datei am Namen, den der
+    /// Launcher aus der Adresse ableitet.
+    #[test]
+    fn katalog_passt_zu_listen_und_modul() {
+        use funkloch_core::catalog::Catalog;
+        use std::collections::BTreeSet;
+        let wurzel = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let lies = |rel: &str| std::fs::read_to_string(wurzel.join(rel)).unwrap();
+        let kat = Catalog::from_json(lies("catalog/catalog.base.json").as_bytes()).unwrap();
+        let unsere: Vec<_> = kat
+            .packs
+            .iter()
+            .filter(|p| p.module == "funkloch-sprache")
+            .collect();
+        let erk: Value = serde_json::from_str(&lies("packaging/sprache/erkennung.json")).unwrap();
+        let st: Value = serde_json::from_str(&lies("packaging/sprache/stimmen.json")).unwrap();
+        let modelle = erk["modelle"].as_array().unwrap();
+        let stimmen = st["stimmen"].as_array().unwrap();
+        assert_eq!(unsere.len(), modelle.len() + stimmen.len());
+
+        // Erkennung: Stufe aus der ID = Stufe, die das Modul am Dateinamen erkennt.
+        for m in modelle {
+            let stufe = m["stufe"].as_str().unwrap();
+            let p = kat.pack(&format!("sprache-erkennung-{stufe}")).unwrap();
+            assert_eq!(p.files.len(), 1);
+            let f = &p.files[0];
+            assert!(f.url.starts_with("https://huggingface.co/ggerganov/whisper.cpp/resolve/"));
+            assert_eq!(f.sha256, m["sha256"].as_str().unwrap());
+            assert_eq!(f.size, m["size"].as_u64().unwrap());
+            let name = f.file_name().unwrap();
+            let (s, nur_en) = stt_name(&name).unwrap();
+            assert_eq!(s, Stufe::aus_name(stufe).unwrap(), "{name}");
+            assert!(!nur_en);
+            assert_eq!(p.license, "MIT");
+        }
+
+        // Stimmen: vier Dateien mit relativer Adresse (Release-Dateien), die
+        // zusammen genau eine Stimme ergeben; Sprache bekannt.
+        let mut stamm_gesehen = BTreeSet::new();
+        for s in stimmen {
+            let stamm = s["stimme"].as_str().unwrap();
+            let sprache = s["sprache"].as_str().unwrap();
+            assert!(crate::server::SPRACHEN.contains(&sprache), "{stamm}");
+            let p = unsere
+                .iter()
+                .find(|p| p.files[0].url == format!("{stamm}.onnx"))
+                .unwrap_or_else(|| panic!("{stamm} fehlt im Katalog"));
+            assert!(p.id.starts_with(&format!("stimme-{}-", sprache.to_lowercase())));
+            assert_eq!(p.language.as_deref(), Some(sprache));
+            assert_eq!(p.license, s["lizenz"].as_str().unwrap());
+            assert_eq!(p.attribution.as_deref(), s["nennung"].as_str());
+            assert_eq!(p.files.len(), 4);
+            for f in &p.files {
+                assert!(!f.url.contains('/'), "relativ: {}", f.url);
+                let name = f.file_name().unwrap();
+                let (st, _) = stimmen_teil(&name).unwrap_or_else(|| panic!("{name}"));
+                assert_eq!(st, stamm);
+            }
+            // Das Modul ordnet die vier Dateien den vier verschiedenen Teilen zu.
+            let teile: BTreeSet<Teil> = p
+                .files
+                .iter()
+                .map(|f| stimmen_teil(&f.file_name().unwrap()).unwrap().1)
+                .collect();
+            assert_eq!(teile.len(), 4, "{stamm}: alle vier Teile");
+            assert!(stamm_gesehen.insert(stamm.to_string()));
+            if s.get("hinweis").is_some() {
+                assert!(p.name["de"].contains("Beta"), "{stamm}: Beta im Namen");
+            }
+        }
     }
 }

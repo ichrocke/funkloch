@@ -1510,6 +1510,456 @@
         "de": "Sprachen"
       },
       "order": 90
+    },
+    {
+      "id": "sprache-erkennung-mittel",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Spracherkennung mittel (empfohlen)"
+      },
+      "description": {
+        "de": "Empfohlen für die meisten Rechner. Whisper „small“: 190 MB Download, braucht beim Erkennen etwa 0,8 GB Arbeitsspeicher. In unserer Probe (alter Gedichttext) etwa 14 % falsche Wörter, kurze klare Sätze fehlerfrei. 99 Sprachen. Maschinelle Erkennung: Text vor dem Weitergeben prüfen."
+      },
+      "version": "5359861",
+      "files": [
+        {
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+          "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+          "size": 190085487
+        }
+      ],
+      "license": "MIT",
+      "source": "OpenAI Whisper, umgewandelt von whisper.cpp (huggingface.co/ggerganov/whisper.cpp)",
+      "attribution": "Whisper: OpenAI (MIT)",
+      "group": {
+        "de": "Spracherkennung"
+      },
+      "order": 0,
+      "group_note": {
+        "de": "Eine Größe genügt – „mittel“ passt für die meisten Rechner."
+      }
+    },
+    {
+      "id": "sprache-erkennung-klein",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Spracherkennung klein"
+      },
+      "description": {
+        "de": "Für schwache Rechner. Whisper „base“: 59,7 MB Download, etwa 0,5 GB Arbeitsspeicher, schnell – aber bei echter Sprache deutlich mehr Fehler (in unserer Probe etwa 28 % falsche Wörter). 99 Sprachen. Maschinelle Erkennung: Text vor dem Weitergeben prüfen."
+      },
+      "version": "5359861",
+      "files": [
+        {
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+          "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+          "size": 59707625
+        }
+      ],
+      "license": "MIT",
+      "source": "OpenAI Whisper, umgewandelt von whisper.cpp (huggingface.co/ggerganov/whisper.cpp)",
+      "attribution": "Whisper: OpenAI (MIT)",
+      "group": {
+        "de": "Spracherkennung"
+      },
+      "order": 10
+    },
+    {
+      "id": "sprache-erkennung-gross",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Spracherkennung groß"
+      },
+      "description": {
+        "de": "Für starke Rechner. Whisper „large-v3-turbo“: 574 MB Download, etwa 1,3 GB Arbeitsspeicher, langsamer, dafür die wenigsten Fehler (in unserer Probe etwa 8,5 %). Nur am Rechner selbst wählbar, nicht über die Freigabe. 99 Sprachen. Maschinelle Erkennung: Text vor dem Weitergeben prüfen."
+      },
+      "version": "5359861",
+      "files": [
+        {
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+          "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+          "size": 574041195
+        }
+      ],
+      "license": "MIT",
+      "source": "OpenAI Whisper, umgewandelt von whisper.cpp (huggingface.co/ggerganov/whisper.cpp)",
+      "attribution": "Whisper: OpenAI (MIT)",
+      "group": {
+        "de": "Spracherkennung"
+      },
+      "order": 20
+    },
+    {
+      "id": "stimme-de-kerstin",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Deutsch (Kerstin)"
+      },
+      "description": {
+        "de": "Liest Deutsch vor: Piper-Stimme „Kerstin“, offline auf diesem Rechner. 63,2 MB Download."
+      },
+      "version": "670c4b3",
+      "language": "de",
+      "files": [
+        {
+          "url": "de_DE-kerstin-medium.onnx",
+          "sha256": "34060a4f68ef20b92dfc824746f31cae839b52fe1432039414e287147dcfe8cf",
+          "size": 63222140
+        },
+        {
+          "url": "de_DE-kerstin-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "de_DE-kerstin-medium.stimme.json",
+          "sha256": "bd40ab0d972ec0f9d670ad4647ec2c30bd0129b4940c3d3a4c215f952747c4fb",
+          "size": 1239
+        },
+        {
+          "url": "de_DE-kerstin-medium.MODEL_CARD.txt",
+          "sha256": "839e83403012b52b1507510f28da2e782654b25d618aa99cabae5ae1a5e1a3b3",
+          "size": 388
+        }
+      ],
+      "license": "MIT AND CC-BY-4.0",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „Kerstin“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 100,
+      "group_note": {
+        "de": "Eine Stimme je Sprache – nur laden, was vorgelesen werden soll. Für Türkisch und Chinesisch gibt es noch keine Stimme."
+      }
+    },
+    {
+      "id": "stimme-ar-clartts",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Arabisch (ClArTTS) – Beta"
+      },
+      "description": {
+        "de": "Liest Arabisch vor: Piper-Stimme „ClArTTS“, offline auf diesem Rechner. 63,2 MB Download. Beta – schwache Qualität: Die Stimme ist auf klassisches Vorlesen mit Vokalzeichen trainiert. Gewöhnlicher arabischer Text ohne Vokalzeichen wird oft falsch oder unverständlich ausgesprochen. Nicht für wichtige Durchsagen verwenden."
+      },
+      "version": "670c4b3",
+      "language": "ar",
+      "files": [
+        {
+          "url": "ar_JO-clartts-medium.onnx",
+          "sha256": "04c266166621884944ddf56a3e81cb740c8a17c13108a7d9d145683de5176420",
+          "size": 63222140
+        },
+        {
+          "url": "ar_JO-clartts-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "ar_JO-clartts-medium.stimme.json",
+          "sha256": "d1b535137a6fe9ce26374fac2d07098152f21f8734452ed7a14dad7faea9713b",
+          "size": 1477
+        },
+        {
+          "url": "ar_JO-clartts-medium.MODEL_CARD.txt",
+          "sha256": "68b981cddd95b10f36f71ae395d7c6210d844111073fee309381e1ed023ac1f7",
+          "size": 546
+        }
+      ],
+      "license": "MIT AND CC-BY-4.0",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „ClArTTS“ (Piper, rhasspy/piper-voices): Datensatz ClArTTS – Classical Arabic Text-to-Speech, clartts.com (CC BY 4.0), trainiert auf dem Ausgangsmodell rdh (CC0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 110
+    },
+    {
+      "id": "stimme-en-ljspeech",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Englisch (LJ Speech)"
+      },
+      "description": {
+        "de": "Liest Englisch vor: Piper-Stimme „LJ Speech“, offline auf diesem Rechner. 63,5 MB Download."
+      },
+      "version": "670c4b3",
+      "language": "en",
+      "files": [
+        {
+          "url": "en_US-ljspeech-medium.onnx",
+          "sha256": "99f945d13fe503a68674380998b3ae6079bf47cee0c1336db3603e012acc01c6",
+          "size": 63531536
+        },
+        {
+          "url": "en_US-ljspeech-medium.tokens.txt",
+          "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+          "size": 940
+        },
+        {
+          "url": "en_US-ljspeech-medium.stimme.json",
+          "sha256": "460b7bc4ec57f50ab9ae1eb9f7eb0dc1b1531a79a9c85718864c2a133ed0b99a",
+          "size": 1036
+        },
+        {
+          "url": "en_US-ljspeech-medium.MODEL_CARD.txt",
+          "sha256": "fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d",
+          "size": 517
+        }
+      ],
+      "license": "MIT",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „LJ Speech“ (Piper, rhasspy/piper-voices): Datensatz LJ Speech (gemeinfrei), von Grund auf trainiert. Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 120
+    },
+    {
+      "id": "stimme-fr-siwis",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Französisch (Siwis)"
+      },
+      "description": {
+        "de": "Liest Französisch vor: Piper-Stimme „Siwis“, offline auf diesem Rechner. 63,2 MB Download."
+      },
+      "version": "670c4b3",
+      "language": "fr",
+      "files": [
+        {
+          "url": "fr_FR-siwis-medium.onnx",
+          "sha256": "7a8cac5ce74bcd785e7ab9303c06039066d52a16f80f7cf20aa315a7957d2e16",
+          "size": 63222140
+        },
+        {
+          "url": "fr_FR-siwis-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "fr_FR-siwis-medium.stimme.json",
+          "sha256": "61aa265a8a1e11ad8978e70df14e302a94d55a52e3b380be753d05b3ea523ab4",
+          "size": 1276
+        },
+        {
+          "url": "fr_FR-siwis-medium.MODEL_CARD.txt",
+          "sha256": "f75d76ec577b5e7a49a7462883d31ef65383022387818a9a0b75bdaf90b9010c",
+          "size": 502
+        }
+      ],
+      "license": "MIT AND CC-BY-4.0",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „Siwis“ (Piper, rhasspy/piper-voices): Datensatz SIWIS French Speech Synthesis Database, University of Edinburgh (CC BY 4.0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 130
+    },
+    {
+      "id": "stimme-it-paola",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Italienisch (Paola)"
+      },
+      "description": {
+        "de": "Liest Italienisch vor: Piper-Stimme „Paola“, offline auf diesem Rechner. 63,2 MB Download."
+      },
+      "version": "670c4b3",
+      "language": "it",
+      "files": [
+        {
+          "url": "it_IT-paola-medium.onnx",
+          "sha256": "522b5eb29a61f8b49fa70f18f3f3186aec2faec20280e89acca1b4259d8d1df0",
+          "size": 63222141
+        },
+        {
+          "url": "it_IT-paola-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "it_IT-paola-medium.stimme.json",
+          "sha256": "12653cb9cc9befec835913fc56744f11b637a30d9be47c6e9046046661b16414",
+          "size": 1231
+        },
+        {
+          "url": "it_IT-paola-medium.MODEL_CARD.txt",
+          "sha256": "5213acedfdf04bacd511b8635697741a753aac40b769e64d9c52a58b56f78950",
+          "size": 452
+        }
+      ],
+      "license": "MIT AND CC-BY-4.0",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „Paola“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 140
+    },
+    {
+      "id": "stimme-pl-gosia",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Polnisch (Gosia)"
+      },
+      "description": {
+        "de": "Liest Polnisch vor: Piper-Stimme „Gosia“, offline auf diesem Rechner. 63,2 MB Download."
+      },
+      "version": "670c4b3",
+      "language": "pl",
+      "files": [
+        {
+          "url": "pl_PL-gosia-medium.onnx",
+          "sha256": "38845fa58d890d656e4ad455ab6ddb8e35234f385c7254eca9530f65cc8866f9",
+          "size": 63222140
+        },
+        {
+          "url": "pl_PL-gosia-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "pl_PL-gosia-medium.stimme.json",
+          "sha256": "e30868d33eda216eb07ef1afe0e01ab7a547ae5d81b8763061d2d9094bdb9307",
+          "size": 1231
+        },
+        {
+          "url": "pl_PL-gosia-medium.MODEL_CARD.txt",
+          "sha256": "238bae411adb04592aedec7f297270323b6f6f4a41542232cfc1c25fb61f75a9",
+          "size": 452
+        }
+      ],
+      "license": "MIT AND CC-BY-4.0",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „Gosia“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 150
+    },
+    {
+      "id": "stimme-ru-denis",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Russisch (Denis)"
+      },
+      "description": {
+        "de": "Liest Russisch vor: Piper-Stimme „Denis“, offline auf diesem Rechner. 63,2 MB Download."
+      },
+      "version": "670c4b3",
+      "language": "ru",
+      "files": [
+        {
+          "url": "ru_RU-denis-medium.onnx",
+          "sha256": "4834628dc805fb73b0456c4b42a9ffbd6c9c05f64d868ef5627f9911a8b7069f",
+          "size": 63222141
+        },
+        {
+          "url": "ru_RU-denis-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "ru_RU-denis-medium.stimme.json",
+          "sha256": "0f276592b61576f8bfdcb508d6478ef8101a366a5a42e8c1a318a7e845c38c31",
+          "size": 1155
+        },
+        {
+          "url": "ru_RU-denis-medium.MODEL_CARD.txt",
+          "sha256": "917110d5056810771fd3daea2644bbadf1341816b7631f2043b33be245903432",
+          "size": 418
+        }
+      ],
+      "license": "MIT",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „Denis“ (Piper, rhasspy/piper-voices): Datensatz OHF-Voice/voice-datasets (CC0), trainiert auf dem Ausgangsmodell rdh (CC0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 160
+    },
+    {
+      "id": "stimme-es-sharvard",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Spanisch (Sharvard)"
+      },
+      "description": {
+        "de": "Liest Spanisch vor: Piper-Stimme „Sharvard“, offline auf diesem Rechner. 76,8 MB Download. Aus einem Modell mit zwei Stimmen ist die weibliche gewählt."
+      },
+      "version": "670c4b3",
+      "language": "es",
+      "files": [
+        {
+          "url": "es_ES-sharvard-medium.onnx",
+          "sha256": "08aa21ee2233c868ae5e83421ecb12402d7f7502ebcc3fdf27731497b6e9219a",
+          "size": 76753998
+        },
+        {
+          "url": "es_ES-sharvard-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "es_ES-sharvard-medium.stimme.json",
+          "sha256": "b3785aecc1fd8ede07f98d0830d23d4f92e6691067b3f4e99f61fc5d382cca84",
+          "size": 1314
+        },
+        {
+          "url": "es_ES-sharvard-medium.MODEL_CARD.txt",
+          "sha256": "05d80690fb21967f301e69a86c61b3c2320002f941a0d7f9423c805ae653b59f",
+          "size": 882
+        }
+      ],
+      "license": "MIT AND CC-BY-3.0 AND CC-BY-4.0",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „Sharvard“, Sprecherin F (Piper, rhasspy/piper-voices): Datensatz Spanish Harvard Sentences (Sharvard), University of Edinburgh (CC BY 3.0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 170
+    },
+    {
+      "id": "stimme-uk-lada",
+      "module": "funkloch-sprache",
+      "name": {
+        "de": "Stimme Ukrainisch (Lada)"
+      },
+      "description": {
+        "de": "Liest Ukrainisch vor: Piper-Stimme „Lada“, offline auf diesem Rechner. 63,2 MB Download."
+      },
+      "version": "670c4b3",
+      "language": "uk",
+      "files": [
+        {
+          "url": "uk_UA-lada-medium.onnx",
+          "sha256": "b5f901dade04394ae96ee4b31e0605d76fb118076f15ac968affbecd5f23fc22",
+          "size": 63222143
+        },
+        {
+          "url": "uk_UA-lada-medium.tokens.txt",
+          "sha256": "d9cda511aa50e7bdfb83258ff24c58df701ca1ad339db1e1ab0e614d52e26fec",
+          "size": 1008
+        },
+        {
+          "url": "uk_UA-lada-medium.stimme.json",
+          "sha256": "946807b7b9e0e9f5bd1a55f846dc3cdb2a8c7278ff11457ac6f68e0e6e0919b5",
+          "size": 1261
+        },
+        {
+          "url": "uk_UA-lada-medium.MODEL_CARD.txt",
+          "sha256": "62a27a3c622e5108f7c8da5d6a73046d16ba162ebcfd4a33bc9848d7a0a499bc",
+          "size": 661
+        }
+      ],
+      "license": "MIT AND Apache-2.0 AND CC-BY-4.0",
+      "source": "rhasspy/piper-voices, für Funkloch umgewandelt (packaging/sprache/stimme-umwandeln.py)",
+      "attribution": "Stimme „Lada“ (Piper, rhasspy/piper-voices): Datensatz OpenTTS Lada (speech-uk/opentts-lada, Apache-2.0), trainiert auf dem Ausgangsmodell hifi_tts_92 – Stimme von Cori Samuel aus NVIDIA Hi-Fi TTS (CC BY 4.0). Für Funkloch umgewandelt (Metadaten, Token-Liste).",
+      "group": {
+        "de": "Stimmen zum Vorlesen"
+      },
+      "order": 180
     }
   ]
 }

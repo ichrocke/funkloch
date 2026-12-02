@@ -10,7 +10,9 @@
 //! - `module`: Modul-Archive (`<modul>-<plattform>.tar.gz|zip`, mit `module.toml`)
 //!   prüfen und als Moduleintrag in einen Katalog schreiben
 //! - `packs`: Paketeinträge aus einer Vorlage (z. B. `catalog/catalog.base.json`)
-//!   in einen Katalog übernehmen
+//!   in einen Katalog übernehmen; relative Dateiadressen (z. B. die Stimmen von
+//!   Funkloch Sprache, die als Dateien des Releases erscheinen) mit `--base-url`
+//!   zu absoluten machen
 //! - `stick`: USB-Stick-Ordner schreiben (geprüfter Katalog, Programme für alle
 //!   Plattformen, Inhalte, Launcher-Archive; siehe `docs/stick.md`) – dieselbe
 //!   Funktion wie „Auf USB-Stick weitergeben …“ im Launcher
@@ -204,6 +206,10 @@ enum Command {
         /// Bestehender Katalog.
         #[arg(long)]
         catalog: PathBuf,
+        /// Adresse, vor die relative Dateiadressen der Pakete gesetzt werden
+        /// (wie bei `module`, z. B. …/releases/download/<tag>/). Ohne: bleiben relativ.
+        #[arg(long)]
+        base_url: Option<String>,
         /// Zieldatei (darf gleich --catalog sein).
         #[arg(long)]
         out: PathBuf,
@@ -504,12 +510,18 @@ fn run(cmd: Command, loc: &Localizer) -> funkloch_core::Result<()> {
         Command::Packs {
             template,
             catalog,
+            base_url,
             out,
         } => {
             let tpl = load_or_new(Some(&template), "")?;
             let mut cat = load_or_new(Some(&catalog), "")?;
             let count = tpl.packs.len();
-            for p in tpl.packs {
+            for mut p in tpl.packs {
+                if let Some(b) = base_url.as_deref() {
+                    for f in &mut p.files {
+                        f.url = absolut(b, &f.url);
+                    }
+                }
                 match cat.packs.iter_mut().find(|x| x.id == p.id) {
                     Some(x) => *x = p,
                     None => cat.packs.push(p),
@@ -748,6 +760,19 @@ fn archive_platform(file_name: &str) -> Option<&'static str> {
 }
 
 /// Baut den `launcher`-Eintrag aus den Archiven in `dir`.
+/// Setzt `base` vor eine relative Adresse (ohne Schema, nicht mit `/` beginnend);
+/// absolute Adressen bleiben, wie sie sind.
+fn absolut(base: &str, url: &str) -> String {
+    if url.contains("://") || url.starts_with('/') {
+        return url.to_string();
+    }
+    if base.ends_with('/') {
+        format!("{base}{url}")
+    } else {
+        format!("{base}/{url}")
+    }
+}
+
 fn launcher_entry(
     dir: &Path,
     version: &str,
@@ -1247,6 +1272,7 @@ mod tests {
             Command::Packs {
                 template,
                 catalog: out.clone(),
+                base_url: Some("https://example.org/v0.2.0/".into()),
                 out: out.clone(),
             },
             &loc,
@@ -1263,7 +1289,17 @@ mod tests {
                 || url.starts_with("https://huggingface.co/mistralai/")
                 // Sprachpakete des Übersetzers: unveränderte Dateien aus Mozillas Speicher.
                 || url.starts_with("https://firefox-settings-attachments.cdn.mozilla.net/")
+                // Spracherkennung: unveränderte Whisper-Modelle von Hugging Face.
+                || url.starts_with("https://huggingface.co/ggerganov/whisper.cpp/resolve/")
+                // Stimmen (Funkloch Sprache): relativ in der Vorlage, Dateien des Releases.
+                || url.starts_with("https://example.org/v0.2.0/")
         }));
+        // Relative Adressen bekommen die Release-Adresse, absolute bleiben.
+        assert_eq!(
+            absolut("https://example.org/v1", "de.onnx"),
+            "https://example.org/v1/de.onnx"
+        );
+        assert_eq!(absolut("https://example.org/v1/", "https://x/y"), "https://x/y");
     }
 
     #[test]

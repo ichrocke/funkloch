@@ -15,7 +15,7 @@ Aufruf (Arbeitsverzeichnis egal):
   packaging/uebersetzer/katalog-erzeugen.py            Katalog schreiben
   packaging/uebersetzer/katalog-erzeugen.py --pruefen  nur vergleichen (Exit 1, wenn anders)
 
-Die Einträge stehen als zusammenhängender Block am Ende von "packs"; alles
+Die Einträge stehen als zusammenhängender Block in "packs" (neu: am Ende); alles
 andere in der Datei bleibt Zeichen für Zeichen, wie es ist. Nur Standardbibliothek.
 """
 
@@ -156,19 +156,31 @@ def block(eintraege):
     return ",\n".join(teile)
 
 
+EINTRAG = ',\n    {\n      "id": "'
+
+
 def neuer_text(alt, eintraege):
+    """Ersetzt den eigenen Block an seiner Stelle (oder hängt ihn hinten an).
+
+    Dahinter dürfen andere Blöcke stehen (die Pakete von Funkloch Sprache,
+    packaging/sprache/katalog-erzeugen.py arbeitet genauso)."""
     ende = "\n  ]\n}\n"
     if not alt.endswith(ende):
         fehler("catalog.base.json endet nicht wie erwartet mit „]“ und „}“")
     kopf = alt[: -len(ende)]
-    start = kopf.find('{\n      "id": "' + PRAEFIX)
-    if start >= 0:
-        # Bisheriger Block: vom Komma vor dem ersten Eintrag bis zum Ende der Liste.
-        vor = kopf.rfind(",\n", 0, start)
-        if vor < 0:
-            fehler("Übersetzer-Block steht nicht hinter anderen Paketen")
-        kopf = kopf[:vor]
-    return kopf + ",\n" + block(eintraege) + ende
+    # Anfänge aller Einträge (außer dem ersten der Liste, der kein Komma davor hat)
+    anf = []
+    i = kopf.find(EINTRAG)
+    while i >= 0:
+        anf.append(i)
+        i = kopf.find(EINTRAG, i + 1)
+    eigen = lambda i: kopf.startswith(PRAEFIX, i + len(EINTRAG))  # noqa: E731
+    start = next((i for i in anf if eigen(i)), None)
+    neu = ",\n" + block(eintraege)
+    if start is None:
+        return kopf + neu + ende
+    stop = next((i for i in anf if i > start and not eigen(i)), len(kopf))
+    return kopf[:start] + neu + kopf[stop:] + ende
 
 
 def main():
@@ -183,7 +195,7 @@ def main():
     if fremd(a) != fremd(n) or {k: v for k, v in a.items() if k != "packs"} != {
         k: v for k, v in n.items() if k != "packs"
     }:
-        fehler("andere Einträge würden sich ändern – Übersetzer-Block nicht zusammenhängend am Ende?")
+        fehler("andere Einträge würden sich ändern – Übersetzer-Block nicht zusammenhängend?")
     if [p for p in n["packs"] if p["module"] == MODUL] != eintraege:
         fehler("Gegenprobe der erzeugten Einträge fehlgeschlagen")
     if neu == alt:

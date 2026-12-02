@@ -433,33 +433,7 @@ impl FunklochApp {
                 if !text.is_empty() && style::secondary(ui, true, &clear_text).clicked() {
                     clear = true;
                 }
-                let resp = ui.add(
-                    egui::TextEdit::singleline(text)
-                        .id(id)
-                        .hint_text(hint)
-                        .margin(egui::Margin {
-                            left: style::space(4.5) as i8,
-                            right: style::space(1.0) as i8,
-                            top: style::space(1.0) as i8,
-                            bottom: style::space(1.0) as i8,
-                        })
-                        .desired_width(f32::INFINITY),
-                );
-                // Lupe links im Suchfeld.
-                let s = style::space(2.5);
-                let icon_r = egui::Rect::from_min_size(
-                    egui::pos2(
-                        resp.rect.min.x + style::space(1.5),
-                        resp.rect.center().y - s / 2.0,
-                    ),
-                    egui::vec2(s, s),
-                );
-                icons::paint(
-                    ui.painter(),
-                    icon_r,
-                    icons::SUCHE,
-                    ui.visuals().weak_text_color(),
-                );
+                let resp = style::search_edit(ui, text, id, &hint);
                 let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
                 if esc && (resp.has_focus() || resp.lost_focus()) {
                     clear = true;

@@ -70,7 +70,7 @@ kind-pack = Inhalt
 
 ## Zwei Spalten (Katalog und Bibliothek)
 
-library-search-hint = In der Bibliothek suchen …
+library-search-hint = Programme und Pakete suchen …
 library-group = { $name } · { $count } von { $total } installiert · { $size }
 browse-all = Alle Treffer
 browse-other = Weitere
@@ -552,6 +552,49 @@ settings-look-title = Aussehen
 settings-look-system = Wie das System
 settings-look-light = Hell
 settings-look-dark = Dunkel
+settings-suche-title = Suche
+settings-suche-starten = Für die Suche Programme im Hintergrund starten
+settings-suche-hint = Aus: Die Suche oben fragt nur Programme, die gerade laufen. Für die anderen steht in der Trefferliste „starten und durchsuchen“. An: Die Suche startet fehlende Programme selbst, ohne Browserfenster. Das braucht mehr Arbeitsspeicher (Wiki und Karte je bis zu 150 MB); die Programme laufen weiter, bis du sie beendest oder Funkloch schließt.
+
+## Suche über alles (Suchfeld oben im Hauptfenster)
+
+suche-hint = Alles durchsuchen … ({ $taste }+K)
+suche-leeren = Leeren
+suche-leer-hinweis = Durchsucht { $programme }. Pfeiltasten wählen, Enter öffnet, Esc schließt.
+suche-leer-keine = Noch kein Programm mit durchsuchbaren Inhalten installiert – zum Beispiel Notizen, Vorsorge oder Wiki.
+suche-titel = Suche nach „{ $query }“
+suche-sucht = Sucht …
+suche-treffer-zahl = { $count ->
+    [one] 1 Treffer
+   *[other] { $count } Treffer
+}
+suche-mehr = Alle { $count } anzeigen
+suche-weniger = Weniger anzeigen
+suche-keine = Nichts gefunden für „{ $query }“.
+suche-keine-in = Keine Treffer in { $programme }.
+suche-nicht-gestartet = { $name } ist nicht gestartet –
+suche-starten = starten und durchsuchen
+suche-startet = { $name } wird gestartet …
+suche-nicht-bereit = { $name } bereitet die Suche noch vor …
+suche-fehler = { $name } antwortet nicht ({ $grund }).
+suche-grund-zeitlimit = keine Antwort in 2,5 Sekunden
+suche-grund-verbindung = keine Verbindung
+suche-grund-antwort = unverständliche Antwort
+suche-grund-zu-gross = Antwort zu groß
+suche-grund-adresse = Adresse nicht auf diesem Rechner
+suche-grund-status = Fehler { $status }
+suche-art-artikel = Artikel
+suche-art-ort = Ort
+suche-art-strasse = Straße
+suche-art-eigener-ort = Eigener Ort
+suche-art-notiz = Notiz
+suche-art-checkliste = Checkliste
+suche-art-vorrat = Vorrat
+suche-art-geraet = Gerät
+suche-art-funk = Funk
+suche-art-garten = Garten
+suche-art-aushang = Aushang
+suche-art-datei = Datei
 
 ## Selbstaktualisierung
 

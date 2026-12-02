@@ -29,7 +29,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use url::Url;
 
-use crate::suche::{falten, kuerzen, LIMIT_MAX, MAX_AUSZUG, MAX_Q_ZEICHEN, MAX_TITEL};
+use crate::suche::{kuerzen, LIMIT_MAX, MAX_AUSZUG, MAX_Q_ZEICHEN, MAX_TITEL};
 
 /// Zeitlimit für den Verbindungsaufbau.
 pub const VERBINDEN: Duration = Duration::from_secs(1);
@@ -144,18 +144,17 @@ impl Gruppe {
     }
 }
 
-/// Bringt die Gruppen in Anzeige-Reihenfolge: zuerst Programme mit einem
-/// Treffer, dessen Titel genau dem Suchtext entspricht (ohne Groß/klein und
-/// Umlaut-Schreibweise), sonst [`REIHENFOLGE`], dann nach Kennung.
-pub fn sortieren(gruppen: &mut [Gruppe], q: &str) {
-    let q = falten(q.trim(), false);
-    gruppen.sort_by_cached_key(|g| {
-        let genau = !q.is_empty()
-            && g.treffer()
-                .iter()
-                .any(|t| falten(t.titel.trim(), false) == q);
-        (!genau, rang(&g.modul), g.modul.clone())
-    });
+/// Bringt die Gruppen in Anzeige-Reihenfolge: feste [`REIHENFOLGE`]
+/// (eigene Inhalte vor Nachschlagewerken), dann nach Kennung. Bewusst ohne
+/// Vorrang für genau passende Titel: Die eigenen Notizen stehen immer oben.
+pub fn sortieren(gruppen: &mut [Gruppe]) {
+    gruppen.sort_by_cached_key(|g| schluessel(&g.modul));
+}
+
+/// Sortierschlüssel einer Gruppe (siehe [`sortieren`]); für Aufrufer, die
+/// die Gruppen in eigenen Typen halten.
+pub fn schluessel(modul: &str) -> (usize, String) {
+    (rang(modul), modul.to_string())
 }
 
 /// Basis-Adresse prüfen: nur `http://127.0.0.1:<port>` oder `http://[::1]:<port>`.
@@ -407,7 +406,7 @@ pub fn sammeln(klient: &Klient, ziele: &[Ziel], q: &str, limit: usize) -> Vec<Gr
             .collect()
     });
     gruppen.retain(|g| g.ergebnis != Ergebnis::KeineSuche);
-    sortieren(&mut gruppen, q);
+    sortieren(&mut gruppen);
     gruppen
 }
 
@@ -651,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn genauer_titel_zieht_vor() {
+    fn feste_reihenfolge_auch_bei_genauem_titel() {
         let t = |titel: &str| Treffer {
             titel: titel.into(),
             auszug: String::new(),
@@ -670,10 +669,7 @@ mod tests {
             gruppe("funkloch-karte", "Bielefeld-Mitte"),
             gruppe("funkloch-notizen", "Ausflug nach Bielefeld"),
         ];
-        sortieren(&mut g, " bielefeld ");
-        let m: Vec<_> = g.iter().map(|g| g.modul.as_str()).collect();
-        assert_eq!(m, ["funkloch-wiki", "funkloch-notizen", "funkloch-karte"]);
-        sortieren(&mut g, "x");
+        sortieren(&mut g);
         let m: Vec<_> = g.iter().map(|g| g.modul.as_str()).collect();
         assert_eq!(m, ["funkloch-notizen", "funkloch-karte", "funkloch-wiki"]);
     }

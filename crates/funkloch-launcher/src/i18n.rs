@@ -49,6 +49,7 @@ mod tests {
             include_str!("app/sicherung.rs"),
             include_str!("app/browse.rs"),
             include_str!("app/helper.rs"),
+            include_str!("app/suche.rs"),
             include_str!("style.rs"),
             include_str!("format.rs"),
             include_str!("worker.rs"),

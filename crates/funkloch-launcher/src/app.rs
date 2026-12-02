@@ -7,6 +7,7 @@ mod helper;
 mod share;
 mod sicherung;
 mod stick;
+mod suche;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -333,6 +334,8 @@ pub struct FunklochApp {
     bereit: bereit::BereitState,
     /// Aufräumen in den Einstellungen.
     aufraeumen: aufraeumen::AufraeumenState,
+    /// Suche über alles (Suchfeld oben).
+    suche: suche::SucheState,
     #[cfg(feature = "screenshot")]
     shot: Option<crate::shot::Shot>,
     #[cfg(feature = "screenshot")]
@@ -399,6 +402,7 @@ impl FunklochApp {
             info_open: None,
             bereit: bereit::BereitState::default(),
             aufraeumen: aufraeumen::AufraeumenState::default(),
+            suche: suche::SucheState::default(),
             #[cfg(feature = "screenshot")]
             shot: None,
             #[cfg(feature = "screenshot")]
@@ -500,6 +504,7 @@ impl FunklochApp {
         self.shot_stick(&state);
         self.shot_backup(&state);
         self.shot_aufraeumen(&state);
+        self.shot_suche(&state);
         match state.as_str() {
             // Echt: Wiki und Karte starten, dann die Freigabe (ohne Rückfrage).
             "freigabe" => {
@@ -743,6 +748,7 @@ impl FunklochApp {
         }
         self.refresh_share_specs();
         self.refresh_helpers();
+        self.suche_module_ermitteln();
     }
 
     /// Alle Quellen: zuerst die eingebaute Standardquelle (falls an), dann die eigenen.
@@ -1291,11 +1297,14 @@ impl FunklochApp {
                         self.loc
                             .tr_args("module-started", &[("name", Arg::from(name))]),
                     ));
-                    if !self.screenshot_mode() {
+                    // Für die Suche gestartet: kein Browserfenster.
+                    let fuer_suche = self.suche_gestartet(&id);
+                    if !fuer_suche && !self.screenshot_mode() {
                         self.open_browser(&url);
                     }
                 }
                 ModEvent::Failed { id, error } => {
+                    self.suche_start_fehlgeschlagen(&id);
                     let reason = self.loc.error(&error);
                     let log = match &error {
                         Error::ModuleExited { log, .. } | Error::ModuleNotReady { log, .. } => log
@@ -1312,7 +1321,6 @@ impl FunklochApp {
                         ),
                         None => reason,
                     };
-                    let _ = id;
                     self.notices.push(Notice::Error(Message {
                         text,
                         detail: Some(error.to_string()),
@@ -1825,6 +1833,7 @@ impl FunklochApp {
                 style::apply_choice(ui.ctx(), choice);
             }
         });
+        self.suche_einstellungen(ui);
         self.gpu_settings(ui);
         self.share_settings(ui);
         self.backup_settings(ui);
@@ -2150,6 +2159,7 @@ impl eframe::App for FunklochApp {
         self.poll_fetch();
         self.poll_worker();
         self.poll_modules();
+        self.poll_suche(&ctx);
         self.sync_share();
         self.poll_picker();
         self.poll_stick();
@@ -2193,8 +2203,13 @@ impl eframe::App for FunklochApp {
             .show(ui, |ui| {
                 style::contours(ui, ui.max_rect().expand(style::space(2.0)));
                 style::centered(ui, |ui| {
+                    self.suche_feld(ui);
                     self.update_banner(ui);
                     self.stick_found_banner(ui);
+                    if self.suche_offen() {
+                        self.suche_ansicht(ui);
+                        return;
+                    }
                     ui.add_space(style::space(1.0));
                     match self.view {
                         // Zwei Spalten mit je eigenem Scrollbereich.

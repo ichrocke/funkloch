@@ -1214,3 +1214,128 @@ pub fn head(ui: &mut egui::Ui, h: &Head<'_>, action: impl FnOnce(&mut egui::Ui))
 pub fn subhead(text: impl Into<String>) -> RichText {
     RichText::new(text).strong()
 }
+
+// ----------------------------------------------------------------------
+// Suche
+
+/// Suchfeld mit Lupe links (Bibliothek, Katalog und „Alles durchsuchen“).
+pub fn search_edit(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    id: egui::Id,
+    hint: &str,
+) -> egui::Response {
+    let resp = ui.add(
+        egui::TextEdit::singleline(text)
+            .id(id)
+            .hint_text(hint)
+            .margin(Margin {
+                left: margin(4.5),
+                right: margin(1.0),
+                top: margin(1.0),
+                bottom: margin(1.0),
+            })
+            .desired_width(f32::INFINITY),
+    );
+    let s = space(2.5);
+    let icon_r = egui::Rect::from_min_size(
+        egui::pos2(resp.rect.min.x + space(1.5), resp.rect.center().y - s / 2.0),
+        egui::vec2(s, s),
+    );
+    crate::icons::paint(
+        ui.painter(),
+        icon_r,
+        crate::icons::SUCHE,
+        ui.visuals().weak_text_color(),
+    );
+    resp
+}
+
+/// Textschaltfläche in Akzentfarbe, die mit der Tastatur gewählt sein kann
+/// (dann mit Rahmen): „Alle 7 anzeigen“, „starten und durchsuchen“.
+pub fn choice_button(ui: &mut egui::Ui, text: &str, selected: bool) -> egui::Response {
+    let t = RichText::new(text).color(col(pal(ui).accent));
+    ui.add(
+        egui::Button::new(t)
+            .frame_when_inactive(selected)
+            .selected(selected),
+    )
+}
+
+/// Ein Treffer der Suche über alles.
+pub struct HitRow<'a> {
+    pub title: &'a str,
+    /// Auszug (eine Zeile, darf leer sein).
+    pub snippet: &'a str,
+    /// Kleines Kennzeichen rechts (Art des Treffers).
+    pub tag: Option<&'a str>,
+    /// Mit der Tastatur gewählt.
+    pub selected: bool,
+}
+
+/// Zeichnet einen Treffer: Titel, darunter der Auszug; rechts die Art.
+/// Gewählt: Fläche und Akzentlinie links (wie in der Programmliste).
+pub fn hit_row(ui: &mut egui::Ui, r: &HitRow<'_>) -> egui::Response {
+    let p = pal(ui);
+    let t = theme::builtin();
+    let body = TextStyle::Body.resolve(ui.style());
+    let small = FontId::new(t.font.size_small as f32, body.family.clone());
+    let line_h = body.size * 1.25;
+    let small_h = small.size * 1.25;
+    let pad_y = space(1.0);
+    let height = pad_y * 2.0 + line_h + if r.snippet.is_empty() { 0.0 } else { small_h };
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
+    let painter = ui.painter();
+    if r.selected {
+        painter.rect_filled(rect, radius(), col(p.surface));
+        let bar =
+            egui::Rect::from_min_size(rect.min, egui::vec2(line_width() * 3.0, rect.height()));
+        painter.rect_filled(bar, 0.0, col(p.accent));
+    } else if resp.hovered() {
+        painter.rect_stroke(
+            rect,
+            radius(),
+            Stroke::new(line_width(), col(p.line)),
+            egui::StrokeKind::Inside,
+        );
+    } else {
+        painter.hline(
+            rect.x_range(),
+            rect.max.y - line_width() / 2.0,
+            Stroke::new(line_width(), col(p.line)),
+        );
+    }
+    let pad_x = space(1.5);
+    let mut right = rect.max.x - pad_x;
+    if let Some(tag) = r.tag {
+        let mono = FontId::new(small.size, TextStyle::Monospace.resolve(ui.style()).family);
+        let g = painter.layout_no_wrap(tag.to_owned(), mono, col(p.muted));
+        right -= g.size().x;
+        painter.galley(
+            egui::pos2(right, rect.min.y + pad_y + (line_h - g.size().y) / 2.0),
+            g,
+            col(p.muted),
+        );
+        right -= space(1.5);
+    }
+    let left = rect.min.x + pad_x;
+    let line = |text: &str, font: FontId, ink: Color32, max_w: f32| {
+        let job = egui::text::LayoutJob {
+            wrap: egui::text::TextWrapping::truncate_at_width(max_w.max(space(2.0))),
+            ..egui::text::LayoutJob::simple_singleline(text.to_owned(), font, ink)
+        };
+        painter.layout_job(job)
+    };
+    let title = line(r.title, body, col(p.text), right - left);
+    painter.galley(egui::pos2(left, rect.min.y + pad_y), title, col(p.text));
+    if !r.snippet.is_empty() {
+        let g = line(r.snippet, small, col(p.muted), rect.max.x - pad_x - left);
+        painter.galley(
+            egui::pos2(left, rect.min.y + pad_y + line_h),
+            g,
+            col(p.muted),
+        );
+    }
+    resp
+}

@@ -165,6 +165,13 @@ Einstellungen (ohne Zugangscode der Freigabe) in eine unverschlüsselte ZIP-Date
 „Wiederherstellen“ spielt sie zurück; Programme und Inhalte gehören nicht dazu, und
 auch „Auf USB-Stick weitergeben“ nimmt eigene Daten nicht mit. Siehe `docs/sicherung.md`.
 
+**Aufräumen** (Einstellungen → „Aufräumen“): Ein Update löscht die alte Version selbst;
+was trotzdem liegen bleibt (alte Versionen, Reste in `downloads/` und vom Wiederherstellen,
+Zwischenspeicher der Karte, unbekannte Ordner in `modules/`/`packs/`), zeigt der Abschnitt
+in Gruppen mit Größe und löscht es nach Rückfrage. Aktive Versionen, laufende Programme,
+`moduldaten/`, `sicherungen/` und alles außerhalb des Datenordners bleiben. Siehe
+`docs/aufraeumen.md`.
+
 Installation immer **atomar**: in `downloads/` laden → prüfen → per Rename an den Zielort verschieben.
 
 ## 5. Katalogformat

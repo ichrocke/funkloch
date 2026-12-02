@@ -1263,8 +1263,7 @@ fn probe(
             // Die Stimme klingt von Lauf zu Lauf leicht anders, und das kleine Modell verhört
             // sich gelegentlich bei einem Wort („Sasser“). Geprüft wird deshalb nur, dass
             // überhaupt etwas Passendes erkannt wurde.
-            if !klein.contains("morgen") && !klein.contains("wasser") && !klein.contains("keller")
-            {
+            if !klein.contains("morgen") && !klein.contains("wasser") && !klein.contains("keller") {
                 return Err(format!(
                     "Erkennung ohne „morgen“, „wasser“ oder „keller“: „{text}“"
                 ));

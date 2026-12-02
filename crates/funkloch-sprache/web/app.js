@@ -307,7 +307,7 @@
     const nennung = () => {
       const [code, stimme] = sel.value.split("|");
       const s = (bereit.find((x) => x.code === code) || { stimmen: [] }).stimmen.find((x) => x.stimme === stimme);
-      $("nennung").textContent = s ? t("sp-stimme-nennung", { name: s.name, nennung: s.nennung }) : "";
+      $("nennung").textContent = s ? s.nennung : "";
     };
     sel.addEventListener("change", nennung);
     nennung();

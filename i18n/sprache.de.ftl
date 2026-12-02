@@ -44,7 +44,6 @@ sp-tts-nicht-eingebaut = Vorlesen ist in diesem Bau von Funkloch Sprache nicht e
 sp-weitere-stimmen = Weitere Sprachen gibt es als Stimmen im Katalog: { $liste }.
 sp-tr-keine-stimme = Türkisch kann noch nicht vorgelesen werden: Es gibt bisher keine freie Stimme mit geklärter Herkunft. Diktieren auf Türkisch geht.
 sp-zh-noch-nicht = Chinesisch kann noch nicht vorgelesen werden (das Aussprache-Wörterbuch ist noch nicht geklärt). Diktieren auf Chinesisch geht.
-sp-stimme-nennung = Stimme { $name }: { $nennung }
 sp-unbrauchbar = Einige Paketdateien konnte Funkloch Sprache nicht verwenden. Wurde ein Paket mit einer älteren Funkloch-Version geladen, bitte Funkloch aktualisieren, das Paket entfernen und neu laden.
 sp-nicht-gespeichert = Nichts wird gespeichert: Aufnahmen und Texte sind weg, wenn du die Seite schließt.
 sp-lizenzen = Lizenzen

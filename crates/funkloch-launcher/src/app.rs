@@ -4,6 +4,7 @@ mod bereit;
 mod browse;
 mod helper;
 mod share;
+mod sicherung;
 mod stick;
 
 use std::collections::{HashMap, VecDeque};
@@ -205,6 +206,11 @@ enum Confirm {
     },
     /// Erklärung vor dem ersten Einschalten der Freigabe im Heimnetz.
     Share,
+    /// Eigene Daten aus einer (schon geprüften) Sicherung wiederherstellen.
+    Restore {
+        pfad: PathBuf,
+        inhalt: Box<funkloch_core::sicherung::Zusammenfassung>,
+    },
 }
 
 /// Aktionen aus der Bibliothek, die nach dem Zeichnen ausgeführt werden.
@@ -305,6 +311,8 @@ pub struct FunklochApp {
     helpers: helper::HelperState,
     /// Auf USB-Stick weitergeben.
     stick: stick::StickState,
+    /// Eigene Daten sichern und wiederherstellen.
+    sicherung: sicherung::SicherungState,
     /// Sperre auf das Datenverzeichnis (nur ein Launcher gleichzeitig).
     instance_lock: Option<InstanceLock>,
     /// Offener Ordner-Dialog.
@@ -375,6 +383,7 @@ impl FunklochApp {
             share: share::ShareState::default(),
             helpers: helper::HelperState::default(),
             stick: stick::StickState::default(),
+            sicherung: sicherung::SicherungState::default(),
             instance_lock: lock,
             picker: None,
             search: String::new(),
@@ -480,6 +489,7 @@ impl FunklochApp {
             return;
         };
         self.shot_stick(&state);
+        self.shot_backup(&state);
         match state.as_str() {
             // Echt: Wiki und Karte starten, dann die Freigabe (ohne Rückfrage).
             "freigabe" => {
@@ -1807,6 +1817,7 @@ impl FunklochApp {
         });
         self.gpu_settings(ui);
         self.share_settings(ui);
+        self.backup_settings(ui);
         if let Some(installer) = &self.installer {
             style::card(ui, |ui| {
                 style::section_label(ui, &self.loc.tr("settings-storage-title"));
@@ -2003,6 +2014,9 @@ impl FunklochApp {
                     }
                     ("share-confirm-yes", true)
                 }
+                Confirm::Restore { inhalt, .. } => {
+                    ("backup-confirm-yes", self.backup_confirm_body(ui, inhalt))
+                }
             };
             ui.add_space(style::space(2.0));
             ui.horizontal(|ui| {
@@ -2023,6 +2037,10 @@ impl FunklochApp {
                     self.enqueue(label, task)
                 }
                 Some(Confirm::Share) => self.share_confirmed(),
+                Some(Confirm::Restore { pfad, inhalt }) => {
+                    let ids: Vec<String> = inhalt.module.iter().map(|m| m.id.clone()).collect();
+                    self.backup_restore(pfad, &ids);
+                }
                 None => {}
             },
             Some(false) => self.confirm = None,
@@ -2051,6 +2069,10 @@ impl FunklochApp {
         self.picker = None;
         let for_share = std::mem::take(&mut self.share.picking_folder);
         let for_stick = std::mem::take(&mut self.stick.picking);
+        if let Some(picking) = self.sicherung.picking.take() {
+            self.backup_picked(picking, result);
+            return;
+        }
         match result {
             crate::picker::Picked::Folder(path) if for_share => self.share_folder_picked(path),
             crate::picker::Picked::Folder(path) if for_stick => self.stick_target_picked(path),
@@ -2058,7 +2080,7 @@ impl FunklochApp {
                 self.path_input = path.display().to_string();
                 self.add_source(path);
             }
-            crate::picker::Picked::Cancelled => {}
+            crate::picker::Picked::Cancelled | crate::picker::Picked::File(_) => {}
             crate::picker::Picked::Unavailable => self
                 .notices
                 .push(Notice::Info(self.loc.tr("sources-pick-unavailable"))),
@@ -2075,6 +2097,13 @@ impl FunklochApp {
                 .collect()
         });
         for p in dropped {
+            // Eine ZIP-Datei ist eine Sicherung zum Wiederherstellen.
+            let zip = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"));
+            if zip && p.is_file() {
+                self.view = View::Settings;
+                self.backup_check(p);
+                continue;
+            }
             // Wird die catalog.json selbst fallen gelassen, ihren Ordner nehmen.
             let dir = if p.is_file() {
                 p.parent().map(Path::to_path_buf).unwrap_or(p)
@@ -2108,6 +2137,7 @@ impl eframe::App for FunklochApp {
         self.sync_share();
         self.poll_picker();
         self.poll_stick();
+        self.poll_backup();
         #[cfg(feature = "screenshot")]
         self.shot_stage();
         if self.runner.any_active() {

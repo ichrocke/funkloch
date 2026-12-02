@@ -447,6 +447,51 @@ settings-privacy = Funkloch lädt dabei nur den Katalog. Es werden keine Daten �
 settings-storage-title = Speicherort
 settings-storage-path = Deine Daten liegen hier: { $path }
 settings-storage-parts = Angefangene Downloads: { $size } – werden nach 30 Tagen ohne Fortsetzen gelöscht.
+backup-title = Eigene Daten
+backup-text = Sichert, was du selbst angelegt hast – Notizen, Vorsorge-Listen, eigene Orte der Karte, Aushänge am Brett – und deine Einstellungen in eine ZIP-Datei. Programme und Inhalte (Wikipedia, Karten, Sprachmodelle) gehören nicht dazu, die lädst du einfach neu.
+backup-plain = Die Sicherung ist nicht verschlüsselt: Wer die Datei hat, kann alles darin lesen. Der Zugangscode der Freigabe kommt nicht hinein.
+backup-save = Eigene Daten sichern …
+backup-save-stick = Auf den Stick sichern
+backup-restore = Wiederherstellen …
+backup-pick-busy = Auswahl ist offen …
+backup-pick-folder-title = Ordner für die Sicherung wählen
+backup-pick-file-title = Funkloch-Sicherung wählen
+backup-pick-file-filter = Funkloch-Sicherung (ZIP)
+backup-pick-unavailable = Das Auswahlfenster ist hier nicht verfügbar. Zum Wiederherstellen kannst du die ZIP-Datei ins Fenster ziehen.
+backup-saved-here = Das Auswahlfenster ist hier nicht verfügbar – die Sicherung liegt deshalb im Datenordner.
+backup-running-save = Sichere eigene Daten …
+backup-running-check = Prüfe die Sicherung …
+backup-running-restore = Stelle eigene Daten wieder her …
+backup-last = Zuletzt gesichert: { $path }
+backup-done = Eigene Daten gesichert ({ $count ->
+    [one] eine Datei
+   *[other] { $count } Dateien
+}): { $path }
+backup-skipped = Nicht gesichert (Verknüpfungen oder ungewöhnliche Namen): { $names }
+backup-failed = Sichern hat nicht geklappt: { $reason }
+backup-check-failed = Wiederherstellen nicht möglich: { $reason }
+backup-restored = Eigene Daten wiederhergestellt. Der vorherige Stand liegt hier: { $path }
+backup-restored-empty = Eigene Daten wiederhergestellt.
+backup-restore-failed = Wiederherstellen hat nicht geklappt: { $reason } Deine bisherigen Daten sind unverändert.
+backup-confirm-title = Eigene Daten wiederherstellen?
+backup-confirm-from = Sicherung vom { $date } (Funkloch { $version })
+backup-confirm-from-unknown = Sicherung vom { $date }
+backup-confirm-module = { $name }: { $count ->
+    [one] eine Datei
+   *[other] { $count } Dateien
+}
+backup-confirm-total = Zusammen { $count ->
+    [one] eine Datei
+   *[other] { $count } Dateien
+}, { $size }.
+backup-confirm-empty = Die Sicherung enthält keine eigenen Daten von Programmen.
+backup-confirm-replace = Die Daten dieser Programme auf diesem Gerät werden durch die Sicherung ersetzt. Andere Programme bleiben, wie sie sind.
+backup-confirm-settings = Auch die Einstellungen (Aussehen, Updates, Grafikkarte, Port der Freigabe) werden übernommen. Der Zugangscode der Freigabe bleibt, wie er ist.
+backup-confirm-copy = Der jetzige Stand wird vorher als Sicherung im Datenordner abgelegt (Ordner „sicherungen“; die letzten drei bleiben).
+backup-confirm-running = Beende erst diese Programme in der Bibliothek: { $names }
+backup-confirm-yes = Ja, wiederherstellen
+backup-busy-running = Wiederherstellen geht nicht, solange diese Programme laufen: { $names }. Beende sie erst in der Bibliothek.
+
 settings-fonts-title = Schriften
 settings-fonts-hint = Funkloch nutzt die Schriften Barlow, Barlow Condensed und JetBrains Mono. Sie stehen unter der SIL Open Font License 1.1.
 settings-fonts-show = Lizenztexte der Schriften

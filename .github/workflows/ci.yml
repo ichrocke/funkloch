@@ -144,6 +144,59 @@ jobs:
             ./llama-server --version
             ./llama-server --list-devices'
 
+  # Funkloch Sprache mit Vorlesen (Feature „tts“): sherpa-onnx statisch gelinkt.
+  # Die Bibliotheken holt packaging/sprache/sherpa-holen.sh mit festgeschriebener
+  # SHA-256 (pins.sh); ohne SHERPA_ONNX_LIB_DIR bricht build.rs ab. Der Job oben
+  # baut das Modul ohne das Feature (dann ohne sherpa-onnx).
+  sprache-tts:
+    name: Sprache mit Vorlesen (${{ matrix.plattform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, plattform: linux-x86_64 }
+          - { os: macos-latest, plattform: macos-arm64 }
+          - { os: windows-latest, plattform: windows-x86_64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: MSVC-Umgebung (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Zwischenspeicher sherpa-onnx (SHA-256 gepinnt)
+        uses: actions/cache@v4
+        with:
+          path: sherpa-dl
+          key: sherpa-${{ matrix.plattform }}-${{ hashFiles('packaging/sprache/pins.sh') }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: sprache-tts
+      - name: sherpa-onnx holen
+        run: packaging/sprache/sherpa-holen.sh ${{ matrix.plattform }} sherpa sherpa-dl
+      - name: Clippy und Tests mit Feature tts
+        run: |
+          export SHERPA_ONNX_LIB_DIR="$PWD/sherpa/lib"
+          if [ "$RUNNER_OS" = Windows ]; then
+            # Bibliotheken mit statischer CRT (/MT); Git-Bash hat ein eigenes link
+            export RUSTFLAGS="-C target-feature=+crt-static"
+            CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$(dirname "$(command -v cl)")/link.exe"
+            export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER
+          fi
+          cargo clippy -p funkloch-sprache --features tts --all-targets --locked -- -D warnings
+          cargo test -p funkloch-sprache --features tts --locked
+          # sherpa-onnx-sys darf nichts ungeprüft geladen haben
+          if find target -type d -name sherpa-onnx-prebuilt | grep -q .; then
+            echo "sherpa-onnx-sys hat selbst Bibliotheken geladen" >&2; exit 1
+          fi
+
   deny:
     name: cargo-deny
     runs-on: ubuntu-latest

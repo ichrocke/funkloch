@@ -6,9 +6,12 @@
 #   packaging/uebersetzer/make-uebersetzer-module.sh <version> <plattform> \
 #     <funkloch-uebersetzer> <third-party-lizenzen.txt> <zielordner> [bergamot-worker]
 #
-# Der Worker kommt aus dem 6. Parameter oder der Umgebungsvariablen
-# FUNKLOCH_BERGAMOT_WORKER (der Release-Workflow baut ihn vorher mit
-# bergamot-bauen.sh). Fehlt beides, baut dieses Skript ihn selbst
+# Der Worker kommt aus dem 6. Parameter, der Umgebungsvariablen
+# FUNKLOCH_BERGAMOT_WORKER (eine Datei) oder FUNKLOCH_BERGAMOT_WORKER_DIR
+# (Ordner mit <plattform>/bergamot-worker[.exe], z. B. macos-aarch64/ und
+# macos-x86_64/ – so findet der Release-Workflow für beide macOS-Archive den
+# passenden Worker; fehlt die Datei dort, ist das ein Fehler, kein Selbstbau).
+# Fehlt alles, baut dieses Skript den Worker selbst
 # (bergamot-bauen.sh, dauert einige Minuten und geht nur auf passender
 # Maschine; macos-universal baut beide Architekturen und fügt sie mit lipo
 # zusammen). Aufruf aus packaging/module/liste.sh (modul_packen) ohne den
@@ -41,6 +44,9 @@ case "$platform" in
 esac
 
 # Worker besorgen (vorhanden oder selbst bauen).
+if [ -z "$worker" ] && [ -n "${FUNKLOCH_BERGAMOT_WORKER_DIR:-}" ]; then
+  worker="$FUNKLOCH_BERGAMOT_WORKER_DIR/$platform/$wexe"
+fi
 if [ -z "$worker" ]; then
   bau="$work/bau"
   case "$platform" in
@@ -91,7 +97,23 @@ if [ -n "$freigabe" ]; then
   printf '\n%s\n' "$freigabe" >> "$work/module.toml"
 fi
 cp "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$work/"
+# THIRD-PARTY-LICENSES.txt: Rust-Bibliotheken (cargo about) und, aus Spalte 6
+# der Modulliste, die Schriften der Oberfläche. Die Teile des Hilfsprogramms
+# (Bergamot, Marian, …) stehen vollständig in bergamot/LIZENZEN.txt; hier ein
+# Verweis darauf, damit eine Datei zu allem hinführt.
 cp "$third" "$work/THIRD-PARTY-LICENSES.txt"
+cat >> "$work/THIRD-PARTY-LICENSES.txt" <<'TEXT'
+
+
+==============================================================================
+bergamot/bergamot-worker (Hilfsprogramm zum Übersetzen)
+==============================================================================
+
+Bergamot und Marian (mozilla/translations, MPL-2.0) samt der eingebundenen
+Bibliotheken: Übersicht, Quellen und vollständige Lizenztexte stehen in
+bergamot/LIZENZEN.txt neben dem Hilfsprogramm. Die Übersetzungsmodelle
+(Sprachpakete) stammen von Mozilla (Firefox Translations), Lizenz MPL-2.0.
+TEXT
 mkdir -p "$work/bergamot"
 cp "$worker" "$work/bergamot/$wexe"
 chmod 755 "$work/bergamot/$wexe"

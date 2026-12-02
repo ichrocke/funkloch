@@ -37,6 +37,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.request
 
 FORMAT = 1
@@ -131,17 +132,37 @@ def tokens_und_cluster(cfg):
     return zeilen, cluster
 
 
-def holen(basis, rev, pfad, name, ziel):
+def holen(basis, rev, pfad, name, ziel, soll):
+    """Lädt mit bis zu drei Versuchen; behalten wird nur eine Datei mit passender SHA-256."""
     url = "%s/%s/%s/%s" % (basis, rev, pfad, name)
-    print("Lade", url, file=sys.stderr)
     teil = ziel + ".part"
-    with urllib.request.urlopen(url, timeout=120) as r, open(teil, "wb") as f:
-        while True:
-            b = r.read(1 << 20)
-            if not b:
-                break
-            f.write(b)
-    os.replace(teil, ziel)
+    grund = ""
+    for versuch in range(1, 4):
+        print("Lade", url, "(Versuch %d)" % versuch if versuch > 1 else "", file=sys.stderr)
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r, open(teil, "wb") as f:
+                laenge = r.headers.get("Content-Length")
+                n = 0
+                while True:
+                    b = r.read(1 << 20)
+                    if not b:
+                        break
+                    f.write(b)
+                    n += len(b)
+            if laenge is not None and int(laenge) != n:
+                grund = "abgebrochen (%d von %s Byte)" % (n, laenge)
+            elif sha256(teil) != soll:
+                grund = "SHA-256 stimmt nicht"
+            else:
+                os.replace(teil, ziel)
+                return
+        except OSError as e:
+            grund = str(e)
+        print("  fehlgeschlagen: %s" % grund, file=sys.stderr)
+        if os.path.exists(teil):
+            os.remove(teil)
+        time.sleep(3 * versuch)
+    raise SystemExit("Laden fehlgeschlagen: %s (%s)" % (url, grund))
 
 
 def main(argv):
@@ -167,10 +188,12 @@ def main(argv):
     pfade = {}
     for art, (fern, lokal) in quellen.items():
         p = os.path.join(ein, lokal)
+        if laden and os.path.isfile(p) and sha256(p) != e["sha256"][art]:
+            os.remove(p)  # kaputte oder veraltete Eingabe: neu laden
         if not os.path.isfile(p):
             if not laden:
                 raise SystemExit("Eingabe fehlt: %s (mit --holen laden)" % p)
-            holen(liste["basis"], liste["revision"], e["pfad"], fern, p)
+            holen(liste["basis"], liste["revision"], e["pfad"], fern, p, e["sha256"][art])
         ist = sha256(p)
         if ist != e["sha256"][art]:
             raise SystemExit("SHA-256 stimmt nicht für %s: %s (erwartet %s)" % (p, ist, e["sha256"][art]))

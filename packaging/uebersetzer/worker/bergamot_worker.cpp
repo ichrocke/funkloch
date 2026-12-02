@@ -436,9 +436,10 @@ std::string modellKonfiguration(const ModellDateien &d) {
       "quiet: true\n"
       "quiet-translation: true\n"
       "gemm-precision: int8shiftAlphaAll\n"
-      "alignment: soft\n"
-      // Prüfsumme der Shortlist beim Laden (Hauptthread) prüfen
-      "check-bytearray: true\n";
+      "alignment: soft\n";
+  // Kein "check-bytearray": Die Shortlist-Prüfsumme nutzt std::hash und stimmt
+  // unter MSVC nie (dort anderes std::hash). Größe/Kopf der Shortlist prüft
+  // Marian immer, die Modelldatei prüfen wir selbst (validateBinaryModel).
   return y;
 }
 

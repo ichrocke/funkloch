@@ -427,8 +427,9 @@ Dateinamen aus dem Mozilla-Register unverändert, z. B. `de-en/model.deen.intgem
 `de-en/lex.50.50.deen.s2t.bin`, `de-en/vocab.deen.spm`. Sprachcodes: Buchstaben und `-`
 (2–12 Zeichen, z. B. `zh-Hans`), keine Pfadzeichen. Gibt es `<von>-<nach>` nicht und ist
 keine Seite Englisch, wird über `<von>-en` + `en-<nach>` gepivotet (`AsyncService::pivot`,
-eine Satztrennung, HTML bleibt erhalten). Konfiguration wie Firefox (Abschnitt 3), dazu
-`check-bytearray: true`.
+eine Satztrennung, HTML bleibt erhalten). Konfiguration wie Firefox (Abschnitt 3). **Nicht**
+`check-bytearray`: die Shortlist-Prüfsumme in Marian beruht auf `std::hash`, das unter MSVC
+anders rechnet – unter Windows meldete jede (heile) Shortlist „checksum check failed“.
 
 **Fehlerbehandlung (was abgefangen ist):** Marian ruft bei Fehlern `ABORT` → standardmäßig
 `std::abort()`. Der Worker schaltet `marian::setThrowExceptionOnAbort(true)` ein; damit werden
@@ -436,7 +437,7 @@ Fehler **im Hauptthread** zu Ausnahmen und zu Fehlerzeilen. Im Hauptthread passi
 Feld-, Sprachcode-, Längen- und UTF-8-Prüfung (eigener Code), Suche der Modelldateien
 (fehlend/mehrdeutig), Einlesen aller Dateien, **Prüfung der Modelldatei**
 (`validateBinaryModel`, im Worker zusätzlich aufgerufen – abgeschnittene Datei → „Modelldatei
-unvollständig oder kaputt“), Shortlist-Kopf und -Prüfsumme (`check-bytearray`), Laden des
+unvollständig oder kaputt“), Shortlist-Kopf und -Größe (Marian prüft immer), Laden des
 SentencePiece-Vokabulars, HTML-Zerlegung (z. B. „Encountered unexpected closing tag“) und
 Satztrennung. Alles lokal geprüft (abgeschnittenes Modell, abgeschnittene Shortlist, kaputtes
 Vokabular, fehlende Dateien, kaputtes HTML) – der Worker antwortet mit Fehlerzeile und

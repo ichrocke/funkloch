@@ -410,7 +410,7 @@ impl App {
                 "text/plain; charset=utf-8",
                 assets::THIRD_PARTY.as_bytes(),
             ),
-            "/health" => Reply::json(&json!({ "status": "ok", "version": VERSION }))
+            "/health" => Reply::json(&json!({ "status": "ok", "version": VERSION, "suche": 1 }))
                 .header("Cache-Control", "no-store"),
             "/api/karten" => Reply::bytes(200, "application/json", self.karten_json.clone()),
             "/api/search" => self.search(url, true),
@@ -680,23 +680,26 @@ impl App {
                         "title": h.name,
                         "snippet": self.snippet(h),
                         "url": self.place_url(h),
+                        "art": "ort",
                     }),
                     Zeile::Strasse(h) => json!({
                         "title": h.name,
                         "snippet": self.street_snippet(h),
                         "url": self.street_url(h),
+                        "art": "strasse",
                     }),
                     Zeile::Adresse(a) => json!({
                         "title": a.titel(),
                         "snippet": self.address_snippet(a),
                         "url": self.address_url(a),
+                        "art": "adresse",
                     }),
                 })
                 .collect();
             let mut v: Vec<serde_json::Value> = eigene
                 .iter()
                 .map(
-                    |o| json!({ "title": o.name, "snippet": eigen_zusatz(o), "url": eigen_url(o) }),
+                    |o| json!({ "title": o.name, "snippet": eigen_zusatz(o), "url": eigen_url(o), "art": "eigener-ort" }),
                 )
                 .chain(v)
                 .collect();
@@ -947,7 +950,7 @@ impl App {
             self.base, k.lat, k.lon, k.lat, k.lon
         );
         let body = if unified {
-            json!([{ "title": name, "snippet": zusatz, "url": url }])
+            json!([{ "title": name, "snippet": zusatz, "url": url, "art": "ort" }])
         } else {
             let r6 = |x: f64| (x * 1e6).round() / 1e6;
             json!({ "bereit": true, "strassen": "bereit", "treffer": [{
@@ -1600,6 +1603,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
         assert_eq!(v["status"], "ok");
         assert_eq!(v["version"], VERSION);
+        assert_eq!(v["suche"], 1, "Suchformat 1 (docs/suche.md)");
         for m in ["hell", "dunkel"] {
             let r = a.handle("GET", &format!("/stil/leer/{m}.json"), h);
             assert_eq!(r.status, 200);
@@ -1700,6 +1704,7 @@ mod tests {
                 "title": "Bielefeld",
                 "snippet": "Großstadt",
                 "url": "/karte/?ziel=52.01910,8.53100#11/52.01910/8.53100",
+                "art": "ort",
             }])
         );
         let (_, v) = body_json(a.handle("GET", "/karte/api/search?q=brack", &h));
@@ -1734,6 +1739,21 @@ mod tests {
         b.orte = Orte::ready(sample_index());
         let (_, v) = body_json(b.handle("GET", "/api/search?q=Biele", &h));
         assert_eq!(v[0]["url"], "/?ziel=52.01910,8.53100#11/52.01910/8.53100");
+    }
+
+    #[test]
+    fn search_art_eigener_ort() {
+        let (t, _) = Texts::load("de");
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = App::new(Vec::new(), &t, 8123, false, "/karte/");
+        a.orte = Orte::ready(sample_index());
+        a.eigene = EigeneOrte::oeffnen(Some(dir.path()));
+        a.eigene.neu("Biele-Hütte", "", 52.0, 8.5).unwrap();
+        let h = [("Host", "127.0.0.1:8123")];
+        let (_, v) = body_json(a.handle("GET", "/api/search?q=biele", &h));
+        assert_eq!(v[0]["title"], "Biele-Hütte");
+        assert_eq!(v[0]["art"], "eigener-ort");
+        assert_eq!(v[1]["art"], "ort");
     }
 
     #[test]
@@ -1798,6 +1818,7 @@ mod tests {
         assert_eq!(s, 200);
         assert_eq!(v.as_array().unwrap().len(), 1);
         assert_eq!(v[0]["title"], "Detmolder Straße");
+        assert_eq!(v[0]["art"], "strasse");
         assert_eq!(v[0]["snippet"], "Straße in Bielefeld");
         let url = v[0]["url"].as_str().unwrap();
         assert!(url.starts_with("/karte/?ziel=52.01000,8.56000#"), "{url}");
@@ -1900,6 +1921,7 @@ mod tests {
                 "title": "Hauptstraße 1",
                 "snippet": "Nr. 2 nicht gefunden – nächste: 1, 33647 Bielefeld",
                 "url": "/karte/?ziel=51.98700,8.51550#17/51.98700/8.51550",
+                "art": "adresse",
             }])
         );
         // Ohne Hausnummer in der Eingabe: wie vorher.
@@ -2011,6 +2033,7 @@ mod tests {
         assert!((t["lon"].as_f64().unwrap() - 5.3249).abs() < 2e-5, "{t}");
         let (_, v) = body_json(a.handle("GET", "/api/search?q=33UXP0500444997", &h));
         assert_eq!(v[0]["snippet"], "Koordinate (MGRS, Mitte des Rasterfelds)");
+        assert_eq!(v[0]["art"], "ort");
         assert!(v[0]["url"]
             .as_str()
             .unwrap()

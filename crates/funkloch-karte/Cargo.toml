@@ -1,7 +1,7 @@
 [package]
 name = "funkloch-karte"
 description = "Funkloch Karte: Offline-Karten (PMTiles) mit eingebettetem MapLibre"
-version = "0.2.4"
+version = "0.2.5"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
@@ -13,6 +13,8 @@ publish.workspace = true
 [package.metadata.funkloch]
 min_launcher = "0.2.0"
 data_dir = true
+# Bietet GET /api/search (Suchformat 1, docs/suche.md); landet als suche = true in module.toml.
+suche = true
 
 # Lässt sich das Modul im Heimnetz freigeben (funkloch-freigabe)? Landet als
 # Abschnitt [freigabe] in module.toml (packaging/module/make-module.sh).

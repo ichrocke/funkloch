@@ -21,7 +21,8 @@ funkloch-karte --bind 127.0.0.1 --port 0 --pack <datei-oder-ordner> … --lang d
   Alle anderen Meldungen gehen nach stderr.
 - `GET /health` → `{"status":"ok","version":"…"}`.
 - `GET /api/search?q=…[&limit=n]` → Orts- und Straßensuche im einheitlichen Format
-  `[{"title","snippet","url"}]` (siehe „Ortssuche“ und „Straßensuche“ unten).
+  `[{"title","snippet","url","art"}]` (Suchformat 1, `docs/suche.md`; `art` = `ort`, `strasse`,
+  `adresse` oder `eigener-ort`; `/health` meldet `"suche": 1`; siehe „Ortssuche“ und „Straßensuche“ unten).
 - `--daten <ordner>` (optional, vom Launcher bei `data_dir = true`): Zwischenspeicher
   des Orts- und Straßenverzeichnisses (`<daten>/orte/`). Ohne die Option wird das
   Ortsverzeichnis bei jedem Start im Arbeitsspeicher neu aufgebaut, das

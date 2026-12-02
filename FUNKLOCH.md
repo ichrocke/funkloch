@@ -154,8 +154,16 @@ Launchern alle Varianten mit.
 ├── catalog/                       # Zuletzt geladener, verifizierter Katalog
 ├── modules/<modul-id>/<version>/  # Binaries + module.toml
 ├── packs/<paket-id>/<version>/    # Inhaltsdateien
+├── moduldaten/<modul-id>/         # Eigene Daten der Programme (Notizen, Vorsorge, eigene Orte, Brett …)
+├── sicherungen/                   # Kopien vor dem Wiederherstellen (die letzten drei)
 └── downloads/                     # Temporär, mit .part-Dateien für Resume (nach 30 Tagen gelöscht)
 ```
+
+**Eigene Daten** (`moduldaten/`) bleiben beim Aktualisieren und Entfernen eines Moduls
+erhalten. Einstellungen → „Eigene Daten sichern“ schreibt sie samt unkritischen
+Einstellungen (ohne Zugangscode der Freigabe) in eine unverschlüsselte ZIP-Datei,
+„Wiederherstellen“ spielt sie zurück; Programme und Inhalte gehören nicht dazu, und
+auch „Auf USB-Stick weitergeben“ nimmt eigene Daten nicht mit. Siehe `docs/sicherung.md`.
 
 Installation immer **atomar**: in `downloads/` laden → prüfen → per Rename an den Zielort verschieben.
 

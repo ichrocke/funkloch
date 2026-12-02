@@ -13,6 +13,8 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+- Launcher: **Eigene Daten sichern und wiederherstellen** (Einstellungen → „Eigene Daten“). „Eigene Daten sichern …“ schreibt alles unter `moduldaten/` (Notizen, Vorsorge, eigene Orte der Karte, Brett-Aushänge, künftig den selbst verschlüsselten Tresor) und die unkritischen Einstellungen in eine ZIP-Datei `funkloch-sicherung-JJJJ-MM-TT-HHMM.zip` an einen Ort der Wahl, beim Start vom Stick auch direkt auf den Stick. Die Datei ist **unverschlüsselt** (steht in der Oberfläche); der Zugangscode der Freigabe, Ordner- und Quellpfade, Programme, Inhalte und der Zwischenspeicher der Karte kommen nicht hinein. „Wiederherstellen …“ (Datei wählen oder ins Fenster ziehen) prüft das ganze Archiv (nur `moduldaten/<modul>/…`, kein `..`, keine absoluten Pfade, kein `:`, keine Links, höchstens 100 000 Einträge und 16 GiB, beim Entpacken nachgezählt), zeigt eine Zusammenfassung mit Rückfrage, legt den jetzigen Stand unter `sicherungen/vor-wiederherstellung-<zeit>.zip` ab (die letzten drei bleiben), entpackt neben `moduldaten/` und tauscht je Modul per Umbenennen; Module, die nicht in der Sicherung stehen, bleiben unberührt. Solange ein Programm mit eigenen Daten läuft, ist das Wiederherstellen gesperrt. Neu `docs/sicherung.md`; in `docs/stick.md` steht jetzt, dass der Stick eigene Daten nicht mitnimmt.
+
 ## [0.3.6] – 2026-12-02
 
 - Vorsorge 0.1.1, Notizen 0.1.4, Freigabe 0.1.6, KI 0.1.6: Die Signalwache startet vor der Bereitmeldung. Vorher brach ein SIGTERM unmittelbar nach „ready“ das Programm hart ab, statt es sauber zu beenden (in der CI unter Linux als gelegentlich scheiternder Test aufgefallen). Ebenso in Karte 0.2.4 und Brett 0.1.1.

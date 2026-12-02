@@ -109,6 +109,10 @@ Weg über „Quellen“ klappt immer.
 
 ## Grenzen und nächste Schritte
 
+- **Eigene Daten kommen nicht mit**: Der Stick enthält Katalog, Programme, Inhalte und
+  den Launcher, aber nichts aus `moduldaten/` (Notizen, Vorsorge, eigene Orte, Brett).
+  Dafür gibt es Einstellungen → „Eigene Daten sichern“ (`docs/sicherung.md`), beim
+  Start vom Stick mit dem Knopf „Auf den Stick sichern“.
 - **Dateien über 4 GiB auf FAT32** (z. B. „Wikipedia – Alle Artikel“,
   „KI-Sprachmodell mittel/groß“) werden in Teilen geschrieben und beim Installieren
   wieder zusammengesetzt (siehe unten); das braucht Funkloch ab

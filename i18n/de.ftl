@@ -83,6 +83,10 @@ browse-mark-running = Läuft gerade
 browse-mark-update = Update verfügbar
 browse-no-packs = { $name } braucht keine Inhalte. Nach dem Installieren kannst du gleich loslegen.
 browse-no-packs-library = { $name } braucht keine Inhalte.
+browse-packs-in-catalog = Für { $name } ist noch kein Paket installiert. Im Katalog { $count ->
+    [one] liegt ein Paket
+   *[other] liegen { $count } Pakete
+}.
 browse-none-installed = Für { $name } ist noch kein Inhalt installiert.
 browse-show-in-catalog = Inhalte im Katalog ansehen
 browse-no-hits = Keine Treffer bei { $name }.
@@ -287,6 +291,7 @@ bereit-kann-ki = die KI fragen
 bereit-kann-notizen = Notizen schreiben
 bereit-kann-vorsorge = Vorräte und Checklisten führen
 bereit-kann-uebersetzer = Texte übersetzen
+bereit-kann-sprache = per Sprache arbeiten
 bereit-kann-weitergeben = Inhalte im Heimnetz teilen
 bereit-fehlt-nachschlagen = etwas zum Nachschlagen
 bereit-fehlt-karten = Karten
@@ -307,6 +312,7 @@ bereit-punkt-notizen = Notizen
 bereit-punkt-brett = Schwarzes Brett
 bereit-punkt-vorsorge = Vorsorge
 bereit-punkt-uebersetzer = Übersetzen
+bereit-punkt-sprache = Vorlesen und Spracheingabe
 bereit-punkt-weitergeben = Weitergeben
 bereit-punkt-speicher = Speicher
 bereit-punkt-aktualitaet = Aktualität
@@ -351,6 +357,11 @@ bereit-uebersetzer-ok = Funkloch Übersetzer ist da{ $anzahl ->
 } Maschinenübersetzung – bei Gesundheit und Notfällen nicht darauf verlassen.
 bereit-uebersetzer-ohne-paket = Funkloch Übersetzer ist da, aber noch ohne Sprachpaket. Lade zuerst „Deutsch ⇄ Englisch“ aus dem Katalog.
 bereit-uebersetzer-fehlt = Nicht installiert. Damit übersetzt du Texte ohne Internet, zum Beispiel Aushänge oder Nachrichten in fremder Sprache.
+bereit-sprache-ok = Funkloch Sprache ist da: Spracheingabe und Vorlesen laufen ohne Internet.
+bereit-sprache-ohne-stimme = Funkloch Sprache ist da, die Spracheingabe geht. Zum Vorlesen fehlt noch eine Stimme; such dir im Katalog eine für deine Sprache aus.
+bereit-sprache-ohne-erkennung = Funkloch Sprache ist da, das Vorlesen geht. Für die Spracheingabe fehlt noch ein Erkennungsmodell; „mittel“ ist empfohlen.
+bereit-sprache-ohne-paket = Funkloch Sprache ist da, aber noch ohne Inhalte. Lade ein Erkennungsmodell („mittel“ empfohlen) für die Spracheingabe und eine Stimme für Deutsch zum Vorlesen aus dem Katalog.
+bereit-sprache-fehlt = Nicht installiert. Damit sprichst du mit dem Rechner und lässt dir Texte vorlesen, ohne Internet.
 bereit-freigabe-fehlt = Funkloch Freigabe ist nicht installiert. Damit öffnen Handys im Heimnetz Wiki und Karte. Weitergeben geht auch ohne: per USB-Stick.
 bereit-freigabe-ohne-code = Funkloch Freigabe ist da, aber ohne Zugangscode: Jedes Gerät im Heimnetz kann mitlesen. In den Einstellungen kannst du einen Code setzen.
 bereit-freigabe-ok = Funkloch Freigabe ist da, mit Zugangscode.

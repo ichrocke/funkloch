@@ -23,6 +23,7 @@
 //! - [`share`] – Freigabe im Heimnetz (`funkloch-freigabe`)
 //! - [`i18n`] – Übersetzungen (Fluent)
 //! - [`theme`] – Design aus `design/theme.toml`
+//! - [`web`] – gemeinsame Browser-Bausteine der Module (Ton)
 //!
 //! Der Kern enthält keine Oberflächentexte; Fehler sind typisiert und tragen
 //! einen Übersetzungsschlüssel ([`Error::key`]).
@@ -55,6 +56,7 @@ pub mod stick;
 pub mod suche;
 pub mod theme;
 pub mod trusted_keys;
+pub mod web;
 
 pub use error::{Error, Result, StickProblem};
 

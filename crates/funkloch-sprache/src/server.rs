@@ -641,6 +641,11 @@ impl App {
             "/static/app.js" => {
                 Reply::bytes(200, "text/javascript; charset=utf-8", APP_JS.as_bytes())
             }
+            "/static/ton.js" => Reply::bytes(
+                200,
+                "text/javascript; charset=utf-8",
+                funkloch_core::web::TON_JS.as_bytes(),
+            ),
             "/static/app.css" => Reply::bytes(200, "text/css; charset=utf-8", APP_CSS.as_bytes()),
             p => match p
                 .strip_prefix("/static/schriften/")

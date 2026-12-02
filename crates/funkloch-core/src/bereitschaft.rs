@@ -35,6 +35,8 @@ pub const NOTIZEN_MODULE: &str = "funkloch-notizen";
 pub const BRETT_MODULE: &str = "funkloch-brett";
 /// Programm für Checklisten, Vorräte und Rechner zur Vorsorge.
 pub const VORSORGE_MODULE: &str = "funkloch-vorsorge";
+/// Programm zum Übersetzen (Sprachpakete sind Pakete dieses Programms).
+pub const UEBERSETZER_MODULE: &str = "funkloch-uebersetzer";
 
 /// Das Notfall-Paket ist ein Wiki-Paket wie andere auch; der Katalog hat kein
 /// Feld dafür. Erkannt wird es an der Kennung: Sie beginnt mit `notfall`
@@ -86,6 +88,8 @@ pub enum Punkt {
     Brett,
     /// Vorsorge: Checklisten, Vorräte, Rechner (wahlweise; nur, wo der Katalog es anbietet).
     Vorsorge,
+    /// Übersetzen (wahlweise; nur, wo der Katalog es anbietet).
+    Uebersetzer,
     /// Weitergeben im Heimnetz (Freigabe).
     Weitergeben,
     /// Speicherplatz im Datenordner.
@@ -107,6 +111,7 @@ impl Punkt {
             Punkt::Notizen => "notizen",
             Punkt::Brett => "brett",
             Punkt::Vorsorge => "vorsorge",
+            Punkt::Uebersetzer => "uebersetzer",
             Punkt::Weitergeben => "weitergeben",
             Punkt::Speicher => "speicher",
             Punkt::Aktualitaet => "aktualitaet",
@@ -261,12 +266,13 @@ pub struct Eingaben<'a> {
 
 /// Berechnet alle Befunde in der Reihenfolge der Anzeige.
 ///
-/// Brett und Vorsorge erscheinen nur, wenn sie installiert sind oder der
-/// geladene Katalog sie anbietet (siehe [`zusatzmodul`]).
+/// Brett, Vorsorge und Übersetzer erscheinen nur, wenn sie installiert sind
+/// oder der geladene Katalog sie anbietet (siehe [`zusatzmodul`]).
 pub fn pruefen(e: &Eingaben<'_>) -> Vec<Befund> {
     let mut out = vec![nachschlagen(e), karten(e), notfall(e), ki(e), notizen(e)];
     out.extend(brett(e));
     out.extend(vorsorge(e));
+    out.extend(uebersetzer(e));
     out.extend([
         weitergeben(e),
         speicher(e),
@@ -526,6 +532,38 @@ fn vorsorge(e: &Eingaben<'_>) -> Option<Befund> {
         b.bereit()
     } else {
         b
+    })
+}
+
+/// Übersetzer: ohne Sprachpaket kann er nichts übersetzen (Hinweis mit Knopf
+/// zum Katalog); mit Paketen steht er offline bereit.
+fn uebersetzer(e: &Eingaben<'_>) -> Option<Befund> {
+    let b = zusatzmodul(
+        e,
+        Punkt::Uebersetzer,
+        UEBERSETZER_MODULE,
+        ("uebersetzer-ok", "uebersetzer-fehlt"),
+    )?;
+    if b.zustand != Zustand::Ok {
+        return Some(b);
+    }
+    let n = pakete(e, UEBERSETZER_MODULE).len() as u64;
+    Some(if n == 0 {
+        Befund::neu(
+            Punkt::Uebersetzer,
+            Zustand::Hinweis,
+            Zeile::neu("uebersetzer-ohne-paket"),
+        )
+        .katalog(UEBERSETZER_MODULE)
+        .wahlweise()
+    } else {
+        Befund::neu(
+            Punkt::Uebersetzer,
+            Zustand::Ok,
+            Zeile::neu("uebersetzer-ok").mit("anzahl", Wert::Zahl(n)),
+        )
+        .wahlweise()
+        .bereit()
     })
 }
 
@@ -904,6 +942,47 @@ mod tests {
             assert_eq!(schluessel(x), [key]);
             assert_eq!(x.ziel, Some(Ziel::Katalog(modul.into())));
         }
+    }
+
+    #[test]
+    fn uebersetzer_wie_brett_und_vorsorge() {
+        // Nicht angeboten: fehlt in der Liste.
+        let s = State::default();
+        assert!(!punkte(&pruefen(&eingaben(&s))).contains(&Punkt::Uebersetzer));
+        // Angeboten: „zusätzlich“, nach Vorsorge, vor „Weitergeben“.
+        let m = [angebot(VORSORGE_MODULE), angebot(UEBERSETZER_MODULE)];
+        let mut e = eingaben(&s);
+        e.katalog = katalog_mit(&m);
+        let b = pruefen(&e);
+        let p = punkte(&b);
+        let pos = |x| p.iter().position(|y| *y == x).unwrap();
+        assert_eq!(pos(Punkt::Uebersetzer), pos(Punkt::Vorsorge) + 1);
+        assert_eq!(pos(Punkt::Weitergeben), pos(Punkt::Uebersetzer) + 1);
+        let u = befund(&b, Punkt::Uebersetzer);
+        assert_eq!(u.zustand, Zustand::Zusaetzlich);
+        assert_eq!(schluessel(u), ["uebersetzer-fehlt"]);
+        // Installiert ohne Sprachpaket: Hinweis, Knopf zum Katalog, nicht bereit.
+        let mut s = mit_modulen(&[UEBERSETZER_MODULE]);
+        let b = pruefen(&eingaben(&s));
+        let u = befund(&b, Punkt::Uebersetzer);
+        assert_eq!(u.zustand, Zustand::Hinweis);
+        assert!(u.wahlweise && !u.bereit);
+        assert_eq!(schluessel(u), ["uebersetzer-ohne-paket"]);
+        assert_eq!(u.ziel, Some(Ziel::Katalog(UEBERSETZER_MODULE.into())));
+        // Mit Sprachpaketen: in Ordnung und bereit.
+        add(
+            &mut s,
+            paket("uebersetzer-de", UEBERSETZER_MODULE, "3.0", "Deutsch"),
+        );
+        add(
+            &mut s,
+            paket("uebersetzer-fr", UEBERSETZER_MODULE, "3.0", "Französisch"),
+        );
+        let b = pruefen(&eingaben(&s));
+        let u = befund(&b, Punkt::Uebersetzer);
+        assert_eq!(u.zustand, Zustand::Ok);
+        assert!(u.bereit);
+        assert_eq!(u.zeilen[0].werte, [("anzahl", Wert::Zahl(2))]);
     }
 
     #[test]

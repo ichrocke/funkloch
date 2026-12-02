@@ -286,6 +286,7 @@ bereit-kann-notfall = im Notfall-Paket lesen
 bereit-kann-ki = die KI fragen
 bereit-kann-notizen = Notizen schreiben
 bereit-kann-vorsorge = Vorräte und Checklisten führen
+bereit-kann-uebersetzer = Texte übersetzen
 bereit-kann-weitergeben = Inhalte im Heimnetz teilen
 bereit-fehlt-nachschlagen = etwas zum Nachschlagen
 bereit-fehlt-karten = Karten
@@ -305,6 +306,7 @@ bereit-punkt-ki = KI
 bereit-punkt-notizen = Notizen
 bereit-punkt-brett = Schwarzes Brett
 bereit-punkt-vorsorge = Vorsorge
+bereit-punkt-uebersetzer = Übersetzen
 bereit-punkt-weitergeben = Weitergeben
 bereit-punkt-speicher = Speicher
 bereit-punkt-aktualitaet = Aktualität
@@ -343,6 +345,12 @@ bereit-brett-ohne-freigabe = Für andere Geräte brauchst du Funkloch Freigabe u
 bereit-brett-ohne-code = Für andere Geräte fehlt noch ein Zugangscode. Den setzt du in den Einstellungen; erst dann ist das Brett im Heimnetz für andere nutzbar.
 bereit-vorsorge-ok = Funkloch Vorsorge ist da: Checklisten, Vorräte, Wasser- und Energie-Rechner und Funk-Tafeln, alles ohne Internet.
 bereit-vorsorge-fehlt = Nicht installiert. Damit führst du Vorräte und Checklisten und rechnest Wasser und Energie aus.
+bereit-uebersetzer-ok = Funkloch Übersetzer ist da{ $anzahl ->
+    [one] , mit einem Sprachpaket.
+   *[other] , mit { $anzahl } Sprachpaketen.
+} Maschinenübersetzung – bei Gesundheit und Notfällen nicht darauf verlassen.
+bereit-uebersetzer-ohne-paket = Funkloch Übersetzer ist da, aber noch ohne Sprachpaket. Lade zuerst „Deutsch ⇄ Englisch“ aus dem Katalog.
+bereit-uebersetzer-fehlt = Nicht installiert. Damit übersetzt du Texte ohne Internet, zum Beispiel Aushänge oder Nachrichten in fremder Sprache.
 bereit-freigabe-fehlt = Funkloch Freigabe ist nicht installiert. Damit öffnen Handys im Heimnetz Wiki und Karte. Weitergeben geht auch ohne: per USB-Stick.
 bereit-freigabe-ohne-code = Funkloch Freigabe ist da, aber ohne Zugangscode: Jedes Gerät im Heimnetz kann mitlesen. In den Einstellungen kannst du einen Code setzen.
 bereit-freigabe-ok = Funkloch Freigabe ist da, mit Zugangscode.

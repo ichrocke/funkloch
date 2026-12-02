@@ -477,11 +477,17 @@ mod tests {
         for s in sprachen {
             let xx = s["sprache"].as_str().unwrap();
             let id = format!("uebersetzer-{}", xx.to_lowercase());
-            let p = kat.pack(&id).unwrap_or_else(|| panic!("{id} fehlt im Katalog"));
+            let p = kat
+                .pack(&id)
+                .unwrap_or_else(|| panic!("{id} fehlt im Katalog"));
             assert_eq!(p.language.as_deref(), Some(xx), "{id}");
             assert_eq!(p.license, "MPL-2.0", "{id}");
             assert!(p.attribution.is_some() && p.source.is_some(), "{id}");
-            assert_eq!(p.order == Some(0), xx == "de", "{id}: nur das Grundpaket zuerst");
+            assert_eq!(
+                p.order == Some(0),
+                xx == "de",
+                "{id}: nur das Grundpaket zuerst"
+            );
             let erwartet: BTreeSet<(String, String, u64, String)> = s["dateien"]
                 .as_array()
                 .unwrap()
@@ -510,7 +516,12 @@ mod tests {
             // Reihenfolge: erst en→xx, dann xx→en; je Richtung model, lex, Vokabular.
             let hin = format!("en-{xx}.");
             let n_hin = namen.iter().take_while(|n| n.starts_with(&hin)).count();
-            assert!(n_hin >= 3 && namen[n_hin..].iter().all(|n| n.starts_with(&format!("{xx}-en."))));
+            assert!(
+                n_hin >= 3
+                    && namen[n_hin..]
+                        .iter()
+                        .all(|n| n.starts_with(&format!("{xx}-en.")))
+            );
             for teil in [&namen[..n_hin], &namen[n_hin..]] {
                 let arten: Vec<Art> = teil
                     .iter()

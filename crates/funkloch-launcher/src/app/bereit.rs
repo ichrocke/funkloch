@@ -47,6 +47,7 @@ const GRUPPEN: [(&str, &[Punkt]); 3] = [
             Punkt::Notizen,
             Punkt::Brett,
             Punkt::Vorsorge,
+            Punkt::Uebersetzer,
             Punkt::Weitergeben,
         ],
     ),

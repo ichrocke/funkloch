@@ -1,4 +1,4 @@
-//! Strich-Symbole des Designs „Topografie“ (Wiki, Karte, KI, Notizen, Brett, Vorsorge, Freigabe,
+//! Strich-Symbole des Designs „Topografie“ (Wiki, Karte, KI, Notizen, Brett, Vorsorge, Übersetzer, Freigabe,
 //! Bibliothek, Katalog, Bereitschaft, Stick, Einstellungen, Suche, Logo).
 //!
 //! Die Symbole stehen als SVG-Pfade (wie in der Designvorlage) im Code. Ein
@@ -35,6 +35,10 @@ pub const NOTIZEN: Icon = icon("M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7");
 pub const BRETT: Icon = icon("M4 6h16v14H4z M12 3v5 M8 12h8 M8 16h5");
 /// Vorsorge: Vorratskiste mit Deckel und Griff (nicht das Schild der Bereitschaft).
 pub const VORSORGE: Icon = icon("M3 9h18v11H3z M3 9l3-5h12l3 5 M10 13h4");
+/// Übersetzer: Schriftzeichen links, „A“ rechts (Vorschlag aus docs/uebersetzer.md,
+/// gleicher Pfad im Kopf der Übersetzer-Seite und auf der Freigabe-Startseite).
+pub const UEBERSETZER: Icon =
+    icon("M3 5h9 M7.5 3v2 M5 5c1 4 4 7 7 8 M10 5c-1 4-4 7-6 8 M12 21l4.5-10 4.5 10 M13.5 18h6");
 pub const FREIGABE: Icon = icon("M3 10a13 13 0 0 1 18 0 M6.5 13.5a8 8 0 0 1 11 0 M12 18h.01");
 pub const BIBLIOTHEK: Icon = icon("M4 4h5v16H4z M10 4h5v16h-5z M16.5 6l3.5-1 3 14-3.5 1z");
 pub const KATALOG: Icon = icon("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z");
@@ -69,6 +73,7 @@ pub fn for_module(id: &str) -> Icon {
         "funkloch-notizen" => NOTIZEN,
         "funkloch-brett" => BRETT,
         "funkloch-vorsorge" => VORSORGE,
+        "funkloch-uebersetzer" => UEBERSETZER,
         "funkloch-freigabe" => FREIGABE,
         _ => KATALOG,
     }
@@ -230,6 +235,22 @@ fn parse(d: &str) -> Vec<Sub> {
                 );
                 p = end;
             }
+            'C' => {
+                let Some(v) = nums(&mut i, 6) else { break };
+                let (c1, c2) = (pos2(v[0], v[1]) + base, pos2(v[2], v[3]) + base);
+                let end = pos2(v[4], v[5]) + base;
+                // Kubische Bézierkurve in 16 Strecken (die Symbole sind klein).
+                for j in 1..=16 {
+                    let t = j as f32 / 16.0;
+                    let u = 1.0 - t;
+                    let q = p.to_vec2() * (u * u * u)
+                        + c1.to_vec2() * (3.0 * u * u * t)
+                        + c2.to_vec2() * (3.0 * u * t * t)
+                        + end.to_vec2() * (t * t * t);
+                    cur.points.push(q.to_pos2());
+                }
+                p = end;
+            }
             _ => break,
         }
     }
@@ -317,6 +338,7 @@ mod tests {
             NOTIZEN,
             BRETT,
             VORSORGE,
+            UEBERSETZER,
             FREIGABE,
             BIBLIOTHEK,
             KATALOG,
@@ -364,5 +386,21 @@ mod tests {
         let dot = subs.last().unwrap();
         assert_eq!(dot.points.len(), 2);
         assert!(dot.points[0].distance(dot.points[1]) < 0.1);
+    }
+
+    #[test]
+    fn uebersetzer_mit_kurven() {
+        let subs = parse(UEBERSETZER.path);
+        // Strich, Haken, zwei Kurven, „A“ (zwei Schenkel), Querstrich.
+        assert_eq!(subs.len(), 6);
+        // Kurve „c1 4 4 7 7 8“ ab (5, 5) endet genau bei (12, 13).
+        let kurve = &subs[2];
+        assert_eq!(kurve.points.len(), 17);
+        assert!(kurve.points.last().unwrap().distance(pos2(12.0, 13.0)) < 1e-4);
+        // „A“: (12, 21) → (16.5, 11) → (21, 21).
+        assert_eq!(
+            subs[4].points,
+            [pos2(12.0, 21.0), pos2(16.5, 11.0), pos2(21.0, 21.0)]
+        );
     }
 }

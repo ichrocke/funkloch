@@ -111,6 +111,7 @@ fn dienst_symbol(pfad: &str) -> &'static str {
         "brett" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16v14H4z M12 3v5 M8 12h8 M8 16h5\"/></svg>",
         "vorsorge" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 9h18v11H3z M3 9l3-5h12l3 5 M10 13h4\"/></svg>",
         "ki" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 5h16v11H10l-6 4z M8 9h8 M8 12h5\"/></svg>",
+        "uebersetzer" => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 5h9 M7.5 3v2 M5 5c1 4 4 7 7 8 M10 5c-1 4-4 7-6 8 M12 21l4.5-10 4.5 10 M13.5 18h6\"/></svg>",
         _ => "<svg class=\"icon dsym\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M5 5h14v14H5z\"/></svg>",
     }
 }
@@ -392,5 +393,22 @@ mod tests {
             "&lt;a href=&quot;x&quot;&gt;&amp;&#39;"
         );
         assert!(anmelden(&t, "/x\"y", None).contains("value=\"/x&quot;y\""));
+    }
+
+    #[test]
+    fn dienste_haben_eigene_symbole() {
+        let quadrat = dienst_symbol("unbekannt");
+        for pfad in [
+            "wiki",
+            "karte",
+            "notizen",
+            "brett",
+            "vorsorge",
+            "ki",
+            "uebersetzer",
+        ] {
+            assert_ne!(dienst_symbol(pfad), quadrat, "{pfad}");
+        }
+        assert!(dienst_symbol("uebersetzer").contains("M12 21l4.5-10 4.5 10"));
     }
 }

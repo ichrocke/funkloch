@@ -406,7 +406,15 @@ pub fn http(
     zeitlimit: Duration,
 ) -> std::io::Result<(u16, Vec<u8>)> {
     let adr = SocketAddr::from(([127, 0, 0, 1], port));
-    let mut s = TcpStream::connect_timeout(&adr, Duration::from_secs(2))?;
+    // Zeitlimit beim Verbinden = dort lauscht niemand (Windows weist geschlossene Ports nicht
+    // sofort ab). Das ist kein „antwortet nicht“ des laufenden Servers.
+    let mut s = TcpStream::connect_timeout(&adr, Duration::from_secs(2)).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::TimedOut {
+            std::io::Error::new(std::io::ErrorKind::ConnectionRefused, e)
+        } else {
+            e
+        }
+    })?;
     s.set_read_timeout(Some(zeitlimit))?;
     s.set_write_timeout(Some(Duration::from_secs(30)))?;
     let mut kopf = format!(

@@ -13,6 +13,12 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+- Windows-Tests und Meldungen: Eben freigegebene Zufallsports als „hier lauscht niemand“ sind durch den festen Port 1 ersetzt (Launcher-Tests zu Katalog, Stick und Freigabe; Windows vergibt freigegebene Ports sofort neu, auch an Attrappen gleichzeitiger Tests). Die Attrappe des Suchsammlers liest die Anfrage ganz und schließt sauber (Windows bricht sonst die Verbindung ab). Der Suchsammler im Launcher meldet ein Zeitlimit beim Verbinden als „keine Verbindung“ statt „antwortet nicht rechtzeitig“ (Windows lässt Verbindungen zu geschlossenen Ports ins Zeitlimit laufen).
+- Funkloch Sprache 0.1.1: Ein Zeitlimit beim Verbinden zu whisper-server gilt als „dort lauscht niemand“ (abgestürzt) statt „antwortet nicht“ (Windows).
+- Funkloch Übersetzer 0.1.1: Zeitlimit beim Verbinden zu Funkloch Sprache gilt als „nicht erreichbar“ (Windows); Test mit festem Port; Holskript räumt nicht mehr im Hintergrund auf.
+- Funkloch Freigabe 0.1.9: nur Test (fester Port für „Modul tot“); keine Verhaltensänderung.
+- Maintainer: `scripts/windows-pruefen.sh` prüft lokal (Mac/Linux) Clippy und Bau gegen das Windows-Ziel; CI: `fail-fast: false` im Release-Bau, `workflow_dispatch` für `ci.yml`.
+
 ## [0.4.0] – 2026-12-02
 
 - Webseite: auf den Stand von 0.4.0 gebracht (Übersetzer, Sprache, Suche, Aufräumen und Sichern, Lizenzen, Systemvoraussetzungen; neue Bildschirmfotos des Launchers, der Suche und des Übersetzers; kurzer Abschnitt in „Erster Start“).

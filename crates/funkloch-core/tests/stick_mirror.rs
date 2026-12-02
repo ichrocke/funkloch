@@ -6,7 +6,6 @@
 //! aus dem Spiegel.
 
 use std::collections::BTreeMap;
-use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 
 use funkloch_core::catalog::{
@@ -28,12 +27,9 @@ fn sha(data: &[u8]) -> String {
 
 /// Adresse, unter der niemand antwortet (Port frei gesucht und wieder geschlossen).
 fn dead_base() -> String {
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    format!("https://127.0.0.1:{port}/release")
+    // Fester, praktisch nie belegter Port: ein eben freigegebener Zufallsport wird unter
+    // Windows sofort neu vergeben (an Attrappen gleichzeitiger Tests).
+    "https://127.0.0.1:1/release".to_string()
 }
 
 fn tar_gz(files: &[(&str, &[u8], u32)]) -> Vec<u8> {

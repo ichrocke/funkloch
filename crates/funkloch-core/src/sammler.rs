@@ -369,6 +369,9 @@ impl Klient {
 
 fn fehler_von(e: ureq::Error) -> Fehler {
     match e {
+        // Unter Windows wird ein geschlossener Port nicht sofort abgewiesen, sondern läuft ins
+        // Zeitlimit: Kommt schon die Verbindung nicht zustande, läuft dort nichts (mehr).
+        ureq::Error::Timeout(ureq::Timeout::Connect) => Fehler::Verbindung,
         ureq::Error::Timeout(_) => Fehler::Zeitlimit,
         ureq::Error::Io(io) => fehler_beim_lesen(io),
         _ => Fehler::Verbindung,
@@ -530,12 +533,25 @@ mod tests {
                 let Ok(mut s) = s else { continue };
                 let (antwort, z2) = (antwort.clone(), Arc::clone(&z2));
                 std::thread::spawn(move || {
+                    // Anfrage bis zum Ende des Kopfes lesen (ein einzelnes `read` kann
+                    // einen Teil liefern; ungelesene Bytes beim Schließen lösen unter
+                    // Windows einen Abbruch aus).
                     let mut buf = [0u8; 4096];
-                    let n = s.read(&mut buf).unwrap_or(0);
-                    let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let mut text = Vec::new();
+                    while !text.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match s.read(&mut buf) {
+                            Ok(n) if n > 0 => text.extend_from_slice(&buf[..n]),
+                            _ => break,
+                        }
+                    }
+                    let text = String::from_utf8_lossy(&text).to_string();
                     *z2.lock().unwrap() = text.lines().next().unwrap_or("").to_string();
                     std::thread::sleep(warten);
                     let _ = s.write_all(&antwort);
+                    // Sauber schließen: erst Senden beenden, dann den Rest abholen.
+                    let _ = s.shutdown(std::net::Shutdown::Write);
+                    let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+                    while matches!(s.read(&mut buf), Ok(n) if n > 0) {}
                 });
             }
         });
@@ -645,16 +661,8 @@ mod tests {
         // nicht: Windows vergibt ihn sofort neu, und dann antwortet die Attrappe eines
         // gleichzeitig laufenden Tests.
         let g = Klient::default().abfragen(&ziel("x", "http://127.0.0.1:1/"), "a", 5);
-        // Unter Windows wird ein geschlossener Port nicht sofort abgewiesen; dort läuft der
-        // Verbindungsversuch ins Zeitlimit. Beides ist für die Oberfläche ein Fehler der Gruppe.
-        assert!(
-            matches!(
-                g.ergebnis,
-                Ergebnis::Fehler(Fehler::Verbindung) | Ergebnis::Fehler(Fehler::Zeitlimit)
-            ),
-            "{:?}",
-            g.ergebnis
-        );
+        // Auch das Zeitlimit beim Verbinden (Windows) heißt „keine Verbindung“.
+        assert_eq!(g.ergebnis, Ergebnis::Fehler(Fehler::Verbindung));
     }
 
     #[test]

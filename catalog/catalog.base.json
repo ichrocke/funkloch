@@ -62,13 +62,13 @@
       "description": {
         "de": "Die ganze deutsche Wikipedia ohne Bilder. Sehr groß – passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)."
       },
-      "version": "2026-10",
+      "version": "2026-12",
       "language": "de",
       "files": [
         {
-          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_all_nopic_2026-10.zim",
-          "sha256": "59af34df2f21e1824d96a534cfef0a7776b589ee215ad2a7f7bb3b6328ca30ba",
-          "size": 18585337585
+          "url": "https://download.kiwix.org/zim/wikipedia/wikipedia_de_all_nopic_2026-12.zim",
+          "sha256": "43c65179ebb2e0805822c373c98302c3ecfbd796e234d7c81eb35f33e02433ce",
+          "size": 19932013501
         }
       ],
       "license": "CC BY-SA 4.0",

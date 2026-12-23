@@ -14,9 +14,18 @@
 # Benötigt: git, curl, tar, patch (Git für Windows bringt alles mit).
 set -euo pipefail
 shopt -s nullglob
-# Keine Zeilenende-Umwandlung (Windows-Runner haben core.autocrlf=true);
-# gilt auch für die Untermodul-Klone. Sonst passen die Patches nicht.
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
+# git-Einstellungen für alle Aufrufe hier, auch für die Untermodul-Klone. Nur an dieser
+# einen Stelle setzen: Ein zweiter Block mit GIT_CONFIG_KEY_0 überschreibt den ersten.
+export GIT_CONFIG_COUNT=4
+# Keine Zeilenende-Umwandlung (Windows-Runner haben core.autocrlf=true), sonst passen
+# die Patches nicht.
+export GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
+# Kein automatisches Aufräumen im Hintergrund: Nach einem Fetch startet git sonst
+# "gc --auto"/"maintenance" als abgelösten Prozess, der noch in .git schreibt, während
+# unten schon gelöscht wird ("rm: … Directory not empty", so im Release-Lauf v0.4.0 zweimal).
+export GIT_CONFIG_KEY_1=gc.auto GIT_CONFIG_VALUE_1=0
+export GIT_CONFIG_KEY_2=maintenance.auto GIT_CONFIG_VALUE_2=false
+export GIT_CONFIG_KEY_3=gc.autoDetach GIT_CONFIG_VALUE_3=false
 
 # mozilla/translations, Stand 2026-11-19 (siehe docs/uebersetzer.md)
 TRANSLATIONS_REPO="https://github.com/mozilla/translations.git"
@@ -63,13 +72,6 @@ fi
 
 rm -rf "$ziel/git" "$ziel/inference" "$ziel/LICENSE" "$ziel/.stempel"
 git_dir="$ziel/git"
-# Kein automatisches Aufräumen im Hintergrund: Nach einem Fetch startet git sonst
-# "gc --auto"/"maintenance" als abgelösten Prozess, der noch in .git schreibt, während
-# unten schon gelöscht wird ("rm: … Directory not empty", so im Release-Lauf v0.4.0 zweimal).
-export GIT_CONFIG_COUNT=3
-export GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0
-export GIT_CONFIG_KEY_1=maintenance.auto GIT_CONFIG_VALUE_1=false
-export GIT_CONFIG_KEY_2=gc.autoDetach GIT_CONFIG_VALUE_2=false
 git init -q "$git_dir"
 cd "$git_dir"
 git remote add origin "$TRANSLATIONS_REPO"

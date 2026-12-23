@@ -46,7 +46,7 @@ jobs:
       D: ${{ github.workspace }}/target/sprache/dl
       A: ${{ github.workspace }}/aus
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: MSVC-Umgebung (Windows)
         if: runner.os == 'Windows'
@@ -63,14 +63,14 @@ jobs:
           if [ "${{ runner.os }}" = macOS ]; then rustup target add x86_64-apple-darwin; fi
 
       - name: Zwischenspeicher Bauordner
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/sprache/quelle
           key: sprache-bau-${{ matrix.plattform }}-${{ hashFiles('packaging/sprache/*.sh', 'packaging/sprache/patches/**') }}
           restore-keys: sprache-bau-${{ matrix.plattform }}-
 
       - name: Zwischenspeicher Downloads (SHA-256 gepinnt)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/sprache/dl
           key: sprache-dl-${{ matrix.plattform }}-${{ hashFiles('packaging/sprache/pins.sh', 'packaging/sprache/lizenzen-sammeln.sh') }}
@@ -207,14 +207,14 @@ jobs:
           diff -u packaging/sprache/LIZENZEN.txt "$A/lizenzen/LIZENZEN.txt"
           packaging/sprache/espeak-quellarchiv.sh "$Q" "$A/lizenzen"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sprache-${{ matrix.plattform }}
           path: aus/programm/
           if-no-files-found: error
           retention-days: 14
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.plattform == 'linux-x86_64'
         with:
           name: sprache-lizenzen-und-espeak-quelle

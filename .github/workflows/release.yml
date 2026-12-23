@@ -92,7 +92,7 @@ jobs:
       # und <KURZ>_MIN_LAUNCHER); die Jobs lesen sie mit eval.
       versionen: ${{ steps.v.outputs.versionen }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # Tags und Verlauf für den Vergleich mit dem letzten Release
       - uses: dtolnay/rust-toolchain@stable
@@ -120,7 +120,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Freigabe-Angaben der Module einsammeln
         run: packaging/modul-info.py --freigabe-dir meta
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: meta
           path: meta/*
@@ -140,7 +140,7 @@ jobs:
     name: Lizenzen der Bibliotheken
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@v2
         with:
@@ -168,7 +168,7 @@ jobs:
           # Launcher: eingebettete Schriften (Barlow, Barlow Condensed, JetBrains Mono).
           packaging/licenses/schriften-anhang.sh licenses/THIRD-PARTY-funkloch-launcher.txt
           ls -l licenses
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: licenses
           path: licenses/*
@@ -183,18 +183,18 @@ jobs:
     name: Sprache – Stimmen, Lizenzen, eSpeak-Quelltext
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # Eingaben aus rhasspy/piper-voices (feste Revision, SHA-256 in stimmen.json,
       # bei jedem Lauf geprüft, auch bei Treffern).
       - name: Zwischenspeicher Stimmen-Eingaben
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: sprache-stimmen-eingabe
           key: sprache-stimmen-${{ hashFiles('packaging/sprache/stimmen.json') }}
 
       - name: Zwischenspeicher Lizenz-Quellen (SHA-256 gepinnt)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: sprache-dl
           key: sprache-lizenzen-${{ hashFiles('packaging/sprache/pins.sh', 'packaging/sprache/lizenzen-sammeln.sh') }}
@@ -236,14 +236,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-sprache-dateien
           path: dist/*
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sprache-bau
           path: sprache-bau/
@@ -280,7 +280,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       VERSIONEN: ${{ needs.version.outputs.versionen }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Systempakete installieren (Linux)
         if: runner.os == 'Linux'
@@ -327,12 +327,12 @@ jobs:
         run: |
           echo "FUNKLOCH_XAPIAN_DIR=$GITHUB_WORKSPACE/xapian-msvc" >> "$GITHUB_ENV"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: licenses
           path: licenses
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: meta
           path: meta
@@ -379,7 +379,7 @@ jobs:
       # Tag-Läufe sehen nur eigene und main-Caches; praktisch hilft er beim
       # erneuten Starten fehlgeschlagener Jobs und im Probelauf.
       - name: Zwischenspeicher Übersetzer-Bau
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             target/uebersetzer/quelle
@@ -443,7 +443,7 @@ jobs:
       # Gepinnte Modelle (SHA-256 in packaging/uebersetzer/modelle-liste.txt, von
       # modelle-holen.sh bei jedem Lauf geprüft, auch bei Cache-Treffern).
       - name: Zwischenspeicher Übersetzer-Modelle
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: uebersetzer-modelle
           key: uebersetzer-modelle-${{ hashFiles('packaging/uebersetzer/modelle-liste.txt') }}
@@ -492,18 +492,18 @@ jobs:
       # Architektur mit der Mindestversion von whisper-server). Es ersetzt das
       # Programm aus dem Schritt „Bauen“. Zwischenspeicher nur mit exaktem Schlüssel.
       - name: Zwischenspeicher Sprache-Bau
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/sprache/quelle
           key: sprache-release-${{ matrix.platform }}-${{ hashFiles('packaging/sprache/*.sh', 'packaging/sprache/patches/**') }}
 
       - name: Zwischenspeicher Sprache-Downloads (SHA-256 gepinnt)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/sprache/dl
           key: sprache-dl-release-${{ matrix.platform }}-${{ hashFiles('packaging/sprache/pins.sh', 'packaging/sprache/erkennung.json') }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sprache-bau
           path: sprache-bau
@@ -584,7 +584,7 @@ jobs:
         shell: bash
         run: echo "tag=$(sed -n 's/^TAG="\([^"]*\)".*/\1/p' packaging/ki/llama-holen.sh)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: llama-cache
           key: llama-${{ steps.llama.outputs.tag }}-${{ hashFiles('packaging/ki/llama-holen.sh') }}-${{ matrix.platform }}
@@ -754,7 +754,7 @@ jobs:
             *) pruefen "dist/funkloch-sprache-${{ matrix.platform }}.tar.gz" ;;
           esac
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.platform }}
           path: dist/*
@@ -773,14 +773,14 @@ jobs:
       # Im Probelauf ein Platzhalter (die Adressen im Katalog zeigen dann ins Leere).
       TAG: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) && github.ref_name || 'probelauf' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
       - name: funkloch-pack bauen (Release, enthält nur den Release-Schlüssel)
         run: cargo build --release --locked -p funkloch-pack
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: dist-*
           path: dist
@@ -837,7 +837,7 @@ jobs:
 
       - name: Unsignierten Katalog aufheben (Probelauf)
         if: env.PROBELAUF == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: probe-katalog
           path: dist/catalog.json

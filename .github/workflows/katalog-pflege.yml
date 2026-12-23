@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -48,7 +48,7 @@ jobs:
             echo "Bitte vor dem Merge prüfen: Diff, Lizenzen und ob der neue Stand wirklich erreichbar ist. Signiert wird erst beim Release."
           } > "$RUNNER_TEMP/pr-text.md"
 
-      - uses: peter-evans/create-pull-request@v7
+      - uses: peter-evans/create-pull-request@v8
         with:
           add-paths: catalog/catalog.base.json
           branch: automatisch/katalog-pflege

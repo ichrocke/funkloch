@@ -38,7 +38,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: MSVC-Umgebung (Windows)
         if: runner.os == 'Windows'
@@ -54,7 +54,7 @@ jobs:
           if [ "${{ runner.os }}" = Windows ]; then cl 2>&1 | head -n 1; else c++ --version | head -n 1; fi
 
       - name: Zwischenspeicher Quellen und Bauordner
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             target/uebersetzer/quelle
@@ -99,7 +99,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Zwischenspeicher Modelle
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: modelle
           key: uebersetzer-modelle-${{ hashFiles('packaging/uebersetzer/modelle-liste.txt') }}
@@ -129,7 +129,7 @@ jobs:
             | arch -x86_64 aus/programm/bergamot-worker --modelle modelle | tee x86.txt
           grep -qi storm x86.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bergamot-worker-${{ matrix.plattform }}
           path: aus/programm/

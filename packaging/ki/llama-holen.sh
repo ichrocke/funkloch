@@ -68,7 +68,10 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 case "$asset" in
-  *.zip) (cd "$work" && unzip -q "$cache/$file") ;;
+  *.zip)
+    # Die Windows-Runner von GitHub haben kein unzip mehr (Dezember 2026), aber 7z.
+    if command -v unzip >/dev/null 2>&1; then (cd "$work" && unzip -q "$cache/$file")
+    else (cd "$work" && 7z x -y "$cache/$file" >/dev/null); fi ;;
   *)     tar -xzf "$cache/$file" -C "$work" ;;
 esac
 src="$work"

@@ -21,6 +21,7 @@ das ganze Projekt.
 - Funkloch Sprache 0.1.1: sherpa-onnx 2.0.4 (vorher 2.0.3).
 - Katalog: Wikipedia „Alle Artikel“ (ohne Bilder) vom Dezember 2026.
 - Alle Rust-Abhängigkeiten auf aktuellem Stand (u. a. eframe 0.38, ureq 3.6, mdns-sd 0.23). Verschlüsselte Verbindungen benutzen weiter `ring`, damit der Bau ohne C-Werkzeuge (`aws-lc`) auskommt.
+- Maintainer: `packaging/ki/llama-holen.sh` entpackt ZIP-Dateien ohne `unzip` mit `7z` (fehlt auf den Windows-Runnern von GitHub).
 - Maintainer: GitHub-Aktionen auf aktuelle Hauptversionen (checkout v7, cache v6, upload-artifact v7, download-artifact v8, create-pull-request v8). `funkloch-pack` prüft im Test, dass Sprachmodelle auf eine feste Revision zeigen.
 - Windows-Tests und Meldungen: Eben freigegebene Zufallsports als „hier lauscht niemand“ sind durch den festen Port 1 ersetzt (Launcher-Tests zu Katalog, Stick und Freigabe; Windows vergibt freigegebene Ports sofort neu, auch an Attrappen gleichzeitiger Tests). Die Attrappe des Suchsammlers liest die Anfrage ganz und schließt sauber (Windows bricht sonst die Verbindung ab). Der Suchsammler im Launcher meldet ein Zeitlimit beim Verbinden als „keine Verbindung“ statt „antwortet nicht rechtzeitig“ (Windows lässt Verbindungen zu geschlossenen Ports ins Zeitlimit laufen).
 - Funkloch Sprache 0.1.1: Ein Zeitlimit beim Verbinden zu whisper-server gilt als „dort lauscht niemand“ (abgestürzt) statt „antwortet nicht“ (Windows).

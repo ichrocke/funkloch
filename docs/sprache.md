@@ -31,7 +31,7 @@ Vokalzeichen). **Türkisch: keine Stimme mit sauberer Lizenzkette gefunden.**
 | Lizenz Programm | Apache-2.0 (+ onnxruntime MIT, Kaldi-Teile Apache, kissfft BSD, openfst Apache, utf8proc MIT) | Piper 1.x: **GPL-3.0** (OHF-Voice/piper1-gpl), bindet eSpeak NG als Bibliothek | wie (a) + whisper.cpp MIT |
 | eSpeak NG | nicht enthalten (seit 2.0.0), für Piper-Stimmen extern nötig | gelinkt → ganzes TTS-Programm GPL | extern, getrennter Prozess |
 | STT-Modelle | Whisper als ONNX: base 197 MiB, small 609 MiB (Archive, fp32+int8) | ggml q5: base 57 MiB, small 181 MiB, turbo 547 MiB | wie (b) |
-| Fertige Programme | Releases v2.0.3 für alle vier Plattformen (auch statische Bibliotheken, 21–41 MB) | whisper.cpp: Build-Releases `bNNNN` für Linux x64/arm64 und Windows, **nicht macOS**; Piper: Python-Paket, kein schlankes C-Programm mehr | wie (a)/(b) |
+| Fertige Programme | Releases v2.0.4 für alle vier Plattformen (auch statische Bibliotheken, 21–41 MB) | whisper.cpp: Build-Releases `bNNNN` für Linux x64/arm64 und Windows, **nicht macOS**; Piper: Python-Paket, kein schlankes C-Programm mehr | wie (a)/(b) |
 | Quellbau (gemessen) | 230 s, lädt dabei vorgebautes onnxruntime (csukuangfj/onnxruntime-libs v1.28.2, statisch, 75 MB) | whisper.cpp 31 s | beides |
 | Pflege | sehr aktiv (Release 22.11.2026) | whisper.cpp aktiv (v1.9.6, 23.11.2026); rhasspy/piper archiviert | aktiv |
 
@@ -284,7 +284,7 @@ Whisper-Modelle: MIT (OpenAI).
   macOS universal = zwei Bauten + `lipo`, Metal-Shader eingebettet). Alternative für Linux/
   Windows: Build-Releases `bNNNN` mit festgeschriebenen SHA-256 (für macOS gibt es nur ein
   xcframework).
-- **sherpa-onnx:** entweder die offiziellen `*-static-lib.tar.bz2` v2.0.3 (21–41 MB, SHA-256
+- **sherpa-onnx:** entweder die offiziellen `*-static-lib.tar.bz2` v2.0.4 (21–41 MB, SHA-256
   festschreiben) über `SHERPA_ONNX_LIB_DIR`, oder Quellbau (230 s; lädt aber selbst ein
   vorgebautes onnxruntime – ein echter onnxruntime-Quellbau ist unverhältnismäßig).
   Windows: MD-Variante passend zur Rust-Laufzeit.
@@ -332,7 +332,7 @@ Alle Pins stehen in `pins.sh`.
 |---|---|---|---|
 | `whisper-server` | whisper.cpp `v1.9.6` = `96ec4d98…` (git, Commit geprüft) | CMake aus Quellen, `GGML_NATIVE=OFF`, ohne OpenMP/curl/ffmpeg/SDL | Linux/Windows: Programm + `libwhisper`/`libggml*` + CPU-Varianten (`GGML_BACKEND_DL` + `GGML_CPU_ALL_VARIANTS`, ggml wählt zur Laufzeit), RPATH `$ORIGIN`; Windows CRT statisch (`/MT`). macOS: ein statisches Programm, arm64 mit Metal (eingebettet) + Accelerate, x86_64 ohne Metal mit AVX2/FMA/F16C; `lipo` → universal |
 | eSpeak NG | `espeak-ng/espeak-ng` master `ee9fa7cc…` (Version 1.53.0; letzter Tag 1.52.0 ist von 2024) | CMake ohne mbrola/sonic/pcaudio/speechPlayer/async, statisch gegen libespeak-ng | `espeak/`: `espeak-ng[.exe]`, `espeak-ng-data/` nur mit `de en fr es it pl ru ar uk tr cmn`, `COPYING`, `QUELLE.txt` (URL, Commit, Optionen, Hinweis auf Quellarchiv). Daten sind auf allen Plattformen bytegleich (SHA-256 in der CI ausgegeben, verglichen); macOS x86_64 baut nur das Programm |
-| sherpa-onnx | offizielle `sherpa-onnx-v2.0.3-<plattform>-static-lib.tar.bz2` (Windows: `win-x64-static-MT-Release-lib`), SHA-256 in `pins.sh` | nur holen + prüfen (`sherpa-holen.sh`) | `lib/` zum statischen Linken über `SHERPA_ONNX_LIB_DIR` |
+| sherpa-onnx | offizielle `sherpa-onnx-v2.0.4-<plattform>-static-lib.tar.bz2` (Windows: `win-x64-static-MT-Release-lib`), SHA-256 in `pins.sh` | nur holen + prüfen (`sherpa-holen.sh`) | `lib/` zum statischen Linken über `SHERPA_ONNX_LIB_DIR` |
 
 **Wie der Crate `sherpa-onnx-sys` 2.0.3 baut** (build.rs gelesen): ohne Umgebungsvariable
 lädt er per `ureq` genau diese Archive von `github.com/k2-fsa/sherpa-onnx/releases/download/
@@ -365,7 +365,7 @@ Minimal-Umwandlung `selbsttest/stimme.py` ohne `onnx`-Paket) aus eSpeak-Phonemen
 die WAV wird wieder an `whisper-server` geschickt (Rundlauf).
 
 **Lizenzen:** `lizenzen-sammeln.sh` erzeugt `LIZENZEN.txt` (im Repository als Stand, die CI
-vergleicht) aus den Quellarchiven genau der Versionen, die sherpa-onnx 2.0.3 benutzt
+vergleicht) aus den Quellarchiven genau der Versionen, die sherpa-onnx 2.0.4 benutzt
 (SHA-256 gepinnt): whisper.cpp/ggml, llamafile-sgemm, cpp-httplib, nlohmann/json, miniaudio,
 stb_vorbis (alle MIT bzw. gemeinfrei/MIT-0) für `whisper-server`; sherpa-onnx, kaldi-native-
 fbank, kaldi-native-io, kaldi-decoder, kaldi-hmm-gmm, kaldifst, OpenFst, simple-sentencepiece

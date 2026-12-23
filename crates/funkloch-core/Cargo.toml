@@ -27,6 +27,7 @@ fluent-bundle.workspace = true
 unic-langid.workspace = true
 fs4.workspace = true
 ureq.workspace = true
+rustls.workspace = true
 
 # Dateisystemtyp (statfs) ohne unsafe; schon über fs4 im Abhängigkeitsbaum.
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))'.dependencies]

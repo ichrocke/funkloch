@@ -82,6 +82,19 @@ impl Default for Net {
     }
 }
 
+/// TLS über rustls mit ring (reines Rust und Assembler, ohne cmake). ureq
+/// selbst würde ab 3.6 aws-lc nehmen. rustls rät von ring ab, weil ihm der
+/// Schlüsseltausch gegen künftige Quantenrechner fehlt; hier werden nur
+/// öffentliche Pakete geladen, deren Echtheit Signatur und Prüfsumme sichern.
+#[allow(deprecated)]
+fn tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(std::sync::Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .build()
+}
+
 impl Net {
     /// Neuer Client.
     pub fn new(opts: NetOptions) -> Self {
@@ -96,6 +109,7 @@ impl Net {
             .timeout_connect(Some(opts.connect_timeout))
             .timeout_recv_response(Some(opts.response_timeout))
             .timeout_per_read(Some(opts.read_timeout))
+            .tls_config(tls_config())
             .build();
         Self {
             agent: config.new_agent(),

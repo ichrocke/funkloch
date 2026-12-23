@@ -163,9 +163,9 @@ fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
 }
 
 fn write_png(path: &std::path::Path, img: &ColorImage) -> std::io::Result<()> {
-    let [w, h] = img.size;
+    let [w, h] = img.resolution();
     let mut raw = Vec::with_capacity((w * 4 + 1) * h);
-    for row in img.pixels.chunks(w) {
+    for row in img.pixels().chunks(w) {
         raw.push(0);
         for p in row {
             raw.extend_from_slice(&[p.r(), p.g(), p.b(), p.a()]);

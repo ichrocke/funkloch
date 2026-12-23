@@ -12,9 +12,9 @@
 # espeak/ (COPYING, QUELLE.txt) – es ist ein eigenes Programm.
 #
 # Aufgeführt ist nur, was wirklich in den Programmen steckt (geprüft an den
-# Bibliotheken/Symbolen der Bauten, Stand sherpa-onnx 2.0.3, whisper.cpp v1.9.6).
+# Bibliotheken/Symbolen der Bauten, Stand sherpa-onnx 2.0.4, whisper.cpp v1.9.6).
 # Die Lizenztexte der sherpa-onnx-Abhängigkeiten kommen aus deren
-# Quellarchiven in genau der Version, die sherpa-onnx 2.0.3 benutzt
+# Quellarchiven in genau der Version, die sherpa-onnx 2.0.4 benutzt
 # (cmake/*.cmake), mit festgeschriebener SHA-256. ONNX Runtime liegt nur als
 # vorgebaute Bibliothek vor (csukuangfj/onnxruntime-libs v1.28.2, enthalten in
 # den sherpa-onnx-Archiven); LICENSE und ThirdPartyNotices.txt stammen aus dem
@@ -30,15 +30,15 @@ w="$q/whisper.cpp"
 
 # Name | Quell-URL | SHA-256 | Lizenzdatei im Archiv (relativ zum obersten Ordner)
 archive=(
-  "sherpa-onnx|https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/v2.0.3.tar.gz|40e2ded061e16eda9750a49d1dee78ba308d5c37fc544108d8a660611d3b4c8d|LICENSE"
-  "kaldi-native-fbank|https://github.com/csukuangfj/kaldi-native-fbank/archive/refs/tags/v1.23.1.tar.gz|c9722d55bf791d591baf6f79c8db8c66b7eeacf3bec59a4ac37864eacf2e8f37|LICENSE"
+  "sherpa-onnx|https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/v2.0.4.tar.gz|f3688e5c97c6f2bf8cfd2bcfb4740005373a281054663162c52b026eebca2de1|LICENSE"
+  "kaldi-native-fbank|https://github.com/csukuangfj/kaldi-native-fbank/archive/refs/tags/v1.23.3.tar.gz|1f14b426da8701b6e14acf6c72e7517f42710d7239dc2868e6610b8fc46ae4b0|LICENSE"
   "kissfft|https://github.com/mborgerding/kissfft/archive/febd4caeed32e33ad8b2e0bb5ea77542c40f18ec.zip|497103e664168ebe39580b757adbe616f6cf85a16572af581ca7bc42d0ab13fd|COPYING"
   "kaldi_native_io|https://github.com/csukuangfj/kaldi_native_io/archive/refs/tags/v1.23.2.tar.gz|8c0eadd3aa2d9cafe62e82c2e3075a57bc41cac7e83f9553671413f07b070426|LICENSE"
-  "openfst|https://github.com/csukuangfj/openfst/archive/refs/tags/v1.8.5-2026-07-09.tar.gz|2ff712a32952fcb01d351121a6bc8ccf4fdc6b2aa06ce8df2b3095dedd518c0e|COPYING"
+  "openfst|https://github.com/csukuangfj/openfst/archive/refs/tags/v1.8.5-2026-11-21.tar.gz|9ea090fd9b17cf4edfbc47ab49f0645d1b70eb48cd21047c1897509c379a9ef1|COPYING"
   "utf8proc|https://github.com/JuliaStrings/utf8proc/archive/refs/tags/v2.12.0.tar.gz|f564011d38b2888d583d510b08e69ffa15aa117155db1b9b49ef1dfe1fa25111|LICENSE.md"
-  "kaldifst|https://github.com/k2-fsa/kaldifst/archive/refs/tags/v1.9.0.tar.gz|225d8377d1d262e3aedab23558fead106b4cbc83462fb29f1c5e7d9e3b0c14dd|LICENSE"
-  "kaldi-decoder|https://github.com/k2-fsa/kaldi-decoder/archive/refs/tags/v0.4.0.tar.gz|078f2ebb9927c19445096549f880b4ac6db14b7eeb263062f50697873901c955|LICENSE"
-  "kaldi-hmm-gmm|https://github.com/csukuangfj/kaldi-hmm-gmm/archive/refs/tags/v1.2.1.tar.gz|8344681ef464373bab54d548877ffa1cc82c16097e4f0975ce7b497c2e5b6e33|LICENSE"
+  "kaldifst|https://github.com/k2-fsa/kaldifst/archive/refs/tags/v1.9.2.tar.gz|8007cfde794f6c5e287d0e5e22753c1cf3503c9b02512fbcd6dc5d75e5b41fa2|LICENSE"
+  "kaldi-decoder|https://github.com/k2-fsa/kaldi-decoder/archive/refs/tags/v0.6.5.tar.gz|05ff4b0350eb6e18f670d0c78903b3c5dab436e4321dffd90ef14f26ea6d7c85|LICENSE"
+  "kaldi-hmm-gmm|https://github.com/csukuangfj/kaldi-hmm-gmm/archive/refs/tags/v1.4.0.tar.gz|8bf0e2e13fe9f2a8d24ac6cc8ec74baba2e7d97dbe75da6b2733b0733b02d59b|LICENSE"
   "simple-sentencepiece|https://github.com/pkufool/simple-sentencepiece/archive/refs/tags/v0.7.tar.gz|1748a822060a35baa9f6609f84efc8eb54dc0e74b9ece3d82367b7119fdc75af|LICENSE"
   "hclust-cpp|https://github.com/csukuangfj/hclust-cpp/archive/refs/tags/2026-02-25.tar.gz|8f14e024c709d73afb40ae69cb22de4b73dba67cbce40f2e518813da8139ab56|LICENSE"
   "nlohmann-json|https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.tar.gz|4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187|LICENSE.MIT"
@@ -100,13 +100,13 @@ komponenten=(
   "JSON for Modern C++ 3.11.2 (nlohmann/json)|MIT|whisper.cpp examples/json.hpp|whisper-server|mit:Copyright (c) 2013-2022 Niels Lohmann <https://nlohmann.me>"
   "miniaudio|Public Domain (Unlicense) oder MIT-0, gewählt: MIT-0|whisper.cpp examples/miniaudio.h|whisper-server|$w/examples/miniaudio.h:95795-95844"
   "stb_vorbis|Public Domain oder MIT, gewählt: MIT|whisper.cpp examples/stb_vorbis.c|whisper-server|$w/examples/stb_vorbis.c:5544-5584"
-  "sherpa-onnx 2.0.3|Apache-2.0|https://github.com/k2-fsa/sherpa-onnx v2.0.3 (vorgebaute statische Bibliotheken)|funkloch-sprache|arc:sherpa-onnx"
+  "sherpa-onnx 2.0.4|Apache-2.0|https://github.com/k2-fsa/sherpa-onnx v2.0.4 (vorgebaute statische Bibliotheken)|funkloch-sprache|arc:sherpa-onnx"
   "ONNX Runtime 1.28.2 (Microsoft)|MIT, Drittteile siehe LIZENZEN-onnxruntime-Drittteile.txt|https://github.com/microsoft/onnxruntime, gebaut von csukuangfj/onnxruntime-libs v1.28.2|funkloch-sprache|$x/onnxruntime/LICENSE"
-  "kaldi-native-fbank 1.23.1|Apache-2.0|https://github.com/csukuangfj/kaldi-native-fbank|funkloch-sprache|arc:kaldi-native-fbank"
+  "kaldi-native-fbank 1.23.3|Apache-2.0|https://github.com/csukuangfj/kaldi-native-fbank|funkloch-sprache|arc:kaldi-native-fbank"
   "kaldi-native-io 1.23.2|Apache-2.0|https://github.com/csukuangfj/kaldi_native_io|funkloch-sprache|arc:kaldi_native_io"
-  "kaldi-decoder 0.4.0|Apache-2.0|https://github.com/k2-fsa/kaldi-decoder|funkloch-sprache|arc:kaldi-decoder"
-  "kaldi-hmm-gmm 1.2.1|Apache-2.0|https://github.com/csukuangfj/kaldi-hmm-gmm|funkloch-sprache|arc:kaldi-hmm-gmm"
-  "kaldifst 1.9.0|Apache-2.0|https://github.com/k2-fsa/kaldifst|funkloch-sprache|arc:kaldifst"
+  "kaldi-decoder 0.6.5|Apache-2.0|https://github.com/k2-fsa/kaldi-decoder|funkloch-sprache|arc:kaldi-decoder"
+  "kaldi-hmm-gmm 1.4.0|Apache-2.0|https://github.com/csukuangfj/kaldi-hmm-gmm|funkloch-sprache|arc:kaldi-hmm-gmm"
+  "kaldifst 1.9.2|Apache-2.0|https://github.com/k2-fsa/kaldifst|funkloch-sprache|arc:kaldifst"
   "OpenFst 1.8.5 (Fassung csukuangfj)|Apache-2.0|https://github.com/csukuangfj/openfst|funkloch-sprache|arc:openfst"
   "simple-sentencepiece 0.7|Apache-2.0|https://github.com/pkufool/simple-sentencepiece|funkloch-sprache|arc:simple-sentencepiece"
   "kissfft|BSD-3-Clause|https://github.com/mborgerding/kissfft @ febd4cae|funkloch-sprache|arc:kissfft"

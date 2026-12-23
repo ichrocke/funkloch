@@ -563,7 +563,7 @@ eingebettet und komprimiert ausgeliefert.
 
 | Bestandteil | Version | Lizenz | roh | gzip |
 |---|---|---|---|---|
-| MapLibre GL JS (`maplibre-gl.mjs`, `-worker.mjs`, `.css`) | 6.19.0 | BSD-3-Clause | 1 728 KB | 466 KB |
+| MapLibre GL JS (`maplibre-gl.mjs`, `-worker.mjs`, `.css`) | 6.23.1 | BSD-3-Clause | 1 619 KB | 426 KB |
 | pmtiles.js (enthält fflate 0.8, MIT) | 4.5.0 | BSD-3-Clause + MIT | 20 KB | 8 KB |
 | Noto Sans Regular + Medium, Glyphen-PBF | basemaps-assets `028c18f` | OFL-1.1 | 1 133 KB | 655 KB |
 | eigene Oberfläche (`web/`) | – | MIT OR Apache-2.0 | 27 KB | – |

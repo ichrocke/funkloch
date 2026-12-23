@@ -3,7 +3,7 @@ Funkloch Sprache – enthaltene Fremdsoftware und Lizenzen
 
 whisper-server: whisper.cpp v1.9.6 (Commit 96ec4d9823e9d0211944172da35f9f29134af990), gebaut aus
 Quellen mit dem Patch aus packaging/sprache/patches/ (Funkloch-Repository).
-funkloch-sprache: statisch gelinkt mit sherpa-onnx 2.0.3 (offizielle
+funkloch-sprache: statisch gelinkt mit sherpa-onnx 2.0.4 (offizielle
 vorgebaute Bibliotheken, SHA-256 in packaging/sprache/pins.sh) samt ONNX Runtime.
 Systembibliotheken (libc, libstdc++/libc++, Accelerate/Metal, Windows-CRT
 statisch) sind nicht aufgeführt.
@@ -38,15 +38,15 @@ Modelle und Stimmen sind eigene Pakete mit eigenen Lizenzangaben.
     Lizenz: Public Domain oder MIT, gewählt: MIT
     Herkunft: whisper.cpp examples/stb_vorbis.c
     In: whisper-server
- 7. sherpa-onnx 2.0.3
+ 7. sherpa-onnx 2.0.4
     Lizenz: Apache-2.0
-    Herkunft: https://github.com/k2-fsa/sherpa-onnx v2.0.3 (vorgebaute statische Bibliotheken)
+    Herkunft: https://github.com/k2-fsa/sherpa-onnx v2.0.4 (vorgebaute statische Bibliotheken)
     In: funkloch-sprache
  8. ONNX Runtime 1.28.2 (Microsoft)
     Lizenz: MIT, Drittteile siehe LIZENZEN-onnxruntime-Drittteile.txt
     Herkunft: https://github.com/microsoft/onnxruntime, gebaut von csukuangfj/onnxruntime-libs v1.28.2
     In: funkloch-sprache
- 9. kaldi-native-fbank 1.23.1
+ 9. kaldi-native-fbank 1.23.3
     Lizenz: Apache-2.0
     Herkunft: https://github.com/csukuangfj/kaldi-native-fbank
     In: funkloch-sprache
@@ -54,15 +54,15 @@ Modelle und Stimmen sind eigene Pakete mit eigenen Lizenzangaben.
     Lizenz: Apache-2.0
     Herkunft: https://github.com/csukuangfj/kaldi_native_io
     In: funkloch-sprache
-11. kaldi-decoder 0.4.0
+11. kaldi-decoder 0.6.5
     Lizenz: Apache-2.0
     Herkunft: https://github.com/k2-fsa/kaldi-decoder
     In: funkloch-sprache
-12. kaldi-hmm-gmm 1.2.1
+12. kaldi-hmm-gmm 1.4.0
     Lizenz: Apache-2.0
     Herkunft: https://github.com/csukuangfj/kaldi-hmm-gmm
     In: funkloch-sprache
-13. kaldifst 1.9.0
+13. kaldifst 1.9.2
     Lizenz: Apache-2.0
     Herkunft: https://github.com/k2-fsa/kaldifst
     In: funkloch-sprache
@@ -307,7 +307,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 ------------------------------------------------------------------------
-sherpa-onnx 2.0.3 (Apache-2.0)
+sherpa-onnx 2.0.4 (Apache-2.0)
 ------------------------------------------------------------------------
 
 
@@ -542,10 +542,10 @@ SOFTWARE.
 
 
 ------------------------------------------------------------------------
-kaldi-native-fbank 1.23.1 (Apache-2.0)
+kaldi-native-fbank 1.23.3 (Apache-2.0)
 ------------------------------------------------------------------------
 
-Lizenztext wie bei: sherpa-onnx 2.0.3
+Lizenztext wie bei: sherpa-onnx 2.0.4
 
 
 ------------------------------------------------------------------------
@@ -766,21 +766,21 @@ kaldi-native-io 1.23.2 (Apache-2.0)
 
 
 ------------------------------------------------------------------------
-kaldi-decoder 0.4.0 (Apache-2.0)
+kaldi-decoder 0.6.5 (Apache-2.0)
 ------------------------------------------------------------------------
 
-Lizenztext wie bei: sherpa-onnx 2.0.3
+Lizenztext wie bei: sherpa-onnx 2.0.4
 
 
 ------------------------------------------------------------------------
-kaldi-hmm-gmm 1.2.1 (Apache-2.0)
+kaldi-hmm-gmm 1.4.0 (Apache-2.0)
 ------------------------------------------------------------------------
 
 Lizenztext wie bei: kaldi-native-io 1.23.2
 
 
 ------------------------------------------------------------------------
-kaldifst 1.9.0 (Apache-2.0)
+kaldifst 1.9.2 (Apache-2.0)
 ------------------------------------------------------------------------
 
 Lizenztext wie bei: kaldi-native-io 1.23.2

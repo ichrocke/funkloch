@@ -1089,7 +1089,7 @@ fn fill(template: &str, texts: &Texts, base: &str) -> String {
 pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
     (
         "MapLibre GL JS",
-        "6.19.0",
+        "6.23.1",
         "BSD-3-Clause",
         "zeichnet die Karte",
     ),
@@ -1424,7 +1424,7 @@ mod tests {
         assert_eq!(a.handle("GET", "/static/app.js", h3).status, 304);
         // Worker-Adresse mit Versions-Parameter.
         assert_eq!(
-            a.handle("GET", "/static/maplibre-gl-worker.mjs?v=6.19.0", h2)
+            a.handle("GET", "/static/maplibre-gl-worker.mjs?v=6.23.1", h2)
                 .status,
             200
         );

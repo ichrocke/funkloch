@@ -5,7 +5,7 @@ Funkloch Karte enthält die folgenden Bestandteile anderer Projekte. Sie sind
 unverändert eingebettet (Herkunft und Prüfsummen: assets/QUELLEN.toml im
 Quellcode). Alle erlauben die Weitergabe.
 
-1. MapLibre GL JS 6.19.0 – BSD-3-Clause
+1. MapLibre GL JS 6.23.1 – BSD-3-Clause
    Dateien: maplibre-gl.mjs, maplibre-gl-worker.mjs, maplibre-gl.css
    Quelle: https://www.npmjs.com/package/maplibre-gl (https://github.com/maplibre/maplibre-gl-js)
    Enthält Code aus Mapbox GL JS bis v1.13 (BSD-3-Clause) und weiteren

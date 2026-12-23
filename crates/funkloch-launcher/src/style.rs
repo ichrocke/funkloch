@@ -172,7 +172,6 @@ fn visuals(p: &Palette, dark: bool) -> egui::Visuals {
     v.faint_bg_color = surface;
     v.extreme_bg_color = surface;
     v.text_edit_bg_color = Some(surface);
-    v.code_bg_color = surface;
     v.warn_fg_color = warn;
     v.error_fg_color = warn;
     v.selection.bg_fill = accent.gamma_multiply(0.3);
@@ -185,7 +184,6 @@ fn visuals(p: &Palette, dark: bool) -> egui::Visuals {
     v.window_shadow = egui::Shadow::NONE;
     v.popup_shadow = egui::Shadow::NONE;
     v.panel_fill = bg;
-    v.striped = false;
     v.indent_has_left_vline = false;
     v
 }

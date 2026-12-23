@@ -43,7 +43,7 @@ getrandom.workspace = true
 icu_normalizer.workspace = true
 # Rückfall für Audioformate, die der Browser nicht selbst umwandelt (MPL-2.0, reines Rust).
 symphonia = { version = "0.6.1", default-features = false, features = ["wav", "pcm", "mp3", "aac", "isomp4", "flac", "ogg", "vorbis"] }
-sherpa-onnx-sys = { version = "=2.0.3", default-features = false, features = ["static"], optional = true }
+sherpa-onnx-sys = { version = "=2.0.4", default-features = false, features = ["static"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

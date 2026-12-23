@@ -20,21 +20,21 @@ ESPEAK_COMMIT="ee9fa7cc4704d683020526f47a9655f14c8d5f4c"     # master, 2026-11-1
 ESPEAK_SPRACHEN="de en fr es it pl ru ar uk tr cmn"
 
 # --- sherpa-onnx (Apache-2.0) mit onnxruntime (MIT), statisch gelinkt -------
-# Offizielle vorgebaute statische Bibliotheken der Veröffentlichung v2.0.3.
-# Genau diese Dateien lädt auch der Crate sherpa-onnx-sys 2.0.3 (build.rs),
+# Offizielle vorgebaute statische Bibliotheken der Veröffentlichung v2.0.4.
+# Genau diese Dateien lädt auch der Crate sherpa-onnx-sys 2.0.4 (build.rs),
 # dort aber ohne Prüfsumme – wir holen sie selbst und setzen
 # SHERPA_ONNX_LIB_DIR, dann lädt der Crate nichts.
-SHERPA_VERSION="2.0.3"
+SHERPA_VERSION="2.0.4"
 SHERPA_URL="https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}"
-# Crate sherpa-onnx-sys 2.0.3 (crates.io), SHA-256 der .crate-Datei
-SHERPA_CRATE_SHA256="10f04396502e412187635ed9f0eb1b6ee9f9680d9bd04cdfdd4c8b709019c1f1"
+# Crate sherpa-onnx-sys 2.0.4 (crates.io), SHA-256 der .crate-Datei
+SHERPA_CRATE_SHA256="1ee2ef90bb91b86238e1a5537c3bd054819019e4e6bb9bd0a8bb15f597348cd9"
 sherpa_datei() {
   case "$1" in
-    linux-x86_64)   echo "sherpa-onnx-v${SHERPA_VERSION}-linux-x64-static-lib.tar.bz2 f927e695d29b8c7ea3fda97eed215204b210fd57f9faf990a93377bac098ad57" ;;
-    linux-aarch64)  echo "sherpa-onnx-v${SHERPA_VERSION}-linux-aarch64-static-lib.tar.bz2 11f9860fd4dc18af397a493ee9bcb88d18c6ba1b235fb3041ec1a3ef6522364b" ;;
-    macos-arm64)    echo "sherpa-onnx-v${SHERPA_VERSION}-osx-arm64-static-lib.tar.bz2 c86468ad8f79b679550f0865cc1a67747f58b8cc8780623ed7d8367fd4b541a3" ;;
-    macos-x86_64)   echo "sherpa-onnx-v${SHERPA_VERSION}-osx-x64-static-lib.tar.bz2 aa2669f175bc3b496788308e211e1bbb792ca7ba654f79db69bf20bef1d597a0" ;;
-    windows-x86_64) echo "sherpa-onnx-v${SHERPA_VERSION}-win-x64-static-MT-Release-lib.tar.bz2 2dfaeacf899e8d21584caab54a55933b481b5dccbb3615e92daecc6f0618e781" ;;
+    linux-x86_64)   echo "sherpa-onnx-v${SHERPA_VERSION}-linux-x64-static-lib.tar.bz2 26b2dcc7d07885bf3d0662c656bd6f8bdd24f83dad024fead68b1571aba052ed" ;;
+    linux-aarch64)  echo "sherpa-onnx-v${SHERPA_VERSION}-linux-aarch64-static-lib.tar.bz2 c0bf26fb6bee71201992fed8b331d5788041f95c5a38697f10d4926787502916" ;;
+    macos-arm64)    echo "sherpa-onnx-v${SHERPA_VERSION}-osx-arm64-static-lib.tar.bz2 9ad41dac6b0dec78a6750a494eb596c9eadce91e0f232bfe1b361b1ced7cd25e" ;;
+    macos-x86_64)   echo "sherpa-onnx-v${SHERPA_VERSION}-osx-x64-static-lib.tar.bz2 70a47de34c8a1708d80720940b3f197fefef690fd6837e1cbb1772527041a9a2" ;;
+    windows-x86_64) echo "sherpa-onnx-v${SHERPA_VERSION}-win-x64-static-MT-Release-lib.tar.bz2 e20324f24f74efd6977b7b17bd21f0304e019c49f57f03fc81b40302c29a2be3" ;;
     *) return 1 ;;
   esac
 }

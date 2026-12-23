@@ -84,7 +84,7 @@ const FONTS: &[(&str, &str, &[u8])] = &[
 pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
     (
         "llama.cpp (llama-server)",
-        "b12774 (v1.1.0)",
+        "",
         "MIT",
         "rechnet die Antworten des Sprachmodells",
     ),
@@ -102,10 +102,16 @@ pub const COMPONENTS: &[(&str, &str, &str, &str)] = &[
     ),
     ("xxHash (in llama.cpp)", "", "BSD-2-Clause", "Prüfsummen"),
     (
-        "stb_image, miniaudio, subprocess.h, sha1, sha256 (in llama.cpp)",
+        "miniaudio, subprocess.h, sha1, sha256, unter macOS mit Intel stb_image (in llama.cpp)",
         "",
         "gemeinfrei bzw. MIT/Unlicense",
         "Hilfsfunktionen",
+    ),
+    (
+        "Wuffs (in llama.cpp, außer macOS mit Intel)",
+        "",
+        "MIT OR Apache-2.0",
+        "liest Bilddateien",
     ),
     (
         "LLVM OpenMP (nur Windows)",
@@ -611,7 +617,7 @@ impl App {
             .find(|m| m.id == req.modell)
             .and_then(|m| m.info.context_length)
             .map_or(motor::CONTEXT, |c| c.min(motor::CONTEXT));
-        // Wikipedia: Artikel suchen und als Zusatz zum Systemprompt mitgeben.
+        // Wikipedia: Artikel suchen und die Auszüge vor die Frage stellen.
         let mut extra = None;
         if req.wiki {
             if let Some(w) = &self.wiki {
@@ -696,6 +702,15 @@ fn fill(template: &str, texts: &Texts, base: &str) -> String {
     out
 }
 
+/// Stand von llama.cpp aus `llama/LIZENZEN.txt`
+/// (Zeile „Version: llama.cpp b13368 (Release v1.2.0),“).
+fn llama_version(licenses: &str) -> Option<&str> {
+    licenses
+        .lines()
+        .find_map(|l| l.strip_prefix("Version: llama.cpp "))
+        .map(|v| v.trim_end_matches(','))
+}
+
 fn lizenzen(texts: &Texts, base: &str, models: &[Model], llama: Option<&str>) -> String {
     let mut modelle = String::new();
     if models.is_empty() {
@@ -732,7 +747,14 @@ fn lizenzen(texts: &Texts, base: &str, models: &[Model], llama: Option<&str>) ->
         modelle.push_str("</ul>");
     }
     let mut teile = String::from("<ul class=\"liste\">");
+    // Der Stand von llama.cpp hängt von der Plattform ab; er steht im Lizenztext.
+    let llama_version = llama.and_then(llama_version).unwrap_or_default();
     for (name, version, license, purpose) in COMPONENTS {
+        let version = if name.starts_with("llama.cpp ") {
+            llama_version
+        } else {
+            version
+        };
         teile.push_str(&format!(
             "<li><strong>{}</strong> <span class=\"wert\">{}</span> · {} <span class=\"neben\">– {}</span></li>",
             html(name),

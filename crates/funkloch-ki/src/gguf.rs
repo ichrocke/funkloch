@@ -14,10 +14,14 @@ const MAX_ENTRIES: u64 = 100_000;
 /// Längere Zeichenketten werden übersprungen statt gelesen.
 const MAX_STRING: u64 = 64 * 1024;
 
+/// Rechenblock von llama-server (`--ubatch-size`, Standard).
+const UBATCH: u64 = 512;
+
 /// Was wir aus einer GGUF-Datei wissen wollen.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Info {
-    /// `general.name`
+    /// `general.name`; steht dort nur ein Platzhalter (Googles Gemma-4-Dateien:
+    /// „Hf“), der Name des Ausgangsmodells.
     pub name: Option<String>,
     /// `general.architecture`, z. B. `llama`, `mistral3`, `gemma4`
     pub architecture: Option<String>,
@@ -41,6 +45,16 @@ pub struct Info {
     pub key_length: Option<u64>,
     /// Breite eines Werts pro Kopf.
     pub value_length: Option<u64>,
+    /// Gleitendes Fenster (Token): Manche Schichten merken sich nur so viel.
+    pub sliding_window: Option<u64>,
+    /// Welche Schichten das gleitende Fenster benutzen.
+    pub sliding_layers: Vec<bool>,
+    /// Breite eines Schlüssels pro Kopf in Schichten mit gleitendem Fenster.
+    pub key_length_swa: Option<u64>,
+    /// Breite eines Werts pro Kopf in Schichten mit gleitendem Fenster.
+    pub value_length_swa: Option<u64>,
+    /// So viele der letzten Schichten benutzen den Speicher früherer mit.
+    pub shared_kv_layers: Option<u64>,
     /// Bringt die Datei eine Chat-Vorlage mit?
     pub has_chat_template: bool,
 }
@@ -56,12 +70,30 @@ impl Info {
             .key_length
             .or_else(|| Some(self.embedding_length? / heads.max(1)))?;
         let v_head = self.value_length.unwrap_or(per_head);
-        Some(
+        let own = layers.saturating_sub(self.shared_kv_layers.unwrap_or(0));
+        // Schichten mit gleitendem Fenster (Gemma) brauchen nur Fenster + Rechenblock.
+        let sliding = match self.sliding_window {
+            Some(_) => self
+                .sliding_layers
+                .iter()
+                .take(usize::try_from(own).unwrap_or(usize::MAX))
+                .filter(|s| **s)
+                .count() as u64,
+            None => 0,
+        };
+        let window = ctx.min(self.sliding_window.unwrap_or(0).saturating_add(UBATCH));
+        let swa_head =
+            self.key_length_swa.unwrap_or(per_head) + self.value_length_swa.unwrap_or(v_head);
+        let bytes = |layers: u64, head: u64, tokens: u64| {
             layers
                 .saturating_mul(kv_heads)
-                .saturating_mul(per_head + v_head)
+                .saturating_mul(head)
                 .saturating_mul(2)
-                .saturating_mul(ctx),
+                .saturating_mul(tokens)
+        };
+        Some(
+            bytes(own - sliding, per_head + v_head, ctx)
+                .saturating_add(bytes(sliding, swa_head, window)),
         )
     }
 
@@ -75,6 +107,7 @@ impl Info {
 enum Value {
     Int(u64),
     Str(String),
+    Bools(Vec<bool>),
     Other,
 }
 
@@ -103,6 +136,7 @@ pub fn read_from<R: Read + Seek>(mut r: R) -> Result<Info, String> {
     }
     let mut ints: HashMap<String, u64> = HashMap::new();
     let mut strs: HashMap<String, String> = HashMap::new();
+    let mut bools: HashMap<String, Vec<bool>> = HashMap::new();
     let mut has_template = false;
     for _ in 0..entries {
         let key = string(&mut r)?.ok_or("Schlüssel zu lang")?;
@@ -117,6 +151,9 @@ pub fn read_from<R: Read + Seek>(mut r: R) -> Result<Info, String> {
             Value::Str(s) => {
                 strs.insert(key, s);
             }
+            Value::Bools(b) => {
+                bools.insert(key, b);
+            }
             Value::Other => {}
         }
     }
@@ -126,7 +163,11 @@ pub fn read_from<R: Read + Seek>(mut r: R) -> Result<Info, String> {
         ints.get(&format!("{a}.{suffix}")).copied()
     };
     Ok(Info {
-        name: strs.get("general.name").cloned(),
+        name: strs
+            .get("general.name")
+            .filter(|n| !is_placeholder(n))
+            .or_else(|| strs.get("general.base_model.0.name"))
+            .map(|n| n.trim().trim_end_matches(" It").to_string()),
         license: strs.get("general.license").cloned(),
         license_link: strs.get("general.license.link").cloned(),
         size_label: strs.get("general.size_label").cloned(),
@@ -137,9 +178,25 @@ pub fn read_from<R: Read + Seek>(mut r: R) -> Result<Info, String> {
         embedding_length: num("embedding_length"),
         key_length: num("attention.key_length"),
         value_length: num("attention.value_length"),
+        sliding_window: num("attention.sliding_window"),
+        sliding_layers: arch
+            .as_deref()
+            .and_then(|a| bools.remove(&format!("{a}.attention.sliding_window_pattern")))
+            .unwrap_or_default(),
+        key_length_swa: num("attention.key_length_swa"),
+        value_length_swa: num("attention.value_length_swa"),
+        shared_kv_layers: num("attention.shared_kv_layers"),
         has_chat_template: has_template,
         architecture: arch,
     })
+}
+
+/// Nichtssagender Name, wie ihn Umwandlungsprogramme aus dem Ordnernamen bilden.
+fn is_placeholder(name: &str) -> bool {
+    matches!(
+        name.trim().to_ascii_lowercase().as_str(),
+        "" | "hf" | "model" | "models" | "output" | "checkpoint" | "snapshot"
+    )
 }
 
 fn u32_le(r: &mut impl Read) -> Result<u32, String> {
@@ -245,6 +302,12 @@ fn value<R: Read + Seek>(r: &mut R, ty: u32, depth: u8) -> Result<Value, String>
                     }
                     max.map_or(Value::Other, Value::Int)
                 }
+                // Kurze Ja/Nein-Felder (z. B. sliding_window_pattern je Schicht).
+                Some(_) if inner == 7 && count <= 4096 => {
+                    let mut b = vec![0u8; usize::try_from(count).map_err(|_| "ungültige Länge")?];
+                    r.read_exact(&mut b).map_err(|_| "Datei endet zu früh")?;
+                    Value::Bools(b.into_iter().map(|x| x != 0).collect())
+                }
                 // Sonst feste Breite: in einem Stück überspringen.
                 Some(w) => {
                     skip(r, count.checked_mul(w).ok_or("ungültige Länge")?)?;
@@ -292,6 +355,12 @@ pub fn test_file(entries: &[(&str, TestValue)]) -> Vec<u8> {
                     s(&mut b, t);
                 }
             }
+            TestValue::Bools(list) => {
+                b.extend_from_slice(&9u32.to_le_bytes());
+                b.extend_from_slice(&7u32.to_le_bytes());
+                b.extend_from_slice(&(list.len() as u64).to_le_bytes());
+                b.extend(list.iter().map(|x| u8::from(*x)));
+            }
             TestValue::F32(x) => {
                 b.extend_from_slice(&6u32.to_le_bytes());
                 b.extend_from_slice(&x.to_le_bytes());
@@ -307,6 +376,7 @@ pub enum TestValue {
     U32(u32),
     Str(&'static str),
     Strs(&'static [&'static str]),
+    Bools(&'static [bool]),
     F32(f32),
 }
 
@@ -338,6 +408,43 @@ mod tests {
         // 16 Schichten × 8 Köpfe × (64 + 64) × 2 Byte × 1000 Token
         assert_eq!(i.kv_bytes(1000), Some(16 * 8 * 128 * 2 * 1000));
         assert!(!i.is_auxiliary());
+    }
+
+    /// Gemma 4: Platzhalter als Name, gleitendes Fenster, gemeinsame Schichten.
+    #[test]
+    fn reads_gemma4() {
+        let data = test_file(&[
+            ("general.architecture", TestValue::Str("gemma4")),
+            ("general.name", TestValue::Str("Hf")),
+            (
+                "general.base_model.0.name",
+                TestValue::Str("Gemma 4 E4B It"),
+            ),
+            ("gemma4.block_count", TestValue::U32(6)),
+            ("gemma4.attention.head_count", TestValue::U32(8)),
+            ("gemma4.attention.head_count_kv", TestValue::U32(2)),
+            ("gemma4.attention.key_length", TestValue::U32(512)),
+            ("gemma4.attention.value_length", TestValue::U32(512)),
+            ("gemma4.attention.key_length_swa", TestValue::U32(256)),
+            ("gemma4.attention.value_length_swa", TestValue::U32(256)),
+            ("gemma4.attention.sliding_window", TestValue::U32(512)),
+            ("gemma4.attention.shared_kv_layers", TestValue::U32(2)),
+            (
+                "gemma4.attention.sliding_window_pattern",
+                TestValue::Bools(&[true, true, false, true, true, false]),
+            ),
+        ]);
+        let i = read_from(Cursor::new(data)).unwrap();
+        assert_eq!(i.name.as_deref(), Some("Gemma 4 E4B"));
+        // Eigener Speicher nur für die ersten 4 Schichten: 3 mit Fenster, 1 ganz.
+        let ganz = 2 * (512 + 512) * 2 * 8192;
+        let fenster = 3 * 2 * (256 + 256) * 2 * (512 + 512);
+        assert_eq!(i.kv_bytes(8192), Some(ganz + fenster));
+        // Kleiner Kontext: das Fenster ist nie größer als der Kontext.
+        assert_eq!(
+            i.kv_bytes(100),
+            Some(2 * 1024 * 2 * 100 + 3 * 2 * 512 * 2 * 100)
+        );
     }
 
     #[test]

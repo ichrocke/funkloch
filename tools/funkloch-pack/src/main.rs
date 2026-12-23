@@ -1286,7 +1286,10 @@ mod tests {
             url.starts_with("https://download.kiwix.org/")
                 || url.starts_with("https://funkloch.chaosinstitut.de/karten/")
                 || url.starts_with("https://funkloch.chaosinstitut.de/inhalte/")
-                || url.starts_with("https://huggingface.co/mistralai/")
+                // Sprachmodelle der KI: Googles Gemma-Dateien, Revision fest.
+                || (url.starts_with("https://huggingface.co/google/gemma-")
+                    && url.contains("/resolve/")
+                    && !url.contains("/resolve/main/"))
                 // Sprachpakete des Übersetzers: unveränderte Dateien aus Mozillas Speicher.
                 || url.starts_with("https://firefox-settings-attachments.cdn.mozilla.net/")
                 // Spracherkennung: unveränderte Whisper-Modelle von Hugging Face.

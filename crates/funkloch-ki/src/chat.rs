@@ -91,59 +91,83 @@ impl Request {
     }
 }
 
-/// Baut die Nachrichten für das Modell: Systemprompt (plus Zusatz, z. B.
-/// Wikipedia-Auszüge) und so viel vom Verlauf, wie in den Kontext passt.
-/// Liefert außerdem, ob der Anfang weggelassen wurde.
+/// Baut die Nachrichten für das Modell: Systemprompt, so viel vom Verlauf, wie
+/// in den Kontext passt, und die Frage (davor der Zusatz, z. B.
+/// Wikipedia-Auszüge). Liefert außerdem, ob etwas weggelassen wurde.
+///
+/// llama-server rechnet nur neu, was sich seit der letzten Anfrage geändert
+/// hat, verglichen vom Anfang her. Deshalb bleibt der Anfang möglichst gleich:
+/// Der Zusatz steht bei der Frage und nicht im Systemprompt, und ein zu langer
+/// Verlauf wird in großen Schritten gekürzt statt bei jeder Frage ein Stück.
 pub fn messages(
     req: &Request,
-    extra_system: Option<&str>,
+    extra: Option<&str>,
     ctx_tokens: u64,
     max_tokens: u32,
 ) -> (Vec<Message>, bool) {
-    let mut system = SYSTEM_PROMPT.trim().to_string();
-    if let Some(x) = extra_system {
-        system.push_str("\n\n");
-        system.push_str(x);
-    }
+    let system = SYSTEM_PROMPT.trim().to_string();
     // Grobe Schätzung: ein Token ≈ 3 Zeichen (Deutsch, vorsichtig gerechnet).
     let budget_tokens = ctx_tokens
         .saturating_sub(u64::from(max_tokens))
         .saturating_sub(256);
-    let budget = usize::try_from(budget_tokens.saturating_mul(3)).unwrap_or(usize::MAX);
-    let mut used = system.chars().count();
-    let mut keep: Vec<Message> = Vec::new();
-    let mut cut = false;
-    for (i, t) in req.nachrichten.iter().enumerate().rev() {
-        let n = t.text.chars().count();
-        let last = i + 1 == req.nachrichten.len();
-        if !last && used + n > budget {
-            cut = true;
-            break;
-        }
-        let mut text = t.text.clone();
-        if last && used + n > budget {
-            // Die Frage selbst ist zu lang: hinten abschneiden.
-            text = text.chars().take(budget.saturating_sub(used)).collect();
-            cut = true;
-        }
-        used += text.chars().count();
-        keep.push(Message {
-            role: if t.rolle == "du" { "user" } else { "assistant" },
-            content: text,
-        });
-    }
-    keep.reverse();
-    // Manche Chat-Vorlagen verlangen, dass nach „system“ ein „user“ kommt.
-    while keep.first().is_some_and(|m| m.role == "assistant") {
-        keep.remove(0);
-        cut = true;
-    }
+    let budget = usize::try_from(budget_tokens.saturating_mul(3))
+        .unwrap_or(usize::MAX)
+        .saturating_sub(system.chars().count());
+    let (question, history) = req
+        .nachrichten
+        .split_last()
+        .map_or(("", &[][..]), |(q, h)| (q.text.as_str(), h));
+
+    // Die Frage samt Zusatz geht vor; ist sie allein zu lang, hinten abschneiden.
+    let extra_len = extra.map_or(0, |x| x.chars().count());
+    let room = budget.saturating_sub(extra_len);
+    let mut cut = question.chars().count() > room;
+    let question: String = question.chars().take(room).collect();
+
+    let from = history_start(history, budget, extra_len + question.chars().count());
+    cut |= from > 0;
+
     let mut out = vec![Message {
         role: "system",
         content: system,
     }];
-    out.extend(keep);
+    out.extend(history[from..].iter().map(|t| Message {
+        role: if t.rolle == "du" { "user" } else { "assistant" },
+        content: t.text.clone(),
+    }));
+    out.push(Message {
+        role: "user",
+        content: match extra {
+            Some(x) => format!("{x}\n\nFrage: {question}"),
+            None => question,
+        },
+    });
     (out, cut)
+}
+
+/// Ab welchem Beitrag der Verlauf mitgeschickt wird (0 = ganz).
+///
+/// Weggelassen wird vorn, und zwar in Schritten von einem Drittel des Platzes:
+/// So bleibt der Schnitt über mehrere Fragen an derselben Stelle.
+fn history_start(history: &[Turn], budget: usize, question: usize) -> usize {
+    let lens: Vec<usize> = history.iter().map(|t| t.text.chars().count()).collect();
+    let total: usize = lens.iter().sum();
+    let over = (total + question).saturating_sub(budget);
+    let mut from = 0;
+    if over > 0 {
+        let step = (budget / 3).max(1);
+        let drop = over.div_ceil(step) * step;
+        let mut dropped = 0;
+        while from < lens.len() && dropped < drop {
+            dropped += lens[from];
+            from += 1;
+        }
+    }
+    // Manche Chat-Vorlagen verlangen, dass nach „system“ ein „user“ kommt.
+    while history.get(from).is_some_and(|t| t.rolle != "du") {
+        from += 1;
+    }
+    from
 }
 
 /// Schreibt eine Antwort mit `Transfer-Encoding: chunked` direkt auf die
@@ -248,8 +272,50 @@ mod tests {
         let (m, cut) = messages(&r, Some("Zusatz"), 2048, 400);
         assert!(cut);
         assert_eq!(m.len(), 2);
-        assert!(m[0].content.ends_with("Zusatz"));
-        assert_eq!(m[1].content, "Und jetzt?");
+        assert_eq!(m[1].content, "Zusatz\n\nFrage: Und jetzt?");
+    }
+
+    /// Der Anfang bleibt gleich, damit llama-server ihn nicht neu rechnet.
+    #[test]
+    fn extra_text_does_not_change_the_beginning() {
+        let r = req(&[("du", "Hallo"), ("ki", "Hallo!"), ("du", "Zugspitze?")]);
+        let (ohne, _) = messages(&r, None, 8192, 400);
+        let (mit, _) = messages(&r, Some("Auszug"), 8192, 400);
+        assert_eq!(ohne[..3], mit[..3]);
+        assert_eq!(mit[3].content, "Auszug\n\nFrage: Zugspitze?");
+    }
+
+    #[test]
+    fn cuts_in_large_steps() {
+        // Lange Unterhaltung, die Frage für Frage wächst.
+        let mut turns: Vec<(&str, String)> = Vec::new();
+        let mut starts = Vec::new();
+        for i in 0..40 {
+            turns.push(("du", format!("Frage {i:02} {}", "a".repeat(290))));
+            let t: Vec<(&str, &str)> = turns.iter().map(|(r, t)| (*r, t.as_str())).collect();
+            let (m, cut) = messages(&req(&t), None, 4096, 400);
+            let chars: usize = m.iter().map(|m| m.content.chars().count()).sum();
+            assert!(chars <= (4096 - 400 - 256) * 3, "passt in den Kontext");
+            assert_eq!(m[1].role, "user");
+            assert_eq!(cut, m.len() < turns.len() + 1);
+            starts.push(m[1].content[..8].to_string());
+            turns.push(("ki", "b".repeat(300)));
+        }
+        starts.dedup();
+        assert!(
+            (2..=8).contains(&starts.len()),
+            "Schnitt wandert selten: {starts:?}"
+        );
+    }
+
+    #[test]
+    fn cuts_a_question_that_is_too_long() {
+        let r = req(&[("du", "Hallo"), ("ki", "Hallo!"), ("du", &"ä".repeat(9000))]);
+        let (m, cut) = messages(&r, Some("Zusatz"), 2048, 400);
+        assert!(cut);
+        assert_eq!(m.len(), 2);
+        let chars: usize = m.iter().map(|m| m.content.chars().count()).sum();
+        assert!(chars <= (2048 - 400 - 256) * 3 + 20);
     }
 
     #[test]

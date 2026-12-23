@@ -62,8 +62,8 @@ Damit kann eine fremde Webseite im selben Browser keine Anfragen auslösen
 
 **Entschieden: (a) als Standard, (d) als Option `--server-url`.** Die Erwartung des
 Auftraggebers hat sich bestätigt: llama.cpp veröffentlicht inzwischen neben den
-täglichen Builds stabile Versionen (v1.1.0 vom 26.11.2026 = Build **b12774**) mit
-fertigen Dateien für alle Zielplattformen. (b) würde nur die Prozessgrenze sparen,
+täglichen Builds stabile Versionen (derzeit v1.2.0 vom 16.12.2026 = Build **b13368**) mit
+fertigen Dateien für alle Zielplattformen außer Intel-Macs (siehe unten). (b) würde nur die Prozessgrenze sparen,
 kostet aber viel CI-Aufwand; (c) ist für Laien zu langsam; (d) setzt eine zusätzliche
 Installation voraus und bleibt deshalb Option. Ein Absturz im Modell reißt bei (a)
 außerdem nicht die Oberfläche mit (der Nutzer bekommt eine Meldung, das Modell wird
@@ -81,23 +81,30 @@ liegen im Paket). **Nicht auf echter Hardware getestet:** weder der Start mit Tr
 der Rückfall ohne Treiber noch die Geschwindigkeit; auf integrierter Grafik bringt Vulkan
 oft nichts. Die CPU-Variante bleibt die robuste Standardwahl.
 
-### llama.cpp b12774 (v1.1.0) – gepinnte Dateien
+### llama.cpp b13368 (v1.2.0) – gepinnte Dateien
 
-Quelle: <https://github.com/ggml-org/llama.cpp/releases/tag/b12774> (Tag v1.1.0 enthält
-nur `nightly-tag.txt` = `b12774`). SHA-256 von GitHub veröffentlicht (Asset-„digest“)
-und beim Laden selbst nachgerechnet (`packaging/ki/llama-holen.sh` bricht sonst ab).
+Quelle: <https://github.com/ggml-org/llama.cpp/releases/tag/b13368> (= v1.2.0). SHA-256 von
+GitHub veröffentlicht (Asset-„digest“) und beim Laden selbst nachgerechnet
+(`packaging/ki/llama-holen.sh` bricht sonst ab).
+
+**Intel-Macs** bleiben auf b12977 (v1.1.1 vom 04.12.2026): llama.cpp liefert seit dem
+11.12.2026 keine fertige Datei mehr für macOS x86_64 (ggml-org/llama.cpp#34402). Für neuere
+Stände müsste Funkloch dort selbst bauen oder die Plattform aufgeben.
 
 | Plattform | Release-Datei | Größe | SHA-256 | Modul-Archiv (gemessen) |
 |---|---|---|---|---|
-| macos-aarch64 | `llama-b12774-bin-macos-arm64.tar.gz` | 16,9 MB | `70311c47…5814d` | 13,5 MB |
-| macos-x86_64 | `llama-b12774-bin-macos-x64.tar.gz` | 12,6 MB | `0368e3db…6ed862` | 13,1 MB |
-| linux-x86_64 | `llama-b12774-bin-ubuntu-x64.tar.gz` | 23,5 MB | `ab5837cc…034dbb` | 18,9 MB |
-| linux-aarch64 | `llama-b12774-bin-ubuntu-arm64.tar.gz` | 19,0 MB | `068e15b2…aa4214` | 14,8 MB |
-| windows-x86_64 | `llama-b12774-bin-win-cpu-x64.zip` | 25,3 MB | `44b70b20…a61836` | 20,5 MB |
-| (windows-aarch64) | `llama-b12774-bin-win-cpu-arm64.zip` | 13,4 MB | `0ba85243…f8c6b3c` | nicht gebaut |
+| macos-aarch64 | `llama-b13368-bin-macos-arm64.tar.gz` | 17,6 MB | `615d6109…8b066c` | 14,1 MB |
+| macos-x86_64 | `llama-b12977-bin-macos-x64.tar.gz` | 12,8 MB | `3c8fd1a9…ce83a0f` | 13,1 MB |
+| linux-x86_64 | `llama-b13368-bin-ubuntu-x64.tar.gz` | 24,5 MB | `20bc773e…7358ba83` | 19,8 MB |
+| linux-aarch64 | `llama-b13368-bin-ubuntu-arm64.tar.gz` | 19,9 MB | `d8d87879…51494580` | 15,5 MB |
+| windows-x86_64 | `llama-b13368-bin-win-cpu-x64.zip` | 27,4 MB | `6ddc1b22…cddc103f` | 21,2 MB |
+| (windows-aarch64) | `llama-b13368-bin-win-cpu-arm64.zip` | 15,3 MB | `657c7577…286c7598` | nicht gebaut |
+| linux-x86_64-vulkan | `llama-b13368-bin-ubuntu-vulkan-x64.tar.gz` | 29,0 MB | `cf380817…94ebddd5` | 24,3 MB |
+| linux-aarch64-vulkan | `llama-b13368-bin-ubuntu-vulkan-arm64.tar.gz` | 24,4 MB | `fc115b19…0c4f31be` | 20,0 MB |
+| windows-x86_64-vulkan | `llama-b13368-bin-win-vulkan-x64.zip` | 30,7 MB | `77549767…1e125a07` | 23,6 MB |
 
 Vollständige Prüfsummen stehen in `packaging/ki/llama-holen.sh`. Die Archivgrößen
-enthalten `funkloch-ki` (Release, macOS arm64: 1,9 MB), Lizenzen und `llama/`;
+enthalten `funkloch-ki` (Release, macOS arm64: 1,8 MB), Lizenzen und `llama/`;
 für die fremden Plattformen wurde beim Messen das macOS-Programm als Platzhalter
 eingesetzt (±1 MB).
 
@@ -118,7 +125,8 @@ Links aufgelöst – der Launcher erlaubt keine Links in Archiven):
   nicht im Archiv). Fehlt sie, endet llama-server mit `0xC0000135`; die Oberfläche sagt
   dann, was zu installieren ist (siehe „Entscheidungen“).
 - Lizenztexte: `llama/LIZENZEN.txt` (llama.cpp/ggml MIT, cpp-httplib MIT, nlohmann/json MIT,
-  xxHash BSD-2-Clause, subprocess.h Unlicense, sha1/sha256/stb_image/miniaudio gemeinfrei;
+  xxHash BSD-2-Clause, Wuffs MIT (Intel-Mac noch stb_image), subprocess.h Unlicense,
+  sha1/sha256/miniaudio gemeinfrei; Vulkan-Pakete zusätzlich Shaderc;
   unter Windows zusätzlich der LLVM-OpenMP-Text aus dem Release). Wird unter `/lizenzen`
   angezeigt. Kein GPL-Code im Paket; `libgomp` (GCC, GPL mit Runtime-Ausnahme) wird unter
   Linux nur dynamisch vom System benutzt, nicht mitgeliefert.
@@ -169,8 +177,8 @@ Umstellen bei geladenem Modell startet llama-server mit der neuen Einstellung ne
   sein); bei echtem RAM-Mangel kostet das einen weiteren, meist schnell scheiternden Start.
   Ein belegter Port ist kein Thema: jeder Start sucht einen neuen freien Port. Teuerster
   Fall: Zeitüberschreitung, dann bis zu zweimal 300 s.
-- **Keine Anzeige, worauf gerechnet wird:** llama-server b12774 nennt das Gerät weder in
-  `/props` noch in der normalen Startausgabe (geprüft mit und ohne `--device none`:
+- **Keine Anzeige, worauf gerechnet wird:** llama-server nennt das Gerät weder in
+  `/props` noch in der normalen Startausgabe (geprüft mit b12774, mit und ohne `--device none`:
   identische Felder, nur `build_info`, Modell usw.). Dafür müsste man ausführliche
   Log-Zeilen auswerten, die sich je Version ändern – deshalb keine Anzeige, nur der
   Rückfall-Hinweis (dort ist sicher: Prozessor).
@@ -205,62 +213,71 @@ Vor dem Laden: Bedarf ≈ Dateigröße + Kontextspeicher (aus den GGUF-Maßen, 8
 + 400 MB. Mehr als 80 % des gesamten Speichers → „reicht nicht“, mehr als gerade frei
 (Linux `MemAvailable`, Windows `ullAvailPhys`; unter macOS nicht aussagekräftig) → „knapp“.
 In beiden Fällen fragt die Oberfläche („Nicht laden“ / „Trotzdem laden“). Zum Ausprobieren:
-`FUNKLOCH_KI_RAM_MB=4000` bzw. `FUNKLOCH_KI_RAM_FREI_MB=…`. Beispiel kleines Modell:
-geschätzt 3,4 GB, gemessen 3,0–3,2 GB (RSS von llama-server).
+`FUNKLOCH_KI_RAM_MB=4000` bzw. `FUNKLOCH_KI_RAM_FREI_MB=…`.
+
+Gemma merkt sich in den meisten Schichten nur ein gleitendes Fenster, und bei E2B/E4B teilen
+sich die letzten Schichten den Speicher früherer. Die Schätzung liest beides aus der
+GGUF-Datei (ab 0.2.0; vorher 7,0 statt 5,8 GB für E4B). Geschätzt / gemessen (RSS von
+llama-server): klein 3,8 / 3,4 GB, mittel 5,8 / 5,0 GB, groß 9,0 / 7–8,2 GB.
 
 ## Sprachmodelle
 
-Alle drei aus dem offiziellen Repository von Mistral AI auf Hugging Face, Lizenz
-**Apache-2.0** (<https://www.apache.org/licenses/LICENSE-2.0>): Nutzung, Weitergabe und
-Verlinkung ohne Einschränkung; verlangt nur, bei Weitergabe Lizenz und Hinweise beizulegen
-(wir verlinken nur; die GGUF-Datei nennt `general.license = apache-2.0`). Keine
-Nutzungsrichtlinie mit Auflagen für Laien. Kontextlänge laut Datei 262 144 Token
-(funkloch-ki nutzt 8192). Chat-Vorlage ist in der Datei (Jinja, Mistral-Format mit
-Systemprompt), llama-server wendet sie an. Empfohlene Quantisierung **Q4_K_M** (vom
-Hersteller selbst bereitgestellt). Revision fest gepinnt (`resolve/<commit>/…`).
+Alle drei sind **Gemma 4** aus den offiziellen Repositorys von Google auf Hugging Face, Lizenz
+**Apache-2.0** (<https://www.apache.org/licenses/LICENSE-2.0>, ohne eigene Nutzungsbedingungen):
+Nutzung, Weitergabe und Verlinkung ohne Einschränkung; verlangt nur, bei Weitergabe Lizenz und
+Hinweise beizulegen (wir verlinken nur; die GGUF-Datei nennt `general.license = apache-2.0`).
+funkloch-ki nutzt 8192 Token Kontext. Die Chat-Vorlage ist in der Datei. Quantisierung **Q4_0
+QAT**: Google hat die Modelle für diese Genauigkeit nachtrainiert. Revision fest gepinnt
+(`resolve/<commit>/…`).
 
-| Stufe | Datei | Größe | SHA-256 (Quelle) | RAM |
+| Stufe | Datei | Größe | SHA-256 | RAM |
 |---|---|---|---|---|
-| klein | [Ministral-3-3B-Instruct-2512-Q4_K_M.gguf](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf) | 2 147 023 008 B | `9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8` (Hugging Face LFS, selbst nachgerechnet) | ab 8 GB |
-| mittel | [Ministral-3-8B-Instruct-2512-Q4_K_M.gguf](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf) | 5 198 911 904 B | `33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761` (Hugging Face LFS, nicht selbst geladen) | ab 16 GB |
-| groß | [Ministral-3-14B-Instruct-2512-Q4_K_M.gguf](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf) | 8 239 593 024 B | `824e0f3373e69b84f2cae46fdcb9bd1ebc6ab3bfc7acc125d818b7b8178cc613` (Hugging Face LFS, nicht selbst geladen) | 16 GB knapp, 32 GB empfohlen |
+| klein | [gemma-4-E2B_q4_0-it.gguf](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf) | 3 349 516 256 B | `fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634` | ab 8 GB |
+| mittel | [gemma-4-E4B_q4_0-it.gguf](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf) | 5 154 941 280 B | `676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee` | ab 16 GB |
+| groß | [gemma-4-12b-it-qat-q4_0.gguf](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/resolve/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf) | 6 975 879 296 B | `93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b` | ab 24 GB |
 
 Mittel und groß sind größer als 4 GiB: passen nicht auf USB-Sticks mit FAT32.
 
-**Ausprobiert** (MacBook M3 Pro, 18 GB, Metal, llama.cpp b12774, 8 deutsche Fragen:
-Alltag, Rechnen, Wissen, Notfall):
+**Ausprobiert** am 23.12.2026 (MacBook M3 Pro, 18 GB, Metal, llama.cpp b13368). Frageliste 1:
+22 deutsche Fragen (Fakten, Rechnen, Texte, erfundenes Buch, Notfall) mit dem Systemprompt bis
+0.1.6. Frageliste 2: 16 andere Fragen, erst nach der Vorauswahl geschrieben, mit dem neuen
+Systemprompt. Ausgewertet mit Suchmustern, auffällige Antworten nachgelesen; je Frage ein Lauf.
+Das ist ein kleiner Test: Ein bis zwei Punkte Unterschied sagen nichts.
 
-| Modell | Datei | Ladezeit | Antwort | Prompt | RAM (RSS) |
+| Modell | Datei | RAM (RSS) | Antwort | Liste 1 | Liste 2 |
 |---|---|---|---|---|---|
-| Ministral 3 3B Instruct Q4_K_M | 2,1 GB | 5,5–6 s (kalt), <1 s (Cache) | **≈ 55 Token/s** | 300–500 Token/s | 3,0–3,2 GB |
-| Gemma 4 E2B-it Q4_0 (ggml-org) | 2,8 GB | 1–2 s | ≈ 65 Token/s | 400–900 Token/s | 2,9–3,0 GB |
+| **Gemma 4 E2B** QAT Q4_0 (klein) | 3,3 GB | 3,4 GB | ≈ 67 Token/s | 20/22 | 14/16 |
+| **Gemma 4 E4B** QAT Q4_0 (mittel) | 5,2 GB | 5,0 GB | ≈ 38 Token/s | 22/22 | 15/16 |
+| **Gemma 4 12B** QAT Q4_0 (groß) | 7,0 GB | 6–8 GB | ≈ 18 Token/s | 21/22 | 16/16 |
+| Ministral 3 3B Q4_K_M (bisher klein) | 2,1 GB | 3,0 GB | ≈ 50 Token/s | 19/22 | 13/16 |
+| Ministral 3 8B Q4_K_M (bisher mittel) | 5,2 GB | 6,0 GB | ≈ 23 Token/s | 20/22 | 15/16 |
+| Ministral 3 14B Q4_K_M (bisher groß) | 8,2 GB | 6,5 GB¹ | ≈ 16 Token/s | 20/22 | – |
+| Qwen3.5 4B Q4_K_M | 2,7 GB | – | ≈ 40 Token/s | 19/22 | – |
+| Qwen3.5 9B Q4_K_M | 5,7 GB | 4,5 GB¹ | ≈ 24 Token/s | 20/22 | – |
 
-Ehrliche Einschätzung: Beide schreiben flüssiges, gut lesbares Deutsch in Du-Form und
-rechnen einfache Textaufgaben richtig (6 Äpfel). Bei Fakten und vor allem bei Notfällen
-sind die kleinen Modelle **unzuverlässig**: Ministral nannte die Zugspitze „höchsten Berg
-der Alpen“, empfahl bei Bewusstlosigkeit nicht die stabile Seitenlage („nicht auf die
-Bauchseite“), behauptete, manche Keime überlebten das Abkochen, und gab beim Notvorrat
-1 l statt der vom BBK empfohlenen 2 l Wasser pro Person und Tag an. Gemma 4 E2B war
-vorsichtiger, aber oberflächlich (bei Bewusstlosigkeit nur „112 anrufen“) und verlegte
-Adenauer in die Wiedervereinigung. Für Formulieren, Zusammenfassen, Erklären von
-Alltagsdingen und Ideen ist das kleine Modell brauchbar; als Ratgeber in Notfällen nicht –
-deshalb der dauerhafte Hinweis und der vorsichtige Systemprompt. Mit „Mit Wikipedia
-nachschlagen“ wurden die Antworten zu Zugspitze, Adenauer und Wärmepumpe spürbar genauer
-(siehe unten). Gemma 4 E2B denkt standardmäßig erst nach (verbraucht Token, ohne dass es
-sichtbar ist); funkloch-ki schaltet das über `chat_template_kwargs.enable_thinking=false`
-ab (`--reasoning-budget 0` funktionierte bei Gemma 4 nicht sauber: der Gedankengang landete
-in der Antwort).
+¹ Kleiner als die Datei: macOS hatte Teile ausgelagert, der wahre Bedarf ist höher.
 
-**Warum Ministral 3:** offizielle GGUF-Dateien des Herstellers mit veröffentlichten
-Prüfsummen, Apache-2.0, Deutsch offiziell unterstützt, dieselbe Familie in drei Größen
-(gleiches Verhalten, gleiche Vorlage, kein Denkmodus), klein mit 2,1 GB genau im Rahmen.
-**Gleichwertige Alternative: Gemma 4** (seit Version 4 ebenfalls Apache-2.0, ohne eigene
-Nutzungsbedingungen; Seite <https://gemma.ai/resources/apache-2/>): E2B (2,8–3,3 GB),
-E4B (Google QAT Q4_0 5,15 GB, `google/gemma-4-E4B-it-qat-q4_0-gguf`), für 32 GB das
-schnelle MoE-Modell 26B-A4B (Google QAT Q4_0, 14,4 GB, SHA-256
-`3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d`, nicht getestet).
-Nicht gewählt: Llama (eigene Lizenz mit Auflagen), Qwen (offizielle GGUFs veraltet,
-größere Modelle mit eigener Lizenz), IBM Granite 4.2 (Apache-2.0, aber Deutsch schwächer
+**Warum der Wechsel von Ministral 3 zu Gemma 4:** Ausschlaggebend waren weniger die Punkte als
+die Art der Fehler. Ministral 8B und 14B rieten bei „bewusstlos, atmet normal“ zur Rückenlage,
+Ministral 14B und Qwen3.5 4B erfanden den Inhalt eines Buches, das es nicht gibt, und Ministral
+3B beschrieb eine falsche Wiederbelebung („5 Mal hart auf die Brust klopfen“). Gemma nannte
+ab E4B die stabile Seitenlage und gab beim erfundenen Buch zu, es nicht zu kennen. E4B ist
+außerdem schneller als Ministral 8B und braucht weniger Speicher.
+
+**Schwächen, die bleiben:** E2B ist in Notfällen vorsichtig, aber oberflächlich: bei
+Bewusstlosigkeit und Atemstillstand nur „112 rufen“, ohne Seitenlage oder Herzdruckmassage; auf
+die Frage nach trübem Bachwasser verweigerte es die Auskunft. Alle Gemma-Größen sagen manchmal
+„das weiß ich nicht“, wo sie es wissen müssten (Einwohnerzahlen). Als Ratgeber in Notfällen taugt
+keines der Modelle – deshalb der dauerhafte Hinweis. Der Download des kleinen Modells ist
+1,2 GB größer als bisher. Die besseren Ergebnisse sind nicht auf langsamen Rechnern geprüft.
+
+Gemma 4 denkt standardmäßig erst nach (verbraucht Token, ohne dass es sichtbar ist);
+funkloch-ki schaltet das über `chat_template_kwargs.enable_thinking=false` ab
+(`--reasoning-budget 0` funktionierte nicht sauber: der Gedankengang landete in der Antwort).
+Googles Dateien heißen innen nur „Hf“; funkloch-ki zeigt dann den Namen des Ausgangsmodells.
+
+Nicht gewählt: Llama (eigene Lizenz mit Auflagen), Qwen (siehe oben; Qwen4 35B ist mit 33 GB zu
+groß), IBM Granite 4.2 (Apache-2.0, aber Deutsch schwächer
 eingeschätzt; nicht getestet), Teuken (neuere Version nur nicht kommerziell).
 
 ## Oberfläche
@@ -284,7 +301,10 @@ Absätze mit Beschriftung „Du“/„Funkloch KI“ und Linie dazwischen, keine
   Ein Test verbietet `innerHTML` & Co. in `app.js`; im Browser geprüft, dass
   `<script>`/`<b>` aus einer Antwort als Text erscheinen.
 - Lange Unterhaltungen: Der Anfang wird weggelassen, wenn er nicht mehr in den Kontext
-  passt (Hinweis in der Antwort).
+  passt (Hinweis in der Antwort), und zwar in Schritten von einem Drittel. Würde bei jeder
+  Frage ein Stück wegfallen, müsste llama-server jedes Mal alles neu rechnen. Gemessen mit
+  langem Verlauf und Wikipedia-Auszug: rund 125 statt 1 830 Token neu zu rechnen, bis zum ersten
+  Wort bei Gemma E4B 0,2–0,3 s statt 1,9 s.
 
 Systemprompt: `crates/funkloch-ki/systemprompt.de.txt` (sachlich, Sprache der Frage,
 Unsicherheit zugeben, kein Internet, bei Gesundheit/Recht/Notfall vorsichtig, 112).
@@ -300,7 +320,8 @@ bis zu 6 Wörtern der Frage im ganzen Text und nimmt höchstens 2 weitere Treffe
 keine Titel, die nur mit einem Suchbegriff anfangen. Von den Artikeln holt funkloch-ki
 `/inhalt/…` (statt `/lesen/…`), nimmt die ersten `<p>`-Absätze (max. 1500 Zeichen, ohne
 Fußnoten; bei Volltext-Treffern steht die Fundstelle aus dem Wiki, max. 400 Zeichen,
-davor) und hängt sie an den Systemprompt. Unter der Antwort stehen
+davor) und stellt sie in der letzten Nachricht vor die Frage (bis 0.1.6 im Systemprompt; so
+bleibt der Anfang gleich, und llama-server rechnet nur das Neue). Unter der Antwort stehen
 die Artikel als Links ins Wiki. Wiki nicht erreichbar → Antwort ohne Nachschlagen mit
 Hinweis. Geprüft mit `wikipedia_de_top_mini_2026-10.zim` und Ministral 3B.
 
@@ -315,9 +336,9 @@ laufendes Wiki die Option weglassen.
 
 ## Tests
 
-- `cargo test -p funkloch-ki`: 29 Einheitentests (GGUF-Leser, SSE-Parser, Verlauf kürzen,
+- `cargo test -p funkloch-ki`: 33 Einheitentests (GGUF-Leser, SSE-Parser, Verlauf kürzen,
   Chunked-Ausgabe, RAM-Stufen, Adressprüfung, Wikipedia-Begriffe/Auszüge mit Schein-Wiki …)
-  und 20 Ende-zu-Ende-Tests mit `examples/attrappe.rs`, einem Test-Doppelgänger für
+  und 21 Ende-zu-Ende-Tests mit `examples/attrappe.rs`, einem Test-Doppelgänger für
   llama-server (`/health` mit 503 beim Laden, `/v1/models`, `/v1/chat/completions` als
   SSE; Modi `startfehler`, `absturz`, `haengt`, `stur`, `grafikfehler`, `immerfehler`;
   schreibt den Wert von `--device` ins Protokoll): ready-Zeile, /health, Host-Prüfung,
@@ -375,70 +396,10 @@ funkloch-ki braucht bis zu ≈ 2,5 s, um llama-server zu beenden – innerhalb d
 Gnadenfrist. Pakete mit `"module": "funkloch-ki"` und Dateien `*.gguf` werden über
 `accepts_packs = ["gguf"]` als `--pack` übergeben.
 
-**Katalog** (`catalog/catalog.base.json`, Einträge in `packs`): `ki-modell-klein` ist
-bereits eingetragen (Name dort: „Sprachmodell klein (für Rechner ab 8 GB Arbeitsspeicher)“).
-Fertige Einträge für alle drei Stufen, falls der Inhaber sie freigibt (die beiden größeren
-sind noch nicht eingetragen):
-
-```json
-{
-  "id": "ki-modell-klein",
-  "module": "funkloch-ki",
-  "name": { "de": "KI-Sprachmodell – klein (Ministral 3 3B)" },
-  "description": { "de": "Für Rechner mit 8 GB Arbeitsspeicher. Schnell, schreibt gutes Deutsch, macht aber bei Fakten Fehler – im Zweifel nachschlagen. Braucht etwa 3,5 GB Arbeitsspeicher." },
-  "version": "2512",
-  "language": "de",
-  "files": [
-    {
-      "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
-      "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
-      "size": 2147023008
-    }
-  ],
-  "license": "Apache-2.0",
-  "source": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF",
-  "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0"
-},
-{
-  "id": "ki-modell-mittel",
-  "module": "funkloch-ki",
-  "name": { "de": "KI-Sprachmodell – mittel (Ministral 3 8B)" },
-  "description": { "de": "Für Rechner mit 16 GB Arbeitsspeicher. Genauer als das kleine Modell, antwortet etwas langsamer. Braucht etwa 7 GB Arbeitsspeicher. Passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)." },
-  "version": "2512",
-  "language": "de",
-  "files": [
-    {
-      "url": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
-      "sha256": "33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761",
-      "size": 5198911904
-    }
-  ],
-  "license": "Apache-2.0",
-  "source": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF",
-  "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0"
-},
-{
-  "id": "ki-modell-gross",
-  "module": "funkloch-ki",
-  "name": { "de": "KI-Sprachmodell – groß (Ministral 3 14B)" },
-  "description": { "de": "Für Rechner mit 32 GB Arbeitsspeicher (mit 16 GB knapp). Die besten Antworten, aber langsamer. Braucht etwa 10 GB Arbeitsspeicher. Passt nicht auf USB-Sticks mit FAT32 (höchstens 4 GB pro Datei)." },
-  "version": "2512",
-  "language": "de",
-  "files": [
-    {
-      "url": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/resolve/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
-      "sha256": "824e0f3373e69b84f2cae46fdcb9bd1ebc6ab3bfc7acc125d818b7b8178cc613",
-      "size": 8239593024
-    }
-  ],
-  "license": "Apache-2.0",
-  "source": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF",
-  "attribution": "Ministral 3 von Mistral AI, Lizenz Apache-2.0"
-}
-```
-
-(„Braucht etwa …“ für mittel/groß ist mit der Formel aus `speicher.rs` grob geschätzt,
-nicht gemessen.)
+**Katalog** (`catalog/catalog.base.json`, Einträge in `packs`): `ki-modell-klein`,
+`ki-modell-mittel` und `ki-modell-gross`. Die Version ist Jahr und Monat des Modells (`2605`,
+`2606`); sie ist größer als die der früheren Ministral-Pakete (`2512`), deshalb bietet der
+Launcher den Wechsel als Update an (neuer Download von 3,3 bis 7,0 GB).
 
 **Katalogschema:** sinnvoll wäre ein optionales Feld bei Paketen, z. B.
 `"min_ram": 8000000000` (Byte, empfohlener Arbeitsspeicher). Der Launcher könnte es neben
@@ -450,8 +411,7 @@ steht es im Beschreibungstext; funkloch-ki warnt zusätzlich vor dem Laden.
 - Nicht auf echten Geräten ausgeführt: Windows (Job-Objekt, VC++-Laufzeit, Konsolenfenster),
   Linux x86_64/aarch64 (Bibliotheken, `PR_SET_PDEATHSIG`), Intel-Mac. Windows- und
   Linux-Code nur per `cargo clippy --target …` in einem Hilfs-Crate geprüft.
-- Mittleres und großes Modell nicht geladen/getestet (Download-Rahmen); Gemma 4 E2B
-  nur zum Vergleich getestet.
+- Die drei Modelle sind nur auf einem Mac (M3 Pro) gemessen, nicht unter Windows oder Linux.
 - CUDA nicht ausgeliefert. Vulkan: Die CI (Job „KI Vulkan-Start“ in `.github/workflows/ci.yml`,
   Selbsttest in `packaging/ki/llama-holen.sh`) startet `llama-server --version` und
   `--list-devices` aus den Vulkan-Paketen (Linux x86_64/aarch64, Windows x86_64) auf Runnern

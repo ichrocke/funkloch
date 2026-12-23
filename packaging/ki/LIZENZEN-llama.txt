@@ -1,10 +1,10 @@
 Funkloch KI – mitgeliefertes Programm llama-server (llama.cpp)
 ==============================================================
 
-Version: llama.cpp b12774 (Release v1.1.0, Commit 171527522),
+Version: llama.cpp @TAG@ (Release @STAND@),
 unverändert aus den offiziellen Release-Dateien
-https://github.com/ggml-org/llama.cpp/releases/tag/b12774
-Quelltext: https://github.com/ggml-org/llama.cpp/tree/b12774
+https://github.com/ggml-org/llama.cpp/releases/tag/@TAG@
+Quelltext: https://github.com/ggml-org/llama.cpp/tree/@TAG@
 
 Enthalten sind nur llama-server und die Bibliotheken, die er braucht
 (libllama, libggml*, libmtmd, libllama-common, libllama-server-impl).
@@ -15,12 +15,15 @@ Darin stecken außer llama.cpp/ggml selbst (MIT) diese Bausteine:
 - xxHash (BSD-2-Clause) – Lizenztext unten
 - sha1 (Steve Reid, gemeinfrei), sha256 (Igor Pavlov, gemeinfrei)
 - subprocess.h (sheredom, The Unlicense, gemeinfrei)
-- stb_image (Sean Barrett, wahlweise MIT oder gemeinfrei; hier: gemeinfrei)
+- Wuffs (wahlweise MIT oder Apache-2.0; hier: MIT) – Lizenztext unten
+  (nicht in der Fassung für Macs mit Intel-Prozessor; dort stattdessen
+  stb_image, Sean Barrett, wahlweise MIT oder gemeinfrei; hier: gemeinfrei)
 - miniaudio (David Reid, wahlweise gemeinfrei oder MIT-0; hier: gemeinfrei)
 - Vulkan-Pakete zusätzlich libggml-vulkan.so bzw. ggml-vulkan.dll (das
   Vulkan-Backend von ggml, MIT wie llama.cpp/ggml; die Vulkan-Header sind nur
   zur Bauzeit nötig und stehen nicht im Paket; im Backend einkompilierte
-  Shader sind Teil von ggml). Der Vulkan-Loader (libvulkan.so.1 bzw.
+  Shader sind Teil von ggml). Fest darin eingebaut sind Shaderc, SPIRV-Tools
+  und glslang – Lizenztexte am Ende dieser Datei (nur in den Vulkan-Paketen). Der Vulkan-Loader (libvulkan.so.1 bzw.
   vulkan-1.dll) gehört nicht zum Paket; er kommt mit dem Grafiktreiber des
   Systems.
 - Unter Windows zusätzlich libomp.dll (LLVM OpenMP, Apache-2.0 WITH
@@ -172,3 +175,36 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org/>
+
+
+------------------------------------------------------------------------
+Wuffs
+------------------------------------------------------------------------
+
+MIT license
+
+Copyright 2023 The Wuffs Authors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.

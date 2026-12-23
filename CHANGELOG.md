@@ -13,6 +13,15 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+- Funkloch KI 0.2.0: **Neue Sprachmodelle.** Klein, mittel und groß sind jetzt Gemma 4 von Google (E2B, E4B, 12B; Apache-2.0) statt Ministral 3. Im eigenen Vergleich mit 38 deutschen Fragen machten sie weniger gefährliche Fehler (Ministral 8B und 14B rieten bei Bewusstlosigkeit zur Rückenlage) und erfanden weniger; das mittlere ist zudem schneller und braucht weniger Arbeitsspeicher. Das kleine ist mit 3,3 GB größer als bisher (2,1 GB), das große mit 7,0 GB kleiner (8,2 GB). Der Launcher bietet den Wechsel als Update der Pakete an. Messwerte und Schwächen in `docs/ki.md`.
+- Funkloch KI 0.2.0: **Schnellere Antworten in langen Unterhaltungen und mit Wikipedia.** Auszüge aus der Wikipedia stehen jetzt bei der Frage statt im Systemprompt, und ein zu langer Verlauf wird in großen Schritten gekürzt. llama-server muss dadurch nur das Neue rechnen (gemessen rund 125 statt 1 830 Token; bis zum ersten Wort 0,2–0,3 s statt 1,9 s mit dem mittleren Modell).
+- Funkloch KI 0.2.0: llama.cpp v1.2.0 (b13368, vorher v1.1.0). Intel-Macs bekommen v1.1.1, weil llama.cpp dafür keine fertigen Dateien mehr liefert. Die Lizenzseite liest den Stand aus dem Paket.
+- Funkloch KI 0.2.0: Die Schätzung des Arbeitsspeichers kennt das gleitende Fenster und gemeinsame Schichten von Gemma (5,8 statt 7,0 GB beim mittleren Modell); Modelle mit nichtssagendem Namen („Hf“) heißen nach ihrem Ausgangsmodell; Rechnungen kommen als einfacher Text statt als LaTeX; Allgemeinwissen beantwortet die KI direkter.
+- Funkloch Karte 0.2.7: MapLibre GL JS 6.23.1 (vorher 6.19.0).
+- Funkloch Sprache 0.1.1: sherpa-onnx 2.0.4 (vorher 2.0.3).
+- Katalog: Wikipedia „Alle Artikel“ (ohne Bilder) vom Dezember 2026.
+- Alle Rust-Abhängigkeiten auf aktuellem Stand (u. a. eframe 0.38, ureq 3.6, mdns-sd 0.23). Verschlüsselte Verbindungen benutzen weiter `ring`, damit der Bau ohne C-Werkzeuge (`aws-lc`) auskommt.
+- Maintainer: GitHub-Aktionen auf aktuelle Hauptversionen (checkout v7, cache v6, upload-artifact v7, download-artifact v8, create-pull-request v8). `funkloch-pack` prüft im Test, dass Sprachmodelle auf eine feste Revision zeigen.
 - Windows-Tests und Meldungen: Eben freigegebene Zufallsports als „hier lauscht niemand“ sind durch den festen Port 1 ersetzt (Launcher-Tests zu Katalog, Stick und Freigabe; Windows vergibt freigegebene Ports sofort neu, auch an Attrappen gleichzeitiger Tests). Die Attrappe des Suchsammlers liest die Anfrage ganz und schließt sauber (Windows bricht sonst die Verbindung ab). Der Suchsammler im Launcher meldet ein Zeitlimit beim Verbinden als „keine Verbindung“ statt „antwortet nicht rechtzeitig“ (Windows lässt Verbindungen zu geschlossenen Ports ins Zeitlimit laufen).
 - Funkloch Sprache 0.1.1: Ein Zeitlimit beim Verbinden zu whisper-server gilt als „dort lauscht niemand“ (abgestürzt) statt „antwortet nicht“ (Windows).
 - Funkloch Übersetzer 0.1.1: Zeitlimit beim Verbinden zu Funkloch Sprache gilt als „nicht erreichbar“ (Windows); Test mit festem Port; Holskript räumt nicht mehr im Hintergrund auf.

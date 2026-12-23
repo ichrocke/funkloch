@@ -18,22 +18,30 @@
 # Modul-Archiven keine Links erlaubt.
 set -eu
 
-TAG="b12774"   # = llama.cpp v1.1.0 (2026-11-26), Commit 171527522
+TAG="b13368"   # = llama.cpp v1.2.0 (2026-12-16), Commit 7b923e60a
+STAND="v1.2.0"
+# Intel-Macs: llama.cpp liefert seit dem 11.12.2026 keine Datei mehr dafür
+# (ggml-org/llama.cpp#34402). Letzte stabile Version mit Intel-Datei ist v1.1.1.
+TAG_INTEL_MAC="b12977"   # = llama.cpp v1.1.1 (2026-12-04), Commit 1579b0254
+STAND_INTEL_MAC="v1.1.1"
 platform="$1"; dest="$2"; cache="${3:-${TMPDIR:-/tmp}/funkloch-llama-cache}"
 here="$(cd "$(dirname "$0")" && pwd)"
 
 case "$platform" in
-  linux-x86_64)    asset="ubuntu-x64.tar.gz";   sha="ab5837cca2317cfb7ecb5f85b550934e7355cd9df74cdde6e106581457034dbb" ;;
-  linux-aarch64)   asset="ubuntu-arm64.tar.gz"; sha="068e15b27cfaf2733855c313baad26fbce84952cbb770500e806073c41aa4214" ;;
-  macos-aarch64)   asset="macos-arm64.tar.gz";  sha="70311c4751ed3221e63f47769327dd088d7400f76dcfb81c66ec843db165814d" ;;
-  macos-x86_64)    asset="macos-x64.tar.gz";    sha="0368e3dbdae70065a928c130aa235efc84090bb7817c3267998f00df4e6ed862" ;;
-  windows-x86_64)  asset="win-cpu-x64.zip";     sha="44b70b20f3374eec3d16a002beceefef33cc3565678caeb3eea5f6cacba61836" ;;
-  windows-aarch64) asset="win-cpu-arm64.zip";   sha="0ba8524390eee562ce196a5a901ea26cc4af1ea539b932fef0e91f4a5f7c8b3c" ;;
-  linux-x86_64-vulkan)   asset="ubuntu-vulkan-x64.tar.gz";   sha="75b7044df1232bd5bc78ffc753f14a5a44d9f3b5c67228b6103705c57084d02d" ;;
-  linux-aarch64-vulkan)  asset="ubuntu-vulkan-arm64.tar.gz"; sha="e5023727501802ee7692396cf2a018790bb2f0acf989d8c8964bb44ea2b25c7b" ;;
-  windows-x86_64-vulkan) asset="win-vulkan-x64.zip";         sha="d29a16265d26ef7598209caaf1a544cbfa6abe2858c24b0ce4ae6bff87a76f22" ;;
+  linux-x86_64)    asset="ubuntu-x64.tar.gz";   sha="20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83" ;;
+  linux-aarch64)   asset="ubuntu-arm64.tar.gz"; sha="d8d87879ea308f4f3e6bfcd2ed2b913e39da20d1da890958607be6aa51494580" ;;
+  macos-aarch64)   asset="macos-arm64.tar.gz";  sha="615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c" ;;
+  macos-x86_64)    asset="macos-x64.tar.gz";    sha="3c8fd1a9910907f13bb47481499222bad2ad47d23772347cb1c16663ace83a0f" ;;
+  windows-x86_64)  asset="win-cpu-x64.zip";     sha="6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f" ;;
+  windows-aarch64) asset="win-cpu-arm64.zip";   sha="657c75770f99e64ad1be8714244af0889e68fa77cb12fc080867e497286c7598" ;;
+  linux-x86_64-vulkan)   asset="ubuntu-vulkan-x64.tar.gz";   sha="cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5" ;;
+  linux-aarch64-vulkan)  asset="ubuntu-vulkan-arm64.tar.gz"; sha="fc115b1915440b027e787cbeb323afca71c79f461ac3e264f0df744b0c4f31be" ;;
+  windows-x86_64-vulkan) asset="win-vulkan-x64.zip";         sha="77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07" ;;
   *) echo "Unbekannte Plattform: $platform" >&2; exit 2 ;;
 esac
+
+# Ab hier meint TAG den Stand dieser Plattform.
+[ "$platform" = "macos-x86_64" ] && { TAG="$TAG_INTEL_MAC"; STAND="$STAND_INTEL_MAC"; }
 
 file="llama-$TAG-bin-$asset"
 url="https://github.com/ggml-org/llama.cpp/releases/download/$TAG/$file"
@@ -98,14 +106,20 @@ esac
 chmod 755 "$dest"/llama-server* 2>/dev/null || true
 
 {
-  cat "$here/LIZENZEN-llama.txt"
+  sed -e "s/@TAG@/$TAG/g" -e "s/@STAND@/$STAND/g" "$here/LIZENZEN-llama.txt"
+  line="------------------------------------------------------------------------"
+  case "$platform" in *-vulkan)
+    # Seit v1.2.0 stecken Shaderc, SPIRV-Tools und glslang in ggml-vulkan. Der Text
+    # ist licenses/LICENSE-shaderc aus llama.cpp (fehlt in den Release-Dateien).
+    printf '\n\n%s\nShaderc, SPIRV-Tools, glslang (in ggml-vulkan)\n%s\n\n' "$line" "$line"
+    cat "$here/LIZENZEN-shaderc.txt" ;;
+  esac
   if [ -f "$src/LICENSE-LLVM-OpenMP" ]; then
-    line="------------------------------------------------------------------------"
     printf '\n\n%s\nLLVM OpenMP (libomp.dll)\n%s\n\n' "$line" "$line"
     cat "$src/LICENSE-LLVM-OpenMP"
   fi
 } > "$dest/LIZENZEN.txt"
-printf 'llama.cpp %s (v1.1.0)\nQuelle: %s\nSHA-256: %s\n' "$TAG" "$url" "$sha" > "$dest/VERSION.txt"
+printf 'llama.cpp %s (%s)\nQuelle: %s\nSHA-256: %s\n' "$TAG" "$STAND" "$url" "$sha" > "$dest/VERSION.txt"
 
 # Kurzer Selbsttest, wenn die Plattform zum Rechner passt.
 host="$(uname -s)-$(uname -m)"

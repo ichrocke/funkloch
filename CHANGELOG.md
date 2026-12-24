@@ -13,6 +13,8 @@ das ganze Projekt.
 
 ## [Unveröffentlicht]
 
+## [0.4.1] – 2026-12-24
+
 - Funkloch KI 0.2.0: **Neue Sprachmodelle.** Klein, mittel und groß sind jetzt Gemma 4 von Google (E2B, E4B, 12B; Apache-2.0) statt Ministral 3. Im eigenen Vergleich mit 38 deutschen Fragen machten sie weniger gefährliche Fehler (Ministral 8B und 14B rieten bei Bewusstlosigkeit zur Rückenlage) und erfanden weniger; das mittlere ist zudem schneller und braucht weniger Arbeitsspeicher. Das kleine ist mit 3,3 GB größer als bisher (2,1 GB), das große mit 7,0 GB kleiner (8,2 GB). Der Launcher bietet den Wechsel als Update der Pakete an. Messwerte und Schwächen in `docs/ki.md`.
 - Funkloch KI 0.2.0: **Schnellere Antworten in langen Unterhaltungen und mit Wikipedia.** Auszüge aus der Wikipedia stehen jetzt bei der Frage statt im Systemprompt, und ein zu langer Verlauf wird in großen Schritten gekürzt. llama-server muss dadurch nur das Neue rechnen (gemessen rund 125 statt 1 830 Token; bis zum ersten Wort 0,2–0,3 s statt 1,9 s mit dem mittleren Modell).
 - Funkloch KI 0.2.0: llama.cpp v1.2.0 (b13368, vorher v1.1.0). Intel-Macs bekommen v1.1.1, weil llama.cpp dafür keine fertigen Dateien mehr liefert. Die Lizenzseite liest den Stand aus dem Paket.
